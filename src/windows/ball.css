@@ -1,0 +1,115 @@
+/*
+ * Adapted from the design prototype's `.orb` rule block.
+ * The ball *window* is 88x88, transparent, no decorations (see
+ * src-tauri/tauri.conf.json window "ball"). The orb itself is centered at
+ * ~56px so a ring of transparent margin remains around it for the idle
+ * breathing halo to animate into without clipping against the window edge.
+ * (The window used to be 72x72: at max breath scale 1.08 the halo ring --
+ * orb 56px + 2x7px inset, scaled -- reaches ~75.6px across, which clipped
+ * against a 72px window; 88px gives it ~12px of clearance on each side.)
+ */
+
+html,
+body,
+#root {
+  height: 100%;
+  background: transparent;
+}
+
+.ball-root {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.orb {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  cursor: grab;
+  background: linear-gradient(155deg, #3b8e7c, var(--teal-deep));
+  box-shadow: 0 4px 14px rgba(31, 92, 79, 0.35), inset 0 1.5px 0 rgba(255, 255, 255, 0.3);
+  transition: transform 0.15s;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+}
+
+.orb:hover {
+  transform: scale(1.06);
+}
+
+.orb:active {
+  transform: scale(0.97);
+  cursor: grabbing;
+}
+
+/* idle: breathing halo ring + mic icon */
+.orb.idle::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(47, 125, 109, 0.3);
+  animation: ball-breath 2.6s ease-in-out infinite;
+}
+
+/* recording: red gradient + mini waveform */
+.orb.recording {
+  background: linear-gradient(155deg, #c75a4e, #a33b31);
+  box-shadow: 0 4px 14px rgba(163, 59, 49, 0.4), inset 0 1.5px 0 rgba(255, 255, 255, 0.3);
+}
+
+.orb .mini-wave {
+  display: flex;
+  gap: 2.5px;
+  align-items: center;
+}
+
+.orb .mini-wave i {
+  width: 2.5px;
+  background: #fff;
+  border-radius: 2px;
+  animation: ball-wv 0.9s ease-in-out infinite;
+}
+
+/* error: muted grey + exclamation mark */
+.orb.error {
+  background: linear-gradient(155deg, #8b8578, #6e695e);
+  box-shadow: 0 4px 14px rgba(60, 56, 48, 0.35), inset 0 1.5px 0 rgba(255, 255, 255, 0.3);
+}
+
+.orb.error b {
+  font-size: 20px;
+  font-weight: 700;
+  color: #ffd9a8;
+}
+
+@keyframes ball-breath {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 0.3;
+  }
+}
+
+@keyframes ball-wv {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}

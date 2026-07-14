@@ -1,0 +1,152 @@
+/*
+ * Adapted from the design prototype's `.strip` rule block.
+ * The strip *window* itself is sized to exactly match the capsule (620x64,
+ * transparent, no decorations), so the root element fills the window and
+ * IS the capsule -- rounded corners reveal the transparent desktop behind,
+ * giving the floating-capsule illusion without any outer positioning.
+ */
+
+html,
+body,
+#root {
+  height: 100%;
+  background: transparent;
+}
+
+.strip-root {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px;
+  background: rgba(27, 35, 32, 0.96);
+  color: #edebe4;
+  border-radius: 14px;
+  box-shadow: 0 12px 36px rgba(13, 20, 17, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  font-family: var(--sans);
+  overflow: hidden;
+}
+
+.strip-root .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #e86a5c;
+  flex-shrink: 0;
+  animation: strip-blink 1s infinite;
+}
+
+.strip-root .wave {
+  display: flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.strip-root .wave i {
+  width: 2.5px;
+  border-radius: 2px;
+  background: #6fbfa9;
+  animation: strip-wv 0.9s ease-in-out infinite;
+}
+
+/*
+ * 尾部跟随修法:原来的 `display:flex` + `span{margin-left:auto}`
+ * 在文字比容器窄时确实靠右对齐,但文字一旦变宽超过容器,auto margin 的
+ * 可用空间(容器宽 − 内容宽)是负数——auto margin 不能是负值,浏览器按 0
+ * 处理,span 从左边缘起排,溢出部分在右侧被裁掉,于是效果正好相反:
+ * 一直看得到最早说的话(头),刚说的新内容(尾)被裁掉。
+ *
+ * 改法:参考"内容溢出后 `el.scrollTop = el.scrollHeight` 把滚动位置钉在
+ * 底部,让最新一行始终可见"的常见技巧——`.text` 变成一个
+ * `overflow-x: hidden` 的水平滚动容器,`StripWindow.tsx` 每次文本变化时把
+ * `scrollLeft` 钉到 `tailScrollLeft()`(见 `lib/tail.ts`)算出的位置,即
+ * 水平版的 "scrollTop = scrollHeight"。`min-width: 0` 是因为 `.text` 本身是
+ * `.strip-root`(flex 容器)的一个 flex item——不加这行,没有
+ * `overflow` 的 flex item 默认最小宽度是其内容的 min-content 尺寸,
+ * 会把胶囊撑宽而不是裁剪溢出内容(有 `overflow-x: hidden` 后浏览器本应
+ * 把自动最小宽度算成 0,但显式声明更清楚、跨浏览器更保险)。
+ */
+.strip-root .text {
+  flex: 1;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.strip-root .text span {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+/*
+ * 左缘渐隐(裁剪缘叠一层渐隐 mask 提示"上面还有内容"的
+ * 常见做法,竖版做法一般是 `mask-image: linear-gradient(180deg,
+ * transparent 0%, #000 30%)`,这里改成水平版):`.clipped` 由
+ * StripWindow.tsx 的 useLayoutEffect 在 scrollLeft > 0(左侧确有内容被
+ * 裁掉)时挂上,短文本完全可见时不加类、无任何视觉影响。mask 作用在
+ * 元素的可视盒(不随内容滚动),渐隐始终钉在可视区左缘。24px 渐变宽度
+ * 约一个半汉字,足够传达"前面还有"又不吃掉可读内容。
+ */
+.strip-root .text.clipped {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 24px);
+  mask-image: linear-gradient(90deg, transparent 0, #000 24px);
+}
+
+.strip-root .caret {
+  color: #6fbfa9;
+  font-weight: 400;
+  flex-shrink: 0;
+  animation: strip-blink 1s infinite;
+}
+
+.strip-root .kbd {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: #8d9b95;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.strip-root .stop-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 9px;
+  padding: 7px 13px;
+  background: #e86a5c;
+  color: #fff;
+  font-family: var(--sans);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.strip-root .stop-btn:hover {
+  background: #d05244;
+}
+
+@keyframes strip-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes strip-wv {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}

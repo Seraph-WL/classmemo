@@ -1,0 +1,635 @@
+/*
+ * Adapted from the design prototype's `.panel/.panel-head/
+ * .text-input/.btn` rule blocks. The panel *window* is 420x560, transparent,
+ * no decorations (see src-tauri/tauri.conf.json window "panel"), so the panel
+ * itself renders the visible rounded card -- its background and radius reveal
+ * the transparent desktop behind at the corners.
+ *
+ * 方角边有两个【互相独立】的成因,曾被误当成同一个:
+ *  (1) macOS 原生窗口阴影(灰、方):按 420x560 窗口矩形绘制,从圆角卡片四角外溢。
+ *      已由运行时 `win.set_shadow(false)`(见 lib.rs 启动流程)关闭,勿动。
+ *  (2) WebKit 圆角裁切不可靠:当卡片有【被合成的后代】(textarea focus 的 box-shadow、
+ *      .btn:active 的 transform)时,WebKit 对「border-radius + overflow:hidden」祖先的
+ *      裁切会退化——.panel-card 自身的浅色背景(--surface)因此被画到它的【方角
+ *      border-box】,一小块白色方角从圆角外冒出(浅色设置页背景上实测:圆角卡片外
+ *      冒出一枚更亮的白色方角,截图对比确认)。
+ *
+ * (2) 的可靠修复是给 .panel-card 叠一层全不透明的 -webkit-mask —— 它强制 WebKit 走
+ * 「带遮罩的合成裁切路径」,该路径下 border-radius 对本层背景与所有(含合成)子层的
+ * 裁切都可靠生效,方角背衬消失。遮罩两端同为 #fff、alpha 全 1,只切渲染路径、不改
+ * 任何可见像素、无边缘渐隐。commit 0349f3c 曾误判「唯一成因是 (1) 原生阴影」而删掉
+ * 本遮罩 → 白色方角回归,故此处恢复。box-shadow 会被遮罩裁掉,但卡片本就铺满整个
+ * 420x560 窗口、投影超出窗口被窗口边界裁没,本不可见,遮罩裁掉它无可见影响。
+ */
+
+html,
+body,
+#root {
+  height: 100%;
+  background: transparent;
+}
+
+.panel-card {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  /* overflow:hidden 把内部 head/foot/textarea 裁进圆角。 */
+  overflow: hidden;
+  /* WebKit 圆角裁切保险:强制走带遮罩的合成裁切路径,消除被合成后代触发的方角
+     背衬(见文件头注释成因(2))。两端同为 #fff、alpha 全 1,仅切渲染路径、不改
+     可见像素。Tauri 仅跑 WebKit,-webkit- 前缀即足够;标准前缀留作前向兼容。 */
+  -webkit-mask-image: -webkit-radial-gradient(#fff, #fff);
+  mask-image: radial-gradient(#fff, #fff);
+  box-shadow: 0 1px 2px rgba(32, 48, 43, 0.05), 0 8px 28px rgba(32, 48, 43, 0.1),
+    0 24px 64px rgba(32, 48, 43, 0.1);
+  font-family: var(--sans);
+  color: var(--ink);
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--line-2);
+  background: var(--surface-2);
+  flex-shrink: 0;
+  /* 圆角一致性:head/foot 自带外角圆角(18px 外径 − 1px 边框 = 17px 内径),
+     不单靠 .panel-card 的 overflow:hidden——WebKit 对含合成层子元素(如 .btn:active
+     的 transform、textarea focus 阴影)的祖先圆角裁切并不总可靠,显式圆角是廉价保险。 */
+  border-radius: 17px 17px 0 0;
+  /* 整条 header 是窗口拖拽区,禁掉文字选择避免与拖拽手势打架。 */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.panel-head span {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-2);
+  letter-spacing: 0.02em;
+}
+
+/* D:确认页班级切换器旁的改名入口(见 PanelWindow.tsx currentClass 分支)——
+   小号无边框图标按钮,不抢 Select 触发器的视觉重量。 */
+.panel-icon-btn {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1;
+  padding: 4px 5px;
+  border-radius: 6px;
+  color: var(--ink-3);
+  flex-shrink: 0;
+}
+.panel-icon-btn:hover {
+  background: var(--surface);
+  color: var(--ink-2);
+}
+
+.panel-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  padding: 16px 16px 12px;
+}
+
+.text-input {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface-2);
+  font-family: var(--sans);
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--ink);
+  padding: 11px 13px;
+  resize: none;
+  transition: all 0.2s;
+}
+
+.text-input::placeholder {
+  color: var(--ink-3);
+}
+
+.text-input:focus {
+  outline: none;
+  border-color: var(--teal);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px var(--teal-soft);
+}
+
+.panel-foot {
+  display: flex;
+  gap: 9px;
+  padding: 14px 18px;
+  border-top: 1px solid var(--line-2);
+  background: var(--surface-2);
+  flex-shrink: 0;
+  /* 同 .panel-head,底部两角显式圆角。 */
+  border-radius: 0 0 17px 17px;
+}
+
+.btn {
+  border: 0;
+  font-family: var(--sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  border-radius: 10px;
+  padding: 10px 16px;
+  cursor: pointer;
+  transition: all 0.18s;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+.btn-quiet {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+}
+
+.btn-quiet:hover {
+  color: var(--ink);
+  border-color: var(--ink-3);
+}
+
+.btn-text {
+  background: none;
+  color: var(--ink-3);
+  padding: 10px 8px;
+}
+
+.btn-text:hover {
+  color: var(--ink);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+ * 输入/处理/确认三态收口 —— 确认态样式。
+ *
+ * 以下规则大多从设计原型的 <style> 移植/
+ * 改编而来(颜色沿用同一套 CSS 变量,定义见 src/theme.css,明暗两套自动
+ * 生效,无需在本文件里再开一份暗色分支)。上面已有的既有规则
+ * (.panel-card 圆角 + -webkit-mask 裁切修复、.panel-head/.panel-foot 圆角、
+ * .btn/.btn-quiet/.btn-text、.text-input 等)一概不动 —— 本段只追加,
+ * 每条新规则前注明是「照抄原型」还是「原型没有,按同一美学新补」。
+ * ══════════════════════════════════════════════════════════════════ */
+
+/* 追加(不改写上面的 .panel-body 块):三态现在都可能有多个纵向排列的
+   子元素(处理态的 .steps + textarea;确认态的 raw-quote + 提示 +
+   ConfirmCards),需要竖排 flex。输入态只有 textarea 一个子元素,加
+   flex-direction 对它的表现没有影响。 */
+.panel-body {
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 头部班级切换器。原型是自绘下拉(.class-switch + .dropdown 两层结构),
+   这里改用原生 <select>(面板体量小,原生下拉足够,省一层要维护的自绘
+   UI)。边框/圆角/字号字重/hover 沿用 .class-switch 的既有质感,原型没有
+   对应 <select> 规则,按同一手法新补。 */
+.cls-switch {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 9px;
+  padding: 6px 11px;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+.cls-switch:hover {
+  border-color: var(--teal);
+}
+.cls-switch:focus {
+  outline: none;
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px var(--teal-soft);
+}
+
+/* 状态提示(空闲 / AI 整理中… / 确认)。照抄原型 .state-chip(含
+   .rec/.busy/.ok 三档语气 + <i> 圆点)。当前 TSX 只渲染纯文字 span、没有
+   套用 rec/busy modifier 也没有 <i> 子元素,规则原样保留以便后续接上
+   录音中/出错等语气而不必再补一次 CSS。 */
+.state-chip {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--ink-3);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.state-chip i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+.state-chip.rec {
+  color: var(--red);
+}
+.state-chip.rec i {
+  background: var(--red);
+  animation: panel-blink 1s infinite;
+}
+.state-chip.busy {
+  color: var(--amber);
+}
+.state-chip.busy i {
+  background: var(--amber);
+  animation: panel-blink 1.2s infinite;
+}
+.state-chip.ok {
+  color: var(--teal);
+}
+.state-chip.ok i {
+  background: var(--teal);
+}
+@keyframes panel-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* 输入态底部操作条(「整理」按钮靠右)。照抄原型 .input-foot,省去
+   margin-top——间距已由上面 .panel-body 的 gap 统一提供,避免叠加双倍
+   间距。 */
+.input-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+}
+
+/* 处理态三步指示条(转写 → AI 整理 → 确认)。原型是 .proc .steps(嵌在
+   纵向 .proc 容器里,.proc 还带 spinner/文案);这里 <div className="steps">
+   直接是 panel-body 的子元素,没有外层 .proc,故改写成独立选择器,视觉
+   规则(字号/字距/强调色)照搬。 */
+.steps {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--ink-3);
+  letter-spacing: 0.05em;
+}
+.steps b {
+  color: var(--teal);
+  font-weight: 600;
+}
+
+/* 确认态可滚动卡片列表。照抄原型 .confirm-scroll ——主场景铁律:课后
+   批量口述一段话拆 5~8 条卡,确认态必须能滚动。 */
+.confirm-scroll {
+  max-height: 430px;
+  overflow-y: auto;
+  margin: 0 -6px;
+  padding: 0 6px;
+}
+.confirm-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+.confirm-scroll::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 4px;
+}
+
+/* 原文引用块。照抄原型 .raw-quote。 */
+.raw-quote {
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: var(--ink-2);
+  margin-bottom: 14px;
+}
+.raw-quote b {
+  color: var(--ink-3);
+  font-weight: 500;
+  font-size: 11px;
+  display: block;
+  margin-bottom: 3px;
+  letter-spacing: 0.1em;
+}
+
+/* 小号提示文案:选择器/候选操作上方的一句话提示(如「当前班有同名学生,
+   请选择:」),也复用给面板级「未选班件」提示条。原型对应 .cand-q 用了
+   写死的十六进制颜色(#8A6320,暗色主题下不换色、可能读不清);这里改用
+   --ink-2 变量,两套主题都可读 —— 是同一处美学的变量化版本,不是新视觉
+   语言。 */
+.q {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  margin: 2px 0 9px;
+}
+
+/* 选择器(picker)/ 候选(candidate)操作区容器:同名/同音/跨班的候选
+   按钮列表,或「关联已有 / 新建学生 / 忽略」按钮列表。原型对应结构是
+   .cand-q(提示文字)+ .cand-ops(按钮行)两个独立同级元素;这里把提示
+   文案 .q 一起包进了同一个容器,故新增 .inbox-ops 作外层,内部仍按
+   .cand-ops 的换行 flex 摆放按钮,子级 .q 强制占满一行(令按钮换到下一
+   行,与原型「提示单独一行、按钮另起一行」的观感一致)。 */
+.inbox-ops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 8px 0 10px;
+}
+.inbox-ops > .q {
+  flex: 0 0 100%;
+  margin: 2px 0 2px;
+}
+
+/* 「关联已有学生」内联搜索框(候选卡里的小控件)。原型没有这个子组件,
+   按 .text-input 同一套输入框语言(边框/圆角/焦点态)新补一个更紧凑的
+   版本,尺寸对齐 .cand-op 按钮。 */
+.assoc {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 0 0 100%;
+}
+.assoc-in {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  padding: 6px 10px;
+  color: var(--ink);
+}
+.assoc-in::placeholder {
+  color: var(--ink-3);
+}
+.assoc-in:focus {
+  outline: none;
+  border-color: var(--teal);
+  box-shadow: 0 0 0 2px var(--teal-soft);
+}
+
+/* 事件卡。照抄原型 .card(含 .neg/.pos/.todo-c/.cand 四档左边框语气)。
+   .card.cand 的 border-color 原型写的是写死的 #E4C99C(浅暖棕,暗色主题
+   下不换色);这里改用 --amber 变量,两套主题都协调 —— 同一处美学的
+   变量化版本。 */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left-width: 3px;
+  border-radius: 11px;
+  padding: 12px 13px;
+  margin-bottom: 9px;
+}
+.card.neg {
+  border-left-color: var(--red);
+}
+.card.pos {
+  border-left-color: var(--green);
+}
+.card.todo-c {
+  border-left-color: var(--amber);
+}
+.card.cand {
+  border-style: dashed;
+  border-left-width: 1px;
+  background: var(--amber-soft);
+  border-color: var(--amber);
+}
+
+/* 卡头一行:姓名 + 徽标。照抄原型 .card-top/.stu-name/.auto-badge/
+   .card-actions(后两者当前 TSX 未渲染对应节点,原样保留以便后续接上
+   「自动匹配」徽标 / 编辑&删除图标按钮时不必再补一次 CSS)。 */
+.card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.stu-name {
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 700;
+}
+.auto-badge {
+  font-size: 10px;
+  color: var(--teal);
+  background: var(--teal-soft);
+  border-radius: 5px;
+  padding: 2px 6px;
+  letter-spacing: 0.05em;
+}
+.card-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 2px;
+}
+
+/* 摘要:受控 textarea(真机反馈修复,修「改了不生效」——原
+   contentEditable+onBlur 不可靠)。照抄原型 .card-sum 的字号/行高/圆角,
+   焦点态复用原 [contenteditable="true"] 那条高亮规则(视觉不变,只是触发
+   条件从「常驻」变成「聚焦时」,textarea 本身天然就有清晰的可编辑提示)。 */
+.card-sum {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  font-family: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  font-size: 13.5px;
+  line-height: 1.65;
+  border-radius: 6px;
+  padding: 1px 3px;
+  margin-left: -3px;
+  resize: vertical;
+  min-height: 2.6em;
+}
+.card-sum:focus {
+  outline: none;
+  border-color: var(--teal);
+  background: var(--teal-ghost);
+}
+
+/* 人名可编辑框(修 ASR 同音错「李明→李宁」无法改)。手感对齐 .assoc-in
+   (同一套输入框语言),外层 .name-row 让它在 .inbox-ops 的 flex-wrap 行里
+   独占一整行(同 .inbox-ops > .q 的处理)。 */
+.inbox-ops > .name-row {
+  flex: 0 0 100%;
+}
+
+/* 待办可编辑(内容,修只读 chip 改不了)。输入框手感对齐 .assoc-in;
+   配色沿用 .chip.todo 同一支 amber(待办语气统一),聚焦时回落到中性
+   surface,呼应「进入编辑态」。删除用 .chip-x(main.css 同名规则的镜像,
+   面板窗口此前没有)。截止日已换成 DatePicker.tsx(应用风格日历浮层),
+   视觉由该组件自带的 `<style>` 管理,原先这里的
+   `.todo-due-in`(裸边框/背景,照抄原生 `<input type="date">` 手感)随之
+   删除。 */
+.todo-edit {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+.todo-in {
+  flex: 1 1 120px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-size: 12px;
+  padding: 4px 8px;
+  box-sizing: border-box;
+}
+.todo-in::placeholder {
+  color: var(--ink-3);
+}
+.todo-in:focus {
+  outline: none;
+  border-color: var(--teal);
+  background: var(--surface);
+  color: inherit;
+}
+.chip-x {
+  border: 0;
+  background: none;
+  padding: 0;
+  margin-left: 5px;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  color: inherit;
+  opacity: 0.6;
+  vertical-align: middle;
+}
+.chip-x:hover {
+  opacity: 1;
+  color: var(--red);
+}
+
+/* 标签 + 严重度 + 待办摘要行。照抄原型 .chips/.chip(.tag/.sev-mid/
+   .sev-high/.plain);.sev-low 与 .todo 原型没有,按同一手法新补。 */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+  align-items: center;
+}
+.chip {
+  font-size: 11px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-family: var(--sans);
+  cursor: pointer;
+}
+.chip.tag {
+  background: var(--teal-soft);
+  color: var(--teal-deep);
+  cursor: default;
+}
+/* 原型只给了 sev-mid/sev-high 两档,这里补第三档 sev-low:配色上沿用
+   --green(与 .card.pos 同一支暖色),呼应「低严重度 = 无需特别担心」。 */
+.chip.sev-low {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.chip.sev-mid {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+.chip.sev-high {
+  background: var(--red-soft);
+  color: var(--red);
+}
+.chip.plain {
+  background: var(--surface-2);
+  color: var(--ink-2);
+  border-color: var(--line-2);
+  cursor: default;
+}
+/* 原型的待办是独立的 .todo-line + .due 结构;这里卡片内待办只是一行
+   摘要 chip,配色复用 sev-mid/.card.todo-c 同一支 amber(待办语气统一)。 */
+.chip.todo {
+  background: var(--amber-soft);
+  color: var(--amber);
+  cursor: default;
+}
+
+/* 候选/选择器操作按钮。照抄原型 .cand-op(含 .ghost 虚线变体),但边框色
+   原型写的是写死的 #DDBE85——那是专为「在 .card.cand 的琥珀底色上」设计
+   的暖色边框。这里 .cand-op 既会出现在 .card.cand(picker,需要人工choose
+   同名/同音候选)上,也会出现在普通 .card(candidate,家长称呼/新面孔)
+   上,统一用中性的 --line 边框在两种卡片背景下都协调,不专门挂靠某一种
+   卡片底色。 */
+.cand-op {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 8px;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  padding: 6px 11px;
+  cursor: pointer;
+  color: var(--ink);
+  transition: all 0.15s;
+}
+.cand-op:hover {
+  border-color: var(--teal);
+  color: var(--teal);
+  background: var(--teal-ghost);
+}
+.cand-op.ghost {
+  border-style: dashed;
+  color: var(--ink-2);
+}
+
+/* 内联文字链接(如「未选班级」提示里的「+ 新建班级」)。原型没有专门的
+   .link 类(原型的等价操作在下拉菜单里,是按钮不是行内链接);这里给一个
+   最小的「按钮复位成链接观感」样式,配色沿用 --teal 强调色,不引入新
+   颜色。 */
+.link {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: inherit;
+  color: var(--teal);
+  cursor: pointer;
+  text-decoration: underline;
+}
+.link:hover {
+  color: var(--teal-deep);
+}
+
+/* 主操作按钮(「整理」「确认保存」)。照抄原型 .btn-primary——.btn/
+   .btn-quiet/.btn-text 早已在上面的规则里,只有这个强调态此前没有。 */
+.btn-primary {
+  background: var(--teal);
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(47, 125, 109, 0.28);
+}
+.btn-primary:hover {
+  background: var(--teal-deep);
+}
+.btn-primary:disabled {
+  background: var(--ink-3);
+  box-shadow: none;
+  cursor: not-allowed;
+}

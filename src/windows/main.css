@@ -1,0 +1,2449 @@
+/*
+ * Adapted from the design prototype -- only the shell chrome and
+ * settings-tab primitives actually used by Shell.tsx / main/pages/*.tsx /
+ * main/settings/*.tsx are ported here (`.side`/`.nav-item`/`.set-tabs`/
+ * `.set-tab`/`.engine-card`/`.theme-seg` rule blocks). The prototype's
+ * page-specific content (stats grid, student timeline, inbox cards, hotword
+ * tag wall, ...) belongs to later work and is intentionally not
+ * ported yet.
+ *
+ * All colors go through theme.css custom properties so both themes hold.
+ */
+
+.shell-root {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  overflow: hidden;
+}
+
+/* 填充 macOS 标题栏区域的薄带(Overlay 下 webview 铺到 y=0,交通灯浮于其上)。
+   背景取 --surface-2 与下方顶栏拼成一条主题色头部,随浅/深主题变色——解决透明
+   标题栏露出 NSWindow 系统黑/白底、与头部不一致的问题。28px 容纳交通灯,把品牌行
+   推到其下方左对齐原位。Overlay 不额外占位,故 28+42=70px 与原生标题栏时代等高。 */
+.shell-titlebar {
+  flex-shrink: 0;
+  height: 28px;
+  background: var(--surface-2);
+}
+
+.shell-topbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 42px;
+  padding: 0 16px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line-2);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.shell-brand {
+  font-family: var(--serif);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.layout {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/* ---------- 左侧导航(workbench.html .side/.nav-item) ---------- */
+.side {
+  width: 176px;
+  flex-shrink: 0;
+  background: var(--surface-2);
+  border-right: 1px solid var(--line-2);
+  display: flex;
+  flex-direction: column;
+  padding: 14px 10px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 0;
+  background: none;
+  font-family: var(--sans);
+  font-size: 13.5px;
+  color: var(--ink-2);
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+  transition: all 0.15s;
+  margin-bottom: 2px;
+}
+
+.nav-item svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.nav-item:hover {
+  color: var(--ink);
+  background: rgba(47, 125, 109, 0.06);
+}
+
+.nav-item.on {
+  background: var(--teal);
+  color: #fff;
+  font-weight: 500;
+  box-shadow: 0 2px 8px rgba(47, 125, 109, 0.25);
+}
+
+.side-foot {
+  margin-top: auto;
+  padding: 10px 12px;
+  font-size: 11px;
+  color: var(--ink-3);
+  line-height: 1.8;
+}
+
+/* ---------- 主内容区 ---------- */
+.content {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 26px 30px 34px;
+  overflow-y: auto;
+  /* 滚动条样式统一走全局 src/scrollbars.css(overlay 式,默认隐藏);
+     此处不再自带常驻 ::-webkit-scrollbar 规则。 */
+}
+
+.ph {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.ph h2 {
+  font-family: var(--serif);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.ph .sub {
+  font-size: 13px;
+  color: var(--ink-2);
+  margin-top: 8px;
+  line-height: 1.8;
+  max-width: 560px;
+}
+
+.sec-label {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--ink-3);
+  margin: 22px 2px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sec-label::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line-2);
+}
+
+.sec-label .more {
+  font-size: 11px;
+  color: var(--teal);
+  cursor: pointer;
+  letter-spacing: 0;
+}
+
+/* ---------- 设置:横向 Tab(workbench.html .set-tabs/.set-tab) ---------- */
+.set-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 22px;
+  flex-wrap: wrap;
+}
+
+.set-tab {
+  border: 0;
+  background: none;
+  font-family: var(--sans);
+  font-size: 13px;
+  color: var(--ink-2);
+  padding: 9px 14px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: all 0.15s;
+}
+
+.set-tab:hover {
+  color: var(--ink);
+}
+
+.set-tab.on {
+  color: var(--teal);
+  border-bottom-color: var(--teal);
+  font-weight: 600;
+}
+
+.set-pane {
+  animation: settings-fade 0.2s ease;
+}
+
+@keyframes settings-fade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- 引擎卡(语音识别 tab 复用 workbench.html .engine-card) ---------- */
+.engine-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  background: var(--surface);
+}
+
+.engine-card.sel {
+  border-color: var(--teal);
+  background: var(--teal-ghost);
+  box-shadow: 0 0 0 3px var(--teal-soft);
+}
+
+/* AsrTab 的豆包卡承载完整配置表单,需要纵向排列 -- 原型里 .engine-card
+   只是单行的引擎选择行,这里加一个修饰符类,不改动基础规则。 */
+.engine-card.config {
+  flex-direction: column;
+  align-items: stretch;
+  cursor: default;
+}
+
+.eg-main .t {
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.eg-main .d {
+  font-size: 12px;
+  color: var(--ink-2);
+  margin-top: 3px;
+}
+
+.chip {
+  font-size: 11px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.chip.tag {
+  background: var(--teal-soft);
+  color: var(--teal-deep);
+}
+
+.chip.risk {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.chip.warm {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+/* ---------- 主题三档切换(workbench.html .theme-seg) ---------- */
+.theme-seg {
+  display: flex;
+  background: var(--line-2);
+  border-radius: 9px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.theme-seg button {
+  border: 0;
+  background: transparent;
+  width: 30px;
+  height: 24px;
+  border-radius: 7px;
+  cursor: pointer;
+  color: var(--ink-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+
+.theme-seg button:hover {
+  color: var(--ink);
+}
+
+.theme-seg button.on {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+}
+
+/* ---------- 设置分组行(settings.html #st-general .grp/.row/.sw,GeneralTab
+   pixel-copy 复用;后续接功能的 tab 若需要同款行布局也直接复用这套类) ---------- */
+.grp {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin-bottom: 14px;
+  overflow: hidden;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  transition: background 0.12s;
+}
+
+.row + .row {
+  border-top: 1px solid var(--line-2);
+}
+
+.row:hover {
+  background: var(--surface-2);
+}
+
+/* 已持久化但尚未接引擎的参数行(AsrTab 通用参数组的 6 项)——整行按
+   `.eng.disabled` 同款 55% 透明度呈现,搭配 `.chip.todo` 徽标 + 控件本身
+   `disabled`(见 Sw/Seg/Num)。 */
+.row-dim {
+  opacity: 0.55;
+}
+
+.row .rw-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.row .rw-lb {
+  font-size: 13.5px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.row .rw-ds {
+  font-size: 11.5px;
+  color: var(--ink-3);
+  margin-top: 2px;
+  line-height: 1.6;
+}
+
+.row .rw-ds .mono {
+  font-family: var(--mono);
+  font-size: 10.5px;
+}
+
+/* 开关(原型里是 div.sw,这里换成 <button class="sw"> 以保留键盘可达性,
+   border/padding 清零使观感与设计稿的 div 版本一致)。 */
+.sw {
+  width: 38px;
+  height: 22px;
+  border-radius: 12px;
+  background: var(--line);
+  position: relative;
+  cursor: pointer;
+  transition: background 0.2s;
+  flex-shrink: 0;
+  border: 0;
+  padding: 0;
+}
+
+.sw::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: left 0.2s;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.sw.on {
+  background: var(--teal);
+}
+
+.sw.on::after {
+  left: 19px;
+}
+
+.sw:hover {
+  box-shadow: 0 0 0 3px var(--teal-ghost);
+}
+
+.sw:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.mini-btn {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 8px;
+  font-family: var(--sans);
+  font-size: 11.5px;
+  color: var(--teal);
+  padding: 5px 11px;
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+
+.mini-btn:hover {
+  border-color: var(--teal);
+  background: var(--teal-ghost);
+}
+
+.mini-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  color: var(--ink-3);
+}
+
+.mini-btn:disabled:hover {
+  border-color: var(--line);
+  background: var(--surface);
+}
+
+.chip.plain {
+  background: var(--surface-2);
+  color: var(--ink-2);
+  border: 1px solid var(--line-2);
+}
+
+/* ---------- 状态胶囊(settings.html .pill,PermissionsTab/AsrTab 共用) ---------- */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  border-radius: 999px;
+  padding: 3px 10px;
+  white-space: nowrap;
+}
+
+.pill i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.pill.ok {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.pill.ok i {
+  background: var(--green);
+}
+
+.pill.err {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.pill.err i {
+  background: var(--red);
+}
+
+/* ---------- 权限行(settings.html #st-perm .perm-row,PermissionsTab pixel-copy) ---------- */
+.perm-row {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px 16px;
+}
+
+.perm-row + .perm-row {
+  border-top: 1px solid var(--line-2);
+}
+
+.perm-row .rw-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.perm-row .rw-lb {
+  font-size: 13.5px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.perm-row .rw-ds {
+  font-size: 11.5px;
+  color: var(--ink-3);
+  margin-top: 2px;
+  line-height: 1.6;
+}
+
+.perm-ic {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--teal-ghost);
+  color: var(--teal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.perm-ic.off {
+  background: var(--surface-2);
+  color: var(--ink-3);
+}
+
+.perm-st {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ---------- 快捷键(settings.html #st-keys .hotkey/.seg/.def,
+   ShortcutsTab pixel-copy) ---------- */
+.def {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--ink-3);
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  border-radius: 5px;
+  padding: 1px 6px;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.hotkey {
+  /* 胶囊内部从"整段文字"改成"每个 token 一个 <kbd> 键帽 + 弱化
+     的 + 分隔符"(见 .kbd-cap/.kbd-sep),这里改成 inline-flex 让键帽在一行
+     内水平排布、垂直居中对齐——录制态/无问题态下的纯文字("按下新组合…")
+     只是这个 flex 容器里的单个文本节点,不受影响。 */
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 7px;
+  padding: 6px 12px;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+
+.hotkey:hover {
+  border-color: var(--teal);
+  color: var(--teal);
+}
+
+.hotkey.recording {
+  border-color: var(--teal);
+  color: var(--teal);
+  background: var(--teal-ghost);
+  animation: hotkey-blink 1.1s infinite;
+}
+
+.hotkey.conflict {
+  border-color: var(--red);
+  color: var(--red);
+  background: var(--red-soft);
+}
+
+@keyframes hotkey-blink {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* ---------- 分键帽(settings.html #st-keys 的整段胶囊拆成独立键帽,
+   F6:ShortcutsTab `renderKeycaps` 每个 token 输出一个 .kbd-cap,
+   token 之间用弱化的 .kbd-sep 分隔——避免 mac 符号紧排(如旧版 ⌘⇧M)时
+   中间的修饰键在视觉上被"看漏") ---------- */
+.kbd-cap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.3em;
+  padding: 1px 3px;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  line-height: 1.4;
+}
+
+.kbd-sep {
+  padding: 0 3px;
+  color: var(--ink-3);
+  opacity: 0.6;
+  font-size: 10px;
+}
+
+.seg {
+  display: flex;
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  border-radius: 9px;
+  padding: 2px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.seg button {
+  border: 0;
+  background: transparent;
+  font-family: var(--sans);
+  font-size: 12px;
+  color: var(--ink-2);
+  padding: 5px 11px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+
+.seg button:hover {
+  color: var(--ink);
+}
+
+.seg button.on {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(32, 48, 43, 0.14);
+}
+
+.seg.disabled button {
+  cursor: not-allowed;
+}
+
+/* ---------- 提示卡(settings.html .hint-card) ---------- */
+.hint-card {
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  border-radius: 11px;
+  padding: 12px 15px;
+  font-size: 12px;
+  color: var(--ink-2);
+  line-height: 1.9;
+  margin-bottom: 14px;
+}
+
+.hint-card b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* 提示卡里的 zip 路径走的是 `.hint-card .mono`,但样式表只有
+   `.row .rw-ds .mono` / `.in.mono` 两条选择器命中不到它,路径一直是正文字体。
+   补一条等宽规则,让 GeneralTab「反馈并附日志」提示卡里的日志包完整路径
+   以等宽呈现(长路径更易逐字辨认)。 */
+.hint-card .mono {
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+/* 警示态提示卡(AsrTab silero-vad 下载失败通知复用;非阻断性告警,故用
+   amber 而非 red——本地识别仍可用,只是退化为整段解码)。 */
+.hint-card.warn {
+  background: var(--amber-soft);
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+/* =========================================================================
+   语音识别 tab(AsrTab)—— pixel-copy 自 settings.html #st-asr 的引擎卡 /
+   能力行 / 渐进展开 / 通用参数 / 本地模型三态。基础控件(.row/.sw/.seg/.def/
+   .chip/.pill/.mini-btn/.sec-label/.hint-card)已在上面,这里只补 ASR 专有类。
+   与原型的唯一差异:折叠展开在 React 里用显式 .open 类驱动(不靠 .sel 级联)。
+   ========================================================================= */
+
+/* 引擎卡(radio-card) */
+.eng {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: 13px;
+  margin-bottom: 12px;
+  transition: all 0.18s;
+  overflow: hidden;
+}
+.eng:hover {
+  border-color: var(--ink-3);
+}
+.eng.sel {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px var(--teal-soft), 0 4px 16px rgba(47, 125, 109, 0.1);
+}
+.eng.disabled {
+  opacity: 0.55;
+  border-style: dashed;
+}
+.eng.disabled:hover {
+  border-color: var(--line);
+}
+.eng-head {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px 16px;
+  cursor: pointer;
+}
+.eng.disabled .eng-head {
+  cursor: not-allowed;
+}
+.radio {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink-3);
+  flex-shrink: 0;
+  position: relative;
+  transition: all 0.15s;
+  background: none;
+  padding: 0;
+}
+.eng.sel .radio {
+  border-color: var(--teal);
+}
+.eng.sel .radio::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--teal);
+}
+.eng-main {
+  flex: 1;
+  min-width: 0;
+}
+.eng-t {
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.eng-d {
+  font-size: 12px;
+  color: var(--ink-2);
+  margin-top: 3px;
+  line-height: 1.65;
+}
+.eng-side {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-shrink: 0;
+}
+/* 云端卡(豆包)整卡收起/展开的卡头箭头——沿用 .adv-tg 的箭头旋转/悬停
+   配色约定(见下方 .adv-tg svg / .adv-tg:hover),让"点卡头折叠整卡"这个新
+   交互和既有"点折叠头展开区块"手感保持一致。 */
+.eng-chevron {
+  display: flex;
+  align-items: center;
+  color: var(--ink-3);
+  transition: transform 0.2s;
+  flex-shrink: 0;
+}
+.eng-chevron.open {
+  transform: rotate(180deg);
+}
+.eng-head:hover .eng-chevron {
+  color: var(--teal);
+}
+.eng-body {
+  border-top: 1px solid var(--line-2);
+  background: var(--surface-2);
+  padding: 4px 16px 16px;
+  display: none;
+}
+.eng-body.open {
+  display: block;
+  animation: settings-fade 0.22s ease;
+}
+
+/* 能力标记行(青绿实心勾 = 支持 / 灰描边横杠 = 不支持) */
+.caps {
+  display: flex;
+  gap: 13px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.cap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4.5px;
+  font-size: 10.5px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.cap svg {
+  color: var(--teal);
+  flex-shrink: 0;
+}
+.cap.off {
+  color: var(--ink-3);
+  opacity: 0.55;
+}
+.cap.off svg {
+  color: var(--ink-3);
+}
+
+/* 配置分节标题 + 卡片 */
+.cfg-h {
+  font-size: 11px;
+  letter-spacing: 0.13em;
+  color: var(--ink-3);
+  margin: 16px 2px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cfg-h::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line-2);
+}
+.cfg-h .cfg-act {
+  letter-spacing: 0;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.cfg-card {
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  border-radius: 11px;
+  overflow: hidden;
+}
+.cfg-card .row {
+  padding: 10px 14px;
+}
+.cfg-card .row:hover {
+  background: var(--teal-ghost);
+}
+.p-sub {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--ink-3);
+  padding: 12px 16px 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--line-2);
+}
+.p-sub:first-child {
+  border-top: 0;
+}
+.p-sub + .row {
+  border-top: 0;
+}
+
+/* 表单栅格(鉴权/连接) */
+.frm {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 9px 12px;
+  align-items: center;
+  padding: 13px 14px;
+}
+.frm label {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  text-align: right;
+}
+.pw-wrap {
+  position: relative;
+  display: flex;
+}
+.pw-wrap .in {
+  padding-right: 34px;
+}
+.pw-eye {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: var(--ink-3);
+  padding: 5px;
+  border-radius: 6px;
+  display: flex;
+}
+.pw-eye:hover {
+  color: var(--ink);
+}
+
+/* 折叠(高级参数 / 自定义字段 / 通用参数) */
+.adv-tg {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  padding: 11px 14px;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-2);
+  transition: all 0.15s;
+  text-align: left;
+}
+.adv-tg:hover {
+  color: var(--teal);
+  background: var(--teal-ghost);
+}
+.adv-tg .n {
+  font-family: var(--mono);
+  font-size: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  padding: 1px 8px;
+  color: var(--ink-3);
+  font-weight: 500;
+}
+.adv-tg svg {
+  margin-left: auto;
+  transition: transform 0.2s;
+  color: var(--ink-3);
+  flex-shrink: 0;
+}
+.adv-tg.open svg {
+  transform: rotate(180deg);
+}
+.adv-body {
+  display: none;
+  border-top: 1px solid var(--line-2);
+}
+.adv-body.open {
+  display: block;
+  animation: settings-fade 0.2s ease;
+}
+/* 展开体底部的「收起」行——长区块(豆包 22 项)展开后顶部开关滚出
+   视野,底部必须仍有收起入口,折叠才真正双向可开合。 */
+.adv-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--line-2);
+  background: none;
+  cursor: pointer;
+  padding: 9px 14px;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-3);
+  transition: all 0.15s;
+}
+.adv-close:hover {
+  color: var(--teal);
+  background: var(--teal-ghost);
+}
+.adv-close svg {
+  transform: rotate(180deg);
+  flex-shrink: 0;
+}
+.row.ta {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.row.ta textarea {
+  resize: vertical;
+  min-height: 44px;
+  line-height: 1.7;
+}
+
+/* KV 编辑器(自定义请求字段) */
+.kv-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 7px 14px;
+}
+.kv-row:first-child {
+  padding-top: 13px;
+}
+.kv-row .in.k {
+  width: 190px;
+  flex-shrink: 0;
+}
+.kv-del {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: var(--ink-3);
+  padding: 5px;
+  border-radius: 6px;
+  display: flex;
+  flex-shrink: 0;
+}
+.kv-del:hover {
+  color: var(--red);
+  background: var(--red-soft);
+}
+.kv-add {
+  margin: 6px 14px 13px;
+  border: 1px dashed var(--line);
+  background: none;
+  border-radius: 8px;
+  font-family: var(--sans);
+  font-size: 12px;
+  color: var(--ink-2);
+  padding: 7px 13px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.kv-add:hover {
+  border-color: var(--teal);
+  color: var(--teal);
+  background: var(--teal-ghost);
+}
+
+/* 本地模型三态(进度 / 已下载参数面板) */
+.prog {
+  flex: 1;
+  max-width: 200px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--line-2);
+  overflow: hidden;
+}
+.prog i {
+  display: block;
+  height: 100%;
+  background: var(--teal);
+  width: 0%;
+  transition: width 0.25s;
+  border-radius: 3px;
+}
+.dl-meta {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.m-params {
+  border-top: 1px solid var(--line-2);
+  background: var(--surface-2);
+  padding: 2px 16px 14px;
+  display: none;
+}
+.m-params.open {
+  display: block;
+  animation: settings-fade 0.2s ease;
+}
+
+/* 文本输入 / 下拉 / 数字 / 滑杆 */
+.in {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  padding: 8px 11px;
+  transition: all 0.15s;
+  width: 100%;
+}
+.in::placeholder {
+  color: var(--ink-3);
+}
+.in:focus {
+  outline: none;
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px var(--teal-soft);
+}
+.in.mono {
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+select.sel {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  padding: 7px 30px 7px 11px;
+  cursor: pointer;
+  appearance: none;
+  flex-shrink: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2393A09A' stroke-width='1.6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  transition: border-color 0.15s;
+}
+select.sel:hover {
+  border-color: var(--ink-3);
+}
+select.sel:focus {
+  outline: none;
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px var(--teal-soft);
+}
+.num-wrap {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  flex-shrink: 0;
+  transition: all 0.15s;
+}
+.num-wrap:focus-within {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px var(--teal-soft);
+}
+.num-wrap input {
+  border: 0;
+  background: none;
+  width: 76px;
+  padding: 7px 4px 7px 10px;
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ink);
+  outline: none;
+  -moz-appearance: textfield;
+}
+.num-wrap input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+}
+.num-wrap.disabled input {
+  cursor: not-allowed;
+}
+.num-wrap .unit {
+  font-size: 10.5px;
+  color: var(--ink-3);
+  padding-right: 9px;
+  font-family: var(--mono);
+}
+.range-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  width: 200px;
+}
+.range-wrap input[type="range"] {
+  flex: 1;
+  appearance: none;
+  -webkit-appearance: none;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  outline: none;
+  cursor: pointer;
+}
+.range-wrap input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--teal);
+  box-shadow: 0 1px 4px rgba(32, 48, 43, 0.25);
+  cursor: grab;
+  transition: transform 0.12s;
+}
+.range-wrap input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+.range-wrap .rv {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--ink);
+  min-width: 34px;
+  text-align: right;
+}
+
+/* 补充:即将支持标签 / 危险色迷你按钮 / 链接 */
+.chip.todo {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+.mini-btn.danger {
+  color: var(--red);
+}
+.mini-btn.danger:hover {
+  border-color: var(--red);
+  background: var(--red-soft);
+}
+.link {
+  font-size: 11.5px;
+  color: var(--teal);
+  cursor: pointer;
+  text-decoration: none;
+  border-bottom: 1px dashed var(--teal);
+}
+.btn {
+  border: 0;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 9px;
+  padding: 9px 16px;
+  cursor: pointer;
+  transition: all 0.18s;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btn-primary {
+  background: var(--teal);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(47, 125, 109, 0.25);
+}
+.btn-primary:hover {
+  background: var(--teal-deep);
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-quiet {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+}
+.btn-quiet:hover {
+  color: var(--ink);
+  border-color: var(--ink-3);
+}
+
+/* ---------- 原生 select 统一样式 `.app-select` 已删除(浮层基座第一步):
+   GeneralTab/AsrTab/ClassPage 三处原生 <select> 全部换成了
+   headless 的 `components/Select.tsx`(Radix 封装,视觉自带,不再依赖这里
+   的类)。全仓已 grep 确认零残留引用。面板 `.cls-switch`(panel.css)、本
+   文件 `select.sel` 是另外两处历史原生 select 样式,不在本次任务范围内,
+   未删除。 ---------- */
+
+/* =========================================================================
+   AI 模型 tab(LlmTab)—— pixel-copy 自 settings.html #st-llm 的服务商 pill /
+   连接卡 / Ollama 引导卡 / 生成参数折叠 / 模板列表 + 编辑抽屉。基础控件
+   (.grp/.row/.frm/.pw-wrap/.adv-tg/.adv-body/.num-wrap/.range-wrap/.chip/
+   .chip.todo/.eng/.eng-head/.radio/.mini-btn/.mini-btn.danger/.link/.btn/
+   .btn-primary/.btn-quiet)已在上面,这里只补 LLM 专有类。忙碌态复用
+   `hotkey-blink`(原型自己的 `blink` keyframe 不重复定义);展开动画复用
+   `settings-fade`(原型的 `pg` keyframe 不重复定义)。
+   ========================================================================= */
+
+/* 服务商 pill 网格 */
+.seg-pill {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 999px;
+  font-family: var(--sans);
+  font-size: 12px;
+  color: var(--ink-2);
+  padding: 6px 14px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.seg-pill:hover {
+  border-color: var(--teal);
+  color: var(--teal);
+}
+.seg-pill.on {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #fff;
+  font-weight: 500;
+  box-shadow: 0 2px 8px rgba(47, 125, 109, 0.25);
+}
+
+/* 测试连接:进行中态(ok/err 已在上面的 .pill.ok/.pill.err 定义) */
+.pill.busy {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+.pill.busy i {
+  background: var(--amber);
+  animation: hotkey-blink 1s infinite;
+}
+
+/* Ollama 未检测到 —— 安装引导卡 */
+.guide-card {
+  background: linear-gradient(150deg, var(--amber-soft), var(--surface));
+  border: 1px solid var(--amber);
+  border-radius: 12px;
+  padding: 15px 17px;
+  margin-bottom: 14px;
+}
+.guide-card h4 {
+  font-size: 13.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--amber);
+}
+.guide-card ol {
+  margin: 8px 0 12px 18px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  line-height: 2;
+}
+.guide-card code {
+  font-family: var(--mono);
+  font-size: 11px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 1px 6px;
+}
+
+/* 模板编辑抽屉 */
+.drawer {
+  border: 1px solid var(--teal);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 14px 16px;
+  margin-top: 10px;
+  box-shadow: 0 6px 20px rgba(47, 125, 109, 0.12);
+  display: none;
+}
+.drawer.open {
+  display: block;
+  animation: settings-fade 0.2s ease;
+}
+.drawer textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 11px 13px;
+  background: var(--surface);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  line-height: 1.8;
+  min-height: 120px;
+  resize: vertical;
+  color: var(--ink);
+  transition: all 0.15s;
+}
+.drawer textarea:focus {
+  outline: none;
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px var(--teal-soft);
+}
+
+/* =========================================================================
+   热词库 tab(HotwordsTab)—— pixel-copy 自 settings.html #st-hot 的标签墙
+   群卡:组名 / 词数 chip / 启停开关 / 删除按钮,词表逐词 chip + 行内输入框
+   自动分词。基础控件(.sec-label/.chip/.chip.plain/.chip.tag/.sw/.mini-btn/
+   .mini-btn.danger/.hint-card)已在上面,这里只补热词组专有类。
+   与原型的一处刻意差异:原型 #st-hot 顶部有一张只读的「班级名单自动组」卡
+   (班级功能上线后才会真实存在),这里换成 `.hot-group-note` 这条更
+   subtle 的占位提示,不渲染假卡片(见 HotwordsTab.tsx 顶部注释)。
+   ========================================================================= */
+
+/* 热词组卡:新增 transition 用于「删除」时的渐隐动画(原型 delGroup() 内联
+   设的 `all .3s`,这里挪进类里,和其余 tab 的做法保持一致)。 */
+.hot-group {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 13px 16px;
+  margin-bottom: 12px;
+  transition: opacity 0.3s ease;
+}
+.hot-group .hg-h {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13.5px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.hot-group p {
+  font-size: 12px;
+  color: var(--ink-2);
+  line-height: 1.7;
+}
+.hot-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+  align-items: center;
+}
+.chip.word {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-right: 6px;
+}
+.chip.word b {
+  cursor: pointer;
+  color: var(--ink-3);
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1;
+  padding: 0 2px;
+}
+.chip.word b:hover {
+  color: var(--red);
+}
+.word-in {
+  border: 1px dashed var(--line);
+  background: transparent;
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: 12px;
+  font-family: var(--sans);
+  color: var(--ink);
+  width: 250px;
+  outline: none;
+  transition: all 0.15s;
+}
+.word-in:focus {
+  border-style: solid;
+  border-color: var(--teal);
+  background: var(--surface);
+}
+.word-in:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.hg-name-in {
+  border: 1px solid var(--teal);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 13px;
+  font-family: var(--sans);
+  outline: none;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+/* 「班级名单自动组」占位提示(取代原型里的假只读卡片) */
+.hot-group-note {
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  padding: 13px 16px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: var(--ink-3);
+  line-height: 1.7;
+  background: transparent;
+}
+
+/* =========================================================================
+   六页导航的页面通用类,pixel-copy 自设计原型的对应选择器,
+   供各页(今日/班级/
+   学生/学生档案/待整理/搜索页)落地内容时直接复用,避免各页各写一套。
+   `.ph`/`.sub`/`.sec-label`/`.chip`(基础 + .tag/.plain/.todo/.word)已在上面,
+   这里只补其余通用类。颜色仍全部走 CSS 变量。
+
+   两处与原型的刻意差异(为贴合各页实际用到的 DOM 结构):
+   - 学生行头像原型类名是 `.avatar`,这里改叫 `.stu-av`;
+   - `.why`/`.stu-av` 在原型里嵌套于 `.stu-main` 之下,这里各页直接把它们
+     当 `.stu-row` 的直接子节点用,故不依赖 `.stu-main` 这层。
+   ========================================================================= */
+
+/* ---------- 统计卡(今日页 4 卡:今日新增/待整理/待办/重点关注) ---------- */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.stat {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  cursor: default;
+  transition: all 0.2s;
+}
+
+.stat:hover {
+  border-color: var(--teal);
+  transform: translateY(-1px);
+}
+
+.stat .num {
+  font-family: var(--serif);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.stat .lb {
+  font-size: 12px;
+  color: var(--ink-2);
+  margin-top: 4px;
+}
+
+.stat.warn .num {
+  color: var(--red);
+}
+
+.stat.amber .num {
+  color: var(--amber);
+}
+
+.stat.teal .num {
+  color: var(--teal);
+}
+
+/* ---------- 学生行(今日「重点关注」/ 班级「有动态」/ 学生页列表共用) ---------- */
+.stu-row {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 11px 14px;
+  margin-bottom: 8px;
+  cursor: pointer;
+  transition: all 0.15s;
+  border-left-width: 3px;
+}
+
+.stu-row:hover {
+  border-color: var(--teal);
+  box-shadow: 0 3px 12px rgba(32, 48, 43, 0.07);
+}
+
+.stu-row.neg {
+  border-left-color: var(--red);
+}
+
+.stu-row.pos {
+  border-left-color: var(--green);
+}
+
+.stu-row.pin {
+  border-left-color: var(--amber);
+}
+
+.stu-av {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--teal-soft);
+  color: var(--teal-deep);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.stu-row.neg .stu-av {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.stu-row.pin .stu-av {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.why {
+  font-size: 12px;
+  color: var(--ink-2);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 取消标记重点关注的小图标按钮(今日页「重点关注」行内,这里叫 `.pin`;
+   原型没有同名类,按 `.pin-ic`/`.stu-row.pin` 的琥珀色约定新配一份最小样式)。 */
+.pin {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: var(--amber);
+  padding: 4px;
+  border-radius: 6px;
+  flex-shrink: 0;
+  font-size: 14px;
+  line-height: 1;
+  transition: background 0.15s;
+}
+
+.pin:hover {
+  background: var(--amber-soft);
+}
+
+/* ---------- 班级页标签筛选胶囊 ---------- */
+.f-chip {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 999px;
+  font-family: var(--sans);
+  font-size: 12px;
+  color: var(--ink-2);
+  padding: 5px 13px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.f-chip:hover {
+  border-color: var(--teal);
+  color: var(--teal);
+}
+
+.f-chip.on {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #fff;
+}
+
+/* ---------- 待整理页操作按钮(关联候选/新建学生/忽略/重新解析) ---------- */
+.cand-op {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 8px;
+  font-family: var(--sans);
+  font-size: 12px;
+  padding: 6px 11px;
+  cursor: pointer;
+  color: var(--ink);
+  transition: all 0.15s;
+}
+
+.cand-op:hover {
+  border-color: var(--teal);
+  color: var(--teal);
+  background: var(--teal-ghost);
+}
+
+.cand-op.ghost {
+  border-style: dashed;
+  color: var(--ink-2);
+}
+
+/* ---------- 学生档案时间线事件行 ---------- */
+.tl-ev {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left-width: 3px;
+  border-radius: 9px;
+  padding: 9px 12px;
+  margin-bottom: 6px;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.tl-ev.neg {
+  border-left-color: var(--red);
+}
+
+.tl-ev.pos {
+  border-left-color: var(--green);
+}
+
+.tl-ev.info {
+  border-left-color: var(--ink-3);
+}
+
+.tl-ev.td {
+  border-left-color: var(--amber);
+}
+
+.tl-ev .raw-toggle {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+
+.tl-ev .raw-toggle:hover {
+  color: var(--teal);
+}
+
+/* D:今日页「正向表现」卡片带学生名后整卡可点(跳档案页)。 */
+.tl-ev.clickable {
+  cursor: pointer;
+}
+
+.tl-ev.clickable:hover {
+  border-color: var(--teal);
+  background: var(--teal-ghost);
+}
+
+/* ---------- 搜索页 ---------- */
+.search-big {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.search-big input {
+  flex: 1;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-family: var(--sans);
+  font-size: 14px;
+  padding: 13px 17px;
+  transition: all 0.2s;
+}
+
+.search-big input:focus {
+  outline: none;
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px var(--teal-soft);
+}
+
+.hint-chips {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+
+.search-hit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 11px 14px;
+  margin-bottom: 8px;
+}
+
+.search-hit.clickable {
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.search-hit.clickable:hover {
+  border-color: var(--teal);
+  box-shadow: 0 3px 12px rgba(32, 48, 43, 0.07);
+}
+
+/* ---------- 学生档案面包屑(返回学生/班级页) ---------- */
+.crumb {
+  font-size: 12.5px;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.crumb a {
+  color: var(--ink-2);
+  cursor: pointer;
+  border-radius: 5px;
+  padding: 1px 3px;
+}
+
+.crumb a:hover {
+  color: var(--teal);
+  background: var(--teal-ghost);
+}
+
+.crumb i {
+  font-style: normal;
+  color: var(--ink-3);
+  margin: 0 2px;
+}
+
+/* ---------- 待办行(今日页「今日待办」/ 学生档案「待办」) ---------- */
+.todo-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 12px;
+  margin-bottom: 3px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.todo-row input[type="checkbox"] {
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+/* D:已保存待办可编辑——整行不再是单一可点 label(勾选 + 内容输入框 + 截止日
+   DatePicker 三个独立控件平铺),内容框复用 `.todo-in`(见下方 ConfirmCards
+   同名规则的镜像注释),这里只补一条紧凑变体:待办行里字号略小、不需要
+   `.todo-edit` 的换行容器。 */
+.todo-row .todo-in {
+  flex: 1 1 auto;
+  font-size: 13px;
+}
+
+/* =========================================================================
+   学生档案页(StudentProfile)专有类。`.ph`/`.sub`/
+   `.sec-label`/`.chip`(+.tag/.plain)/`.mini-btn`/`.link`/`.crumb`/`.tl-ev`/
+   `.raw-toggle`/`.todo-row` 已在上面。这里只补
+   main.css 还没有的部分,视觉呼应 workbench.html `#pg-student` 的
+   `.profile-head`/`.ai-box`/`.pin-btn`/`.raw-line`,但不复用原型类名(本组件
+   类名是自己的一套):
+   - `.row-actions`:档案头右侧「标记重点关注/生成摘要」按钮组的容器;
+   - `.mini-btn.on`:重点关注按钮的高亮态,配色同原型 `.pin-btn.on`;
+   - `.ai-summary`:生成摘要结果框,配色/渐变同原型 `.ai-box`;
+   - `.chips`:所属班级/别名两个 chip 列表的容器(原型没有这层,是单行文字);
+   - `.chip-x`:chip 内「移出/删除」的 × 按钮;
+   - `.raw-quote`:原文引用块(时间线展开的原文 + 原始记录逐条),配色同原型
+     `.raw-line`(原型靠 `.show` 类控制显隐,这里改由 React 条件渲染控制,故
+     不需要 `.show`)。
+   `.profile` 根容器同 `.class-page`/`.students-page` 的既有约定,纯语义包装,
+   不加规则。颜色全部走 CSS 变量(见 src/theme.css)。
+   ========================================================================= */
+
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mini-btn.on {
+  background: var(--amber-soft);
+  border-color: #e4c99c;
+  color: var(--amber);
+  font-weight: 500;
+}
+
+.ai-summary {
+  background: linear-gradient(150deg, var(--teal-ghost), var(--surface));
+  border: 1px solid var(--teal-soft);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 20px;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+
+/* 学情小结「更新于 X」时间戳(小结持久化后显示上次生成时刻)。 */
+.ai-summary-at {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+/* 档案页派生「需留意」提示(拆分"重点关注"后,让单看学生也知道为何
+   会被今日页浮现)。琥珀色轻底,语气弱于错误、强于普通提示。 */
+.focus-signal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--amber-soft);
+  border: 1px solid var(--amber);
+  border-radius: 10px;
+  padding: 9px 14px;
+  margin-bottom: 16px;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+.focus-signal b {
+  color: var(--amber);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+/* 今日页第 4 张统计卡「重点关注 N · 待跟进 M」的中点分隔(拆词)。 */
+.num-sep {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+/* 原始记录每条:时间戳 + 来源小标(语音/文字/手动)同行成一条 meta,正文
+   另起(标签放到时间日期后面而非贴在正文前)。 */
+.raw-quote .raw-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.4;
+  margin-bottom: 4px;
+}
+/* 来源小标压扁,高度贴齐旁边的时间戳文本(默认 .chip 的
+   3px×9px 胶囊比纯文本日期高一截、不协调)。降字号 + 收窄纵向内边距,
+   配色更淡,与元信息行的次要语气一致。 */
+.raw-quote .src-tag {
+  font-size: 10px;
+  padding: 0 6px;
+  line-height: 16px;
+  color: var(--ink-3);
+}
+
+.chips {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.chip-x {
+  border: 0;
+  background: none;
+  padding: 0;
+  margin-left: 5px;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  color: inherit;
+  opacity: 0.6;
+  vertical-align: middle;
+}
+
+.chip-x:hover {
+  opacity: 1;
+  color: var(--red);
+}
+
+.raw-quote {
+  width: 100%;
+  font-size: 12px;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border-radius: 7px;
+  padding: 8px 10px;
+  line-height: 1.7;
+  margin-bottom: 6px;
+}
+
+/* =========================================================================
+   班级页(ClassPage)专有类。`.f-chip`/`.stu-row`/
+   `.stu-av`/`.why`/`.chip`/`.sec-label`/`.ph`/`.sub`/`.cand-op` 已在上面。
+   这里只补 workbench.html `#pg-class` 没有对应的部分:
+   - `.filters`:标签筛选胶囊的容器,视觉同原型 `.filter-bar`(类名
+     不同,这里另开一个而不是改名 `.filter-bar`,避免影响其它页的引用);
+   - `.roster-tools`/`.roster-list`/`.roster-item`:原型「完整名单」只有一行
+     「其余 N 人没有近期动态」文案 + 搜索框,这里改成可展开的完整名单
+     (搜索 + 逐人 chip 按钮),按同一美学新配;
+   - `.modal-mask`/`.modal`/`.modal-foot`:批量导入弹层,原型无对应弹层
+     组件;`.text-input`/`.btn-text` 面板窗口 panel.css 里有同名类,这里
+     按同一手感为主窗口补一份(两个窗口的 CSS 文件互不引用)。
+   颜色全部走 CSS 变量(见 src/theme.css)。
+   ========================================================================= */
+
+.filters {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.roster-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 12px;
+}
+
+.roster-tools input {
+  flex: 1;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 11px;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  background: var(--surface);
+  color: var(--ink);
+  transition: all 0.15s;
+}
+
+.roster-tools input:focus {
+  outline: none;
+  border-color: var(--teal);
+}
+
+.roster-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.roster-item {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 8px;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  color: var(--ink-2);
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.roster-item:hover {
+  border-color: var(--teal);
+  color: var(--teal);
+  background: var(--teal-ghost);
+}
+
+/* ---------- 班级管理网格(单列列表太占地方,改双列网格;
+   「显示已归档班级」开关改客户端同步过滤,不再驱动这里渲染哪份数据的
+   网络请求)。每卡改名/归档按钮作用于该卡自己的 cls.id/cls.archived,
+   延续「不经 currentClass」的绑定修复。auto-fit + minmax 在
+   窄屏自然塌成单列,不额外加媒体查询(与本文件其余布局的既有写法一致)。
+   视觉基本抄 .roster-item 的卡片手感。 ---------- */
+/* 真机反馈:「班级管理」标题 + 网格贴着下面的统计/有动态/
+   名单/标签筛选,显挤。整块包一层 `.class-mng-block` 只加 margin-bottom;
+   末尾子元素(.class-mng-grid,margin-bottom:4px)与这个容器自身的
+   margin-bottom 会正常折叠取较大值,实际渲染间距即为本规则声明的值,
+   不会叠加成两份。 */
+.class-mng-block {
+  margin-bottom: 20px;
+}
+
+.class-mng-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+/* 「显示已归档班级」从孤零零的 Checkbox(原来夹在管理网格和
+   标签筛选 chip 之间,显挤)挪到「班级管理」sec-label 标题行右侧,换成
+   「未归档 | 已归档」分段小切换。视觉手感对齐 shell 顶栏的主题三档切换
+   `.theme-seg`(灰底胶囊 + 选中项浮起),但这里选中态改用 teal 高亮(同
+   `.f-chip.on`),字号对齐周边 `.sec-label`(11px)。纯样式/位置改动,
+   onClick 仍只是 setShowArchived(true/false),不改变 mngShown 的过滤
+   语义。sec-label 本身是 flex 容器(见上方 `.sec-label` 规则)+ `::after`
+   补一条撑满剩余宽度的分隔线,把这个控件放在标题文字之后、::after 之前,
+   天然呈现「标题右侧」的布局,不用额外定位。 */
+.seg-toggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  background: var(--line-2);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.seg-btn {
+  border: 0;
+  background: transparent;
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--ink-3);
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+
+.seg-btn:hover {
+  color: var(--ink);
+}
+
+.seg-btn.on {
+  background: var(--teal);
+  color: #fff;
+}
+
+.class-mng-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 13px;
+  min-width: 0;
+}
+
+/* 「显示已归档班级」开着时整份网格都是归档班,不必再逐卡标「已归档」,
+   灰显整卡足够传达状态(见 ClassPage.tsx mngShown 渲染)。 */
+.class-mng-card.archived {
+  opacity: 0.6;
+}
+
+.class-mng-name {
+  font-family: var(--sans);
+  font-size: 13px;
+  color: var(--ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.class-mng-ops {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* ---------- 批量导入弹层(原型无对应,按 .drawer/主操作按钮同一美学新补) ---------- */
+.modal-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 27, 24, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+}
+
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 20px 22px;
+  width: 420px;
+  max-width: calc(100vw - 40px);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.22);
+}
+
+.modal h3 {
+  font-family: var(--serif);
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+/* 文本域(批量导入粘贴框)。镜像 panel.css 同名类的手感,主窗口此前未收录。 */
+.text-input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--ink);
+  padding: 11px 13px;
+  resize: vertical;
+  transition: all 0.2s;
+  margin-top: 10px;
+}
+
+.text-input::placeholder {
+  color: var(--ink-3);
+}
+
+.text-input:focus {
+  outline: none;
+  border-color: var(--teal);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px var(--teal-soft);
+}
+
+/* 次要文字按钮(弹层「取消」)。镜像 panel.css 同名类。 */
+.btn-text {
+  background: none;
+  color: var(--ink-3);
+  padding: 9px 8px;
+}
+
+.btn-text:hover {
+  color: var(--ink);
+}
+
+/* =========================================================================
+   学生页(StudentsPage)专有类。`.ph`/`.sub`/`.filters`/
+   `.f-chip`/`.stu-row`/`.stu-av`/`.chip.plain`/`.btn-quiet` 已在上面。
+   这里只补 workbench.html `#pg-students` 没有对应类名的部分:
+   - `.stu-search`:视觉同原型的 `.search-big input`(原型是
+     容器 + input 两层,这里直接把类挂在 input 本身,故另开一份单层
+     写法而不是复用嵌套选择器);
+   - `.stu-list`:`.stu-row` 自带 margin-bottom 已够用,这里仅作语义容器,
+     不加额外规则(同 `.class-page` 顶层包装的既有约定)。
+   颜色全部走 CSS 变量(见 src/theme.css)。
+   ========================================================================= */
+
+.stu-search {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-family: var(--sans);
+  font-size: 14px;
+  padding: 13px 17px;
+  margin-bottom: 16px;
+  transition: all 0.2s;
+}
+
+.stu-search::placeholder {
+  color: var(--ink-3);
+}
+
+.stu-search:focus {
+  outline: none;
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px var(--teal-soft);
+}
+
+/* =========================================================================
+   待整理页(InboxPage)专有类。`.ph`/`.sub`/`.cand-op`
+   (含 `.ghost`)/`.btn`/`.btn-primary`/`.btn-text`/`.chips`/`.chip`(基础 +
+   `.tag`/`.plain`/`.todo`)已在上面。`.inbox-page` 根容器同
+   `.class-page`/`.students-page` 的既有约定,纯语义包装,不加规则。
+   这里补两类:
+   - InboxPage 自己的行/提示类(`.inbox-item`/`.q`/`.inbox-ops`/`.assoc-in`):
+     `panel.css`(面板窗口)已有同名 `.q`/`.inbox-ops`/`.assoc-in`,但两个窗口
+     的 CSS 文件互不引用(既有约定,见 ClassPage 专有类顶部注释),这里按同一
+     美学镜像一份;`.inbox-item` 是本页新增语义(失败记录/候选行的外层卡),
+     视觉沿用下面 `.card` 同款卡片语气(边框/圆角/间距),但不需要严重度
+     左边框,故不复用 `.card`(避免以后 `.card` 改动意外牵连这里)。
+   - 就地确认复用 `ConfirmCards` 带来的硬编码类名,镜像 `panel.css`
+     对应规则,颜色/尺寸不变,仅去掉专属浮层面板的圆角/背景收边(主窗口是
+     整页,不是悬浮卡片):`.confirm-scroll`/`.card`(+ `.neg`/`.pos`/`.cand`)/
+     `.card-top`/`.stu-name`/`.card-sum`/`.assoc`/`.panel-foot`;`.chip.sev-*`
+     三档严重度胶囊主窗口此前没有(学生档案时间线走的是 `.tl-ev` 边框语气,
+     不是胶囊),照抄 `panel.css` 补齐。
+   颜色全部走 CSS 变量(见 src/theme.css)。
+   ========================================================================= */
+
+.q {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  margin: 2px 0 9px;
+}
+
+.inbox-ops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 8px 0 10px;
+  align-items: center;
+}
+.inbox-ops > .q {
+  flex: 0 0 100%;
+  margin: 2px 0 2px;
+}
+
+.inbox-item {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 12px 13px;
+  margin-bottom: 9px;
+}
+
+.assoc {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 0 0 100%;
+}
+.assoc-in {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  padding: 6px 10px;
+  color: var(--ink);
+}
+.assoc-in::placeholder {
+  color: var(--ink-3);
+}
+.assoc-in:focus {
+  outline: none;
+  border-color: var(--teal);
+  box-shadow: 0 0 0 2px var(--teal-soft);
+}
+
+.confirm-scroll {
+  max-height: 100%;
+  margin: 0 -6px;
+  padding: 0 6px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left-width: 3px;
+  border-radius: 11px;
+  padding: 12px 13px;
+  margin-bottom: 9px;
+}
+.card.neg {
+  border-left-color: var(--red);
+}
+.card.pos {
+  border-left-color: var(--green);
+}
+.card.cand {
+  border-style: dashed;
+  border-left-width: 1px;
+  background: var(--amber-soft);
+  border-color: var(--amber);
+}
+
+.card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.stu-name {
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.card-sum {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  font-family: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  font-size: 13.5px;
+  line-height: 1.65;
+  border-radius: 6px;
+  padding: 1px 3px;
+  margin-left: -3px;
+  resize: vertical;
+  min-height: 2.6em;
+}
+.card-sum:focus {
+  outline: none;
+  border-color: var(--teal);
+  background: var(--teal-ghost);
+}
+
+/* 人名可编辑框(修 ASR 同音错「李明→李宁」无法改)。手感对齐 .assoc-in,
+   外层 .name-row 让它在 .inbox-ops 的 flex-wrap 行里独占一整行(同
+   .inbox-ops > .q 的处理,镜像 panel.css 同名规则)。 */
+.inbox-ops > .name-row {
+  flex: 0 0 100%;
+}
+
+/* 待办可编辑(内容,修只读 chip 改不了)。镜像 panel.css 同名规则。截止日
+   已换成 DatePicker.tsx(应用风格日历浮层),不再需要
+   `.todo-due-in`。 */
+.todo-edit {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+.todo-in {
+  flex: 1 1 120px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-size: 12px;
+  padding: 4px 8px;
+  box-sizing: border-box;
+}
+.todo-in::placeholder {
+  color: var(--ink-3);
+}
+.todo-in:focus {
+  outline: none;
+  border-color: var(--teal);
+  background: var(--surface);
+  color: inherit;
+}
+.chip.sev-low {
+  background: var(--green-soft);
+  color: var(--green);
+  border: 1px solid transparent;
+  font-family: var(--sans);
+  cursor: pointer;
+}
+.chip.sev-mid {
+  background: var(--amber-soft);
+  color: var(--amber);
+  border: 1px solid transparent;
+  font-family: var(--sans);
+  cursor: pointer;
+}
+.chip.sev-high {
+  background: var(--red-soft);
+  color: var(--red);
+  border: 1px solid transparent;
+  font-family: var(--sans);
+  cursor: pointer;
+}
+
+.panel-foot {
+  display: flex;
+  gap: 9px;
+  padding: 14px 0 4px;
+  border-top: 1px solid var(--line-2);
+  margin-top: 6px;
+}

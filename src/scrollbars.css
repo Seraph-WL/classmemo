@@ -1,0 +1,73 @@
+/*
+ * 全应用通用 overlay 式滚动条(main.tsx 引入一次,四个窗口共享)。
+ *
+ * 原生滚动条一律隐藏,由 lib/scrollbars.ts 为"滚动中/被悬停"的滚动容器
+ * 挂自绘拇指(.sb-thumb)——WKWebView 的自定义 ::-webkit-scrollbar 样式
+ * 无法随类/hover 动态显隐(样式解析惰性缓存,实测无解),自绘是唯一能
+ * 同时满足"默认隐藏 / 滚动或悬停出现 / 鼠标挪开且停稳后淡出"的方案,
+ * 细节见 scrollbars.ts 头注。
+ *
+ * 内容因此占满全宽(真 overlay,无 8px 沟槽);"仅内容超高时存在"由
+ * JS 侧 scrollHeight > clientHeight 判定保证(原生语义)。
+ */
+
+::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+/* 自绘拇指:fixed 定位由 JS 摆放;颜色基于 --ink-3,两主题自动跟随;
+   显隐走 opacity 过渡(真淡入淡出)。
+ *
+ * color-mix() 兜底:旧版 WKWebView 不认得 color-mix(),
+ * 整条声明会被当作无效值整体丢弃,同名属性的上一条声明保持有效——因此
+ * 每处 color-mix() 前面都先写一条纯 rgba() 兜底(同属性写两遍是标准的
+ * CSS 渐进增强写法,不是重复/笔误)。深色主题的兜底值放在
+ * @supports not(...) 里单独覆盖:支持 color-mix() 的内核完全不评估这个
+ * 块,不会和上面的 color-mix() 声明打特异性架,深浅主题届时仍走
+ * var(--ink-3) 动态取色。 */
+.sb-thumb {
+  position: fixed;
+  width: 4px;
+  border-radius: 999px;
+  background-color: rgba(147, 160, 154, 0.55); /* 兜底:浅色主题 --ink-3 55% */
+  background-color: color-mix(in srgb, var(--ink-3) 55%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, background-color 0.15s ease, width 0.15s ease;
+  z-index: 9999;
+}
+
+.sb-thumb.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* 指到拇指本身加宽加深,便于抓取;拖拽中保持。 */
+.sb-thumb:hover,
+.sb-thumb.dragging {
+  width: 6px;
+  background-color: rgba(147, 160, 154, 0.85); /* 兜底:浅色主题 --ink-3 85% */
+  background-color: color-mix(in srgb, var(--ink-3) 85%, transparent);
+}
+
+/* 深色主题下的兜底覆盖,仅在内核不支持 color-mix() 时生效。 */
+@supports not (background: color-mix(in srgb, red 50%, transparent)) {
+  html[data-theme="dark"] .sb-thumb {
+    background-color: rgba(111, 124, 118, 0.55); /* 深色主题 --ink-3 55% */
+  }
+  html[data-theme="dark"] .sb-thumb:hover,
+  html[data-theme="dark"] .sb-thumb.dragging {
+    background-color: rgba(111, 124, 118, 0.85); /* 深色主题 --ink-3 85% */
+  }
+  @media (prefers-color-scheme: dark) {
+    html[data-theme="auto"] .sb-thumb {
+      background-color: rgba(111, 124, 118, 0.55);
+    }
+    html[data-theme="auto"] .sb-thumb:hover,
+    html[data-theme="auto"] .sb-thumb.dragging {
+      background-color: rgba(111, 124, 118, 0.85);
+    }
+  }
+}

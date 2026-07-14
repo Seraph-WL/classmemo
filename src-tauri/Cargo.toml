@@ -1,0 +1,74 @@
+[package]
+name = "classmemo"
+version = "0.1.0"
+description = "学情速记 - 面向老师的本地优先 AI 学情记录工具"
+authors = ["xueqing"]
+edition = "2021"
+license = "MIT"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "classmemo_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["macos-private-api", "tray-icon", "protocol-asset"] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+cpal = "0.16"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util", "fs"] }
+async-trait = "0.1"
+tokio-tungstenite = { version = "0.24", features = ["native-tls"] }
+futures-util = "0.3"
+flate2 = "1"
+uuid = { version = "1", features = ["v4"] }
+# 与 tauri 自身(在 iOS/Android target 上)传递依赖的版本对齐,避免重复编译
+# 两份 reqwest。
+reqwest = { version = "0.13", default-features = false, features = ["stream", "native-tls", "json"] }
+tar = "0.4"
+bzip2 = "0.4"
+tokio-util = "0.7"
+sherpa-onnx = { version = "1.13", default-features = false }
+tauri-plugin-dialog = "2"
+tauri-plugin-log = "2"
+# 仅要 DEFLATE(复用已有的 flate2 依赖做后端),不要 zip 默认打开的
+# aes-crypto/bzip2/lzma/ppmd/time/zstd/xz 一整套——日志包既不加密也不需要
+# 除 DEFLATE 外的任何压缩算法。
+zip = { version = "8", default-features = false, features = ["deflate-flate2"] }
+log = "0.4"
+# 自研热键引擎。
+# keytap 精确锁版:git 分支
+# fix/macos-fn-flag-bit 修复了 macOS Fn/Globe 键的 flag bit;未合并上游前
+# 不得改成 crates.io 版本行(铁律)。
+keytap = { git = "https://github.com/that-yolanda/keytap.git", branch = "fix/macos-fn-flag-bit", features = ["serde"] }
+crossbeam-channel = "0.5"
+# 数据层:本地 SQLite。bundled 把 SQLite 源码一起编译,不依赖系统
+# libsqlite3——Windows 打包无需额外运行库,与「安装包自包含」一致。
+rusqlite = { version = "0.32", features = ["bundled"] }
+# 建档自动生成拼音 + matcher 拼音同音匹配(plain 无声调输出)。
+pinyin = "0.10"
+
+[dev-dependencies]
+tempfile = "3"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-autostart = "2"
+# 应用内自动更新(GitHub Release latest.json + 签名校验);process
+# 用于更新安装后重启应用。
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
+
+# 麦克风/辅助功能权限检测。只用 objc2 的 msg_send!/class! 直调
+# AVCaptureDevice,没有引入 objc2-av-foundation。
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+
