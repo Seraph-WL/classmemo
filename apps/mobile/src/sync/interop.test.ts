@@ -347,6 +347,23 @@ test("mobile SQLite and actual Rust worker exchange encrypted changes, deletion 
     assert.match(orphan.error!, /缺少清单/);
     assert.equal(objects.has("/orphan/manifest.json"), false);
     assert.equal(objects.get("/orphan/changes/example.json")?.toString(), "old immutable object");
+    await reopened.configure({prefix:"plaintext",passphrase:""});
+    assert.equal((await reopened.run()).status,"idle");
+    const plainManifest = objects.get("/plaintext/manifest.json")!;
+    assert.equal(JSON.parse(plainManifest.toString()).encryption,"none");
+    await assert.rejects(reopened.configure({passphrase:"in-place encryption"}), /新口令无法读取/);
+    assert.deepEqual(objects.get("/plaintext/manifest.json"),plainManifest);
+    assert.deepEqual(snapshots(),baseline);
+
+    await reopened.configure({prefix:"interop",enabled:false});
+    const forgotten = await reopened.configure({passphrase:"",enabled:false});
+    assert.equal((forgotten.config as {hasPassphrase:boolean}).hasPassphrase,false);
+    await reopened.configure({enabled:true});
+    assert.equal((await reopened.run()).status,"error");
+    assert.deepEqual(snapshots(),baseline);
+    await reopened.configure({passphrase:config.passphrase});
+    assert.equal((await reopened.run()).status,"idle");
+    assert.deepEqual(snapshots(),baseline);
   } finally {
     worker.kill();
     await new Promise<void>((r) => server.close(() => r()));

@@ -1,3 +1,4 @@
+// Run from the workspace root with: npx vitest run --config apps/mobile/tests/vitest.config.mjs
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 

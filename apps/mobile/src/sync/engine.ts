@@ -43,10 +43,13 @@ function supplied(incoming: Record<string, unknown>, field: SecretField) {
       : incoming.clearCredentials === true)
   );
 }
+function endpointAddress(config: SyncConfig) {
+  return new URL(config.endpoint).toString().replace(/\/+$/, "");
+}
 function destination(config: SyncConfig) {
   return canonical([
     config.backend,
-    new URL(config.endpoint).toString().replace(/\/+$/, ""),
+    endpointAddress(config),
     config.backend === "s3" ? config.bucket || "" : config.username || "",
     (config.prefix || "").replace(/^\/+|\/+$/g, ""),
   ]);
@@ -193,7 +196,7 @@ export class SyncEngine {
       current.endpoint &&
       config.endpoint &&
       current.backend === config.backend &&
-      new URL(current.endpoint).origin === new URL(config.endpoint).origin &&
+      endpointAddress(current) === endpointAddress(config) &&
       (config.backend === "s3" || current.username === config.username);
     const baseRefs: SecretRefs = {};
     for (const field of secretFields) {
