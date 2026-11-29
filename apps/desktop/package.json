@@ -1,0 +1,35 @@
+{
+  "name": "@classmemo/desktop",
+  "version": "0.2.0",
+  "private": true,
+  "description": "ClassMemo 教师工作台",
+  "author": {
+    "name": "SeraphWei",
+    "email": "65574594+Seraph-WL@users.noreply.github.com"
+  },
+  "homepage": "https://github.com/Seraph-WL/classmemo",
+  "desktopName": "classmemo.desktop",
+  "repository": { "type": "git", "url": "https://github.com/Seraph-WL/classmemo.git" },
+  "license": "SEE LICENSE IN resources/licenses/LICENSE",
+  "type": "module",
+  "main": "dist/main/index.cjs",
+  "scripts": {
+    "predev": "node ../../scripts/prepare-workstation.mjs",
+    "dev": "electron-vite dev",
+    "prebuild": "node ../../scripts/prepare-workstation.mjs",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "package": "node ../../scripts/prepare-resources.mjs && electron-builder --config electron-builder.yml --publish never"
+  },
+  "dependencies": {
+    "@classmemo/shared": "0.2.0",
+    "ffmpeg-static": "^5.2.0",
+    "katex": "^0.16.22",
+    "lucide-react": "1.84.0",
+    "mammoth": "^1.10.0",
+    "pdfjs-dist": "^5.4.0",
+    "@napi-rs/canvas": "^0.1.80",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

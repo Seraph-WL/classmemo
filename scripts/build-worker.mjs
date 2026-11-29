@@ -1,0 +1,18 @@
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdir, copyFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const release = process.argv.includes('--release');
+const nativeAsr = !process.argv.includes('--without-local-asr');
+const name = process.platform === 'win32' ? 'classmemo-worker.exe' : 'classmemo-worker';
+const localCargo = join(homedir(), '.cargo', 'bin', process.platform === 'win32' ? 'cargo.exe' : 'cargo');
+const args = ['build', '-p', 'classmemo-worker', ...(release ? ['--release'] : []), ...(!nativeAsr ? ['--no-default-features'] : [])];
+const child = spawn(existsSync(localCargo) ? localCargo : 'cargo', args, { cwd: root, stdio: 'inherit', env: process.env });
+const code = await new Promise((accept, reject) => { child.on('error', reject); child.on('exit', accept); });
+if (code !== 0) process.exit(code ?? 1);
+await mkdir(join(root, 'apps/desktop/resources/bin'), { recursive: true });
+await copyFile(join(root, 'target', release ? 'release' : 'debug', name), join(root, 'apps/desktop/resources/bin', name));
+console.log(`Rust worker 已构建：${release ? 'release' : 'debug'}${nativeAsr ? ' + 内嵌 ASR' : ''}`);

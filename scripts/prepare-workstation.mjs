@@ -1,0 +1,92 @@
+import { createHash } from 'node:crypto';
+import { readFile, mkdir, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const directory = resolve(root, 'third_party/workstation-teacher');
+const source = await readFile(resolve(directory, 'index.html'), 'utf8');
+const metadata = JSON.parse(await readFile(resolve(directory, 'UPSTREAM.json'), 'utf8'));
+if (createHash('sha256').update(source).digest('hex') !== metadata.sha256) throw new Error('Upstream workbench source has changed. Review and update its provenance before building.');
+const head = source.match(/<head>([\s\S]*?)<\/head>/i)?.[1];
+const css = head?.match(/<style>([\s\S]*?)<\/style>/i)?.[1];
+const bodyStart = source.indexOf('<body>') + '<body>'.length;
+const scriptStart = source.indexOf('<script>', bodyStart);
+const scriptEnd = source.lastIndexOf('</script>');
+if (!head || !css || bodyStart < 6 || scriptStart < bodyStart || scriptEnd < scriptStart) throw new Error('Unexpected upstream HTML structure.');
+const body = source.slice(bodyStart, scriptStart).trim();
+const originalScript = source.slice(scriptStart + '<script>'.length, scriptEnd);
+if (!/\bboot\(\);\s*$/.test(originalScript)) throw new Error('Cannot safely defer upstream boot.');
+let script = originalScript.replace(/\bboot\(\);\s*$/, '// ClassMemo adapter loads SQLite and installs native bridges before calling boot.\n');
+function replaceUnique(input, marker, value) {
+  const first = input.indexOf(marker);
+  if (first === -1 || first !== input.lastIndexOf(marker)) throw new Error(`Missing or ambiguous upstream marker: ${marker}`);
+  return input.slice(0, first) + value + input.slice(first + marker.length);
+}
+// Route only the four classroom drawing calls. Their surrounding transforms,
+// hit rectangles, z-order and event handlers still belong to the pinned scene.
+for (const [wrapper, call] of [
+  ['stu-in', 'studentFigure(st, color)'], ['stu-in', 'studentFront(st, color)'],
+  ['t-in', 'teacherFigure(t)'], ['t-in', 'teacherBack(t)'],
+]) {
+  const prefix = `<g class="${wrapper}">' + `;
+  script = replaceUnique(script, prefix + call, prefix + 'ART.' + call);
+}
+// Adapt only these checked vendor strings. Keep the pinned file byte-for-byte intact.
+script = replaceUnique(script, '>回答得好 +1</button>', '>记录回答表现</button>');
+script = replaceUnique(script, 'title="让 AI 写一段生日祝福"', 'title="制作生日贺卡"');
+script = replaceUnique(script, "document.execCommand('copy'); UI.toast('已复制');", "if (!document.execCommand('copy')) throw Error('copy failed'); UI.toast('已复制');");
+script = replaceUnique(script, 's += board(bx + BW + 6 + 96,', 'if (!b.hideRightBoard) s += board(bx + BW + 6 + 96,');
+// Both the ordinary and homeroom boards retain their countdown and visual completion.
+script = replaceUnique(script, "Cls.timer = null; beep(); UI.toast('时间到！');", "Cls.timer = null; UI.toast('时间到！');");
+for (const nextLine of ['var cl = c ? currentLesson(c.id)', 'var now = classNow(c.id)']) {
+  const tail = "' };\n  }\n  " + nextLine;
+  script = replaceUnique(script, "screenBottom: '时间到会有提示音" + tail, "screenBottom: '时间到将显示提醒" + tail);
+}
+// Only explicitly requested single/batch subject comments use this extension.
+// Keep the base student context (and other templates using it) intact.
+const subjectContext = 'function studentContext(s) {\n  var c = clsOfStu(s.id);';
+script = replaceUnique(script, subjectContext, 'function subjectCommentContext(s, cls) { return studentContext(s, cls); }\nfunction studentContext(s, cls) {\n  var c = cls || clsOfStu(s.id);');
+script = replaceUnique(script, "ctx: [studentContext(s)], sid: s.id, saveAs: 'comment'", "ctx: [subjectCommentContext(s)], sid: s.id, saveAs: 'comment'");
+script = replaceUnique(script, "Mask.apply(studentContext(s) + '\\n【任务】\\n' + commentPrompt(v))", "Mask.apply(subjectCommentContext(s, clsById(v.cls)) + '\\n【任务】\\n' + commentPrompt(v))");
+// Only subjectCommentContext passes a class object. All other vendor callers
+// retain their original student-wide points aggregates.
+const pointsLine = "var pts = S.points.filter(function (p) { return p.sid === s.id; });";
+const summaryMarker = 'function studentContext(s, cls) {', nextMarker = 'function examContext(';
+const summaryStart = script.indexOf(summaryMarker), summaryEnd = script.indexOf(nextMarker);
+if (summaryStart < 0 || summaryEnd <= summaryStart || summaryStart !== script.lastIndexOf(summaryMarker) || summaryEnd !== script.lastIndexOf(nextMarker)) {
+  throw new Error('Missing or ambiguous student summary boundaries.');
+}
+const originalSummary = script.slice(summaryStart, summaryEnd);
+let scopedSummary = replaceUnique(originalSummary, pointsLine, "var pts = S.points.filter(function (p) { return p.sid === s.id && (!cls || p.cid === cls.id); });\n  var total = pts.reduce(function (sum, p) { return sum + p.d; }, 0);");
+scopedSummary = replaceUnique(scopedSummary, "(pointsOf(s.id) > 0 ? '+' : '') + pointsOf(s.id)", "(total > 0 ? '+' : '') + total");
+script = replaceUnique(script, originalSummary, scopedSummary);
+const artworkExport = 'avatar: avatar, teacherAvatar: teacherAvatar, hash: hash, rng: rng';
+script = replaceUnique(script, artworkExport, artworkExport + ', studentFigure: studentFigure, studentFront: studentFront, teacherBack: teacherBack, teacherFigure: teacherFigure');
+const notice = `/* Derived from cyberdaddyleo/workstation-teacher @ ${metadata.commit}.\n * Copyright (c) 2026 赛博老爸. Noncommercial license: third_party/workstation-teacher/LICENSE.\n * Original source preserved; this generated copy defers boot, separates CSS/JS and exposes classroom artwork and teacher-control hooks.\n */\n`;
+const assets = resolve(root, 'apps/desktop/public/workstation');
+await mkdir(assets, { recursive: true });
+await writeFile(resolve(assets, 'upstream.js'), notice + script);
+await writeFile(resolve(assets, 'upstream.css'), notice + css);
+const brandIcon = await readFile(resolve(root, 'assets/brand/icon.svg'), 'utf8');
+const iconLink = `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(brandIcon)}" />`;
+const policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: classmemo:; font-src 'self' data:; media-src 'self' classmemo: blob:; frame-src 'self' classmemo:; connect-src 'self' ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'";
+await writeFile(resolve(root, 'apps/desktop/index.html'), `<!doctype html>
+<!-- Generated by scripts/prepare-workstation.mjs from the pinned original. -->
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f5f5f4" />
+    <meta http-equiv="Content-Security-Policy" content="${policy}" />
+    <title>ClassMemo · 教师工作台</title>
+    ${iconLink}
+    <link rel="stylesheet" href="/workstation/upstream.css" />
+  </head>
+  <body>
+    ${body}
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+`);
+console.log(`Prepared original teacher workbench ${metadata.commit.slice(0, 12)} with deferred boot.`);

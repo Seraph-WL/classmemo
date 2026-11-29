@@ -1,73 +1,117 @@
-# 多平台发布:打 `v*` tag 触发,用官方 tauri-action 在 macOS(Apple Silicon +
-# Intel)与 Windows 上构建,并**自动创建 GitHub Release**、把各平台安装包
-# (.dmg/.exe/.msi)+ 应用内更新产物(latest.json + *.sig)挂上去。
-#
-# 前置(仓库 Settings → Secrets 里加):
-#   - TAURI_SIGNING_PRIVATE_KEY:更新签名私钥内容(本地 ~/.tauri/classmemo-updater.key)
-#   - TAURI_SIGNING_PRIVATE_KEY_PASSWORD:该私钥密码(本项目生成时用空密码,填空串即可)
-# 缺了签名密钥,dmg/exe/msi 仍会出,但不会生成可用于自动更新的 latest.json/.sig。
-#
-# ⚠️ Windows 平台代码(热键低层钩子等)尚未实机验证,首次 CI 可能需按日志迭代。
-# ⚠️ 产物未做 OS 代码签名/公证:用户首次打开仍需绕过 Gatekeeper / SmartScreen。
-name: release
+# Build reviewable Electron installers on their native host architecture.
+# This workflow only uploads Actions artifacts; publishing is a separate decision.
+name: Desktop packages
 
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-packages-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CI: "true"
+  CARGO_TERM_COLOR: always
+  CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  release:
-    permissions:
-      contents: write
+  package:
+    name: Desktop / ${{ matrix.label }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include:
-          - platform: macos-latest
-            target: aarch64-apple-darwin
-          - platform: macos-latest
-            target: x86_64-apple-darwin
-          - platform: windows-latest
-            target: ""
-    runs-on: ${{ matrix.platform }}
+          - label: Linux x64
+            runner: ubuntu-24.04
+            architecture: x64
+            builder: --linux --x64
+            artifact: linux-x64
+          - label: Windows x64
+            runner: windows-latest
+            architecture: x64
+            builder: --win --x64
+            artifact: windows-x64
+          - label: macOS Apple Silicon
+            runner: macos-latest
+            architecture: arm64
+            builder: --mac --arm64
+            artifact: macos-arm64
+          - label: macOS Intel
+            runner: macos-15-intel
+            architecture: x64
+            builder: --mac --x64
+            artifact: macos-x64
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
         with:
-          version: 10
+          persist-credentials: false
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - name: Set up Node 24
+        uses: actions/setup-node@v7
         with:
-          node-version: 20
-          cache: pnpm
+          node-version: 24
+          architecture: ${{ matrix.architecture }}
+          cache: npm
+          cache-dependency-path: package-lock.json
 
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
-
-      - name: Cache Rust
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-
-      - name: Install JS deps
-        run: pnpm install --frozen-lockfile
-
-      - name: Build + publish release
-        uses: tauri-apps/tauri-action@v0
+      - name: Verify native packaging architecture
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          CLASSMEMO_BUILD_ARCH: ${{ matrix.architecture }}
+        run: node --input-type=module -e 'import assert from "node:assert/strict"; assert.equal(process.arch, process.env.CLASSMEMO_BUILD_ARCH);'
+
+      - name: Install Linux audio build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libasound2-dev pkg-config
+
+      - name: Set up stable Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo --version
+
+      - name: Install desktop workspace dependencies
+        run: npm ci
+
+      - name: Test Rust with the default native ASR feature
+        run: cargo test --workspace --locked
+
+      - name: Test desktop and shared workflows
+        run: npm test
+
+      - name: Build desktop and release Rust worker
+        run: npm run build
+
+      - name: Package installers for this platform
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          const manifest = JSON.parse(readFileSync('apps/desktop/package.json', 'utf8'));
+          assert.ok(manifest.scripts.package.includes('--publish never'), 'Desktop packaging must disable publishing');
+          NODE
+          npm run package -w @classmemo/desktop -- ${{ matrix.builder }}
+
+      - name: Upload desktop installers
+        uses: actions/upload-artifact@v7
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: "学情速记 ${{ github.ref_name }}"
-          releaseBody: "各平台安装包见下方 Assets。macOS 首次打开:右键 →「打开」绕过 Gatekeeper。"
-          releaseDraft: false
-          prerelease: false
-          args: ${{ matrix.target != '' && format('--target {0}', matrix.target) || '' }}
+          name: ClassMemo-${{ matrix.artifact }}-${{ github.run_number }}
+          path: |
+            release/*.AppImage
+            release/*.deb
+            release/*.exe
+            release/*.dmg
+            release/*.zip
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

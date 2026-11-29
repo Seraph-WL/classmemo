@@ -1,0 +1,270 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { createServer } from "node:http";
+import { spawn } from "node:child_process";
+import { createInterface } from "node:readline";
+import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import {
+  randomBytes,
+  randomUUID,
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+} from "node:crypto";
+import { Repository } from "../data/repository";
+import { SyncEngine } from "./engine";
+import type {
+  SqlConnection,
+  NativeServices,
+  SqlValue,
+} from "../data/contracts";
+
+test("mobile SQLite and actual Rust worker exchange encrypted changes, deletion conflicts and attachments", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "classmemo-interop-"));
+  const raw = new DatabaseSync(join(dir, "mobile.sqlite"));
+  let queue: Promise<unknown> = Promise.resolve();
+  const conn: SqlConnection = {
+    exec: async (sql) => {
+      raw.exec(sql);
+    },
+    run: async (sql, ...p) => {
+      raw.prepare(sql).run(...p);
+    },
+    get: async <T>(sql: string, ...p: SqlValue[]) =>
+      (raw.prepare(sql).get(...p) as T) ?? null,
+    all: async <T>(sql: string, ...p: SqlValue[]) =>
+      raw.prepare(sql).all(...p) as T[],
+  };
+  const secrets = new Map<string, string>();
+  const native: NativeServices = {
+    database: {
+      ...conn,
+      transaction: <T>(work: (c: SqlConnection) => Promise<T>) => {
+        const result = queue.then(async () => {
+          raw.exec("BEGIN IMMEDIATE");
+          try {
+            const result = await work(conn);
+            raw.exec("COMMIT");
+            return result;
+          } catch (error) {
+            raw.exec("ROLLBACK");
+            throw error;
+          }
+        });
+        queue = result.catch(() => {});
+        return result;
+      },
+    },
+    secrets: {
+      get: async (k) => secrets.get(k) ?? null,
+      set: async (k, v) => {
+        secrets.set(k, v);
+      },
+      delete: async (k) => {
+        secrets.delete(k);
+      },
+    },
+    files: {
+      readUri: async (uri) => new Uint8Array(await readFile(uri)),
+      readBlob: async (hash) => new Uint8Array(await readFile(join(dir, hash))),
+      writeBlob: async (hash, bytes) => {
+        await writeFile(join(dir, hash), bytes);
+      },
+      blobUri: (hash) => join(dir, hash),
+      hasBlob: async (hash) => {
+        try {
+          await readFile(join(dir, hash));
+          return true;
+        } catch {
+          return false;
+        }
+      },
+    },
+    crypto: {
+      uuid: randomUUID,
+      randomBytes: (n) => new Uint8Array(randomBytes(n)),
+      encrypt: async (p, k, n, a) => {
+        const c = createCipheriv("aes-256-gcm", k, n);
+        c.setAAD(a);
+        return new Uint8Array(
+          Buffer.concat([c.update(p), c.final(), c.getAuthTag()]),
+        );
+      },
+      decrypt: async (p, k, n, a) => {
+        const c = createDecipheriv("aes-256-gcm", k, n);
+        c.setAAD(a);
+        c.setAuthTag(p.slice(-16));
+        return new Uint8Array(
+          Buffer.concat([c.update(p.slice(0, -16)), c.final()]),
+        );
+      },
+    },
+    audio: {
+      speak: async () => {},
+      stop: async () => {},
+      play: async () => {},
+    },
+    fetch,
+  };
+  const objects = new Map<string, Buffer>();
+  const server = createServer(async (req, res) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(Buffer.from(chunk));
+    const body = Buffer.concat(chunks);
+    const path = new URL(req.url!, "http://localhost").pathname;
+    if (req.headers.authorization !== "Basic dGVhY2hlcjpwYXNz") {
+      res.writeHead(401).end();
+      return;
+    }
+    if (req.method === "MKCOL") {
+      res.writeHead(201).end();
+      return;
+    }
+    if (req.method === "PUT") {
+      if (objects.has(path)) {
+        res.writeHead(412).end();
+        return;
+      }
+      objects.set(path, body);
+      res.writeHead(201).end();
+      return;
+    }
+    if (req.method === "PROPFIND") {
+      const xml = `<d:multistatus xmlns:d="DAV:">${[...objects.keys()]
+        .filter(
+          (k) => k.startsWith(path) && !k.slice(path.length).includes("/"),
+        )
+        .map((k) => `<d:response><d:href>${k}</d:href></d:response>`)
+        .join("")}</d:multistatus>`;
+      res.writeHead(207, { "Content-Type": "application/xml" }).end(xml);
+      return;
+    }
+    const bytes = objects.get(path);
+    res.writeHead(bytes ? 200 : 404).end(bytes);
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const address = server.address() as { port: number };
+  const worker = spawn(
+    resolve("../../target/debug/classmemo-worker"),
+    ["--data-dir", join(dir, "desktop")],
+    { stdio: ["pipe", "pipe", "pipe"] },
+  );
+  const pending = new Map<
+    string,
+    { resolve: (v: any) => void; reject: (e: Error) => void }
+  >();
+  let serial = 0;
+  createInterface({ input: worker.stdout }).on("line", (line) => {
+    const message = JSON.parse(line);
+    const job = pending.get(message.id);
+    if (job) {
+      pending.delete(message.id);
+      if (message.error) job.reject(new Error(message.error.message));
+      else job.resolve(message.result);
+    }
+  });
+  let stderr = "";
+  worker.stderr.on("data", (s) => {
+    stderr += s;
+  });
+  worker.on("error", (error) => {
+    for (const job of pending.values()) job.reject(error);
+  });
+  const rpc = (method: string, params: Record<string, unknown> = {}) =>
+    new Promise<any>((yes, no) => {
+      const id = String(++serial);
+      const timer = setTimeout(
+        () => no(new Error(`Worker timeout: ${stderr}`)),
+        60000,
+      );
+      pending.set(id, {
+        resolve: (value) => {
+          clearTimeout(timer);
+          yes(value);
+        },
+        reject: (error) => {
+          clearTimeout(timer);
+          no(error);
+        },
+      });
+      worker.stdin.write(
+        JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n",
+      );
+    });
+  try {
+    const repository = await Repository.open(native.database, randomUUID);
+    const sync = new SyncEngine(repository, native, () => {});
+    const config = {
+      enabled: true,
+      backend: "webdav",
+      endpoint: `http://127.0.0.1:${address.port}/`,
+      prefix: "interop",
+      username: "teacher",
+      password: "pass",
+      passphrase: "desktop and mobile secret",
+      syncAttachments: true,
+    };
+    await sync.configure(config);
+    await rpc("sync.configure", { config });
+    const first = await repository.request("entity.put", {
+      kind: "class",
+      data: { name: "手机创建的班级" },
+    });
+    const bytes = Buffer.from("mobile recording evidence");
+    const hash = createHash("sha256").update(bytes).digest("hex");
+    const attachment = {
+      id: randomUUID(),
+      name: "evidence.txt",
+      mimeType: "text/plain",
+      size: bytes.length,
+      sha256: hash,
+      createdAt: new Date().toISOString(),
+    };
+    await native.files.writeBlob(hash, bytes);
+    await repository.saveAttachment(attachment);
+    assert.equal((await sync.run()).status, "idle");
+    assert.equal((await rpc("sync.run")).status, "idle");
+    assert.equal(
+      (await rpc("entity.get", { id: first.id })).data.name,
+      "手机创建的班级",
+    );
+    assert.equal(
+      (await rpc("attachments.list", { ids: [attachment.id] }))[0].sha256,
+      hash,
+    );
+    await repository.request("entity.put", {
+      kind: "class",
+      id: first.id,
+      expectedRevision: 1,
+      data: { name: "手机修改" },
+    });
+    await rpc("entity.delete", { id: first.id, expectedRevision: 1 });
+    await sync.run();
+    await rpc("sync.run");
+    await sync.run();
+    assert.equal((await repository.conflicts()).length, 1);
+    const conflict = (await repository.conflicts())[0];
+    await repository.resolve({ id: conflict.id, choice: "local" });
+    await sync.run();
+    await rpc("sync.run");
+    assert.deepEqual(
+      await repository.get(first.id),
+      await rpc("entity.get", { id: first.id }),
+    );
+    assert.equal((await rpc("sync.conflicts")).length, 0);
+    const secretRows = await raw.prepare("SELECT payload FROM changes").all();
+    assert.ok(
+      !JSON.stringify(secretRows).includes("desktop and mobile secret"),
+    );
+    for (const value of objects.values())
+      assert.ok(!value.toString().includes("手机修改"));
+  } finally {
+    worker.kill();
+    await new Promise<void>((r) => server.close(() => r()));
+    raw.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});

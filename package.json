@@ -1,41 +1,47 @@
 {
-  "name": "classmemo",
+  "name": "classmemo-workspace",
+  "version": "0.2.0",
   "private": true,
-  "version": "0.1.0",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
-  "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
-    "preview": "vite preview",
-    "tauri": "tauri",
-    "test": "vitest run"
+  "workspaces": [
+    "apps/desktop",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
   },
-  "dependencies": {
-    "@radix-ui/react-alert-dialog": "^1.1.19",
-    "@radix-ui/react-context-menu": "^2.3.3",
-    "@radix-ui/react-popover": "^1.1.19",
-    "@radix-ui/react-select": "^2.3.3",
-    "@tauri-apps/api": "^2",
-    "@tauri-apps/plugin-autostart": "~2.5.1",
-    "@tauri-apps/plugin-dialog": "~2.7.1",
-    "@tauri-apps/plugin-global-shortcut": "~2.3.2",
-    "@tauri-apps/plugin-log": "~2.8.0",
-    "@tauri-apps/plugin-opener": "^2",
-    "@tauri-apps/plugin-process": "^2.3.1",
-    "@tauri-apps/plugin-updater": "^2.10.1",
-    "date-fns": "^4.4.0",
-    "react": "^19.1.0",
-    "react-day-picker": "^10.0.1",
-    "react-dom": "^19.1.0"
+  "scripts": {
+    "dev": "node scripts/build-worker.mjs && npm run dev -w @classmemo/desktop",
+    "build": "npm run typecheck && node scripts/build-worker.mjs --release && npm run build -w @classmemo/desktop",
+    "build:ui": "npm run build -w @classmemo/desktop",
+    "build:worker": "node scripts/build-worker.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:rust": "node scripts/cargo.mjs test --workspace",
+    "test:e2e": "node scripts/e2e.mjs",
+    "package": "npm run build && npm run package -w @classmemo/desktop",
+    "mobile": "npm --prefix apps/mobile start"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2",
+    "@testing-library/react": "^16.3.0",
+    "@testing-library/user-event": "^14.6.1",
+    "@types/node": "^24.0.0",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
+    "@types/katex": "^0.16.7",
     "@vitejs/plugin-react": "^4.6.0",
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0",
+    "electron-vite": "6.0.0",
+    "jsdom": "^26.1.0",
+    "playwright": "^1.58.0",
     "typescript": "~5.8.3",
-    "vite": "^7.0.4",
-    "vitest": "^4.1.10"
+    "vite": "^7.3.8",
+    "vitest": "^4.1.12"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "ffmpeg-static@5.3.0": true
   }
 }

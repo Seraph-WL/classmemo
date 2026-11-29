@@ -1,0 +1,38 @@
+[package]
+name = "classmemo-ai"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["native-audio"]
+native-audio = ["dep:cpal"]
+local-asr = ["dep:sherpa-onnx", "dep:pinyin"]
+
+[dependencies]
+classmemo-core = { path = "../classmemo-core" }
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+reqwest = { workspace = true, features = ["rustls-tls-native-roots"] }
+sha2.workspace = true
+base64.workspace = true
+tempfile.workspace = true
+tokio-util = "0.7"
+futures-util = "0.3"
+async-trait = "0.1"
+tokio-tungstenite = { version = "0.24", default-features = false, features = ["connect", "rustls-tls-native-roots"] }
+flate2 = "1"
+tar = "0.4"
+bzip2 = "0.4"
+hound = "3.5"
+log = "0.4"
+cpal = { version = "0.16", optional = true }
+sherpa-onnx = { version = "1.13", default-features = false, optional = true }
+pinyin = { version = "0.10", optional = true }
+
+[dev-dependencies]
+tempfile.workspace = true

@@ -1,0 +1,335 @@
+import { useEffect, useState } from "react";
+import {
+  Check,
+  ClipboardCheck,
+  Pencil,
+  Plus,
+  Save,
+  Trash2,
+} from "lucide-react";
+import type { Entity, TodoData } from "@classmemo/shared";
+import { displayDate, localDate, putEntity, request } from "../api";
+import { useApp } from "../app-context";
+import {
+  useDebounced,
+  useEntities,
+  useGuardedClose,
+  useOperation,
+} from "../hooks";
+import { ClassSelect, StudentSelect } from "../components/controls";
+import {
+  Badge,
+  Button,
+  CheckButton,
+  Dialog,
+  EmptyState,
+  Field,
+  IconButton,
+  InlineError,
+  Loading,
+  PageHeader,
+  Pagination,
+  Panel,
+  SearchField,
+  Tabs,
+} from "../components/ui";
+
+export function TodosPage() {
+  const app = useApp();
+  const [tab, setTab] = useState<"open" | "done" | "all">("open");
+  const [query, setQuery] = useState("");
+  const search = useDebounced(query);
+  const [page, setPage] = useState(0);
+  const [editor, setEditor] = useState<Entity<TodoData> | "new" | null>(
+    app.route.action === "new" ? "new" : null,
+  );
+  const op = useOperation();
+  const todos = useEntities<TodoData>("todo", {
+    classId: app.selectedClassId || undefined,
+    query: search || undefined,
+    filters: tab === "all" ? undefined : { done: tab === "done" },
+    limit: 30,
+    offset: page * 30,
+  });
+  useEffect(() => {
+    setPage(0);
+  }, [tab, search, app.selectedClassId]);
+  useEffect(() => {
+    if (!app.route.id) return;
+    let live = true;
+    void request<Entity<TodoData> | null>("entity.get", { id: app.route.id })
+      .then((value) => {
+        if (live && value?.kind === "todo") setEditor(value);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [app.route.id]);
+  const toggle = async (todo: Entity<TodoData>) => {
+    if (
+      await op.run(
+        () => putEntity("todo", { ...todo.data, done: !todo.data.done }, todo),
+        todo.data.done ? "已重新打开待办" : "已完成跟进",
+      )
+    )
+      app.refresh();
+  };
+  const remove = async (todo: Entity<TodoData>) => {
+    if (
+      !(await app.confirm({
+        title: "删除这项待办？",
+        message: "待办将移入回收站，可在设置中恢复。",
+        confirmLabel: "删除待办",
+        danger: true,
+      }))
+    )
+      return;
+    if (
+      await op.run(
+        () =>
+          request("entity.delete", {
+            id: todo.id,
+            expectedRevision: todo.revision,
+          }),
+        "待办已移入回收站",
+      )
+    )
+      app.refresh();
+  };
+  return (
+    <>
+      <PageHeader
+        eyebrow="FOLLOW UPS"
+        title="待办与跟进"
+        description="一件件处理值得关注的小事，让每次观察都有后续。"
+        actions={
+          <Button tone="primary" icon={Plus} onClick={() => setEditor("new")}>
+            添加待办
+          </Button>
+        }
+      />
+      <div className="toolbar">
+        <Tabs
+          options={[
+            { id: "open", label: "待跟进" },
+            { id: "done", label: "已完成" },
+            { id: "all", label: "全部" },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
+        <SearchField
+          label="搜索待办"
+          value={query}
+          onChange={setQuery}
+          placeholder="搜索跟进事项"
+        />
+      </div>
+      <InlineError
+        error={op.error || todos.error}
+        retry={todos.error ? todos.reload : undefined}
+      />
+      <Panel>
+        {todos.loading && !todos.data ? (
+          <Loading />
+        ) : todos.data?.items.length ? (
+          <div className="panel-body" style={{ paddingTop: 8 }}>
+            {todos.data.items.map((todo) => {
+              const overdue =
+                todo.data.dueAt &&
+                todo.data.dueAt.slice(0, 10) < localDate() &&
+                !todo.data.done;
+              return (
+                <div
+                  className={`list-row ${todo.data.done ? "completed" : ""}`}
+                  key={todo.id}
+                >
+                  <CheckButton
+                    label={
+                      todo.data.done
+                        ? `重新打开：${todo.data.content}`
+                        : `完成：${todo.data.content}`
+                    }
+                    checked={todo.data.done}
+                    disabled={op.busy}
+                    onClick={() => void toggle(todo)}
+                  />
+                  <div className="row-main">
+                    <p className="row-title">{todo.data.content}</p>
+                    <p className="row-subtitle">
+                      {todo.data.classId
+                        ? app.classes.find(
+                            (item) => item.id === todo.data.classId,
+                          )?.data.name || "关联班级"
+                        : "个人待办"}
+                      {todo.data.eventId ? " · 来自课堂观察" : " · 手动添加"}
+                      {todo.data.studentId && (
+                        <button
+                          className="text-button tiny"
+                          style={{ marginLeft: 9 }}
+                          onClick={() =>
+                            void app.navigate({
+                              page: "students",
+                              id: todo.data.studentId,
+                            })
+                          }
+                        >
+                          查看学生
+                        </button>
+                      )}
+                    </p>
+                  </div>
+                  {todo.data.dueAt && (
+                    <Badge tone={overdue ? "orange" : ""}>
+                      {overdue ? "待处理 · " : ""}
+                      {displayDate(todo.data.dueAt)}
+                    </Badge>
+                  )}
+                  <IconButton
+                    icon={Pencil}
+                    label="编辑待办"
+                    onClick={() => setEditor(todo)}
+                  />
+                  <IconButton
+                    icon={Trash2}
+                    danger
+                    label="删除待办"
+                    onClick={() => void remove(todo)}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <EmptyState
+            icon={ClipboardCheck}
+            title={
+              tab === "done"
+                ? "完成的跟进会留在这里"
+                : query
+                  ? "没有找到相关待办"
+                  : "给重要的小事留一个位置"
+            }
+            description={
+              tab === "done"
+                ? "每一项完成的跟进，都是持续陪伴学生的记录。"
+                : "添加一项待办，关联班级或学生，并设置一个合适的跟进日期。"
+            }
+            action={
+              <Button icon={Plus} onClick={() => setEditor("new")}>
+                添加一项跟进
+              </Button>
+            }
+          />
+        )}
+        <Pagination
+          page={page}
+          total={todos.data?.total || 0}
+          onChange={setPage}
+        />
+      </Panel>
+      {editor && (
+        <TodoEditor
+          original={editor === "new" ? undefined : editor}
+          onClose={() => setEditor(null)}
+        />
+      )}
+    </>
+  );
+}
+
+export function TodoEditor({
+  original,
+  onClose,
+}: {
+  original?: Entity<TodoData>;
+  onClose: () => void;
+}) {
+  const app = useApp();
+  const [initial] = useState<TodoData>(
+    original?.data || {
+      content: "",
+      done: false,
+      classId: app.selectedClassId || undefined,
+    },
+  );
+  const [data, setData] = useState(initial);
+  const op = useOperation();
+  const close = useGuardedClose(
+    JSON.stringify(data) !== JSON.stringify(initial),
+    onClose,
+  );
+  const save = async () => {
+    const result = await op.run(async () => {
+      if (!data.content.trim()) throw new Error("请填写需要跟进的事项。");
+      return putEntity(
+        "todo",
+        { ...data, content: data.content.trim() },
+        original,
+      );
+    }, "跟进事项已保存");
+    if (result) {
+      app.refresh();
+      onClose();
+    }
+  };
+  return (
+    <Dialog
+      title={original ? "编辑跟进事项" : "添加待办"}
+      onClose={() => void close()}
+      busy={op.busy}
+      footer={
+        <>
+          <Button onClick={() => void close()}>取消</Button>
+          <Button
+            tone="primary"
+            icon={Save}
+            busy={op.busy}
+            onClick={() => void save()}
+          >
+            保存待办
+          </Button>
+        </>
+      }
+    >
+      <div className="form-stack">
+        <Field label="跟进内容">
+          <textarea
+            aria-label="跟进内容"
+            value={data.content}
+            onChange={(e) => setData({ ...data, content: e.target.value })}
+            placeholder="希望进一步了解什么？准备做哪件小事？"
+          />
+        </Field>
+        <ClassSelect
+          value={data.classId || ""}
+          onChange={(classId) =>
+            setData({
+              ...data,
+              classId: classId || undefined,
+              studentId: undefined,
+            })
+          }
+        />
+        <StudentSelect
+          value={data.studentId || ""}
+          classId={data.classId}
+          onChange={(studentId) =>
+            setData({ ...data, studentId: studentId || undefined })
+          }
+        />
+        <Field label="计划跟进日期">
+          <input
+            type="date"
+            value={data.dueAt?.slice(0, 10) || ""}
+            onChange={(e) =>
+              setData({ ...data, dueAt: e.target.value || undefined })
+            }
+          />
+        </Field>
+      </div>
+      <InlineError error={op.error} />
+    </Dialog>
+  );
+}

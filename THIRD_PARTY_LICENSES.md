@@ -1,10 +1,10 @@
 # 第三方代码与许可
 
-本项目包含从第三方项目移植或依赖的代码,相关许可如下。
+本分支包含「教师班主任工作台」的源代码、界面及图形，组合衍生作品适用仓库 LICENSE 中的非商业许可。集成前的 ClassMemo MIT 声明保留在 `LICENSES/ClassMemo-MIT.txt`；其原有授权不会因本次集成被撤销，但不能据此把含上游工作台的组合版本按 MIT 分发。移植代码、运行依赖、解码器和独立模型保留各自的条款。打包脚本会收集当前安装的 npm 生产依赖、Rust 依赖和 FFmpeg 许可到安装目录 resources/licenses/，生成可追溯的版本清单。Electron 与 Chromium 的许可随 Electron 标准发行文件提供。
 
 ## VoicePaste(MIT)
 
-`classmemo/src-tauri/src/asr/local.rs` 与 `punct.rs` 的本地 sherpa-onnx 引擎封装
+`crates/classmemo-ai/src/asr/local.rs`、`punct.rs` 与豆包协议 `doubao.rs` 的本地 sherpa-onnx 引擎封装
 (模型构造、VAD 分段、在线/离线解码循环、热词处理、标点恢复)逐段移植自 VoicePaste
 (<https://github.com/that-yolanda/voicepaste>),原始文件位于其
 `src-tauri/src/asr/sherpa_onnx/*` 与 `src-tauri/src/hotword.rs`。VoicePaste 以 MIT 许可发布:
@@ -41,9 +41,9 @@ SOFTWARE.
 Releases 下载对应平台的 `*-static-lib.tar.bz2` 预编译库并静态链接(无需本机
 从源码编译)。
 
-## keytap(MIT OR Apache-2.0,本项目取 MIT)
+## keytap（仅旧版归档，MIT OR Apache-2.0）
 
-自研全局热键引擎(`classmemo/src-tauri/src/hotkey/*`,移植自 VoicePaste 的
+自研全局热键引擎(`legacy/tauri/src-tauri/src/hotkey/*`,移植自 VoicePaste 的
 `src-tauri/src/hotkey/*`,与上文 VoicePaste MIT 段同源)基于
 [keytap](https://github.com/jamiepine/keytap) crate(经 that-yolanda fork 的
 git 分支 `fix/macos-fn-flag-bit`,提供跨平台 observe-only 原始键盘事件流)。
@@ -85,3 +85,22 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+
+## FFmpeg 与 ffmpeg-static
+
+桌面通过独立 FFmpeg 进程解码音频，二进制来自 [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static)。此 npm 包声明 GPL-3.0-or-later；实际解码器的编译选项和条款以每个平台下载的 `ffmpeg.LICENSE` 与 `ffmpeg.README` 为准。打包必须同时携带这两个上游文件，不能把解码器重新标记为 MIT。
+
+源代码、构建来源与版本见该包 README 及 [FFmpeg](https://ffmpeg.org/)。发布修改过的二进制时需要同步保留与实际产物匹配的许可和对应源码。此分支提供源码和构建流程，当前未创建公开 Release。
+
+## 手机原生模块与模型
+
+React Native、Expo、react-native-sherpa-onnx 等模块的版本与上游许可保留于各自包中。手机本机模型配置见 `apps/mobile/NATIVE_MODELS.md`。模型权重按需下载或由用户提供，不纳入本仓库源码许可证；具体使用条件以对应模型仓库为准。
+
+## 教师班主任工作台（非商业许可）
+
+桌面直接复用 [cyberdaddyleo/workstation-teacher](https://github.com/cyberdaddyleo/workstation-teacher) 的布局、CSS、教室双视角、业务页面和交互，固定版本 `c93f758dbc472ab82231ab9823811387cc2601d8`。版权所有 (c) 2026 **赛博老爸**。
+
+原始文件、完整非商业许可、内容校验和本衍生版本的修改说明保存在 [`third_party/workstation-teacher/`](third_party/workstation-teacher/)。当前学生、教师、助手与应用图标是 ClassMemo 新绘的 SVG，源文件位于 `packages/shared/src/characters.ts` 和 `assets/brand/`。
+
+本衍生版本由 ClassMemo 维护者独立制作，**不代表原作者认可、赞助或参与**。分发需完整保留上游署名、许可和修改说明，衍生作品继续适用同一非商业许可。商业使用需事先取得原作者书面授权。

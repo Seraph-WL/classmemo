@@ -1,9 +1,6 @@
-学情速记(ClassMemo)使用或移植了以下开源项目代码:
+ClassMemo third-party notices
 
-1. VoicePaste — MIT License
-   https://github.com/that-yolanda/voicepaste
-   移植模块:豆包流式 ASR 协议实现(src-tauri/src/asr/doubao.rs)
-   原始版权声明见该仓库 LICENSE。
-
-2. sherpa-onnx — Apache License 2.0(V1.0 引入本地 ASR 时生效)
-   https://github.com/k2-fsa/sherpa-onnx
+See THIRD_PARTY_LICENSES.md for the full retained VoicePaste MIT notice and active/legacy dependency attribution.
+Packaged builds include resources/licenses with FFmpeg binary terms, npm/Rust dependency notices and dependency-inventory.json.
+Electron/Chromium notices remain in their standard distribution files.
+ClassMemo original source: MIT (see LICENSE). Third-party components retain their own licenses.

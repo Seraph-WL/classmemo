@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "ClassMemo",
+    "slug": "classmemo",
+    "version": "0.2.0",
+    "scheme": "classmemo",
+    "icon": "./assets/icon.png",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "site.classmemo.mobile",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "连接您在局域网中配置的本地模型服务，处理课堂记录和题目。",
+        "NSAppTransportSecurity": { "NSAllowsLocalNetworking": true }
+      }
+    },
+    "android": { "package": "site.classmemo.mobile" },
+    "plugins": [
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "允许ClassMemo录制课堂观察，录音首先保存在本机。",
+          "enableBackgroundRecording": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "选择题目或作业图片用于教师校对。",
+          "cameraPermission": "拍摄题目或作业用于教师校对。",
+          "microphonePermission": false
+        }
+      ],
+      "expo-sqlite",
+      "expo-secure-store",
+      "expo-document-picker",
+      ["expo-build-properties", { "android": { "usesCleartextTraffic": true } }]
+    ]
+  }
+}

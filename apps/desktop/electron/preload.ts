@@ -1,0 +1,29 @@
+import { contextBridge, ipcRenderer } from 'electron';
+import type { AppEvent, DesktopBridge, RpcMethod } from '@classmemo/shared';
+
+const bridge: DesktopBridge = {
+  request: <T>(method: RpcMethod, params: Record<string, unknown> = {}) => ipcRenderer.invoke('classmemo:request', method, params) as Promise<T>,
+  subscribe: listener => {
+    const callback = (_event: Electron.IpcRendererEvent, payload: AppEvent) => listener(payload);
+    ipcRenderer.on('classmemo:event', callback);
+    return () => { ipcRenderer.removeListener('classmemo:event', callback); };
+  },
+  pickFiles: kind => ipcRenderer.invoke('classmemo:pick-files', kind),
+  exportPaper: (paperId, format, answers = false) => ipcRenderer.invoke('classmemo:export-paper', paperId, format, answers),
+  importImage: (dataUrl, name) => ipcRenderer.invoke('classmemo:import-image', dataUrl, name),
+  readAttachmentDataUrl: id => ipcRenderer.invoke('classmemo:read-image', id),
+  printDocument: input => ipcRenderer.invoke('classmemo:print-document', input),
+  attachmentUrl: id => `classmemo://attachment/${encodeURIComponent(id)}`,
+  openExternal: url => ipcRenderer.invoke('classmemo:open-external', url),
+  setUnsavedChanges: dirty => ipcRenderer.send('classmemo:dirty', dirty === true),
+  presentClassroom: snapshot => ipcRenderer.invoke('classmemo:present-classroom', snapshot),
+  updateClassroom: snapshot => ipcRenderer.invoke('classmemo:update-classroom', snapshot),
+  closeClassroom: () => ipcRenderer.invoke('classmemo:close-classroom'),
+  subscribeClassroom: listener => {
+    const callback = (_event: Electron.IpcRendererEvent, open: boolean) => listener(open);
+    ipcRenderer.on('classmemo:classroom-open', callback);
+    return () => { ipcRenderer.removeListener('classmemo:classroom-open', callback); };
+  },
+  platform: process.platform,
+};
+contextBridge.exposeInMainWorld('classmemo', bridge);

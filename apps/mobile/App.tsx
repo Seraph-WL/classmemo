@@ -1,0 +1,359 @@
+import { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  BackHandler,
+  Pressable,
+  Text,
+  View,
+} from "react-native";
+import {
+  SafeAreaProvider,
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
+import {
+  BookMarked,
+  BookOpen,
+  Check,
+  ChevronDown,
+  ClipboardCheck,
+  FilePenLine,
+  LayoutDashboard,
+  Mic,
+  Settings2,
+  Square,
+  Users,
+} from "lucide-react-native";
+import { openMobileWorkspace, type MobileWorkspace } from "./src/data";
+import { Button, ErrorNotice, IconButton } from "./src/components/common";
+import {
+  MobileProvider,
+  message,
+  useMobile,
+  type MobileTab,
+} from "./src/ui/context";
+import { colors, ui } from "./src/ui/theme";
+import { HomeScreen } from "./src/screens/Home";
+import {
+  RecordsScreen,
+  RecordingSetup,
+  TasksSheet,
+} from "./src/screens/Records";
+import { QuestionsScreen } from "./src/screens/Questions";
+import { ClassesSheet, StudentsScreen } from "./src/screens/Students";
+import { SettingsSheet } from "./src/screens/Settings";
+
+const tabs = [
+  { id: "home" as const, label: "工作台", icon: LayoutDashboard },
+  { id: "records" as const, label: "记录", icon: FilePenLine },
+  { id: "questions" as const, label: "题库", icon: BookOpen },
+  { id: "students" as const, label: "学生", icon: Users },
+];
+
+function Workbench() {
+  const app = useMobile();
+  const insets = useSafeAreaInsets();
+  const activeTasks = app.tasks.filter(
+    (task) => task.status === "running" || task.status === "queued",
+  ).length;
+  const selectedClass = app.classes.find((item) => item.id === app.classId);
+  useEffect(() => {
+    if (app.sheets.length || (!app.hasRecording && !app.pendingAudio)) return;
+    const back = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (app.hasRecording) app.open(<RecordingSetup />);
+      else app.notify("原始录音尚未完成保存，请点击顶部“重试保存”。");
+      return true;
+    });
+    return () => back.remove();
+  }, [app.sheets.length, app.hasRecording, app.pendingAudio]);
+  return (
+    <SafeAreaView style={ui.root} edges={["top", "left", "right"]}>
+      <StatusBar style="dark" />
+      <View
+        style={{ flex: 1, width: "100%", maxWidth: 860, alignSelf: "center" }}
+      >
+        <View style={ui.header}>
+          <View style={ui.row}>
+            <View style={ui.brandMark}>
+              <BookMarked size={19} strokeWidth={1.6} color="#fff" />
+            </View>
+            <Text style={ui.brand}>ClassMemo</Text>
+          </View>
+          <View style={[ui.row, { gap: 2 }]}>
+            <View>
+              <IconButton
+                icon={ClipboardCheck}
+                label="处理任务"
+                onPress={() => app.open(<TasksSheet />)}
+              />
+              {activeTasks > 0 && (
+                <View
+                  style={{
+                    position: "absolute",
+                    right: 2,
+                    top: 1,
+                    width: 13,
+                    height: 13,
+                    borderRadius: 7,
+                    backgroundColor: colors.blue,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Text style={{ fontSize: 8, color: "#fff" }}>
+                    {activeTasks}
+                  </Text>
+                </View>
+              )}
+            </View>
+            <IconButton
+              icon={Settings2}
+              label="设置"
+              onPress={() => app.open(<SettingsSheet />)}
+            />
+          </View>
+        </View>
+        <View
+          style={[
+            ui.row,
+            ui.between,
+            {
+              paddingHorizontal: 21,
+              paddingVertical: 10,
+              backgroundColor: "#fbfcfd",
+            },
+          ]}
+        >
+          <Pressable
+            onPress={() => app.open(<ClassesSheet />)}
+            style={[ui.row, { maxWidth: "70%" }]}
+          >
+            <Text
+              numberOfLines={1}
+              style={[ui.small, { color: colors.text, flexShrink: 1 }]}
+            >
+              {selectedClass?.data.name ||
+                (app.classId ? "已选择班级" : "全部班级")}
+            </Text>
+            <ChevronDown size={12} color={colors.muted} />
+          </Pressable>
+          <View style={[ui.row, { gap: 5 }]}>
+            <View
+              style={{
+                width: 5,
+                height: 5,
+                borderRadius: 3,
+                backgroundColor:
+                  app.sync?.status === "error" ? colors.orange : "#80a38e",
+              }}
+            />
+            <Text style={[ui.small, { fontSize: 10 }]}>
+              {app.sync?.status === "syncing"
+                ? "同步中"
+                : app.sync?.status === "error"
+                  ? "同步待重试"
+                  : app.sync?.conflicts
+                    ? `${app.sync.conflicts} 项冲突`
+                    : "本机已就绪"}
+            </Text>
+          </View>
+        </View>
+        {(app.hasRecording || app.pendingAudio || app.recordingError) && (
+          <View style={ui.recording}>
+            <Mic size={15} color={colors.red} />
+            <View style={ui.grow}>
+              <Text style={[ui.small, { color: colors.red }]}>
+                {app.recording
+                  ? "正在录音 · " +
+                    String(Math.floor(app.recordingDuration / 60000)).padStart(
+                      2,
+                      "0",
+                    ) +
+                    ":" +
+                    String(
+                      Math.floor(app.recordingDuration / 1000) % 60,
+                    ).padStart(2, "0")
+                  : app.pendingAudio
+                    ? "音频已采集，等待保存"
+                    : app.hasRecording
+                      ? "录音已中断，可保存已有音频"
+                      : app.recordingError}
+              </Text>
+              {(app.recording || app.pendingAudio) && !!app.recordingError && (
+                <Text style={[ui.small, { fontSize: 10, color: colors.red }]}>
+                  {app.recordingError}
+                </Text>
+              )}
+            </View>
+            {app.hasRecording ? (
+              <Button
+                small
+                icon={Square}
+                busy={app.recordingBusy}
+                onPress={app.stopRecording}
+              >
+                结束保存
+              </Button>
+            ) : app.pendingAudio ? (
+              <Button
+                small
+                busy={app.recordingBusy}
+                onPress={app.retryRecording}
+              >
+                重试保存
+              </Button>
+            ) : null}
+          </View>
+        )}
+        <View
+          style={{ flex: 1 }}
+          importantForAccessibility={
+            app.sheets.length ? "no-hide-descendants" : "auto"
+          }
+        >
+          {app.route.tab === "home" ? (
+            <HomeScreen />
+          ) : app.route.tab === "records" ? (
+            <RecordsScreen />
+          ) : app.route.tab === "questions" ? (
+            <QuestionsScreen />
+          ) : (
+            <StudentsScreen />
+          )}
+        </View>
+        <View style={[ui.nav, { paddingBottom: Math.max(10, insets.bottom) }]}>
+          {tabs.map((tab) => (
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: app.route.tab === tab.id }}
+              onPress={() => app.navigate({ tab: tab.id })}
+              key={tab.id}
+              style={[
+                ui.navItem,
+                app.route.tab === tab.id && { backgroundColor: "#f3f7fa" },
+              ]}
+            >
+              <tab.icon
+                size={21}
+                strokeWidth={1.65}
+                color={app.route.tab === tab.id ? colors.blue : colors.muted}
+              />
+              <Text
+                style={[
+                  ui.navText,
+                  app.route.tab === tab.id && {
+                    color: colors.blue,
+                    fontWeight: "500",
+                  },
+                ]}
+              >
+                {tab.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+        {app.sheets.map((sheet, index) => (
+          <View
+            key={sheet.id}
+            style={[ui.overlay, { zIndex: 10 + index }]}
+            pointerEvents={index === app.sheets.length - 1 ? "auto" : "none"}
+            accessibilityElementsHidden={index !== app.sheets.length - 1}
+            importantForAccessibility={
+              index === app.sheets.length - 1 ? "auto" : "no-hide-descendants"
+            }
+          >
+            {sheet.content}
+          </View>
+        ))}
+        {app.confirmation && (
+          <View style={ui.confirmBackdrop} accessibilityViewIsModal>
+            <View style={ui.confirm}>
+              <Text style={ui.heading}>{app.confirmation.title}</Text>
+              <Text style={ui.text}>{app.confirmation.message}</Text>
+              <View style={ui.row}>
+                <Button
+                  style={ui.grow}
+                  onPress={() => app.answerConfirm(false)}
+                >
+                  取消
+                </Button>
+                <Button
+                  style={ui.grow}
+                  tone={app.confirmation.danger ? "danger" : "primary"}
+                  onPress={() => app.answerConfirm(true)}
+                >
+                  {app.confirmation.label || "确认"}
+                </Button>
+              </View>
+            </View>
+          </View>
+        )}
+        {!!app.notification && (
+          <View style={ui.toast} accessibilityLiveRegion="polite">
+            <Text style={[ui.text, { fontSize: 12 }]}>{app.notification}</Text>
+          </View>
+        )}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+function Startup() {
+  const [workspace, setWorkspace] = useState<MobileWorkspace | null>(null);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    setError("");
+    void openMobileWorkspace()
+      .then((value) => {
+        if (alive) setWorkspace(value);
+      })
+      .catch((error) => {
+        if (alive) setError(message(error));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [retry]);
+  if (!workspace)
+    return (
+      <SafeAreaView
+        style={[ui.root, { justifyContent: "center", padding: 30 }]}
+      >
+        <View style={{ alignItems: "center", gap: 17, marginBottom: 25 }}>
+          <View
+            style={[ui.brandMark, { width: 47, height: 49, borderRadius: 14 }]}
+          >
+            <BookMarked size={27} color="#fff" strokeWidth={1.5} />
+          </View>
+          <Text style={[ui.brand, { fontSize: 24 }]}>ClassMemo</Text>
+          <Text style={ui.small}>正在打开你的本地教学工作空间</Text>
+          {!error && <ActivityIndicator color={colors.blue} />}
+        </View>
+        <ErrorNotice error={error} />
+        {!!error && (
+          <Button
+            tone="primary"
+            style={{ marginTop: 18 }}
+            onPress={() => setRetry((value) => value + 1)}
+          >
+            重新打开工作空间
+          </Button>
+        )}
+      </SafeAreaView>
+    );
+  return (
+    <MobileProvider workspace={workspace}>
+      <Workbench />
+    </MobileProvider>
+  );
+}
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <Startup />
+    </SafeAreaProvider>
+  );
+}

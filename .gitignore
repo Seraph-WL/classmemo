@@ -23,6 +23,18 @@ dist-ssr
 *.sln
 *.sw?
 
-# 内部资料(设计原型 design/ 与规划文档 docs/)已另存 workspace-docs 私有仓
+# 原有内部设计素材不发布；重写的公开设计与构建文档纳入仓库。
 /design/
-/docs/
+
+.worktrees/
+.superpowers/
+target/
+release/
+apps/desktop/resources/bin/
+apps/desktop/resources/licenses/
+apps/desktop/public/workstation/
+apps/mobile/.expo/
+apps/mobile/android/
+apps/mobile/ios/
+test-results/
+playwright-report/
