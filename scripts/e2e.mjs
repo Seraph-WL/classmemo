@@ -66,7 +66,7 @@ try {
     process.env.DISPLAY = `127.0.0.1:${display}`;
   }
   application = await electron.launch({
-    args: [process.env.CLASSMEMO_TEST_NO_SINGLE_INSTANCE_LOCK === '1' ? join(root, 'scripts/fixtures/electron-test-entry.cjs') : join(root, 'apps/desktop'), `--user-data-dir=${join(data, 'electron-profile')}`, ...(process.env.CLASSMEMO_TEST_NO_SANDBOX === '1' ? ['--no-sandbox'] : [])],
+    args: [process.env.CLASSMEMO_TEST_NO_SINGLE_INSTANCE_LOCK === '1' || process.env.CLASSMEMO_TEST_SKIP_READY_TO_SHOW === '1' ? join(root, 'scripts/fixtures/electron-test-entry.cjs') : join(root, 'apps/desktop'), `--user-data-dir=${join(data, 'electron-profile')}`, ...(process.env.CLASSMEMO_TEST_NO_SANDBOX === '1' ? ['--no-sandbox'] : [])],
     env: { ...process.env, CLASSMEMO_DATA_DIR: data, CLASSMEMO_WORKER_BINARY: join(root, 'target/debug', process.platform === 'win32' ? 'classmemo-worker.exe' : 'classmemo-worker') },
     timeout: 30_000,
   });

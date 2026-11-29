@@ -77,6 +77,7 @@ jobs:
         env:
           # This process flag is limited to the hosted CI browser environment.
           CLASSMEMO_TEST_NO_SANDBOX: "1"
+          CLASSMEMO_TEST_SKIP_READY_TO_SHOW: "1"
         run: xvfb-run -a -s '-screen 0 1600x1000x24' npm run test:e2e
 
       - name: Upload Electron test evidence

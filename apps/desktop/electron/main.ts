@@ -71,7 +71,20 @@ function bootWindow() {
     callback(contents === window?.webContents && permission === 'media' && isTrustedSender(details.requestingUrl, appUrl) && !mediaTypes.includes('video'));
   });
   window.webContents.session.setPermissionCheckHandler((contents, permission, origin) => contents === window?.webContents && permission === 'media' && isTrustedSender(origin, appUrl));
-  window.once('ready-to-show', () => { showWindow(); });
+  const initialWindow = window;
+  let initiallyShown = false;
+  window.once('show', () => { initiallyShown = true; });
+  const showInitialWindow = () => {
+    if (initiallyShown || quitting || initialWindow.isDestroyed()) return;
+    initiallyShown = true;
+    initialWindow.show();
+    initialWindow.focus();
+  };
+  // Some display backends delay the hidden window's first paint indefinitely.
+  // A completed load must still present the app. The later event must not
+  // reopen a window the teacher has already hidden to the tray.
+  window.once('ready-to-show', showInitialWindow);
+  window.webContents.once('did-finish-load', showInitialWindow);
   window.on('close', event => { if (!quitting && tray) { event.preventDefault(); window?.hide(); } });
   window.on('closed', () => { window = null; });
   void window.loadURL(appUrl);
