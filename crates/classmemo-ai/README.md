@@ -32,6 +32,18 @@ OpenAI-compatible ASR 使用 multipart `POST /audio/transcriptions`（file、mod
 
 ## 数据与任务约定
 
+桌面 `ai.complete` 接收 `{providerId?, capability:'text'|'vision', messages, temperature?, maxTokens?}`，
+立即返回标准 queued Task；订阅 `task.updated` 或调用 `tasks.list` 获取终态，成功时 `result={text:string}`。
+消息保留 `system/user/assistant` 的历史对话，内容支持字符串或 `text` / `image_url` blocks；
+视觉图片只接受带正确 PNG/JPEG/GIF/WebP 文件头的 base64 data URL，不接受系统消息中的图片。
+请求不接受服务 URL、HTTP headers、模型 ID 或凭据覆盖，全部使用已有 Provider 配置；
+通用文字响应不强制解析成 JSON。`tasks.cancel` 会取消排队或在途 HTTP 请求，迟到响应不能覆盖终态。
+
+边界：1–64 条消息，每条最多 32 blocks，总文字最多 240,000 UTF-8 bytes，最多 4 张图，
+单图及所有图片解码后合计最多 4 MiB，完整参数最多 7 MiB。
+`temperature` 范围 0–2，`maxTokens` 为 1–16,384 的整数；未指定时沿用 Provider 的输出上限或 4,096。
+HTTP 保持现有 180 秒超时、无重定向和 4 MiB JSON 响应上限。
+
 - 模型配置存于 `private/ai-providers.json`，凭据单独存于 `private/ai-credentials.json`。Unix 目录权限 0700，文件权限 0600；不写入 Store 实体或同步变更。列表仅返回 `hasCredential`。错误和事件脱敏，上游回显的凭据也不会进入转写记录。
 - 录音先建本地草稿，再启动麦克风，将采集声音按原项目格式持续保存为 16 kHz 单声道 16-bit WAV，周期更新 WAV 头。跨回调连续重采样，无需等待 ASR 配置。文件字节达到 core 的 256 MiB 上限（约 139 分钟）即停止采集并明确显示 interrupted，WAV 仍可保存为附件，不会延迟到停止时才发现过大；队列尾部也不能突破上限。停止后导入不可变附件；无 ASR 配置时仍返回保存成功及明确提示。
 - 中断采集返回 `audio.state=interrupted`；UI 仍应提供 `audio.stop` 来保存已录内容。worker 重启会修复未完成 WAV 头、恢复关联附件，保留教师已编辑的原文。

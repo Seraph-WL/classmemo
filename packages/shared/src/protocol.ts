@@ -7,7 +7,7 @@ export const RPC_METHODS = [
   'providers.list', 'providers.save', 'providers.delete', 'providers.test', 'providers.models',
   'models.catalog', 'models.install', 'models.remove',
   'audio.start', 'audio.stop', 'audio.status', 'audio.import', 'tts.speak', 'tts.stop',
-  'records.organize', 'records.confirm', 'questions.recognize', 'assessments.review', 'students.summarize',
+  'ai.complete', 'records.organize', 'records.confirm', 'questions.recognize', 'assessments.review', 'students.summarize',
   'tasks.list', 'tasks.cancel', 'sync.status', 'sync.configure', 'sync.run', 'sync.conflicts', 'sync.resolve',
 ] as const;
 export type RpcMethod = typeof RPC_METHODS[number];
@@ -18,6 +18,9 @@ export interface DesktopBridge {
   request<T = unknown>(method: RpcMethod, params?: Record<string, unknown>): Promise<T>;
   subscribe(listener: (event: AppEvent) => void): () => void;
   pickFiles(kind: 'audio' | 'image' | 'document' | 'legacy'): Promise<Attachment[]>;
+  importImage(dataUrl: string, name?: string): Promise<Attachment>;
+  readAttachmentDataUrl(id: string): Promise<string>;
+  printDocument(input: { html: string; title?: string; format?: 'pdf' | 'print' }): Promise<{ cancelled: boolean; path?: string }>;
   exportPaper(paperId: string, format: 'pdf' | 'print', answers?: boolean): Promise<{ cancelled: boolean; path?: string }>;
   attachmentUrl(id: string): string;
   openExternal(url: string): Promise<void>;

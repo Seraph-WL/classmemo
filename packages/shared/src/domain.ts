@@ -1,4 +1,6 @@
-export const ENTITY_KINDS = ['class', 'student', 'record', 'event', 'todo', 'question', 'paper', 'lesson', 'assessment', 'score', 'attendance'] as const;
+export const ENTITY_KINDS = ['class', 'student', 'record', 'event', 'todo', 'question', 'paper', 'lesson', 'assessment', 'score', 'attendance', 'workstation'] as const;
+export const MAX_ENTITY_BATCH_OPERATIONS = 10_000;
+export const MAX_ENTITY_BATCH_BYTES = 7 * 1024 * 1024;
 export type EntityKind = typeof ENTITY_KINDS[number];
 export interface Entity<T = Record<string, unknown>> {
   id: string; kind: EntityKind; data: T; revision: number; updatedAt: string;
@@ -16,6 +18,12 @@ export interface LessonData { title: string; classId?: string; subject?: string;
 export interface AssessmentData { title: string; classId?: string; paperId?: string; date: string; maxScore: number; }
 export interface ScoreData { assessmentId: string; studentId: string; classId?: string; score: number; maxScore?: number; comment?: string; wrongQuestionIds?: string[]; attachmentId?: string; reviewed?: boolean; }
 export interface AttendanceData { classId: string; date: string; students: Record<string, 'present' | 'absent' | 'late' | 'leave'>; }
+export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
+export interface WorkstationData { namespace: 'teacher-workbench-v3'; collection: string; key: string; value: JsonValue; classId?: string; studentId?: string; attachmentIds?: string[]; }
+export type CompletionBlock = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
+export interface CompletionMessage { role: 'system' | 'user' | 'assistant'; content: string | CompletionBlock[]; }
+export interface CompletionParams { providerId?: string; capability: 'text' | 'vision'; messages: CompletionMessage[]; temperature?: number; maxTokens?: number; }
+export interface CompletionResult { text: string; }
 export type Capability = 'asr' | 'tts' | 'text' | 'vision';
 export type ProviderProtocol = 'openai-compatible' | 'ollama' | 'anthropic' | 'doubao' | 'sherpa-onnx' | 'system-tts';
 export interface ProviderProfile { id: string; name: string; location: 'local' | 'cloud'; protocol: ProviderProtocol; capabilities: Capability[]; baseUrl?: string; model?: string; modelPath?: string; voice?: string; language?: string; enabled: boolean; defaults?: Capability[]; hasCredential?: boolean; options?: Record<string, unknown>; }

@@ -80,7 +80,9 @@ const capabilities: Capability[] = ["asr", "tts", "text", "vision"];
 
 export function SettingsPage() {
   const app = useApp();
-  const [tab, setTab] = useState<"providers" | "sync" | "data">("providers");
+  const [tab, setTab] = useState<"providers" | "sync" | "data">(
+    app.route.action === "sync" ? "sync" : app.route.action === "data" ? "data" : "providers",
+  );
   const changeTab = async (next: typeof tab) => {
     if (
       app.hasUnsavedChanges() &&

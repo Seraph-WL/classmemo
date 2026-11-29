@@ -116,6 +116,15 @@ pub async fn complete(
         }
         _ => bail!("此协议不支持文本或视觉任务"),
     };
+    parse_structured(&completion_text(client, provider, route, &body).await?)
+}
+
+pub(crate) async fn completion_text(
+    client: &reqwest::Client,
+    provider: &SelectedProvider,
+    route: &str,
+    body: &Value,
+) -> Result<String> {
     let response = provider
         .authorize(client.post(provider.endpoint(route)?))
         .json(&body)
@@ -143,7 +152,7 @@ pub async fn complete(
     }
     .filter(|text| !text.trim().is_empty())
     .ok_or_else(|| anyhow!("模型未返回文本内容；原始内容已保留"))?;
-    parse_structured(&text)
+    Ok(text)
 }
 
 fn parse_structured(text: &str) -> Result<Value> {

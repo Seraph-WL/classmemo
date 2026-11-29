@@ -48,8 +48,23 @@ it supports short Chinese names. Results sort by update time, then stable ID.
 `expectedRevision: 0` means create only. Existing entities increment their
 revision and receive a fresh UUID change ID on every edit. Deletion produces a
 tombstone; restoration creates another change. Updating an entity's kind or
-editing a deleted entity is rejected. `entity.batch` accepts up to 1,000
-`entity.put/delete/restore` operations and rolls back all of them on any error.
+editing a deleted entity is rejected. `entity.batch` accepts up to 10,000
+`entity.put/delete/restore` operations and at most 7 MiB of UTF-8 serialized
+parameters. Its serialized result also must fit within 7 MiB; this is checked
+inside the transaction before commit because result metadata expands the input.
+It rolls back all writes and outgoing changes on any error, including a revision
+conflict in the last operation. The worker retains its 8 MiB RPC frame limit;
+importers must check both input limits before submitting.
+
+The `workstation` kind stores individual upstream workbench entries as
+`{namespace:'teacher-workbench-v3', collection, key, value, classId?, studentId?, attachmentIds?}`.
+`collection` and `key` are nonempty strings bounded to 128 and 512 UTF-8 bytes;
+`value` is any JSON value, including null, within the usual 2 MiB entity and
+32-level nesting limits. Unknown envelope fields, credentials, local file paths,
+and configuration entries named as credentials or paths are rejected. Class and
+student links, revision checks, deletion, restoration, immutable changes and
+encrypted synchronization use the same implementation as standard entities.
+The mobile repository accepts and preserves this kind under the same rules.
 
 `records.confirm` accepts 1–500 observations and creates their events and
 follow-ups together with the record's confirmed state. The original text and

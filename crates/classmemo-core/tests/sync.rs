@@ -408,3 +408,32 @@ fn wrong_encryption_passphrase_does_not_import_or_discard_local_records() {
     assert_eq!(call(&b, "sync.run", json!({}))["status"], "idle");
     assert_eq!(call(&b, "entity.list", json!({}))["total"], 1);
 }
+
+#[test]
+fn encrypted_workstation_changes_preserve_values_links_attachments_and_deletion() {
+    let remote = StorageServer::start(false);
+    let da = tempfile::tempdir().unwrap();
+    let db = tempfile::tempdir().unwrap();
+    let a = Store::open(da.path()).unwrap();
+    let b = Store::open(db.path()).unwrap();
+    remote.configure(&a, false, true);
+    remote.configure(&b, false, true);
+    call(&a, "entity.put", json!({"id":"work-class","kind":"class","data":{"name":"三班"}}));
+    let image = da.path().join("worksheet.png");
+    std::fs::write(&image, b"\x89PNG\r\n\x1a\nfixture").unwrap();
+    let attachment = a.import_attachment(&image).unwrap();
+    let data = json!({"namespace":"teacher-workbench-v3","collection":"homework","key":"week-1","value":{"title":"听写","unknown":{"marked":[1,true,null]}},"classId":"work-class","attachmentIds":[attachment["id"]]});
+    let original = call(&a, "entity.put", json!({"id":"work-sync","kind":"workstation","data":data}));
+    assert_eq!(call(&a,"sync.run",json!({}))["status"], "idle");
+    assert_eq!(call(&b,"sync.run",json!({}))["status"], "idle");
+    assert_eq!(call(&b,"entity.get",json!({"id":"work-sync"})), original);
+    assert_eq!(call(&b,"entity.list",json!({"kind":"workstation","classId":"work-class"}))["total"],1);
+    assert_eq!(std::fs::read(b.resolve_attachment(attachment["id"].as_str().unwrap()).unwrap()).unwrap(), b"\x89PNG\r\n\x1a\nfixture");
+    call(&b,"entity.delete",json!({"id":"work-sync","expectedRevision":1}));
+    assert_eq!(call(&b,"sync.run",json!({}))["status"], "idle");
+    assert_eq!(call(&a,"sync.run",json!({}))["status"], "idle");
+    let deleted = call(&a,"entity.get",json!({"id":"work-sync"}));
+    assert_eq!(deleted["data"],data);
+    assert_eq!(deleted["revision"],2);
+    assert!(deleted["deletedAt"].is_string());
+}

@@ -2,7 +2,7 @@
   "name": "classmemo-workspace",
   "version": "0.2.0",
   "private": true,
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "workspaces": [
     "apps/desktop",

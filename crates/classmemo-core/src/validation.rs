@@ -74,44 +74,86 @@ fn date(d: &Value, key: &str) -> Result<()> {
     Ok(())
 }
 
-fn safe_data(v: &Value, depth: usize) -> Result<()> {
+fn normalized_field(key: &str) -> String {
+    key.chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect::<String>()
+        .to_ascii_lowercase()
+}
+fn credential_field(key: &str) -> bool {
+    [
+        "apikey",
+        "apikeys",
+        "password",
+        "passwords",
+        "secret",
+        "secretkey",
+        "privatekey",
+        "secretaccesskey",
+        "accesskey",
+        "accesskeyid",
+        "clientsecret",
+        "passphrase",
+        "authorization",
+        "token",
+        "accesstoken",
+        "refreshtoken",
+        "credential",
+        "credentials",
+    ]
+    .contains(&normalized_field(key).as_str())
+}
+fn path_field(key: &str) -> bool {
+    [
+        "path",
+        "audiopath",
+        "filepath",
+        "modelpath",
+        "absolutepath",
+        "localpath",
+    ]
+    .contains(&normalized_field(key).as_str())
+}
+fn local_path(text: &str) -> bool {
+    let text = text.trim_start();
+    text.starts_with('/')
+        || text.starts_with("\\\\")
+        || text.starts_with("~/")
+        || text.starts_with("~\\")
+        || text
+            .get(..5)
+            .is_some_and(|v| v.eq_ignore_ascii_case("file:"))
+        || (text.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
+            && text.as_bytes().get(1) == Some(&b':')
+            && text.as_bytes().get(2).is_some_and(|c| *c == b'/' || *c == b'\\'))
+}
+
+fn safe_data(v: &Value, depth: usize, extension: bool) -> Result<()> {
     if depth > 32 {
         bail!("Invalid params: entity nesting is too deep");
     }
     match v {
         Value::Object(o) => {
             for (k, v) in o {
-                let normalized = k.replace('_', "").to_ascii_lowercase();
-                if [
-                    "apikey",
-                    "password",
-                    "secretaccesskey",
-                    "accesskeyid",
-                    "passphrase",
-                    "authorization",
-                    "accesstoken",
-                    "refreshtoken",
-                    "credential",
-                ]
-                .contains(&normalized.as_str())
-                {
+                if credential_field(k) {
                     bail!("Invalid params: credentials cannot be stored in business entities");
                 }
-                if ["path", "audiopath", "filepath", "modelpath", "absolutepath"]
-                    .contains(&normalized.as_str())
-                    && v.as_str().is_some_and(|s| {
-                        std::path::Path::new(s).is_absolute() || s.as_bytes().get(1) == Some(&b':')
-                    })
+                if path_field(k)
+                    && !v.is_null()
+                    && (extension || v.as_str().is_some_and(local_path))
                 {
-                    bail!("Invalid params: absolute paths cannot be stored in business entities");
+                    bail!("Invalid params: local paths cannot be stored in business entities");
                 }
-                safe_data(v, depth + 1)?;
+                safe_data(v, depth + 1, extension)?;
             }
         }
         Value::Array(a) => {
             for x in a {
-                safe_data(x, depth + 1)?;
+                safe_data(x, depth + 1, extension)?;
             }
+        }
+        Value::String(text) if extension && local_path(text) => {
+            bail!("Invalid params: local paths cannot be stored in workstation values");
         }
         _ => {}
     }
@@ -128,7 +170,7 @@ pub fn entity(kind: &str, d: &Value) -> Result<()> {
     if serde_json::to_vec(d)?.len() > 2 * 1024 * 1024 {
         bail!("Invalid params: entity exceeds 2 MiB");
     }
-    safe_data(d, 0)?;
+    safe_data(d, 0, kind == "workstation")?;
     for key in [
         "classId",
         "studentId",
@@ -163,6 +205,34 @@ pub fn entity(kind: &str, d: &Value) -> Result<()> {
         }
     }
     match kind {
+        "workstation" => {
+            if d["namespace"] != "teacher-workbench-v3" {
+                bail!("Invalid params: unsupported workstation namespace");
+            }
+            for (field, limit) in [("collection", 128), ("key", 512)] {
+                let value = required_str(d, field)?;
+                if value.len() > limit || credential_field(value) || path_field(value) {
+                    bail!("Invalid params: invalid workstation {field}");
+                }
+            }
+            if d.get("value").is_none() {
+                bail!("Invalid params: workstation value is required");
+            }
+            if d.as_object().unwrap().keys().any(|key| {
+                ![
+                    "namespace",
+                    "collection",
+                    "key",
+                    "value",
+                    "classId",
+                    "studentId",
+                    "attachmentIds",
+                ]
+                .contains(&key.as_str())
+            }) {
+                bail!("Invalid params: unsupported workstation envelope field");
+            }
+        }
         "class" => {
             text(d, "name", true)?;
             boolean(d, "archived", false)?;

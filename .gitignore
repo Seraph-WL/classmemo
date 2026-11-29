@@ -32,6 +32,7 @@ target/
 release/
 apps/desktop/resources/bin/
 apps/desktop/resources/licenses/
+apps/desktop/public/workstation/
 apps/mobile/.expo/
 apps/mobile/android/
 apps/mobile/ios/

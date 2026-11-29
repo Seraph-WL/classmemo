@@ -35,6 +35,20 @@ fn unsupported_methods_and_bad_params_do_not_crash_the_worker(){
 }
 
 #[test]
+fn completion_rpc_requires_a_configured_provider_instead_of_an_arbitrary_endpoint() {
+    let dir = tempfile::tempdir().unwrap();
+    let messages = exchange(dir.path(), &[
+        request("complete", "ai.complete", json!({"capability":"text","messages":[{"role":"user","content":"备课建议"}]})),
+        request("unsafe", "ai.complete", json!({"capability":"text","baseUrl":"https://untrusted.invalid","apiKey":"private","messages":[{"role":"user","content":"备课建议"}]}))
+    ]);
+    let missing = &messages.iter().find(|m| m["id"] == "complete").unwrap()["error"];
+    assert_ne!(missing["code"], -32601);
+    assert!(missing["message"].as_str().unwrap().contains("尚未配置"));
+    let unsafe_input = &messages.iter().find(|m| m["id"] == "unsafe").unwrap()["error"];
+    assert!(unsafe_input["message"].as_str().unwrap().starts_with("Invalid params:"));
+}
+
+#[test]
 fn damaged_model_configuration_does_not_block_offline_data() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(dir.path().join("private")).unwrap();

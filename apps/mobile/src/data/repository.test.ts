@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Repository } from "./repository.ts";
 import type { SqlConnection, SqlDatabase, SqlValue } from "./contracts";
+import type { SyncChange } from "@classmemo/shared";
 
 function database(path: string): SqlDatabase & { close(): void } {
   const raw = new DatabaseSync(path);
@@ -43,6 +44,105 @@ function database(path: string): SqlDatabase & { close(): void } {
     close: () => raw.close(),
   };
 }
+
+test("mobile preserves workstation values through synchronization, revision conflicts and tombstones", async () => {
+  const db = database(":memory:"), otherDb = database(":memory:");
+  try {
+    const a = await Repository.open(db, randomUUID), b = await Repository.open(otherDb, randomUUID);
+    await a.request("entity.put", { id: "class-a", kind: "class", data: { name: "一班" } });
+    const data = { namespace: "teacher-workbench-v3", collection: "homework", key: "hw-a", value: { title: "课后练习", key: true, unknown: [false, null, { points: 4.5 }] }, classId: "class-a", attachmentIds: ["photo-a"] };
+    const original = await a.request("entity.put", { id: "work-a", kind: "workstation", data });
+    await b.ingest(await a.pendingChanges());
+    assert.deepEqual(await b.request("entity.get", { id: "work-a" }), original);
+    assert.equal((await b.request("entity.list", { kind: "workstation", classId: "class-a" })).total, 1);
+    const updated = { ...data, value: { ...data.value, title: "已核对" } };
+    await b.request("entity.put", { id: "work-a", kind: "workstation", expectedRevision: 1, data: updated });
+    await a.ingest(await b.pendingChanges());
+    await assert.rejects(a.request("entity.put", { id: "work-a", kind: "workstation", expectedRevision: 1, data }));
+    await a.request("entity.delete", { id: "work-a", expectedRevision: 2 });
+    await b.ingest(await a.pendingChanges());
+    const deleted = await b.request("entity.get", { id: "work-a" });
+    assert.equal(deleted.revision, 3);
+    assert.ok(deleted.deletedAt);
+    assert.deepEqual(deleted.data, updated);
+    assert.equal((await b.request("entity.list", { kind: "workstation" })).total, 0);
+    const restored = await b.request("entity.restore", { id: "work-a", expectedRevision: 3 });
+    assert.equal(restored.revision, 4);
+    assert.deepEqual(restored.data, updated);
+  } finally { db.close(); otherDb.close(); }
+});
+
+test("mobile rejects workstation credentials, paths and malformed envelopes locally and on ingest", async () => {
+  const db = database(":memory:");
+  try {
+    const repo = await Repository.open(db, randomUUID);
+    const data = { namespace: "teacher-workbench-v3", collection: "homework", key: "hw-a", value: null };
+    await repo.request("entity.put", { kind: "workstation", data });
+    const candidates = [
+      { ...data, value: { nested: [{ "API-Key": "private" }] } },
+      { ...data, value: { credentials: { value: "private" } } },
+      { ...data, value: { token: "private" } },
+      { ...data, value: { image: "file:///home/teacher/photo.png" } },
+      { ...data, value: ["C:\\Users\\teacher\\photo.png"] },
+      { ...data, value: { filePath: "../private/model.bin" } },
+      { ...data, value: { image: "/home/teacher/photo.png" } },
+      { ...data, value: { image: "\\\\server\\share\\photo.png" } },
+      { ...data, namespace: "another-app" },
+      { ...data, collection: "apiKey" },
+      { ...data, key: "modelPath" },
+      { ...data, key: "x".repeat(513) },
+      { ...data, attachmentIds: ["../photo"] },
+      { ...data, extra: true },
+      { namespace: data.namespace, collection: data.collection, key: data.key },
+    ];
+    for (const candidate of candidates) {
+      await assert.rejects(repo.request("entity.put", { kind: "workstation", data: candidate }));
+      const changeId = randomUUID();
+      const remote: SyncChange = { schemaVersion: 1, changeId, deviceId: "desktop", entity: { id: randomUUID(), kind: "workstation", revision: 1, updatedAt: "2026-11-29T12:00:00Z", changeId, deviceId: "desktop", data: candidate } };
+      await assert.rejects(repo.ingest([remote]));
+    }
+    assert.equal((await repo.request("entity.list")).total, 1);
+    assert.equal((await repo.pendingChanges()).length, 1);
+  } finally { db.close(); }
+});
+
+test("mobile preserves workstation LaTeX and answer labels without treating them as paths", async () => {
+  const db = database(":memory:");
+  try {
+    const repo = await Repository.open(db, randomUUID);
+    const data = { namespace: "teacher-workbench-v3", collection: "chats", key: "message-1", value: { formula: "\\frac{1}{2}", answer: "A: 解析" } };
+    const saved = await repo.request("entity.put", { kind: "workstation", data });
+    assert.deepEqual(saved.data, data);
+  } finally { db.close(); }
+});
+
+test("mobile saves 1200 entity operations atomically and rejects count or byte overflow", async () => {
+  const db = database(":memory:");
+  try {
+    const repo = await Repository.open(db, randomUUID);
+    const operations = Array.from({ length: 1200 }, (_, n) => ({ method: "entity.put", params: { id: `item-${n}`, kind: "class", data: { name: `班级${n}` } } }));
+    assert.equal((await repo.request("entity.batch", { operations })).results.length, 1200);
+    const changes = operations.map((op, n) => ({ method: op.method, params: { ...op.params, expectedRevision: n === 1199 ? 0 : 1, data: { name: "changed" } } }));
+    await assert.rejects(repo.request("entity.batch", { operations: changes }), /Revision conflict/);
+    assert.equal((await repo.request("entity.get", { id: "item-0" })).data.name, "班级0");
+    await assert.rejects(repo.request("entity.batch", { operations: Array.from({ length: 10_001 }, () => ({ method: "entity.delete", params: { id: "item-0" } })) }));
+    await assert.rejects(repo.request("entity.batch", { operations: Array.from({ length: 8 }, () => ({ method: "entity.put", params: { kind: "class", data: { name: "large", note: "x".repeat(950_000) } } })) }));
+    assert.equal((await repo.request("entity.list")).total, 1200);
+    assert.equal((await repo.pendingChanges()).length, 1200);
+  } finally { db.close(); }
+});
+
+test("mobile rolls back a batch whose expanded entity response would exceed the desktop RPC limit", async () => {
+  const db = database(":memory:");
+  try {
+    const repo = await Repository.open(db, randomUUID);
+    const params = { operations: Array.from({ length: 10_000 }, (_, n) => ({ method: "entity.put", params: { id: `large-result-${n}`, kind: "class", data: { name: "x".repeat(600) } } })) };
+    assert.ok(new TextEncoder().encode(JSON.stringify(params)).length < 7 * 1024 * 1024);
+    await assert.rejects(repo.request("entity.batch", params));
+    assert.equal((await repo.request("entity.list")).total, 0);
+    assert.equal((await repo.pendingChanges()).length, 0);
+  } finally { db.close(); }
+});
 
 test("mobile offline rows and revisions survive a native SQLite reopen", async () => {
   const dir = mkdtempSync(join(tmpdir(), "classmemo-mobile-"));

@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, net, protocol, shell, Tray } from 'electron';
 import { existsSync, readFileSync } from 'node:fs';
-import { writeFile, mkdir } from 'node:fs/promises';
+import { writeFile, mkdir, mkdtemp, rm, readFile, stat } from 'node:fs/promises';
 import { join, resolve, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
@@ -9,6 +9,7 @@ import { WorkerClient } from './worker-client';
 import { assertExternalUrl, assertRendererRequest, isAttachmentId, isTrustedSender } from './security';
 import { createPaperHtml } from './paper';
 import { recognizeDocument } from './documents';
+import { decodeImageDataUrl, guardedPrintDocument, MAX_IMAGE_BYTES } from './workstation-native';
 import ffmpegPath from 'ffmpeg-static';
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'classmemo', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
@@ -22,6 +23,7 @@ let worker: WorkerClient;
 let syncTimer: ReturnType<typeof setTimeout> | undefined;
 let syncInterval: ReturnType<typeof setInterval> | undefined;
 let syncPromise: Promise<unknown> | undefined;
+let printing = false;
 
 function runSync() {
   if (!syncPromise) {
@@ -59,7 +61,7 @@ function bootWindow() {
   const preload = join(__dirname, '../preload/index.cjs');
   window = new BrowserWindow({
     width: 1440, height: 940, minWidth: 1024, minHeight: 700, show: false,
-    title: 'ClassMemo · 教师工作台', backgroundColor: '#f7f8fa', autoHideMenuBar: true,
+    title: 'ClassMemo · 教师工作台', backgroundColor: '#f5f5f4', autoHideMenuBar: true,
     icon: join(__dirname, '../../resources/icon.png'),
     webPreferences: { preload, contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
   });
@@ -127,6 +129,52 @@ async function exportPaper(paperId: string, format: 'pdf' | 'print', answers: bo
   } finally { printWindow.destroy(); }
 }
 
+async function importImage(dataUrl: unknown, name: unknown) {
+  const image = decodeImageDataUrl(dataUrl);
+  if (name !== undefined && (typeof name !== 'string' || name.length > 300)) throw new Error('图片名称无效。');
+  const label = (typeof name === 'string' ? name : '教学图片').replace(/\.[a-z0-9]+$/i, '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim() || '教学图片';
+  const directory = await mkdtemp(join(app.getPath('temp'), 'classmemo-image-'));
+  try {
+    const path = join(directory, `${label}.${image.extension}`);
+    await writeFile(path, image.bytes, { mode: 0o600, flag: 'wx' });
+    return await worker.request<Attachment>('attachments.import', { path });
+  } finally { await rm(directory, { recursive: true, force: true }); }
+}
+
+async function readAttachmentDataUrl(id: unknown) {
+  if (typeof id !== 'string' || !isAttachmentId(id)) throw new Error('图片编号无效。');
+  const entries = await worker.request<Attachment[]>('attachments.list', { ids: [id] });
+  const entry = entries.find(item => item.id === id);
+  if (!entry || !/^image\/(png|jpeg|webp|bmp|gif)$/.test(entry.mimeType)) throw new Error('附件不是支持的图片。');
+  if (entry.size > MAX_IMAGE_BYTES) throw new Error('图片过大，请压缩到 16 MiB 以内。');
+  const path = await worker.request<string>('internal.attachmentPath', { id });
+  if ((await stat(path)).size > MAX_IMAGE_BYTES) throw new Error('图片过大，请压缩到 16 MiB 以内。');
+  const dataUrl = `data:${entry.mimeType};base64,${(await readFile(path)).toString('base64')}`;
+  decodeImageDataUrl(dataUrl);
+  return dataUrl;
+}
+
+async function printDocument(input: unknown) {
+  const document = guardedPrintDocument(input);
+  if (printing) throw new Error('已有文档正在打印或导出，请稍后再试。');
+  const printWindow = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true } });
+  printing = true;
+  printWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  printWindow.webContents.on('will-navigate', event => event.preventDefault());
+  try {
+    await printWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(document.html)}`);
+    await printWindow.webContents.executeJavaScript('Promise.all([document.fonts.ready, ...Array.from(document.images).map(image => image.complete ? Promise.resolve() : new Promise(resolve => { image.onload = resolve; image.onerror = resolve; }))])');
+    if (document.format === 'print') {
+      return await new Promise<{ cancelled: boolean }>((resolvePrint, reject) => printWindow.webContents.print({ printBackground: true }, (success, reason) => success ? resolvePrint({ cancelled: false }) : /cancel/i.test(reason) ? resolvePrint({ cancelled: true }) : reject(new Error(reason || '打印失败。'))));
+    }
+    const target = await dialog.showSaveDialog(window!, { title: '导出工作台文档', defaultPath: document.filename, filters: [{ name: 'PDF 文档', extensions: ['pdf'] }] });
+    if (target.canceled || !target.filePath) return { cancelled: true };
+    const pdf = await printWindow.webContents.printToPDF({ printBackground: true, pageSize: 'A4', preferCSSPageSize: true });
+    await writeFile(target.filePath, pdf);
+    return { cancelled: false, path: target.filePath };
+  } finally { printWindow.destroy(); printing = false; }
+}
+
 async function ready() {
   const dataDir = process.env.CLASSMEMO_DATA_DIR || join(app.getPath('userData'), 'workspace');
   await mkdir(dataDir, { recursive: true });
@@ -140,7 +188,7 @@ async function ready() {
       const response = await net.fetch(pathToFileURL(path).href, { headers: request.headers });
       const headers = new Headers(response.headers);
       const mime = entries[0]?.mimeType || 'application/octet-stream';
-      headers.set('Content-Type', /^(image\/(png|jpeg|webp|bmp)|audio\/|video\/|application\/pdf)/.test(mime) ? mime : 'text/plain; charset=utf-8');
+      headers.set('Content-Type', /^(image\/(png|jpeg|webp|bmp|gif)|audio\/|video\/|application\/pdf)/.test(mime) ? mime : 'text/plain; charset=utf-8');
       headers.set('X-Content-Type-Options', 'nosniff');
       headers.set('Content-Security-Policy', "default-src 'none'; sandbox");
       return new Response(request.method === 'HEAD' ? null : response.body, { status: response.status, headers });
@@ -178,6 +226,9 @@ async function ready() {
     if (typeof paperId !== 'string' || !['pdf', 'print'].includes(format) || typeof answers !== 'boolean') throw new Error('导出参数无效。');
     return exportPaper(paperId, format, answers);
   });
+  ipcMain.handle('classmemo:import-image', async (event, dataUrl, name) => { trusted(event); return importImage(dataUrl, name); });
+  ipcMain.handle('classmemo:read-image', async (event, id) => { trusted(event); return readAttachmentDataUrl(id); });
+  ipcMain.handle('classmemo:print-document', async (event, input) => { trusted(event); return printDocument(input); });
   ipcMain.handle('classmemo:open-external', async (event, url: string) => { trusted(event); await shell.openExternal(assertExternalUrl(url)); });
   ipcMain.on('classmemo:dirty', (event, dirty) => {
     if (window && event.sender === window.webContents && event.senderFrame === window.webContents.mainFrame && isTrustedSender(event.senderFrame.url, appUrl) && typeof dirty === 'boolean') hasUnsavedChanges = dirty;
@@ -192,11 +243,7 @@ async function ready() {
     tray.on('click', showWindow);
   } catch { tray = undefined; }
   globalShortcut.register('CommandOrControl+Shift+M', () => { showWindow(); send({ type: 'navigate', page: 'records' }); });
-  globalShortcut.register('CommandOrControl+Shift+Space', async () => {
-    showWindow();
-    try { const status = await worker.request<{state:string}>('audio.status'); await worker.request(['recording', 'interrupted'].includes(status.state) ? 'audio.stop' : 'audio.start'); send({ type: 'navigate', page: 'records' }); }
-    catch (error) { send({ type: 'operation.error', message: error instanceof Error ? error.message : '录音操作失败。' }); }
-  });
+  globalShortcut.register('CommandOrControl+Shift+Space', () => { showWindow(); send({ type: 'record-toggle' }); });
   app.on('activate', () => { if (window) showWindow(); else bootWindow(); });
   void worker.start().catch(error => send({ type: 'worker.unavailable', message: error.message }));
   scheduleSync(5_000);

@@ -1,0 +1,11 @@
+# 教师工作台来源与修改说明
+
+本 ClassMemo 桌面版本直接整合 **赛博老爸** 的 [教师班主任工作台](https://github.com/cyberdaddyleo/workstation-teacher)，固定上游提交 `c93f758dbc472ab82231ab9823811387cc2601d8`。版权所有 (c) 2026 赛博老爸。
+
+原项目的课堂布局、学生/教师双视角、SVG 角色、页面、交互和图标保留。ClassMemo 增加 Electron 桌面外壳、Rust / SQLite 数据适配、原生语音记录、统一本地与云端模型、受管理图片、原生打印和多设备加密同步。具体改动见 [`third_party/workstation-teacher/MODIFICATIONS.md`](third_party/workstation-teacher/MODIFICATIONS.md)。
+
+这是 ClassMemo 维护者独立制作的**非官方、非商业衍生版本**。原作者未参与、认可或赞助本衍生版本。
+
+组合衍生作品继续适用原作者的完整非商业许可，见根目录 [`LICENSE`](LICENSE) 与上游原文 [`third_party/workstation-teacher/LICENSE`](third_party/workstation-teacher/LICENSE)。集成前 ClassMemo 的原有 MIT 授权及各项第三方授权继续保留，详见 [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md)。
+
+桌面安装包的 `resources/licenses/` 同时包含上述许可、上游版本记录、修改说明和实际生产依赖清单。

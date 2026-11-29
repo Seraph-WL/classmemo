@@ -21,6 +21,7 @@ import type {
 import { errorMessage, request } from "./api";
 import { Button, Dialog, IconButton } from "./components/ui";
 import { LegacyImportReport, parseLegacyImportResult, type LegacyImportResult } from "./components/LegacyImportReport";
+import { setWorkspaceDirty } from "./workstation/dirty";
 
 export type Page =
   | "today"
@@ -38,6 +39,8 @@ export interface Route {
   id?: string;
   query?: string;
   action?: string;
+  classId?: string;
+  studentId?: string;
 }
 interface ConfirmOptions {
   title: string;
@@ -52,7 +55,7 @@ interface Toast {
 }
 interface AppContextValue {
   route: Route;
-  navigate: (route: Route) => Promise<void>;
+  navigate: (route: Route) => Promise<boolean>;
   selectedClassId: string;
   setSelectedClassId: (id: string) => void;
   classes: Entity<ClassData>[];
@@ -80,8 +83,8 @@ export function useApp() {
   return value;
 }
 
-export function AppProvider({ children }: { children: ReactNode }) {
-  const [route, setRoute] = useState<Route>({ page: "today" });
+export function AppProvider({ children, initialRoute = { page: "today" } }: { children: ReactNode; initialRoute?: Route }) {
+  const [route, setRoute] = useState<Route>(initialRoute);
   const [selectedClassId, updateSelectedClassId] = useState(() => {
     try {
       return localStorage.getItem("classmemo.currentClass") || "";
@@ -111,6 +114,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const toastIds = useRef(0);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const dirty = useRef(new Set<string>());
+  const dirtySource = useRef(Symbol("react-drafts"));
   const listeners = useRef(new Set<(event: AppEvent) => void>());
   const [confirmation, setConfirmation] = useState<ConfirmOptions | null>(null);
   const resolver = useRef<((value: boolean) => void) | null>(null);
@@ -159,15 +163,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
           danger: true,
         }))
       )
-        return;
+        return false;
+      if (next.classId !== undefined) setSelectedClassId(next.classId);
       setRoute(next);
+      return true;
     },
-    [confirm],
+    [confirm, setSelectedClassId],
   );
   const setDirty = useCallback((id: string, value: boolean) => {
     if (value) dirty.current.add(id);
     else dirty.current.delete(id);
-    window.classmemo.setUnsavedChanges?.(dirty.current.size > 0);
+    setWorkspaceDirty(window.classmemo, dirtySource.current, dirty.current.size > 0);
   }, []);
   const hasUnsavedChanges = useCallback(() => dirty.current.size > 0, []);
   const subscribeEvent = useCallback((listener: (event: AppEvent) => void) => {
@@ -291,6 +297,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       timers.current.forEach(clearTimeout);
       window.removeEventListener("beforeunload", preventUnload);
       resolver.current?.(false);
+      setWorkspaceDirty(window.classmemo, dirtySource.current, false);
     };
   }, [refresh, toast]);
   const activeTasks = tasks.some(

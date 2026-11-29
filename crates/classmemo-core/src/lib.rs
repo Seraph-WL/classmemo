@@ -32,7 +32,13 @@ pub const ENTITY_KINDS: &[&str] = &[
     "assessment",
     "score",
     "attendance",
+    "workstation",
 ];
+
+/// Workbench imports commit as one transaction; the byte limit leaves room for
+/// the JSON-RPC envelope inside the worker's 8 MiB frame limit.
+pub const MAX_ENTITY_BATCH_OPERATIONS: usize = 10_000;
+pub const MAX_ENTITY_BATCH_BYTES: usize = 7 * 1024 * 1024;
 
 /// Shared ceiling for files that can be safely imported and synchronized.
 pub const MAX_ATTACHMENT_BYTES: u64 = attachments::MAX_ATTACHMENT;

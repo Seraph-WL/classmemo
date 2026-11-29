@@ -349,11 +349,13 @@ export function Dialog({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
+    const node = ref.current;
+    if (!node) return;
+    const root = node.getRootNode() as Document | ShadowRoot;
+    const previous = root.activeElement as HTMLElement | null;
     const body = document.body;
     const scroll = body.style.overflow;
     body.style.overflow = "hidden";
-    const node = ref.current;
     const focus = () =>
       node
         ?.querySelector<HTMLElement>(
@@ -362,7 +364,7 @@ export function Dialog({
         ?.focus();
     focus();
     const handle = (event: KeyboardEvent) => {
-      const dialogs = document.querySelectorAll('[role="dialog"]');
+      const dialogs = root.querySelectorAll('[role="dialog"]');
       if (dialogs[dialogs.length - 1] !== node) return;
       if (event.key === "Escape" && !busy) {
         event.preventDefault();
@@ -381,23 +383,23 @@ export function Dialog({
         }
         if (
           event.shiftKey &&
-          (document.activeElement === nodes[0] ||
-            document.activeElement === node)
+          (root.activeElement === nodes[0] ||
+            root.activeElement === node)
         ) {
           event.preventDefault();
           nodes[nodes.length - 1].focus();
         } else if (
           !event.shiftKey &&
-          document.activeElement === nodes[nodes.length - 1]
+          root.activeElement === nodes[nodes.length - 1]
         ) {
           event.preventDefault();
           nodes[0].focus();
         }
       }
     };
-    document.addEventListener("keydown", handle);
+    root.addEventListener("keydown", handle as EventListener);
     return () => {
-      document.removeEventListener("keydown", handle);
+      root.removeEventListener("keydown", handle as EventListener);
       body.style.overflow = scroll;
       if (previous?.isConnected) previous.focus();
     };

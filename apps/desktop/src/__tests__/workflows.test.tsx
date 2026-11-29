@@ -52,6 +52,9 @@ class WorkspaceFixture {
     attachmentUrl: (id) => `classmemo://attachment/${id}`,
     openExternal: async () => {},
     exportPaper: async () => ({ cancelled: false, path: "/tmp/paper.pdf" }),
+    importImage: async (_dataUrl, name) => ({ id: "test-image", name: name || "image.png", mimeType: "image/png", size: 1, sha256: "test-image", createdAt: new Date().toISOString() }),
+    readAttachmentDataUrl: async () => "data:image/png;base64,aGVsbG8=",
+    printDocument: async () => ({ cancelled: false, path: "/tmp/workbench.pdf" }),
     request: async <T,>(
       method: string,
       params: Record<string, unknown> = {},

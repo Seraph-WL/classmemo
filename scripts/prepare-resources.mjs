@@ -10,8 +10,12 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const destination = join(root, 'apps/desktop/resources/licenses');
 await rm(destination, { recursive: true, force: true });
 await mkdir(destination, { recursive: true });
-for (const name of ['LICENSE', 'THIRD_PARTY_LICENSES.md', 'THIRD_PARTY_LICENSES.txt']) await copyFile(join(root, name), join(destination, name));
+for (const name of ['LICENSE', 'THIRD_PARTY_LICENSES.md', 'THIRD_PARTY_LICENSES.txt', 'THIRD_PARTY_NOTICES.md']) await copyFile(join(root, name), join(destination, name));
 await copyFile(join(root, 'crates/classmemo-ai/NOTICE.md'), join(destination, 'VoicePaste-NOTICE.md'));
+await copyFile(join(root, 'LICENSES/ClassMemo-MIT.txt'), join(destination, 'ClassMemo-MIT.txt'));
+const workstationNotices = join(destination, 'workstation-teacher');
+await mkdir(workstationNotices, { recursive: true });
+for (const name of ['LICENSE', 'UPSTREAM.json', 'MODIFICATIONS.md']) await copyFile(join(root, 'third_party/workstation-teacher', name), join(workstationNotices, name));
 
 const inventory = [];
 const visited = new Set();
@@ -76,5 +80,5 @@ for (const name of ['ffmpeg.LICENSE', 'ffmpeg.README']) {
   await copyFile(join(ffmpeg, name), join(destination, name));
 }
 await writeFile(join(destination, 'dependency-inventory.json'), JSON.stringify(inventory, null, 2) + '\n');
-await writeFile(join(destination, 'README.txt'), 'ClassMemo dependency notices\n\nLICENSE covers ClassMemo original source. Other code and binaries retain their own terms.\nVoicePaste-NOTICE.md preserves migrated ASR attribution.\nffmpeg.LICENSE and ffmpeg.README describe the platform-specific decoder distributed with this build.\ndependency-inventory.json records the installed production npm and resolved Rust packages; it can include optional or build-only Rust dependencies.\nElectron and Chromium notices are distributed by Electron in their standard package locations.\nModel weights are downloaded separately and retain the terms in their upstream model repositories.\n');
+await writeFile(join(destination, 'README.txt'), 'ClassMemo dependency notices\n\nLICENSE covers the combined noncommercial derivative of workstation-teacher.\nworkstation-teacher/ contains the original complete license, pinned provenance and modification notice. The original author does not endorse this derivative.\nClassMemo-MIT.txt preserves the pre-existing ClassMemo MIT grant; other code and binaries retain their own terms.\nVoicePaste-NOTICE.md preserves migrated ASR attribution.\nffmpeg.LICENSE and ffmpeg.README describe the platform-specific decoder distributed with this build.\ndependency-inventory.json records the installed production npm and resolved Rust packages; it can include optional or build-only Rust dependencies.\nElectron and Chromium notices are distributed by Electron in their standard package locations.\nModel weights are downloaded separately and retain the terms in their upstream model repositories.\n');
 console.log(`Prepared notices for ${inventory.length} dependencies and the platform FFmpeg binary.`);

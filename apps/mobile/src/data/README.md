@@ -27,7 +27,16 @@ Errors reject their promise. Background ASR/TTS errors are persisted on `Task` o
 
 ## Persistent data and requests
 
-The SQLite database stores eleven entity kinds, revisions, immutable changes, relationship indexes, tombstones, conflicts, attachment metadata, private provider profiles, local task history, and device metadata. Writes and their change objects commit in one transaction. The native SQLite adapter serializes operations, uses WAL/FULL durability, and applies foreign key configuration to each exclusive transaction connection. HTTP work never holds a database transaction open.
+The SQLite database stores twelve entity kinds, revisions, immutable changes, relationship indexes, tombstones, conflicts, attachment metadata, private provider profiles, local task history, and device metadata. Writes and their change objects commit in one transaction. The native SQLite adapter serializes operations, uses WAL/FULL durability, and applies foreign key configuration to each exclusive transaction connection. HTTP work never holds a database transaction open.
+
+The `workstation` extension preserves individual upstream workbench records with
+`namespace:'teacher-workbench-v3'`, bounded `collection` / `key`, arbitrary JSON
+`value`, and optional `classId`, `studentId`, `attachmentIds`. Validation matches
+Rust, including credential/path rejection, ordinary relationship indexes and
+tombstone history. Incoming synchronized values are preserved even when the
+mobile UI has no dedicated editor. `entity.batch` accepts at most 10,000 operations
+and 7 MiB of serialized parameters. The expanded result is checked against 7 MiB
+before commit as well, so every operation and outgoing change commits or none do.
 
 | Request group                                                                         | Behavior                                                                                                                                                                                                         |
 | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -1,6 +1,6 @@
 # 第三方代码与许可
 
-ClassMemo 自有源码使用仓库 LICENSE 中的 MIT 条款。移植代码、运行依赖、解码器和独立模型保留各自的条款。打包脚本会收集当前安装的 npm 生产依赖、Rust 依赖和 FFmpeg 许可到安装目录 resources/licenses/，生成可追溯的版本清单。Electron 与 Chromium 的许可随 Electron 标准发行文件提供。
+本分支包含「教师班主任工作台」的源代码、界面及图形，组合衍生作品适用仓库 LICENSE 中的非商业许可。集成前的 ClassMemo MIT 声明保留在 `LICENSES/ClassMemo-MIT.txt`；其原有授权不会因本次集成被撤销，但不能据此把含上游工作台的组合版本按 MIT 分发。移植代码、运行依赖、解码器和独立模型保留各自的条款。打包脚本会收集当前安装的 npm 生产依赖、Rust 依赖和 FFmpeg 许可到安装目录 resources/licenses/，生成可追溯的版本清单。Electron 与 Chromium 的许可随 Electron 标准发行文件提供。
 
 ## VoicePaste(MIT)
 
@@ -97,6 +97,10 @@ SOFTWARE.
 
 React Native、Expo、react-native-sherpa-onnx 等模块的版本与上游许可保留于各自包中。手机本机模型配置见 `apps/mobile/NATIVE_MODELS.md`。模型权重按需下载或由用户提供，不纳入本仓库源码许可证；具体使用条件以对应模型仓库为准。
 
-## 界面参考
+## 教师班主任工作台（非商业许可）
 
-workstation-teacher 仅用于理解教师工作台的产品结构。本次重写没有复制其受限源码、插画或其他资产，界面、样式与应用图标在本仓库中重新实现。
+桌面直接复用 [cyberdaddyleo/workstation-teacher](https://github.com/cyberdaddyleo/workstation-teacher) 的布局、CSS、SVG 角色、教室双视角、业务页面和交互，固定版本 `c93f758dbc472ab82231ab9823811387cc2601d8`。版权所有 (c) 2026 **赛博老爸**。
+
+原始文件、完整非商业许可、内容校验和本衍生版本的修改说明保存在 [`third_party/workstation-teacher/`](third_party/workstation-teacher/)。桌面应用图标由其原 SVG 图标转换而来。
+
+本衍生版本由 ClassMemo 维护者独立制作，**不代表原作者认可、赞助或参与**。分发需完整保留上游署名、许可和修改说明，衍生作品继续适用同一非商业许可。商业使用需事先取得原作者书面授权。

@@ -1,5 +1,6 @@
 mod asr;
 mod capture;
+mod completion;
 mod media;
 mod models;
 mod names;
@@ -128,6 +129,16 @@ impl AiService {
             }
             "tasks.list" => self.inner.tasks.list(),
             "tasks.cancel" => self.inner.tasks.cancel(required(&params, "id")?),
+            "ai.complete" => {
+                let request = completion::Request::parse(params)?;
+                let provider = self.select(request.capability(), request.provider_id.as_deref())?;
+                let service = self.clone();
+                self.spawn("ai.complete", json!({}), move |control| async move {
+                    let text = completion::complete(&service.inner.client, &provider, &request).await?;
+                    control.check()?;
+                    Ok(json!({"text":text}))
+                })
+            }
             "audio.status" => {
                 let recording = self.inner.recording.lock().await;
                 if let Some(recording) = recording.as_ref() {
@@ -151,7 +162,7 @@ impl AiService {
                     }
                     record
                 } else {
-                    let record=self.inner.store.dispatch("entity.put",json!({"kind":"record","data":{"text":"","title":"导入录音","source":"import","status":"draft","attachmentId":attachment_id,"classId":params.get("classId"),"providerId":params.get("providerId")}}))?;
+                    let record=self.inner.store.dispatch("entity.put",json!({"kind":"record","data":{"text":"","title":"导入录音","source":"import","status":"draft","attachmentId":attachment_id,"classId":params.get("classId"),"studentIds":params.get("studentIds"),"providerId":params.get("providerId")}}))?;
                     (self.inner.emit)(json!({"type":"entity.changed","entity":record}));
                     record
                 };
@@ -260,7 +271,7 @@ impl AiService {
         }
         let directory = self.inner.store.data_dir().join("recordings");
         providers::secure_dir(&directory)?;
-        let record=self.inner.store.dispatch("entity.put",json!({"kind":"record","data":{"text":"","title":format!("语音记录 {}",chrono::Local::now().format("%m-%d %H:%M")),"source":"recording","status":"draft","classId":params.get("classId"),"providerId":params.get("providerId")}}))?;
+        let record=self.inner.store.dispatch("entity.put",json!({"kind":"record","data":{"text":"","title":format!("语音记录 {}",chrono::Local::now().format("%m-%d %H:%M")),"source":"recording","status":"draft","classId":params.get("classId"),"studentIds":params.get("studentIds"),"providerId":params.get("providerId")}}))?;
         let id = required(&record, "id")?.to_string();
         let path = directory.join(format!("{id}.capture.wav"));
         (self.inner.emit)(json!({"type":"entity.changed","entity":record}));

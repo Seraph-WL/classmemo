@@ -78,6 +78,7 @@ export function RecordsPage() {
   const op = useOperation();
   const records = useEntities<RecordData>("record", {
     classId: app.selectedClassId || undefined,
+    studentId: app.route.studentId || undefined,
     query: search || undefined,
     filters: filter === "all" ? undefined : { status: filter },
     limit: 30,
@@ -85,7 +86,7 @@ export function RecordsPage() {
   });
   useEffect(() => {
     setPage(0);
-  }, [search, app.selectedClassId, filter]);
+  }, [search, app.selectedClassId, app.route.studentId, filter]);
   useEffect(() => {
     if (app.route.action === "new") setEditor("new");
     if (app.route.action === "record") setRecordingSetup(true);
@@ -301,6 +302,7 @@ export function RecordEditor({
     source: "text",
     status: "draft",
     classId: app.selectedClassId || undefined,
+    studentIds: app.route.studentId ? [app.route.studentId] : undefined,
   };
   const [initial] = useState(original?.data || blank);
   const [data, setData] = useState<RecordData>(initial);
@@ -500,6 +502,15 @@ export function RecordEditor({
             setData({ ...data, classId: classId || undefined })
           }
         />
+        {(data.studentIds?.length || 0) > 1 ? (
+          <div className="field"><span className="field-label">关联学生</span><span className="subtle">已关联 {data.studentIds!.length} 名学生</span></div>
+        ) : (
+          <StudentSelect
+            classId={data.classId}
+            value={data.studentIds?.[0] || ""}
+            onChange={(studentId) => setData({ ...data, studentIds: studentId ? [studentId] : undefined })}
+          />
+        )}
         <Field label="记录内容" className="full">
           <textarea
             className="record-editor"
@@ -718,6 +729,7 @@ function RecordingDialog({ onClose }: { onClose: () => void }) {
       () =>
         request("audio.start", {
           classId: classId || undefined,
+          studentIds: app.route.studentId ? [app.route.studentId] : undefined,
           providerId: providerId || undefined,
         }),
       "开始录音，原始音频保存在本地",
@@ -808,6 +820,7 @@ function AudioImportDialog({ onClose }: { onClose: () => void }) {
         await request("audio.import", {
           attachmentId: attachment.id,
           classId: classId || undefined,
+          studentIds: app.route.studentId ? [app.route.studentId] : undefined,
           providerId: providerId || undefined,
         });
       return true;

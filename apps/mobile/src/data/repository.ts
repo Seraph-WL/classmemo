@@ -6,6 +6,7 @@ import type {
   SyncConflict,
   Task,
 } from "@classmemo/shared";
+import { ENTITY_KINDS as KINDS, MAX_ENTITY_BATCH_BYTES, MAX_ENTITY_BATCH_OPERATIONS } from "@classmemo/shared";
 import type { SqlConnection, SqlDatabase, SqlValue } from "./contracts";
 import {
   validateData,
@@ -390,8 +391,10 @@ export class Repository {
       return this.database.transaction((db) => this.mutate(method, p, db));
     if (method === "entity.batch")
       return this.database.transaction(async (db) => {
-        if (!Array.isArray(p.operations) || p.operations.length > 1000)
-          throw new Error("批处理最多1000项");
+        if (!Array.isArray(p.operations) || p.operations.length > MAX_ENTITY_BATCH_OPERATIONS)
+          throw new Error("批处理最多10000项");
+        if (new TextEncoder().encode(JSON.stringify(p)).length > MAX_ENTITY_BATCH_BYTES)
+          throw new Error("批处理内容最多7MiB");
         const results = [];
         for (const op of p.operations) {
           if (
@@ -402,7 +405,10 @@ export class Repository {
             throw new Error("批处理仅支持实体保存、删除和恢复");
           results.push(await this.mutate(op.method, object(op.params), db));
         }
-        return { results };
+        const result = { results };
+        if (new TextEncoder().encode(JSON.stringify(result)).length > MAX_ENTITY_BATCH_BYTES)
+          throw new Error("批处理结果超过7MiB，请减少操作数");
+        return result;
       });
     if (method === "workspace.summary") {
       const counts: Record<string, number> = {};
@@ -776,19 +782,6 @@ export class Repository {
         });
   }
 }
-const KINDS = [
-  "class",
-  "student",
-  "record",
-  "event",
-  "todo",
-  "question",
-  "paper",
-  "lesson",
-  "assessment",
-  "score",
-  "attendance",
-];
 export function canonical(value: any): string {
   return JSON.stringify(normalize(value));
 }

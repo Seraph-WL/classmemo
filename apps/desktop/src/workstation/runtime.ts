@@ -1,0 +1,552 @@
+import type { DesktopBridge, ProviderProfile, Task, WorkbenchState } from "@classmemo/shared";
+import { errorMessage } from "../api";
+import type { Route } from "../app-context";
+import { hasWorkspaceDirty, setWorkspaceDirty } from "./dirty";
+
+// The pinned upstream is intentionally a classic script. Its existing globals
+// stay intact; this boundary replaces persistence/native I/O before boot().
+export type Upstream = Record<string, any>;
+export interface SaveStatus {
+  phase: "idle" | "pending" | "saving" | "error";
+  dirty: boolean;
+  revision: number;
+  error?: string;
+}
+export interface ToolRequest extends Route { className?: string; studentName?: string; }
+const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
+
+export class SaveQueue {
+  status: SaveStatus = { phase: "idle", dirty: false, revision: 0 };
+  private pending?: { revision: number; state: WorkbenchState };
+  private running?: Promise<void>;
+  private timer?: ReturnType<typeof setTimeout>;
+  constructor(
+    private readonly persist: (state: WorkbenchState) => Promise<void>,
+    private readonly changed: (status: SaveStatus) => void,
+    private readonly delay = 180,
+  ) {}
+  enqueue(state: WorkbenchState, immediately = false) {
+    this.pending = { revision: this.status.revision + 1, state: clone(state) };
+    this.update({ phase: this.running ? "saving" : "pending", dirty: true, revision: this.pending.revision, error: undefined });
+    clearTimeout(this.timer);
+    if (immediately) void this.flush().catch(() => {});
+    else this.timer = setTimeout(() => { void this.flush().catch(() => {}); }, this.delay);
+  }
+  private update(next: SaveStatus) { this.status = next; this.changed(next); }
+  async flush(): Promise<void> {
+    clearTimeout(this.timer);
+    if (this.running) return this.running;
+    if (!this.pending) return;
+    // Assignment happens before the async loop executes, including a synchronous
+    // repository failure, so a failed attempt never leaves a stale running flag.
+    const work = async () => {
+      while (this.pending) {
+        const item = this.pending;
+        this.pending = undefined;
+        this.update({ ...this.status, phase: "saving", error: undefined });
+        try { await this.persist(item.state); }
+        catch (error) {
+          if (!this.pending) this.pending = item;
+          this.update({ ...this.status, phase: "error", dirty: true, error: errorMessage(error) });
+          throw error;
+        }
+      }
+      this.update({ ...this.status, phase: "idle", dirty: false, error: undefined });
+    };
+    this.running = work();
+    try { await this.running; } finally { this.running = undefined; }
+  }
+  retry() { return this.flush(); }
+  discard() {
+    if (this.running) throw new Error("正在保存，请稍后再载入。");
+    clearTimeout(this.timer); this.pending = undefined;
+    this.update({ phase: "idle", dirty: false, revision: this.status.revision + 1 });
+  }
+  dispose() { clearTimeout(this.timer); }
+}
+
+type ChatMessage = { role: "user" | "assistant" | "system"; content: string | Record<string, any>[] };
+type AIOptions = { signal?: AbortSignal | null; capability?: "text" | "vision"; providerId?: string; maxTokens?: number; temperature?: number };
+const visionModel = "__classmemo_vision__";
+function aiError(message: string, abort = false) {
+  return Object.assign(new Error(message), { isAI: true, ...(abort ? { abort: true, name: "AbortError" } : {}) });
+}
+function managedAttachmentId(url: string): string | undefined {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === "classmemo:" && parsed.hostname === "attachment") return decodeURIComponent(parsed.pathname.slice(1));
+  } catch { /* A data URL is accepted below; other URLs are refused. */ }
+  return undefined;
+}
+async function portableImage(bridge: DesktopBridge, url: string) {
+  const id = managedAttachmentId(url);
+  if (id) return bridge.readAttachmentDataUrl(id);
+  if (/^data:image\/(?:png|jpe?g|gif|webp);base64,/i.test(url)) return url;
+  throw aiError("这张图片还没有导入本地附件，请重新选择图片。");
+}
+export async function installAIAdapter(upstream: Upstream, bridge: DesktopBridge) {
+  let providers: ProviderProfile[] = [];
+  const active = new Set<AbortController>();
+  const refresh = async () => { providers = await bridge.request<ProviderProfile[]>("providers.list"); };
+  const choose = (capability: "text" | "vision", id?: string) => {
+    const candidates = providers.filter((p) => p.enabled && p.capabilities.includes(capability));
+    return id ? candidates.find((p) => p.id === id) : candidates.find((p) => p.defaults?.includes(capability)) || candidates[0];
+  };
+  await refresh();
+  const complete = async (input: ChatMessage[], options: AIOptions = {}): Promise<string> => {
+    const controller = new AbortController();
+    active.add(controller);
+    const abort = () => controller.abort();
+    options.signal?.addEventListener("abort", abort, { once: true });
+    if (options.signal?.aborted) abort();
+    let unsubscribe: (() => void) | undefined;
+    let poll: ReturnType<typeof setInterval> | undefined;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    let taskId = "";
+    try {
+      if (controller.signal.aborted) throw aiError("已停止生成", true);
+      if (input.length > 64) throw Object.assign(aiError("这段对话超过 64 条消息，请新建对话或减少本次内容。"), { status: 400 });
+      await refresh();
+      const messages: ChatMessage[] = [];
+      let vision = options.capability === "vision";
+      for (const message of input) {
+        if (typeof message.content === "string") { messages.push({ role: message.role, content: message.content }); continue; }
+        const content: Record<string, any>[] = [];
+        for (const part of message.content) {
+          if (part.type === "text") content.push({ type: "text", text: String(part.text || "") });
+          else if (part.type === "image_url") {
+            vision = true;
+            content.push({ type: "image_url", image_url: { url: await portableImage(bridge, String(part.image_url?.url || "")) } });
+          } else if (part.type === "image" && part.source?.type === "base64") {
+            vision = true;
+            content.push({ type: "image_url", image_url: { url: await portableImage(bridge, `data:${part.source.media_type};base64,${part.source.data}`) } });
+          } else throw aiError("这条消息包含暂不支持的内容类型。");
+        }
+        messages.push({ role: message.role, content });
+      }
+      let textBytes = 0, imageBytes = 0, imageCount = 0;
+      for (const message of messages) {
+        if (typeof message.content === "string") textBytes += new TextEncoder().encode(message.content).length;
+        else for (const part of message.content) {
+          if (part.type === "text") textBytes += new TextEncoder().encode(part.text).length;
+          if (part.type === "image_url") {
+            imageCount++;
+            const encoded = String(part.image_url.url).split(",")[1] || "";
+            imageBytes += Math.floor(encoded.length * 3 / 4) - (encoded.endsWith("==") ? 2 : encoded.endsWith("=") ? 1 : 0);
+          }
+        }
+      }
+      if (textBytes > 240_000) throw Object.assign(aiError("本次上下文太长，请减少对话历史或拆分教学材料后重试。"), { status: 400 });
+      if (imageCount > 4 || imageBytes > 4 * 1024 * 1024) throw Object.assign(aiError("一次最多处理 4 张图片，图片内容合计不超过 4 MiB。请减少图片或压缩后重试。"), { status: 400 });
+      if (controller.signal.aborted) throw aiError("已停止生成", true);
+      const capability = vision ? "vision" : "text";
+      const provider = choose(capability, options.providerId);
+      if (!provider) throw aiError(`请先在「模型与同步 → 模型与语音」启用${vision ? "视觉识别" : "文本理解"}模型。`);
+      const seen = new Map<string, Task>();
+      let settle: ((task: Task) => void) | undefined;
+      unsubscribe = bridge.subscribe((event) => {
+        if (event.type === "task.updated" && event.task) {
+          seen.set(event.task.id, event.task);
+          if (event.task.id === taskId) settle?.(event.task);
+        }
+      });
+      const task = await bridge.request<Task>("ai.complete", {
+        providerId: provider.id, capability, messages,
+        temperature: options.temperature ?? upstream.S?.settings?.ai?.temp ?? 0.7,
+        ...(options.maxTokens ? { maxTokens: Math.min(16384, Math.max(1, options.maxTokens)) } : {}),
+      });
+      taskId = task.id;
+      if (controller.signal.aborted) {
+        await bridge.request("tasks.cancel", { id: taskId }).catch(() => {});
+        throw aiError("已停止生成", true);
+      }
+      return await new Promise<string>((resolve, reject) => {
+        const cancel = () => {
+          void bridge.request("tasks.cancel", { id: taskId }).catch(() => {});
+          reject(aiError("已停止生成", true));
+        };
+        controller.signal.addEventListener("abort", cancel, { once: true });
+        settle = (value) => {
+          if (value.status === "completed") {
+            const result = value.result as { text?: unknown } | undefined;
+            if (typeof result?.text !== "string") reject(aiError("模型任务没有返回文本结果。"));
+            else resolve(result.text);
+          } else if (value.status === "failed") reject(aiError(value.error || value.message || "模型任务失败，请检查模型设置。"));
+          else if (value.status === "cancelled") reject(aiError("已停止生成", true));
+        };
+        settle(seen.get(taskId) || task);
+        poll = setInterval(() => {
+          void bridge.request<Task[]>("tasks.list").then((tasks) => {
+            const current = tasks.find((t) => t.id === taskId); if (current) settle?.(current);
+          }).catch(() => {});
+        }, 1500);
+        timeout = setTimeout(() => {
+          void bridge.request("tasks.cancel", { id: taskId }).catch(() => {});
+          reject(aiError("模型处理超时，任务已停止。可以稍后重试。"));
+        }, 300_000);
+      });
+    } finally {
+      options.signal?.removeEventListener("abort", abort);
+      unsubscribe?.(); clearInterval(poll); clearTimeout(timeout); active.delete(controller);
+    }
+  };
+  Object.assign(upstream.AIC, {
+    ready: () => !!(choose("text") || choose("vision")),
+    isClaude: () => false,
+    label: () => { const p = choose("text") || choose("vision"); return p ? `${p.name}${p.model ? ` · ${p.model}` : ""}` : "尚未配置模型"; },
+    vmodel: () => visionModel,
+    visionMsgs: (text: string, urls: string[]) => [{ role: "user", content: [...urls.map((url) => ({ type: "image_url", image_url: { url } })), { type: "text", text }] }],
+    complete,
+    abort: () => active.forEach((c) => c.abort()),
+    stream: async (messages: ChatMessage[], onDelta?: (delta: string, full: string) => void, signal?: AbortSignal, maxTokens?: number, model?: string, temperature?: number, info?: Record<string, unknown>) => {
+      const text = await complete(messages, { signal, maxTokens, temperature, capability: model === visionModel ? "vision" : undefined });
+      if (info) info.finish = "stop";
+      onDelta?.(text, text);
+      return text;
+    },
+  });
+  return { refresh, dispose: () => active.forEach((c) => c.abort()) };
+}
+
+export function createPrintProxy(bridge: DesktopBridge, onError: (message: string) => void) {
+  let source = "";
+  let sent: Promise<void> | undefined;
+  const print = () => {
+    if (sent) return sent;
+    sent = (async () => {
+      const document = new DOMParser().parseFromString(source, "text/html");
+      document.querySelectorAll("script").forEach((node) => node.remove());
+      for (const image of document.querySelectorAll<HTMLImageElement>("img[src]")) {
+        const id = managedAttachmentId(image.getAttribute("src") || "");
+        if (id) image.src = await bridge.readAttachmentDataUrl(id);
+      }
+      await bridge.printDocument({ html: `<!doctype html>\n${document.documentElement.outerHTML}`, title: document.title || "教师工作台", format: "print" });
+    })().catch((error) => { onError(errorMessage(error)); });
+    return sent;
+  };
+  return {
+    document: {
+      write: (...parts: string[]) => { source += parts.join(""); },
+      writeln: (...parts: string[]) => { source += `${parts.join("")}\n`; },
+      open: () => { source = ""; sent = undefined; },
+      close: print,
+    },
+    print, focus: () => {}, close: () => {}, closed: false,
+  };
+}
+
+export interface WorkstationRuntime {
+  flush: () => Promise<void>;
+  context: () => { classId?: string; studentId?: string; className?: string; studentName?: string };
+  refresh: () => Promise<void>;
+  dispose: () => void;
+  status: () => SaveStatus;
+}
+
+export async function mountWorkstation(bridge: DesktopBridge, openTools: (request: ToolRequest) => void, upstream: Upstream = window as unknown as Upstream): Promise<WorkstationRuntime> {
+  const { WorkstationRepository } = await import("./repository");
+  const repository = new WorkstationRepository(bridge);
+  let initial = await repository.load(upstream.defaultState());
+  let disposed = false;
+  let externalPending = false;
+  let externalGeneration = 0;
+  let refreshing = false;
+  let externalTimer: ReturnType<typeof setTimeout> | undefined;
+  let persistStatus: SaveStatus = { phase: "idle", dirty: false, revision: 0 };
+  const dirtySource = Symbol("upstream-write"), editSource = Symbol("upstream-form");
+  const drafts = new Set<HTMLElement>();
+  const oldOpen = window.open;
+  let ai: Awaited<ReturnType<typeof installAIAdapter>> | undefined;
+  const statusNode = document.createElement("div");
+  statusNode.id = "classmemo-save-status";
+  statusNode.className = "classmemo-save-status";
+  statusNode.setAttribute("role", "status");
+  statusNode.setAttribute("aria-live", "polite");
+  const renderStatus = () => {
+    const status = persistStatus;
+    const label = status.phase === "error" ? `保存失败：${status.error}。修改仍保留在当前窗口。`
+      : status.dirty ? "正在保存到本地…" : externalPending ? "有新数据，结束当前编辑后更新" : "已保存到本地";
+    statusNode.replaceChildren();
+    statusNode.dataset.state = status.phase;
+    statusNode.dataset.external = String(externalPending);
+    const text = document.createElement("span"); text.textContent = label; statusNode.append(text);
+    if (status.phase === "error") {
+      document.body.append(statusNode);
+      const retry = document.createElement("button"); retry.textContent = "重试保存"; retry.type = "button";
+      retry.onclick = () => { void queue.retry().catch(() => {}); }; statusNode.append(retry);
+      const backup = document.createElement("button"); backup.textContent = "导出当前内容"; backup.type = "button";
+      backup.onclick = () => { void backupState(); }; statusNode.append(backup);
+      const reload = document.createElement("button"); reload.textContent = "载入已保存版本"; reload.type = "button";
+      reload.onclick = () => {
+        if (document.querySelector("#modalHost .modal")) { upstream.UI.toast("请先完成或关闭当前编辑窗口，再选择载入已保存版本。", 5000); return; }
+        upstream.UI.confirm("载入已保存版本？", "这会放弃本窗口未保存的修改，并从本机数据库重新载入。你可以先取消，再选择「导出当前内容」保存一份备份。", "放弃修改并载入", () => {
+          queue.discard(); drafts.clear(); setWorkspaceDirty(bridge, editSource, false);
+          window.location.reload();
+        }, true);
+      };
+      statusNode.append(reload);
+    } else {
+      document.querySelector("#app .side-foot")?.append(statusNode);
+    }
+  };
+  const queue = new SaveQueue((state) => repository.save(state), (status) => {
+    persistStatus = status;
+    setWorkspaceDirty(bridge, dirtySource, status.dirty);
+    renderStatus();
+    if (!status.dirty && externalPending) scheduleRefresh();
+  });
+  const context = () => {
+    const studentId: string | undefined = upstream.UI.drawerSid || undefined;
+    const classData = studentId ? upstream.clsOfStu?.(studentId) : upstream.curCls?.();
+    return { classId: classData?.id || upstream.S?.settings?.cur || undefined, studentId, className: classData?.name, studentName: studentId ? upstream.stuById?.(studentId)?.name : undefined };
+  };
+  const open = (page: Route["page"], action?: string, studentId?: string) => {
+    const selected = context();
+    if (studentId) {
+      selected.studentId = studentId;
+      selected.classId = upstream.clsOfStu?.(studentId)?.id || selected.classId;
+    }
+    openTools({ page, action, ...selected });
+  };
+  const loadImages = () => {
+    if (upstream.S) upstream.S.qimg ||= {};
+    upstream.IMG.cache = upstream.S?.qimg || {};
+    upstream.IMG.loaded = true; upstream.IMG.ok = true; upstream.IMG.db = null;
+    return Promise.resolve();
+  };
+  Object.assign(upstream.IMG, {
+    load: loadImages,
+    put: (id: string, data: string) => {
+      upstream.S.qimg ||= {}; upstream.S.qimg[id] = data; upstream.IMG.cache = upstream.S.qimg; upstream.save();
+    },
+    del: (id: string) => {
+      if (upstream.S?.qimg) delete upstream.S.qimg[id];
+      delete upstream.IMG.cache[id]; upstream.save();
+    },
+    gc: () => {
+      const used = upstream.IMG.used();
+      Object.keys(upstream.S?.qimg || {}).forEach((id) => { if (!used[id]) delete upstream.S.qimg[id]; });
+      upstream.IMG.cache = upstream.S?.qimg || {}; upstream.save();
+    },
+  });
+  upstream.load = () => initial;
+  upstream.save = (now?: boolean) => {
+    if (!upstream.S) return;
+    upstream.reindex();
+    // Credentials are owned by native Provider profiles; imported old backups
+    // never reintroduce browser-side API keys into the active business state.
+    sanitizeAISettings(upstream.S);
+    upstream.S.qimg ||= {}; upstream.IMG.cache = upstream.S.qimg;
+    queue.enqueue(upstream.S, !!now);
+  };
+  upstream.Store = {
+    ok: () => true,
+    get: (key: string) => key === upstream.STORE_KEY ? JSON.stringify(upstream.S || initial) : null,
+    set: (key: string, value: string) => {
+      if (key !== upstream.STORE_KEY) return false;
+      queue.enqueue(JSON.parse(value)); return true;
+    },
+    del: () => { /* Native data is changed only by an explicit upstream save. */ },
+  };
+  sanitizeAISettings(initial);
+  // boot() resets to defaultState for a genuinely empty workspace; choosing
+  // the blank onboarding mode keeps sample data opt-in.
+  if (upstream.Welcome) upstream.Welcome.mode = "blank";
+  upstream.S = initial;
+  ai = await installAIAdapter(upstream, bridge);
+  window.open = ((url?: string | URL) => {
+    if (url && String(url) !== "about:blank") return null;
+    return createPrintProxy(bridge, (message) => upstream.UI.toast(message, 6000)) as unknown as Window;
+  }) as typeof window.open;
+  const originalDefault = upstream.defaultState;
+  upstream.defaultState = () => { const state = originalDefault(); sanitizeAISettings(state); return state; };
+  // The original backup importer normalizes into fresh objects. Preserve the
+  // extension fields the SQLite mapper carries, including review provenance.
+  for (const key of ["normQ", "normPaper", "normMark"]) {
+    const normalize = upstream[key];
+    if (typeof normalize !== "function") continue;
+    upstream[key] = (raw: Record<string, any>) => {
+      const source = raw && typeof raw === "object" ? raw : {};
+      const normalized = normalize(raw);
+      const result = { ...source, ...normalized };
+      for (const part of ["pub", "imp"]) if (normalized[part]) result[part] = { ...source[part], ...normalized[part] };
+      if (key === "normMark") result.rows = Object.fromEntries(Object.entries(normalized.rows || {}).map(([sid, row]) => [sid, { ...(source.rows?.[sid] || {}), ...(row as Record<string, unknown>) }]));
+      return result;
+    };
+  }
+  const shell = upstream.UI.shell;
+  upstream.UI.shell = function () {
+    shell.apply(this, arguments);
+    const nav = document.querySelector("#app .side > .nav");
+    if (nav) {
+      const additions = [
+        ["cm-records", "课堂记录", upstream.ICON?.doc || ""],
+        ["cm-todos", "待办与跟进", upstream.ICON?.clip || ""],
+        ["cm-models", "模型与同步", upstream.ICON?.gear || ""],
+      ];
+      for (const [action, label, icon] of additions) {
+        const link = document.createElement("a"); link.href = "#"; link.dataset.act = action;
+        link.innerHTML = `<span class="ico">${icon}</span><span class="t"></span>`;
+        link.querySelector(".t")!.textContent = label; nav.append(link);
+      }
+    }
+    const foot = document.querySelector("#app .side-foot");
+    if (foot) {
+      const origin = document.createElement("div"); origin.className = "classmemo-origin";
+      origin.textContent = "ClassMemo · 非官方增强版 · 非商业使用"; foot.append(origin, statusNode);
+    }
+    renderStatus();
+  };
+  upstream.UI.act["cm-records"] = () => open("records");
+  upstream.UI.act["cm-record-new"] = (element: HTMLElement) => open("records", "new", element.dataset.sid);
+  upstream.UI.act["cm-models"] = () => open("settings", "providers");
+  upstream.UI.act["cm-sync"] = () => open("settings", "sync");
+  upstream.UI.act["cm-todos"] = () => open("todos");
+  const originalStudent = upstream.openStudent;
+  if (originalStudent) upstream.openStudent = function () {
+    originalStudent.apply(this, arguments);
+    const actions = document.querySelector("#drawerHost .dr-tools");
+    if (actions && !actions.querySelector('[data-act="cm-record-new"]')) {
+      const button = document.createElement("button"); button.type = "button"; button.className = "btn btn-sm btn-light";
+      button.dataset.act = "cm-record-new"; button.dataset.sid = upstream.UI.drawerSid; button.textContent = "课堂记录"; actions.prepend(button);
+    }
+  };
+  const renderSettings = upstream.renderSetBody;
+  upstream.renderSetBody = () => {
+    if (upstream.SetP.sec === "ai") {
+      const target = document.getElementById("setBody"); if (!target) return;
+      target.innerHTML = '<div class="panel set-sec"><div class="panel-title">模型与语音</div><div class="panel-sub">AI 助手、题目识别与语音记录使用统一模型中心。模型密钥由桌面应用保管，不写入教学数据或备份。</div><div class="classmemo-model-status"></div><div class="classmemo-settings-actions"><button class="btn btn-dark" data-act="cm-models">打开模型中心</button><button class="btn btn-light" data-act="cm-sync">多设备同步</button></div><label class="chk" style="margin-top:18px"><input type="checkbox" data-chg="ai-mask">发送前隐去学生姓名</label><div class="field" style="margin-top:14px"><label>创造性（temperature）</label><input class="inp" type="number" data-inp="set" data-path="ai.temp" min="0" max="1.5" step="0.1"></div></div>';
+      target.querySelector(".classmemo-model-status")!.textContent = upstream.AIC.label();
+      target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked = upstream.S.settings.ai.mask !== false;
+      target.querySelector<HTMLInputElement>('input[type="number"]')!.value = String(upstream.S.settings.ai.temp ?? 0.7);
+      return;
+    }
+    renderSettings();
+    const target = document.getElementById("setBody");
+    if (upstream.SetP.sec === "data" && target) {
+      target.querySelectorAll(".panel-sub").forEach((node) => {
+        if (node.textContent?.includes("浏览器")) node.textContent = "教学数据保存在本机数据库中；启用多设备同步后使用加密同步。便携备份包含题目图片，可用于恢复原工作台内容。";
+      });
+      const tip = target.querySelector(".upgrade-tip small");
+      if (tip) tip.textContent = "更新桌面应用会保留本机数据。迁移电脑时可使用加密同步，或在此恢复工作台 JSON 备份。";
+    }
+    if (upstream.SetP.sec === "about" && target) {
+      const paragraph = document.createElement("p"); paragraph.className = "classmemo-about";
+      paragraph.textContent = "此版本由 ClassMemo 独立整合，是基于 @赛博老爸「教师班主任工作台」的非官方、非商业增强版本。原作者的界面与教学功能保留，新增本地数据库、原生记录、统一模型和加密同步。来源与修改记录见随附 THIRD_PARTY_NOTICES.md。";
+      target.append(paragraph);
+    }
+  };
+  async function backupState() {
+    try {
+      const snapshot = await repository.exportState(upstream.S);
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+      upstream.downloadFile(`教师班主任工作台备份-${stamp}.json`, JSON.stringify(snapshot, null, 1), "application/json");
+      upstream.S.settings.lastBackup = Date.now(); upstream.save(true);
+      upstream.UI.toast("备份已导出，包含当前内容与题目图片");
+      if (upstream.UI.page === "settings") upstream.renderSetBody();
+    } catch (error) { upstream.UI.toast(`备份失败：${errorMessage(error)}`, 7000); }
+  }
+  upstream.UI.act.backup = backupState;
+  const cleanDrafts = () => {
+    for (const node of drafts) if (!node.isConnected) drafts.delete(node);
+    setWorkspaceDirty(bridge, editSource, drafts.size > 0);
+  };
+  const safeToRefresh = () => {
+    cleanDrafts();
+    const focus = document.activeElement;
+    return !disposed && !queue.status.dirty && !hasWorkspaceDirty(bridge) &&
+      !focus?.matches("input,textarea,select,[contenteditable=true]") &&
+      !document.querySelector("#modalHost .modal, #drawerHost .drawer, #welcome") &&
+      !document.querySelector("#classmemo-tools[data-open=true]") &&
+      !upstream.Cls?.down && !upstream.QM?.run && !upstream.AI?.busy;
+  };
+  async function refreshExternal() {
+    if (!externalPending || refreshing || !safeToRefresh()) { renderStatus(); return; }
+    refreshing = true;
+    const revision = queue.status.revision;
+    const generation = externalGeneration;
+    const accept = () => safeToRefresh() && revision === queue.status.revision && generation === externalGeneration;
+    try {
+      const loaded = await repository.load(upstream.defaultState(), accept);
+      if (!accept()) return;
+      sanitizeAISettings(loaded);
+      initial = loaded; upstream.S = loaded; upstream.reindex(); await loadImages();
+      externalPending = generation !== externalGeneration;
+      const page = upstream.UI.page, options = upstream.UI.opts;
+      upstream.UI.shell(); upstream.UI.go(page, options);
+    } catch (error) { upstream.UI.toast(`新数据暂时未载入：${errorMessage(error)}`, 6000); }
+    finally {
+      refreshing = false; renderStatus();
+      if (externalPending && generation !== externalGeneration && safeToRefresh()) scheduleRefresh();
+    }
+  }
+  function scheduleRefresh() {
+    clearTimeout(externalTimer);
+    externalTimer = setTimeout(() => { void refreshExternal(); }, 350);
+  }
+  const changedInput = (event: Event) => {
+    const element = event.target;
+    if (!(element instanceof HTMLElement) || element.getRootNode() !== document ||
+      !element.matches("input,textarea,select,[contenteditable=true]") ||
+      element.matches('[type="search"], [type="file"], #gsearch, [data-inp$="-search"], [data-inp$="-filter"]')) return;
+    const revision = queue.status.revision;
+    queueMicrotask(() => {
+      if (revision === queue.status.revision && element.isConnected) drafts.add(element);
+      else drafts.delete(element);
+      cleanDrafts();
+    });
+  };
+  document.addEventListener("input", changedInput, true);
+  document.addEventListener("change", changedInput, true);
+  document.addEventListener("focusout", scheduleRefresh);
+  const mutations = new MutationObserver(() => { cleanDrafts(); if (externalPending) scheduleRefresh(); });
+  for (const id of ["app", "modalHost", "drawerHost"]) {
+    const node = document.getElementById(id); if (node) mutations.observe(node, { childList: true, subtree: true });
+  }
+  const beforeUnload = (event: BeforeUnloadEvent) => {
+    cleanDrafts();
+    if (hasWorkspaceDirty(bridge)) { event.preventDefault(); event.returnValue = ""; void queue.flush().catch(() => {}); }
+  };
+  window.addEventListener("beforeunload", beforeUnload);
+  const unsubscribe = bridge.subscribe((event) => {
+    if (event.type === "entity.changed" || event.type === "legacy.imported" || event.type === "sync.completed") {
+      externalGeneration++; externalPending = true; scheduleRefresh(); renderStatus();
+    }
+    if (event.type === "navigate" && typeof event.page === "string") {
+      const pages: Route["page"][] = ["today", "classroom", "students", "records", "questions", "papers", "lessons", "assessments", "todos", "settings"];
+      if (pages.includes(event.page as Route["page"])) openTools({ ...context(), page: event.page as Route["page"], id: typeof event.id === "string" ? event.id : undefined, action: typeof event.action === "string" ? event.action : undefined });
+    }
+    if (event.type === "record-toggle") {
+      void bridge.request<{ state: string }>("audio.status").then(async (audio) => {
+        if (["recording", "interrupted"].includes(audio.state)) {
+          const result = await bridge.request<{ recordId?: string }>("audio.stop");
+          openTools({ ...context(), page: "records", id: result.recordId });
+        } else open("records", "record");
+      }).catch((error) => upstream.UI.toast(errorMessage(error), 6000));
+    }
+  });
+  upstream.boot();
+  const welcome = document.getElementById("welcome");
+  if (welcome) {
+    const info = welcome.querySelector(".muted");
+    if (info?.textContent?.includes("浏览器")) info.textContent = "教学数据保存在本机数据库，模型与多设备同步可在进入后配置。";
+    const origin = document.createElement("div"); origin.className = "classmemo-origin"; origin.textContent = "ClassMemo · 非官方非商业增强版"; welcome.append(origin);
+  }
+  renderStatus();
+  return {
+    flush: () => queue.flush(), context, status: () => queue.status,
+    refresh: async () => { await ai?.refresh(); externalGeneration++; externalPending = true; await refreshExternal(); },
+    dispose: () => {
+      disposed = true; clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
+      window.open = oldOpen; window.removeEventListener("beforeunload", beforeUnload);
+      document.removeEventListener("input", changedInput, true); document.removeEventListener("change", changedInput, true); document.removeEventListener("focusout", scheduleRefresh);
+      setWorkspaceDirty(bridge, dirtySource, false); setWorkspaceDirty(bridge, editSource, false);
+    },
+  };
+}
+
+function sanitizeAISettings(state: WorkbenchState) {
+  if (!state.settings) return;
+  const source = state.settings.ai || {};
+  state.settings.ai = { mask: source.mask !== false, temp: typeof source.temp === "number" ? Math.max(0, Math.min(1.5, source.temp)) : 0.7, provider: "classmemo", model: "", vmodel: "", base: "", key: "" };
+}

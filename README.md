@@ -2,17 +2,21 @@
 
 一个以日常教学为中心的本地优先工作空间：在课堂上留下观察，在课后整理学生学情，把好题沉淀为自己的题库与试卷。
 
+桌面直接整合 [赛博老爸的教师班主任工作台](https://github.com/cyberdaddyleo/workstation-teacher)，保留原有教室场景、SVG 角色、学生/教师视角和教学交互，并接入 ClassMemo 的本地数据、语音、多模型和加密同步。这是 **ClassMemo 独立维护的非官方、非商业衍生版本**，原作者未参与、认可或赞助本版本。
+
 **桌面：Electron + React + TypeScript + Rust。手机：React Native + Expo 原生开发构建。** 桌面负责完整工作台，手机负责随手录音、拍照收题、查阅与跟进；使用同一实体和同步协议。
 
 > 此分支是 0.2 工作台重写。已有 GitHub Releases 中的旧版 Tauri 安装包不会随源码变更自动升级为新版。原应用源码归档在 `legacy/tauri/`，便于迁移回查。
 
-![ClassMemo 今日工作台，界面中为主动添加的演示数据](docs/images/workbench.png)
+![ClassMemo 教室工作台，界面中为主动添加的演示数据](docs/images/workbench.png)
+
+[查看教师视角、学生档案和本轮实际验收](docs/workstation-integration-verification.md)。本轮按全新工作空间交付，旧数据兼容不作为要求。
 
 ## 功能
 
 | 工作区 | 实际工作流 |
 | --- | --- |
-| 今日工作台 | 课程、待办、最近记录、后台任务和常用入口；新安装默认空白，示例数据需主动添加 |
+| 教室工作台 | 原版图形教室、学生/教师双视角、悬停档案、考勤、随机点名、点评、作业检查和调座位；新安装默认空白，示例数据需主动选择 |
 | 班级与学生 | 多班级关系、名单批量录入、别名、学生档案、成长观察、成绩和错题 |
 | 我的教室 | 座位、出勤、随机点名、计时器与课堂记录入口 |
 | 课堂记录 | 文字、即时录音、已有录音导入、转写编辑、AI 整理草稿、教师确认后归档与生成待办 |
@@ -20,6 +24,10 @@
 | 试卷工坊 | 从题库选题、排序、分值、题目快照、独立学生卷与答案卷、打印和 PDF 导出 |
 | 课程与评价 | 课程计划和进度、测评成绩、作业图片的批改建议、教师确认、小结证据追溯 |
 | 模型与同步 | ASR / TTS / 文本 / 视觉分别配置本地和云端服务；WebDAV / S3 兼容存储、加密附件与冲突处理 |
+
+原工作台保留课表、教学进度、作业、成绩录入与分析、题库、组题、批改、错题集和 AI 助手等页面。侧栏“课堂记录”“模型与同步”打开 ClassMemo 补充工具，学生档案中的记录入口会携带当前学生及班级。补充工具中的照片识题与校对、试卷导出和现有课堂管理等入口继续可用。
+
+原工作台的业务数据现保存到同一 SQLite 工作空间：标准班级、学生、测评等复用既有实体，课表、座位、点评、题目批改和 UI 偏好等按条目保存为扩展实体。图片纳入受管理附件；不再将整份工作台存进浏览器 localStorage 或作为一个同步对象。
 
 手机采用独立原生交互：工作台、记录、题库、学生四个主入口，以及模型和同步设置。班级、学生和记录均可离线保存。原生麦克风、相机、文件选择、SQLite 和系统凭据存储直接用于实际操作。
 
@@ -85,6 +93,7 @@ macOS 使用 Xcode Command Line Tools，Windows 使用 MSVC Rust 工具链与 Vi
 - `CLASSMEMO_WORKER_BINARY` 仅用于开发时指定 worker；打包版固定使用随包二进制。`CLASSMEMO_FFMPEG` 由主进程指向随包解码器。
 - 发布按目标平台分别安装依赖和构建，不能将 Linux FFmpeg / Rust 二进制放入 Windows 或 macOS 包。
 - `scripts/prepare-resources.mjs` 在打包时收集实际依赖的许可和版本。Actions 的 Desktop packages 仅手动构建和上传产物，Quality 检查桌面、Rust、手机和真实 Electron 端到端流程。
+- `scripts/prepare-workstation.mjs` 从校验过的上游原件生成本地 CSS、脚本和 HTML 容器，开发和构建前自动执行；不需要联网加载界面资源。固定源文件、版本校验和修改记录位于 `third_party/workstation-teacher/`。
 
 ## 手机开发
 
@@ -155,6 +164,8 @@ Expo Go 不包含 Sherpa 原生模块。本机模型需要应用可读的完整�
 - `docs/`：完整设计、实施计划、迁移和验证说明。
 - `legacy/tauri/`：旧版归档，退出默认构建和发布流程。
 
-## 开源与来源
+## 许可与来源
 
-ClassMemo 自有代码使用 MIT。迁移的 VoicePaste ASR 封装保留 MIT 声明；sherpa-onnx、FFmpeg、手机原生依赖和模型权重各自遵守对应许可证，详见 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)。教师工作台参考项目仅用于理解产品方向，新界面与实现为本仓库重写，未复制其受限源码或素材。
+**包含原工作台的组合版本适用《教师班主任工作台非商业许可协议（第 1.0 版）》**，不能再将此版本标为整体 MIT 授权。保留原作者完整署名和条款，衍生版本继续适用同一许可；商业使用须取得原作者事先书面授权。完整条款见 [LICENSE](LICENSE)，固定源文件与修改记录见 [上游目录](third_party/workstation-teacher/)，简要说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
+集成前的 ClassMemo MIT 声明保留在 [LICENSES/ClassMemo-MIT.txt](LICENSES/ClassMemo-MIT.txt)，原有授权不被撤销。迁移的 VoicePaste ASR 封装保留 MIT 声明；sherpa-onnx、FFmpeg、手机原生依赖和模型权重各自遵守对应许可证，详见 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)。

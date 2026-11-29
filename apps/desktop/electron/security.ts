@@ -7,7 +7,8 @@ export function assertRendererRequest(method: unknown, params: unknown): asserts
   if (method === 'workspace.backup' && Object.keys(params).length > 0) throw new Error('备份位置只能通过系统目录选择器指定。');
   let serialized: string;
   try { serialized = JSON.stringify(params); } catch { throw new Error('请求参数无法序列化。'); }
-  if (Buffer.byteLength(serialized, 'utf8') > 2_000_000) throw new Error('内容过大，请通过文件导入。');
+  const limit = method === 'entity.batch' || method === 'ai.complete' ? 7 * 1024 * 1024 : 2_000_000;
+  if (Buffer.byteLength(serialized, 'utf8') > limit) throw new Error('内容过大，请通过文件导入。');
 }
 export function isTrustedSender(sender: string, appUrl: string): boolean {
   try {

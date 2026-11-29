@@ -24,45 +24,44 @@ export function validateId(value: unknown): asserts value is string {
   if (typeof value !== "string" || !/^[-a-zA-Z0-9_]{1,128}$/.test(value))
     throw new Error("标识格式无效");
 }
-function safe(value: any, depth = 0): void {
+const normalizedField = (key: string) => key.replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
+const credentialField = (key: string) => [
+  "apikey", "apikeys", "password", "passwords", "secret", "secretkey",
+  "privatekey", "secretaccesskey", "accesskey", "accesskeyid", "clientsecret",
+  "passphrase", "authorization", "token", "accesstoken", "refreshtoken",
+  "credential", "credentials",
+].includes(normalizedField(key));
+const pathField = (key: string) => ["path", "audiopath", "filepath", "modelpath", "absolutepath", "localpath"].includes(normalizedField(key));
+const localPath = (value: string) => /^(?:\/|\\\\|~[/\\]|[A-Za-z]:[/\\]|file:)/i.test(value.trimStart());
+
+function safe(value: any, depth = 0, extension = false): void {
   if (depth > 32) throw new Error("数据层级过深");
   if (Array.isArray(value)) {
-    value.forEach((v) => safe(v, depth + 1));
+    for (const v of value) safe(v, depth + 1, extension);
     return;
+  }
+  if (extension) {
+    if (typeof value === "string" && localPath(value)) throw new Error("业务数据不能包含本机文件路径");
+    if (value !== null && !["object", "string", "number", "boolean"].includes(typeof value))
+      throw new Error("工作台值必须是JSON");
+    if (typeof value === "number" && !Number.isFinite(value)) throw new Error("工作台值必须是JSON");
+    if (value && typeof value === "object" && ![Object.prototype, null].includes(Object.getPrototypeOf(value)))
+      throw new Error("工作台值必须是JSON");
   }
   if (!value || typeof value !== "object") return;
   for (const [key, v] of Object.entries(value)) {
-    const field = key.replace(/_/g, "").toLowerCase();
-    if (
-      [
-        "apikey",
-        "password",
-        "secretaccesskey",
-        "accesskeyid",
-        "passphrase",
-        "authorization",
-        "accesstoken",
-        "refreshtoken",
-        "credential",
-      ].includes(field)
-    )
+    if (credentialField(key))
       throw new Error("业务数据不能包含模型或同步秘密");
-    if (
-      ["path", "audiopath", "filepath", "modelpath", "absolutepath"].includes(
-        field,
-      ) &&
-      typeof v === "string" &&
-      /^(\/|[A-Za-z]:[\\/]|file:)/.test(v)
-    )
-      throw new Error("业务数据不能包含绝对文件路径");
-    safe(v, depth + 1);
+    if (pathField(key) && v !== null && (extension || (typeof v === "string" && localPath(v))))
+      throw new Error("业务数据不能包含本机文件路径");
+    safe(v, depth + 1, extension);
   }
 }
 export function validateData(kind: string, value: unknown): Data {
   const d = object(value);
   if (bytes(JSON.stringify(d)) > 2 * 1024 * 1024)
     throw new Error("单个实体内容过大");
-  safe(d);
+  safe(d, 0, kind === "workstation");
   const string = (key: string, required = false) => {
     if (d[key] == null && !required) return;
     if (
@@ -120,6 +119,17 @@ export function validateData(kind: string, value: unknown): Data {
       d[key].forEach(validateId);
     }
   switch (kind) {
+    case "workstation":
+      if (d.namespace !== "teacher-workbench-v3") throw new Error("工作台命名空间无效");
+      for (const [field, limit] of [["collection", 128], ["key", 512]] as const) {
+        const value = text(d[field], field);
+        if (bytes(value) > limit || credentialField(value) || pathField(value))
+          throw new Error(`工作台${field}无效`);
+      }
+      if (!Object.prototype.hasOwnProperty.call(d, "value")) throw new Error("工作台value必须存在");
+      if (Object.keys(d).some((key) => !["namespace", "collection", "key", "value", "classId", "studentId", "attachmentIds"].includes(key)))
+        throw new Error("工作台实体包含未知封装字段");
+      break;
     case "class":
       string("name", true);
       boolean("archived");

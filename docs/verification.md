@@ -1,5 +1,7 @@
 # 工作台重写验证记录
 
+> 此文保留原 Electron/RN 重写阶段的验证记录。本轮原工作台直接整合的最新测试、截图和边界见 [原工作台整合验收](workstation-integration-verification.md)；旧安装产物不代表本轮新界面。
+
 本记录对应 `rewrite/electron-workbench` 分支的 Electron + Rust 桌面与 React Native 手机重写。基线为原 Tauri 项目 `afaf0fc`。日期：2026-11-29。
 
 ## 已执行的检查

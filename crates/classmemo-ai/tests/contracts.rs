@@ -6,6 +6,7 @@ use std::{
     time::Duration,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use base64::{engine::general_purpose::STANDARD, Engine};
 
 fn setup() -> (tempfile::TempDir, Arc<Store>, AiService) {
     let dir = tempfile::tempdir().unwrap();
@@ -95,6 +96,143 @@ async fn terminal(ai: &AiService, id: &str) -> Value {
     panic!("task did not finish");
 }
 
+fn request_json(captured: &Arc<Mutex<Vec<u8>>>) -> (String, Value) {
+    let raw = captured.lock().unwrap();
+    let end = raw.windows(4).position(|part| part == b"\r\n\r\n").unwrap();
+    (String::from_utf8(raw[..end].to_vec()).unwrap(), serde_json::from_slice(&raw[end + 4..]).unwrap())
+}
+
+#[tokio::test]
+async fn general_completion_preserves_conversation_and_returns_plain_text_in_a_task() {
+    for protocol in ["openai-compatible", "ollama", "anthropic"] {
+        let (_dir, store, ai) = setup();
+        let response = match protocol {
+            "openai-compatible" => json!({"choices":[{"message":{"content":"**课堂建议** test-secret"}}]}),
+            "ollama" => json!({"message":{"content":"**课堂建议** test-secret"}}),
+            _ => json!({"content":[{"type":"text","text":"**课堂建议** test-secret"}]}),
+        };
+        let (url, captured) = server(response.to_string().into_bytes(), "application/json", Duration::ZERO).await;
+        save_provider(&ai, &url, "text", protocol).await;
+        let task = ai.dispatch("ai.complete", json!({"providerId":"text","capability":"text","messages":[
+            {"role":"system","content":"给出课堂建议"},
+            {"role":"user","content":"第一轮问题"},
+            {"role":"assistant","content":"已经建议分组"},
+            {"role":"user","content":[{"type":"text","text":"请具体解释"}]}
+        ],"temperature":0.5,"maxTokens":1234})).await.unwrap();
+        assert_eq!(task["kind"], "ai.complete");
+        assert_eq!(task["status"], "queued");
+        let finished = terminal(&ai, task["id"].as_str().unwrap()).await;
+        assert_eq!(finished["status"], "completed", "{finished}");
+        assert_eq!(finished["result"], json!({"text":"**课堂建议** [redacted]"}));
+        assert_eq!(store.dispatch("entity.list", json!({})).unwrap()["total"], 0);
+        let (headers, body) = request_json(&captured);
+        assert_eq!(body["model"], "test-model");
+        if protocol == "anthropic" {
+            assert!(headers.starts_with("POST /messages "));
+            assert_eq!(body["system"], "给出课堂建议");
+            assert_eq!(body["messages"][1]["role"], "assistant");
+            assert_eq!(body["messages"][1]["content"][0]["text"], "已经建议分组");
+            assert_eq!(body["max_tokens"], 1234);
+            assert_eq!(body["temperature"], 0.5);
+        } else {
+            assert_eq!(body["messages"][0]["role"], "system");
+            assert_eq!(body["messages"][2]["content"], "已经建议分组");
+            if protocol == "ollama" {
+                assert!(headers.starts_with("POST /api/chat "));
+                assert_eq!(body["messages"][3]["content"], "请具体解释");
+                assert_eq!(body["options"]["num_predict"], 1234);
+                assert_eq!(body["options"]["temperature"], 0.5);
+                assert!(body.get("format").is_none());
+            } else {
+                assert!(headers.starts_with("POST /chat/completions "));
+                assert_eq!(body["messages"][3]["content"][0]["text"], "请具体解释");
+                assert_eq!(body["max_tokens"], 1234);
+                assert_eq!(body["temperature"], 0.5);
+                assert!(body.get("response_format").is_none());
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn general_completion_translates_validated_inline_images_for_all_existing_protocols() {
+    let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+    let image = format!("data:image/png;base64,{png}");
+    for protocol in ["openai-compatible", "ollama", "anthropic"] {
+        let (_dir, _, ai) = setup();
+        let response = match protocol {
+            "openai-compatible" => json!({"choices":[{"message":{"content":"图片草稿"}}]}),
+            "ollama" => json!({"message":{"content":"图片草稿"}}),
+            _ => json!({"content":[{"type":"text","text":"图片草稿"}]}),
+        };
+        let (url, captured) = server(response.to_string().into_bytes(), "application/json", Duration::ZERO).await;
+        save_provider(&ai, &url, "vision", protocol).await;
+        let task = ai.dispatch("ai.complete", json!({"capability":"vision","messages":[{"role":"user","content":[{"type":"text","text":"描述图片"},{"type":"image_url","image_url":{"url":image}}]}]})).await.unwrap();
+        let finished = terminal(&ai, task["id"].as_str().unwrap()).await;
+        assert_eq!(finished["result"]["text"], "图片草稿", "{finished}");
+        let (_, body) = request_json(&captured);
+        match protocol {
+            "openai-compatible" => assert_eq!(body["messages"][0]["content"][1]["image_url"]["url"], image),
+            "ollama" => { assert_eq!(body["messages"][0]["images"][0], png); assert_eq!(body["messages"][0]["content"], "描述图片"); }
+            _ => { assert_eq!(body["messages"][0]["content"][1]["source"], json!({"type":"base64","media_type":"image/png","data":png})); }
+        }
+    }
+}
+
+#[tokio::test]
+async fn general_completion_rejects_unbounded_input_remote_images_and_request_credentials_before_queuing() {
+    let (_dir, _, ai) = setup();
+    let valid = json!({"capability":"text","messages":[{"role":"user","content":"帮助我备课"}]});
+    let mut invalid = Vec::new();
+    for (field, value) in [
+        ("apiKey",json!("should-not-be-forwarded")),
+        ("baseUrl",json!("https://untrusted.invalid")),
+        ("capability",json!("tts")),
+        ("providerId",json!("../profile")),
+        ("temperature",json!(-0.1)),
+        ("temperature",json!(2.1)),
+        ("maxTokens",json!(0)),
+        ("maxTokens",json!(16385)),
+        ("messages",json!([])),
+        ("messages",json!([{"role":"tool","content":"untrusted"}])),
+        ("messages",json!([{"role":"user","content":"x".repeat(240_001)}])),
+        ("messages",json!(vec![json!({"role":"user","content":"hello"});65])),
+    ] { let mut request=valid.clone(); request[field]=value; invalid.push(request); }
+    for url in ["https://untrusted.invalid/image.png", "file:///tmp/private.png", "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=", "data:image/png;base64,not_base64", "data:image/png;base64,YWJjZA=="] {
+        invalid.push(json!({"capability":"vision","messages":[{"role":"user","content":[{"type":"image_url","image_url":{"url":url}}]}]}));
+    }
+    let png = format!("data:image/png;base64,{}", STANDARD.encode(b"\x89PNG\r\n\x1a\nfixture"));
+    invalid.push(json!({"capability":"text","messages":[{"role":"user","content":[{"type":"image_url","image_url":{"url":png}}]}]}));
+    invalid.push(json!({"capability":"vision","messages":[{"role":"user","content":vec![json!({"type":"image_url","image_url":{"url":png}});5]}]}));
+    invalid.push(json!({"capability":"vision","messages":[{"role":"user","content":[{"type":"image_url","image_url":{"url":png,"headers":{"Authorization":"private"}}}]}]}));
+    let mut oversized = b"\x89PNG\r\n\x1a\n".to_vec(); oversized.resize(4 * 1024 * 1024 + 1, 0);
+    invalid.push(json!({"capability":"vision","messages":[{"role":"user","content":[{"type":"image_url","image_url":{"url":format!("data:image/png;base64,{}",STANDARD.encode(oversized))}}]}]}));
+    for params in invalid {
+        let failure = ai.dispatch("ai.complete", params).await.unwrap_err().to_string();
+        assert!(failure.starts_with("Invalid params:"), "unexpected rejection: {failure}");
+    }
+    assert_eq!(ai.dispatch("tasks.list", json!({})).await.unwrap(), json!([]));
+}
+
+#[tokio::test]
+async fn general_completion_cancels_in_flight_http_without_a_late_success() {
+    let (_dir, _, ai) = setup();
+    let (url, captured) = server(json!({"choices":[{"message":{"content":"late result"}}]}).to_string().into_bytes(), "application/json", Duration::from_millis(450)).await;
+    save_provider(&ai, &url, "text", "openai-compatible").await;
+    let task = ai.dispatch("ai.complete", json!({"capability":"text","messages":[{"role":"user","content":"等待响应"}]})).await.unwrap();
+    for _ in 0..50 {
+        if !captured.lock().unwrap().is_empty() { break; }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    assert!(!captured.lock().unwrap().is_empty(), "HTTP request never started");
+    let cancelled = ai.dispatch("tasks.cancel",json!({"id":task["id"]})).await.unwrap();
+    assert_eq!(cancelled["status"], "cancelled");
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let finished = terminal(&ai, task["id"].as_str().unwrap()).await;
+    assert_eq!(finished["status"], "cancelled");
+    assert!(finished["result"].get("text").is_none());
+}
+
 #[tokio::test]
 async fn credentials_stay_private_and_survive_profile_edits() {
     let (dir, store, ai) = setup();
@@ -179,6 +317,7 @@ async fn imported_audio_uses_multipart_and_preserves_original_attachment() {
     let audio = dir.path().join("input.wav");
     wav(&audio);
     let attachment = store.import_attachment(&audio).unwrap();
+    store.dispatch("entity.put", json!({"id":"audio-student","kind":"student","data":{"name":"当前学生","classIds":[]}})).unwrap();
     let (url, request) = server(
         r#"{"text":"今天大家认真听课。"}"#.as_bytes().to_vec(),
         "application/json",
@@ -187,7 +326,7 @@ async fn imported_audio_uses_multipart_and_preserves_original_attachment() {
     .await;
     save_provider(&ai, &format!("{url}/v1"), "asr", "openai-compatible").await;
     let task = ai
-        .dispatch("audio.import", json!({"attachmentId":attachment["id"]}))
+        .dispatch("audio.import", json!({"attachmentId":attachment["id"],"studentIds":["audio-student"]}))
         .await
         .unwrap();
     let task = terminal(&ai, task["id"].as_str().unwrap()).await;
@@ -196,6 +335,8 @@ async fn imported_audio_uses_multipart_and_preserves_original_attachment() {
         .dispatch("entity.get", json!({"id":task["result"]["recordId"]}))
         .unwrap();
     assert_eq!(record["data"]["attachmentId"], attachment["id"]);
+    assert_eq!(record["data"]["studentIds"], json!(["audio-student"]));
+    assert_eq!(store.dispatch("entity.list", json!({"kind":"record","studentId":"audio-student"})).unwrap()["total"], 1);
     assert_eq!(record["data"]["transcript"], "今天大家认真听课。");
     let raw = String::from_utf8_lossy(&request.lock().unwrap()).to_string();
     assert!(raw.starts_with("POST /v1/audio/transcriptions "));

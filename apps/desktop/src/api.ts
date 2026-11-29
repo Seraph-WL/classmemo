@@ -102,6 +102,7 @@ export const kindLabels: Record<EntityKind, string> = {
   assessment: "测评",
   score: "成绩",
   attendance: "考勤",
+  workstation: "工作台扩展",
 };
 export const questionTypes = {
   single: "单选题",

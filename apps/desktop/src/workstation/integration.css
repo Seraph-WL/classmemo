@@ -1,0 +1,18 @@
+/* Adapter-only additions. The upstream classroom and its styles stay intact. */
+#classmemo-tools { position: fixed; inset: 0; z-index: 10000; pointer-events: none; }
+.classmemo-origin { color: var(--muted); font-size: 10px; line-height: 1.6; text-align: center; padding: 4px 8px; }
+.classmemo-save-status { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; padding: 6px 10px 1px; font-size: 10px; line-height: 1.5; color: var(--muted); }
+.classmemo-save-status[data-state="idle"][data-external="false"] { display: none; }
+.classmemo-save-status[data-state="error"] { position: fixed; z-index: 9000; left: 234px; right: 20px; bottom: 14px; color: var(--red); background: var(--red-soft, #fff1ed); border: 1px solid #e5483b60; box-shadow: 0 4px 24px #0002; border-radius: 9px; padding: 11px 14px; font-size: 12px; gap: 9px; }
+.classmemo-save-status[data-state="error"] > span { flex: 1; }
+.classmemo-save-status[data-state="pending"], .classmemo-save-status[data-state="saving"] { color: var(--amber); }
+.classmemo-save-status button { background: none; border: 1px solid currentColor; border-radius: 5px; font: inherit; padding: 2px 5px; cursor: pointer; }
+.classmemo-settings-actions { display: flex; gap: 10px; margin-top: 16px; }
+.classmemo-model-status { color: var(--ink2); font-size: 13px; }
+.classmemo-about { color: var(--ink2); font-size: 13px; padding: 16px; line-height: 1.9; }
+.classmemo-startup { position: fixed; inset: 0; display: grid; place-items: center; z-index: 11000; background: var(--bg, #f7f7f5); }
+.classmemo-startup section { max-width: 540px; padding: 36px; line-height: 1.8; }
+.classmemo-startup h1 { font-size: 21px; margin: 0 0 12px; }
+.classmemo-startup p { font-size: 14px; white-space: pre-wrap; }
+.classmemo-startup button { margin-top: 16px; }
+@media (max-width: 760px) { .classmemo-save-status[data-state="error"] { left: 12px; right: 12px; } }

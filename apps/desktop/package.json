@@ -10,11 +10,13 @@
   "homepage": "https://github.com/Seraph-WL/classmemo",
   "desktopName": "classmemo.desktop",
   "repository": { "type": "git", "url": "https://github.com/Seraph-WL/classmemo.git" },
-  "license": "MIT",
+  "license": "SEE LICENSE IN resources/licenses/LICENSE",
   "type": "module",
   "main": "dist/main/index.cjs",
   "scripts": {
+    "predev": "node ../../scripts/prepare-workstation.mjs",
     "dev": "electron-vite dev",
+    "prebuild": "node ../../scripts/prepare-workstation.mjs",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "package": "node ../../scripts/prepare-resources.mjs && electron-builder --config electron-builder.yml --publish never"

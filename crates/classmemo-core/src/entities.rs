@@ -349,8 +349,11 @@ pub fn batch(c: &Connection, device: &str, p: &Value) -> Result<Value> {
     let ops = p["operations"]
         .as_array()
         .ok_or_else(|| anyhow::anyhow!("Invalid params: operations must be an array"))?;
-    if ops.len() > 1000 {
-        bail!("Invalid params: batch exceeds 1000 operations");
+    if ops.len() > crate::MAX_ENTITY_BATCH_OPERATIONS {
+        bail!("Invalid params: batch exceeds 10000 operations");
+    }
+    if serde_json::to_vec(p)?.len() > crate::MAX_ENTITY_BATCH_BYTES {
+        bail!("Invalid params: batch exceeds 7 MiB");
     }
     let mut results = Vec::new();
     for op in ops {
@@ -367,5 +370,11 @@ pub fn batch(c: &Connection, device: &str, p: &Value) -> Result<Value> {
         };
         results.push(e);
     }
-    Ok(json!({"results":results}))
+    let result = json!({"results":results});
+    // Entity metadata expands each input operation. Reject while the enclosing
+    // transaction can still roll back, rather than commit an unreadable RPC reply.
+    if serde_json::to_vec(&result)?.len() > crate::MAX_ENTITY_BATCH_BYTES {
+        bail!("Invalid params: batch result exceeds 7 MiB; reduce the batch size");
+    }
+    Ok(result)
 }

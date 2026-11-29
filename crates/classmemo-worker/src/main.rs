@@ -16,7 +16,7 @@ const AI_METHODS: &[&str] = &[
     "providers.list", "providers.save", "providers.delete", "providers.test", "providers.models",
     "models.catalog", "models.install", "models.remove", "audio.start", "audio.stop", "audio.status",
     "audio.import", "tts.speak", "tts.stop", "records.organize", "questions.recognize", "assessments.review",
-    "students.summarize", "tasks.list", "tasks.cancel",
+    "students.summarize", "ai.complete", "tasks.list", "tasks.cancel",
 ];
 
 fn error(id: Value, code: i32, message: impl Into<String>) -> Value {
