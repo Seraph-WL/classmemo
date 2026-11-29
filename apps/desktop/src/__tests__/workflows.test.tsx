@@ -27,6 +27,7 @@ class WorkspaceFixture {
   sequence = 0;
   organizeAvailable = false;
   listeners = new Set<(event: AppEvent) => void>();
+  audioStopWarning?: string;
   audioState: { state: string; recordId?: string; error?: string } = {
     state: "idle",
   };
@@ -218,7 +219,7 @@ class WorkspaceFixture {
         result = await this.bridge.request("sync.status");
       } else if (method === "audio.stop") {
         this.audioState = { state: "idle" };
-        result = { state: "stopped", recordId: "interrupted-record" };
+        result = { state: "stopped", recordId: "interrupted-record", warning: this.audioStopWarning };
       } else if (method === "providers.list") result = this.providers;
       else if (method === "tasks.list") result = this.tasks;
       else if (method === "audio.status") result = this.audioState;
@@ -610,7 +611,9 @@ describe("teacher workbench workflows", () => {
     expect(fixture.syncConfig.accessKeyId).toBe("preserved-access-id");
   });
 
-  it("keeps interrupted audio recoverable through an explicit save control", async () => {
+  it.each([undefined, "录音已停止，未收到音频。请检查麦克风后重新录音。"])(
+    "shows the actual result when saving an interrupted recording (%s)", async (warning) => {
+    fixture.audioStopWarning = warning;
     fixture.audioState = {
       state: "interrupted",
       recordId: "interrupted-record",
@@ -634,12 +637,14 @@ describe("teacher workbench workflows", () => {
       await screen.findByText("麦克风中断，已采集音频仍保留。"),
     ).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "保存已录音频" }));
-    expect(
-      await screen.findByRole("dialog", { name: "记录详情" }),
-    ).toBeTruthy();
-    expect(
-      fixture.entities.find((item) => item.id === "interrupted-record"),
-    ).toBeTruthy();
+    if (warning) {
+      expect(await screen.findByText(warning)).toBeTruthy();
+      expect(screen.queryByText("录音已结束，原始音频已保存")).toBeNull();
+      expect(screen.queryByRole("dialog", { name: "记录详情" })).toBeNull();
+    } else {
+      expect(await screen.findByRole("dialog", { name: "记录详情" })).toBeTruthy();
+    }
+    expect(fixture.entities.find((item) => item.id === "interrupted-record")).toBeTruthy();
   });
 
   it("opens native shortcut targets and surfaces worker failures without fake data", async () => {

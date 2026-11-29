@@ -398,8 +398,8 @@ async function ready() {
       return worker.request('audio.start', params);
     },
     stop: async recordId => {
-      const result = await worker.request<{ recordId?: string }>('audio.stop', {recordId});
-      if (result.recordId) send({type:'fn.notice',message:'录音已保存到课堂记录'});
+      const result = await worker.request<{ recordId?: string; warning?: string }>('audio.stop', {recordId});
+      if (result.recordId) send({type:'fn.notice',message:result.warning || '录音已保存到课堂记录'});
     },
   });
   ipcMain.handle('classmemo:fn-state', event => { trusted(event); return fnHold.state(); });

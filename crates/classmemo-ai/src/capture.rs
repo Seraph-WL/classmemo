@@ -256,8 +256,8 @@ pub fn same_audio(left: &Path, right: &Path) -> Result<bool> {
 }
 
 /// Recording files are 16-bit PCM with a canonical 44-byte header. Recover bytes
-/// written since the last header checkpoint after a worker or machine crash.
-pub fn recover_header(path: &Path) -> Result<()> {
+/// written since the last header checkpoint and return the number of complete samples.
+pub fn recover_header(path: &Path) -> Result<u64> {
     use std::io::{Read, Seek, SeekFrom, Write};
     let mut file = std::fs::OpenOptions::new()
         .read(true)
@@ -279,7 +279,7 @@ pub fn recover_header(path: &Path) -> Result<()> {
     file.seek(SeekFrom::Start(40))?;
     file.write_all(&(data as u32).to_le_bytes())?;
     file.sync_all()?;
-    Ok(())
+    Ok(data / 2)
 }
 
 // Disk output is exercised separately from a physical microphone, so limits
@@ -353,6 +353,54 @@ impl CapturePcm {
 #[cfg(test)]
 mod capture_tests {
     use super::*;
+
+    #[tokio::test]
+    async fn stopping_before_the_first_sample_keeps_teacher_edits_and_returns_to_idle() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = Arc::new(classmemo_core::Store::open(directory.path()).unwrap());
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let received = events.clone();
+        let ai = crate::AiService::new(store.clone(), Arc::new(move |event| {
+            received.lock().unwrap().push(event);
+        })).unwrap();
+        for interrupted in [false, true] {
+            let record = store.dispatch("entity.put", serde_json::json!({
+                "kind":"record","data":{"source":"recording","status":"draft","text":""}
+            })).unwrap();
+            let id = record["id"].as_str().unwrap();
+            let path = directory.path().join("recordings").join(format!("{id}.capture.wav"));
+            let pcm = CapturePcm::with_limit(&path, 16_000, 1024).unwrap();
+            let capture = Capture {
+                stopped: Arc::new(AtomicBool::new(false)),
+                running: Arc::new(AtomicBool::new(!interrupted)),
+                issue: Arc::new(Mutex::new(interrupted.then(|| "麦克风已断开".to_owned()))),
+                path: path.clone(),
+                join: Some(std::thread::spawn(move || {
+                    let duration = pcm.finish()?;
+                    if interrupted { bail!("麦克风已断开"); }
+                    Ok(duration)
+                })),
+            };
+            *ai.inner.recording.lock().await = Some(crate::Recording {
+                id: id.to_owned(), provider_id: None, capture
+            });
+            let edited = store.dispatch("entity.put", serde_json::json!({
+                "kind":"record","id":id,"expectedRevision":record["revision"],
+                "data":{"source":"recording","status":"draft","text":"老师手写的课堂观察"}
+            })).unwrap();
+            let result = ai.dispatch("audio.stop", serde_json::json!({"recordId":id})).await.unwrap();
+            assert_eq!(result["state"], "stopped");
+            assert!(result["warning"].as_str().is_some_and(|text| text.contains("未收到音频")));
+            assert!(result.get("attachmentId").is_none());
+            assert!(result.get("taskId").is_none());
+            assert_eq!(ai.dispatch("audio.status", serde_json::json!({})).await.unwrap()["state"], "idle");
+            assert!(events.lock().unwrap().iter().any(|event| event["type"] == "audio.state"
+                && event["state"] == "stopped" && event["recordId"] == id));
+            assert_eq!(store.dispatch("entity.get", serde_json::json!({"id":id})).unwrap(), edited);
+            assert!(store.dispatch("attachments.list", serde_json::json!({})).unwrap().as_array().unwrap().is_empty());
+            assert!(!path.exists());
+        }
+    }
 
     #[test]
     fn capture_resamples_to_16k_without_drift_across_callback_boundaries() {

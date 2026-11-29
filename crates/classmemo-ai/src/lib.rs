@@ -325,7 +325,13 @@ impl AiService {
         let stopped = tokio::task::spawn_blocking(move || recording.capture.stop())
             .await
             .context("录音保存线程异常")?;
-        capture::recover_header(&path)?;
+        if capture::recover_header(&path)? == 0 {
+            // The recording draft may already contain teacher edits. Only discard the empty WAV.
+            let _ = std::fs::remove_file(&path);
+            (self.inner.emit)(json!({"type":"audio.state","state":"stopped","recordId":id}));
+            return Ok(json!({"recordId":id,"state":"stopped",
+                "warning":"录音已停止，未收到音频。请检查麦克风后重新录音。"}));
+        }
         let attachment = self.inner.store.import_attachment(&path)?;
         let attachment_id = required(&attachment, "id")?.to_string();
         let duration = stopped.as_ref().copied().unwrap_or_else(|_| {

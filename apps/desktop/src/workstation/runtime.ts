@@ -783,7 +783,11 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     if (event.type === "record-toggle") {
       void bridge.request<{ state: string }>("audio.status").then(async (audio) => {
         if (["recording", "interrupted"].includes(audio.state)) {
-          const result = await bridge.request<{ recordId?: string }>("audio.stop");
+          const result = await bridge.request<{ recordId?: string; attachmentId?: string; warning?: string }>("audio.stop");
+          if (result.warning) {
+            upstream.UI.toast(result.warning, 6000);
+            if (!result.attachmentId) return;
+          }
           openTools({ ...context(), page: "records", id: result.recordId });
         } else open("records", "record");
       }).catch((error) => upstream.UI.toast(errorMessage(error), 6000));

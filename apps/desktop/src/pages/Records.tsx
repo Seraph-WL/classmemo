@@ -849,12 +849,15 @@ export function RecordingBar() {
   if (!["recording", "interrupted"].includes(app.audio.state)) return null;
   const stop = async () => {
     const result = await op.run(
-      () => request<{ recordId: string; message?: string }>("audio.stop"),
-      "录音已结束，原始音频已保存",
+      () => request<{ recordId: string; attachmentId?: string; warning?: string }>("audio.stop"),
     );
     if (result) {
+      if (result.warning) app.toast(result.warning, "error");
+      else app.toast("录音已结束，原始音频已保存");
       app.refresh();
-      void app.navigate({ page: "records", id: result.recordId });
+      if (result.warning && !result.attachmentId) return;
+      if (app.route.page !== "records" || app.route.id !== result.recordId)
+        void app.navigate({ page: "records", id: result.recordId });
     }
   };
   return (
