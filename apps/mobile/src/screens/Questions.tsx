@@ -43,7 +43,7 @@ import {
   useOperation,
   useResource,
 } from "../ui/context";
-import { colors, ui } from "../ui/theme";
+import { useTheme } from "../ui/theme";
 import {
   completePhotoInbox,
   isPhotoInbox,
@@ -70,6 +70,7 @@ const blank = (): QuestionData => ({
   reviewed: false,
 });
 export function QuestionsScreen() {
+  const { ui } = useTheme();
   const app = useMobile();
   const [query, setQuery] = useState("");
   const search = useDebounced(query);
@@ -157,6 +158,7 @@ export function QuestionsScreen() {
   );
 }
 function QuestionCard({ item }: { item: Entity<QuestionData> }) {
+  const { colors, ui } = useTheme();
   const app = useMobile();
   const [answer, setAnswer] = useState(false);
   const op = useOperation();
@@ -269,6 +271,7 @@ function QuestionFields({
   data: QuestionData;
   onChange: (data: QuestionData) => void;
 }) {
+  const { ui } = useTheme();
   const [points, setPoints] = useState(data.knowledgePoints?.join("、") || "");
   return (
     <View style={ui.stack}>
@@ -359,6 +362,7 @@ function QuestionFields({
   );
 }
 function QuestionEditor({ original }: { original?: Entity<QuestionData> }) {
+  const { ui } = useTheme();
   const app = useMobile();
   const [initial] = useState(original?.data || blank());
   const [data, setData] = useState(initial);
@@ -455,6 +459,7 @@ export function RecognizeSheet({
 }: {
   originalInbox?: Entity<QuestionData>;
 }) {
+  const { ui } = useTheme();
   const app = useMobile();
   const [inbox, setInbox] = useState(originalInbox);
   const [attachment, setAttachment] = useState<Attachment | null>(null);

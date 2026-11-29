@@ -15,6 +15,7 @@ ClassMemo 是由 SeraphWei 维护的独立非商业衍生版本。原作者未�
 - 原打印窗口转为受限原生打印 / PDF 导出；图片通过受限桥接导入受管理附件。保留 Electron 上下文隔离、沙箱与严格 CSP。
 - ClassMemo 原创教师、学生与对话手账助手绘于 `packages/shared/src/characters.ts`，通过 `brand.ts` 接入课堂、头像和助手。应用与托盘标识源于 `assets/brand/` 下的原创矢量，`scripts/generate-icons.mjs` 生成桌面、移动图像及角色总览。ClassMemo 应用标识和本机数据目录不变。
 - 补充非商业许可、原作者署名、来源版本与本修改说明；原有第三方代码继续保留其许可。
+- 工作台与原生页面共用深浅色、表单对齐、反馈与减少动态效果设置。首次设置和教室不再显示常驻署名，关于页保留完整归属信息。桌椅绘制、投屏与座位热区支持按桌列混用单人、双人和三人桌。
 
 实现入口：`scripts/prepare-workstation.mjs`、`apps/desktop/src/workstation/`、`packages/shared/src/workstation.ts` 以及桌面原生桥接。
 

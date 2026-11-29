@@ -5,6 +5,7 @@ import { Worker } from 'node:worker_threads';
 import type { Attachment, QuestionData } from '@classmemo/shared';
 import type { WorkerClient } from './worker-client';
 import type { ParsedDocument } from './document-worker';
+import { sharePending } from './resource-flight';
 
 let activeParsers = 0;
 function parseDocument(path: string, extension: string, temporary: string, previewPage?: number): Promise<ParsedDocument> {
@@ -36,11 +37,7 @@ export async function previewResourcePdf(worker: WorkerClient, id: unknown, page
     previews.set(worker, pending);
   }
   const key = id + '/' + page;
-  const previous = pending.get(key);
-  if (previous) return previous;
-  const task = renderResourcePage(worker, id, page).finally(() => pending.delete(key));
-  pending.set(key, task);
-  return task;
+  return sharePending(pending, key, () => renderResourcePage(worker, id, page));
 }
 
 async function renderResourcePage(worker: WorkerClient, id: string, page: number): Promise<PagePreview> {

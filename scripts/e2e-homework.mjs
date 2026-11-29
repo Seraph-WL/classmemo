@@ -67,6 +67,15 @@ try {
   await openRep();
   await terminal.waitForFunction(() => document.querySelector('#sync').textContent.includes('已连接'));
   assert.equal(await terminal.evaluate(() => typeof window.classmemo), 'undefined');
+  await member(terminal, scope.sids[0]).click();
+  const search = terminal.getByRole('searchbox');
+  const searchStudent = enrollment.snapshot.students.find(student => student.id === scope.sids[1]);
+  await search.fill(searchStudent.name);
+  await member(terminal, scope.sids[1]).click();
+  assert.match(await terminal.locator('[data-count]').textContent(), /共选 2 人.*筛选外 1 人/);
+  await search.fill('');
+  assert.equal(await terminal.locator('.cm-hw-members [aria-pressed="true"]').count(), 2);
+  await terminal.locator('[data-clear]').click();
   await member(terminal, scope.sids[1]).click();
   await terminal.locator('[data-set]').getByRole('button', { name: '已交', exact: true }).click();
   await page.waitForFunction(({ id, sid }) => window.hwById(id).st[sid] === 'ok', {
@@ -125,6 +134,15 @@ try {
   });
   await page.getByRole('button', { name: '撤销课代表授权' }).click();
   await terminal.waitForFunction(() => document.querySelector('#sync').textContent.includes('授权已失效'));
+  assert(await terminal.locator('#roster').evaluate(el => el.inert));
+  assert(await terminal.locator('#conflicts').evaluate(el => el.inert));
+  await closeDesktop(rep, repDisplay);
+  rep = repDisplay = undefined;
+  await closeDesktop(teacher, displayServer);
+  teacher = displayServer = undefined;
+  await openRep();
+  assert.match(await terminal.locator('#sync').textContent(), /授权已失效/);
+  assert(await terminal.locator('#roster').evaluate(el => el.inert));
   console.log(
     'Verified teacher batch and undo, restricted enrollment, encrypted LAN updates, offline recovery after both apps restart, explicit conflict resolution, and remote revocation.',
   );

@@ -13,19 +13,32 @@ function setup(guard = vi.fn<() => Promise<string | undefined>>().mockResolvedVa
   const api = new DesktopUpdates('1.0.0', engine as unknown as AppUpdater, '-arm64.zip', guard, lock);
   return { engine, api, lock };
 }
-describe('manual desktop updates', () => {
-  it('checks, downloads, and installs only after distinct actions', async () => {
+describe('desktop updates', () => {
+  it('checks and downloads automatically, then waits for restart or normal quit', async () => {
     const { api, engine } = setup();
     expect(await api.handle('install')).toMatchObject({ phase: 'idle' });
-    expect(engine).toMatchObject({ autoDownload: false, autoInstallOnAppQuit: false, allowPrerelease: false, allowDowngrade: false });
+    expect(engine).toMatchObject({ autoDownload: false, autoInstallOnAppQuit: true, allowPrerelease: false, allowDowngrade: false });
     await api.handle('check');
-    expect(await api.handle('status')).toMatchObject({ phase: 'available', version: release.updateInfo.version });
-    expect(engine.downloadUpdate).not.toHaveBeenCalled();
-    await api.handle('download');
+    await vi.waitFor(async () => expect(await api.handle('status')).toMatchObject({phase:'ready', version:release.updateInfo.version}));
+    expect(engine.downloadUpdate).toHaveBeenCalledTimes(1);
     expect(await api.handle('status')).toMatchObject({ phase: 'ready' });
     expect(engine.quitAndInstall).not.toHaveBeenCalled();
     await api.handle('install'); await api.handle('install');
     expect(engine.quitAndInstall).toHaveBeenCalledTimes(1);
+  });
+  it('quietly prepares a verified update and preserves the ready state until the user quits', async () => {
+    vi.useFakeTimers();
+    const { api, engine } = setup();
+    try {
+      api.startAutomaticChecks();
+      api.startAutomaticChecks();
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(await api.handle('check')).toMatchObject({ phase: 'ready' });
+      expect(engine.downloadUpdate).toHaveBeenCalledTimes(1);
+      expect(engine.quitAndInstall).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(6 * 60 * 60_000);
+      expect(engine.checkForUpdates).toHaveBeenCalledTimes(1);
+    } finally { api.stopAutomaticChecks(); vi.useRealTimers(); }
   });
   it('retains the download when work is in progress and unlocks when native install fails', async () => {
     const guard = vi.fn<() => Promise<string | undefined>>().mockResolvedValueOnce('请保存草稿。').mockResolvedValueOnce(undefined);
@@ -39,7 +52,7 @@ describe('manual desktop updates', () => {
     expect(lock).toHaveBeenLastCalledWith(false);
     expect(await api.handle('status')).toMatchObject({ phase: 'error', detail: expect.stringContaining('签名') });
     await api.handle('check');
-    expect(await api.handle('status')).toMatchObject({ phase: 'available' });
+    await vi.waitFor(async () => expect(await api.handle('status')).toMatchObject({ phase: 'ready' }));
   });
   it('rejects wrong-architecture feeds, missing checksums and unknown actions', async () => {
     const { api, engine } = setup();
@@ -58,5 +71,13 @@ describe('manual desktop updates', () => {
     expect(restartBlocker(false, false, 'idle', [], 'syncing')).toMatch(/同步/);
     expect(restartBlocker(false, true, 'idle', [], 'idle')).toMatch(/工作台/);
     expect(restartBlocker(false, false, 'idle', [], 'idle')).toBeUndefined();
+  });
+  it('withdraws a prepared update if native verification subsequently rejects it', async () => {
+    const { api, engine } = setup();
+    await api.handle('check');
+    await vi.waitFor(async () => expect(await api.handle('status')).toMatchObject({ phase: 'ready' }));
+    engine.emit('error', Error('code signature invalid'));
+    expect(await api.handle('install')).toMatchObject({ phase: 'error', detail: expect.stringContaining('签名') });
+    expect(engine.quitAndInstall).not.toHaveBeenCalled();
   });
 });

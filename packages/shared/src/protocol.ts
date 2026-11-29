@@ -30,6 +30,10 @@ export interface DesktopBridge {
   importImage(dataUrl: string, name?: string): Promise<Attachment>;
   readAttachmentDataUrl(id: string): Promise<string>;
   printDocument(input: { html: string; title?: string; format?: 'pdf' | 'print' }): Promise<{ cancelled: boolean; path?: string }>;
+  getFnHold?(): Promise<import('./shortcuts').FnHoldState>;
+  setFnHold?(enabled: boolean): Promise<import('./shortcuts').FnHoldState>;
+  openFnPermission?(kind: 'input' | 'microphone'): Promise<void>;
+  sendFnContext?(token: string, classId?: string, studentId?: string): void;
   getShortcuts?(): Promise<import('./shortcuts').ShortcutState>;
   setShortcut?(action: import('./shortcuts').ShortcutAction, key: string): Promise<import('./shortcuts').ShortcutState>;
   updateDesktop?(action: import('./courseware').UpdateAction): Promise<import('./courseware').DesktopUpdate>;

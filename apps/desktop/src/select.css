@@ -78,7 +78,10 @@ select.ctx-chip.on {
   select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) {
     position: relative;
     background-image: none;
-    align-content: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding-block: 0;
   }
   select:not([multiple]):is(:not([size]), [size="0"], [size="1"]):open {
     border-color: var(--select-accent);
@@ -155,4 +158,18 @@ select.ctx-chip.on {
 }
 @media (prefers-reduced-motion: reduce) {
   select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) { transition: none; }
+}
+
+
+@media (prefers-color-scheme: dark) {
+  select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) {
+    --select-accent: #92cdbb; --select-ink: #e1ece6;
+    --select-surface: #292f2c; --select-line: #526159;
+    --select-chevron: #b2c5b9; --select-choice: #354b40;
+  }
+  select:not([multiple]):is(:not([size]), [size="0"], [size="1"]):is(:enabled:hover, :open),
+  select:not([multiple])::picker(select) { background-color: var(--select-surface); }
+  select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) option:enabled:hover { background: #343e38; }
+  select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) option:checked { color: #d1f1e2; }
+  select:not([multiple]):is(:not([size]), [size="0"], [size="1"]):disabled { background-color: #262a28; border-color: #414943; color: #a0aaa3; }
 }

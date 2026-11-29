@@ -7,18 +7,30 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { BrowserWindow, dialog, net } from "electron";
 import type { Attachment } from "@classmemo/shared";
+import { sharePending } from "./resource-flight";
 import { isAttachmentId } from "./security";
 import type { WorkerClient } from "./worker-client";
 import officialPapers from "../../../packages/shared/src/official-papers.json";
 
 import highMath from "../../../packages/shared/src/high-math-papers.json";
+import mainlandTextbooks from "../../../packages/shared/src/mainland-textbooks.json";
 import curriculumFiles from "../../../packages/shared/src/curriculum-downloads.json";
 
+const downloadableFiles = [...officialPapers, ...curriculumFiles, ...mainlandTextbooks, ...highMath];
+const pendingFiles = new WeakMap<WorkerClient, Map<string, Promise<Attachment>>>();
+
 export async function downloadOfficialPaper(worker: WorkerClient, id: unknown) {
-  const paper = [...officialPapers, ...curriculumFiles, ...highMath].find(
-    (entry) => entry.id === id,
-  );
+  const paper = downloadableFiles.find((entry) => entry.id === id);
   if (!paper) throw new Error("此资料不在官方来源目录中。");
+  let pending = pendingFiles.get(worker);
+  if (!pending) {
+    pending = new Map();
+    pendingFiles.set(worker, pending);
+  }
+  return sharePending(pending, paper.sha256, () => downloadFile(worker, paper));
+}
+
+async function downloadFile(worker: WorkerClient, paper: (typeof downloadableFiles)[number]) {
   const attachments = await worker.request<Attachment[]>(
     "attachments.list",
     {},
@@ -33,9 +45,9 @@ export async function downloadOfficialPaper(worker: WorkerClient, id: unknown) {
     if (path && (await stat(path).catch(() => null))?.size === paper.bytes)
       return local;
   }
+  const folder = await mkdtemp(join(tmpdir(), "classmemo-resource-"));
   const timer = new AbortController();
   let idle = setTimeout(() => timer.abort(), 90_000);
-  const folder = await mkdtemp(join(tmpdir(), "classmemo-resource-"));
   try {
     const response = await net.fetch(paper.pdfUrl, {
       redirect: "error",
@@ -71,7 +83,7 @@ export async function downloadOfficialPaper(worker: WorkerClient, id: unknown) {
     return await worker.request<Attachment>("attachments.import", { path });
   } finally {
     clearTimeout(idle);
-    await rm(folder, { recursive: true, force: true });
+    await rm(folder, { recursive: true, force: true }).catch(() => {});
   }
 }
 

@@ -70,8 +70,17 @@ export const providerPresets: ProviderPreset[] = [
     docs: 'https://platform.claude.com/docs/en/models/haiku-5-5/overview',
     options: { useModelTemperature: true },
   },
+  ...['Neon', 'Carbon', 'Argon', 'Hydrogen'].map((variant): ProviderPreset => {
+    const model = 'gemini-4-' + variant.toLowerCase();
+    return {
+      id: model, name: 'Google Gemini 4 ' + variant, model,
+      baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+      capabilities: ['text', 'vision'], docs: 'https://aistudio.google.com/docs/models/' + model,
+      hint: '使用已开通此模型的 Gemini API 密钥。保存后可以测试连接。',
+    };
+  }),
   {
-    id: 'gemini', name: 'Google Gemini',
+    id: 'gemini', name: 'Google Gemini 3.8 Flash',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-3.8-flash', capabilities: ['text', 'vision'],
     docs: 'https://aistudio.google.com/docs/models/gemini-3.8-flash',
     options: { useModelTemperature: true },

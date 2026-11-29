@@ -1,3 +1,4 @@
+mod fn_listener;
 use anyhow::{Context, Result};
 use classmemo_ai::AiService;
 use classmemo_core::Store;
@@ -96,6 +97,7 @@ async fn serve() -> Result<()> {
     let mut directory = std::env::var_os("CLASSMEMO_DATA_DIR").map(PathBuf::from);
     while let Some(arg) = args.next() {
         match arg.as_str() {
+            "--watch-fn" => return fn_listener::listen(args.any(|arg| arg == "--request-permission")),
             "--version" => { println!("classmemo-worker {}", env!("CARGO_PKG_VERSION")); return Ok(()); }
             "--data-dir" => { directory = args.next().map(PathBuf::from); }
             _ => anyhow::bail!("Unknown argument: {arg}"),

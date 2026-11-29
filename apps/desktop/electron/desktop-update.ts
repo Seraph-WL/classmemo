@@ -23,16 +23,38 @@ function updateFailure(error: unknown, installing: boolean) {
 
 export class DesktopUpdates {
   private state: DesktopUpdate;
+  private timer?: ReturnType<typeof setTimeout>;
+
+  startAutomaticChecks() {
+    if (!this.engine || this.timer) return;
+    const tick = () => {
+      if (['idle', 'current', 'error'].includes(this.state.phase)) {
+        this.state = { current: this.current, phase: 'checking' };
+        void this.check().catch(error => this.fail(error));
+      }
+      this.timer = setTimeout(tick, 6 * 60 * 60_000);
+      this.timer.unref();
+    };
+    this.timer = setTimeout(tick, 30_000);
+    this.timer.unref();
+  }
+
+  stopAutomaticChecks() {
+    clearTimeout(this.timer);
+    this.timer = undefined;
+  }
+
   get installing() { return this.state.phase === 'installing'; }
 
   constructor(private readonly current: string, private readonly engine: UpdateEngine | undefined,
     private readonly artifactSuffix: string, private readonly prepareInstall: () => Promise<string | undefined>,
-    private readonly lockWorkspace: (locked: boolean) => void) {
+    private readonly lockWorkspace: (locked: boolean) => void,
+    private readonly notifyReady?: (version: string) => void) {
     this.state = engine ? { current, phase: 'idle' } :
       { current, phase: 'unsupported', detail: '当前运行方式支持从正式发布页获取安装包。应用内更新需要安装版或 AppImage。' };
     if (!engine) return;
     engine.autoDownload = false;
-    engine.autoInstallOnAppQuit = false;
+    engine.autoInstallOnAppQuit = true;
     engine.allowPrerelease = false;
     engine.allowDowngrade = false;
     engine.on('download-progress', progress => {
@@ -40,14 +62,18 @@ export class DesktopUpdates {
         this.state = { ...this.state, percent: Math.max(0, Math.min(100, Math.round(progress.percent))) };
       }
     });
-    // On macOS native signature/installation errors can arrive after quitAndInstall returns.
-    engine.on('error', error => { if (this.installing) this.fail(error); });
+    // Squirrel can reject a downloaded archive after the HTTP request has completed.
+    engine.on('error', error => {
+      if (['downloading', 'ready', 'installing'].includes(this.state.phase)) this.fail(error);
+    });
   }
 
   private fail(error: unknown) {
     const installing = this.installing;
+    const wasPrepared = installing || this.state.phase === 'ready';
     if (installing) this.lockWorkspace(false);
     this.state = { current: this.current, phase: 'error', detail: updateFailure(error, installing) };
+    if (wasPrepared) this.notifyReady?.('');
   }
 
   private async check() {
@@ -65,19 +91,22 @@ export class DesktopUpdates {
       return;
     }
     this.state = { current: this.current, phase: 'available', version };
+    await this.handle('download');
   }
 
   async handle(action: UpdateAction): Promise<DesktopUpdate> {
     if (!['status', 'check', 'download', 'install'].includes(action)) throw Error('更新操作无效。');
     if (action === 'status' || !this.engine || ['checking', 'downloading', 'installing'].includes(this.state.phase)) return this.state;
-    if (action === 'check') {
+    if (action === 'check' && this.state.phase !== 'ready') {
       this.state = { current: this.current, phase: 'checking' };
       void this.check().catch(error => this.fail(error));
     } else if (action === 'download' && this.state.phase === 'available') {
       const version = this.state.version;
       this.state = { current: this.current, phase: 'downloading', version, percent: 0 };
       void this.engine.downloadUpdate().then(() => {
+        if (this.state.phase !== 'downloading' || this.state.version !== version) return;
         this.state = { current: this.current, phase: 'ready', version };
+        if (version) this.notifyReady?.(version);
       }).catch(error => this.fail(error));
     } else if (action === 'install' && this.state.phase === 'ready') {
       this.state = { ...this.state, phase: 'installing', detail: undefined };

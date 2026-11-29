@@ -13,12 +13,16 @@ class TestWindow extends EventEmitter {
   finish!: () => void;
   fail!: (error: Error) => void;
   loadURL() { return new Promise<void>((resolve, reject) => { this.finish = resolve; this.fail = reject; }); }
+  isVisible = vi.fn(() => true);
+  isMinimized = vi.fn(() => false);
+  restore = vi.fn();
   show = vi.fn();
   removeMenu = vi.fn();
 }
 const windows: TestWindow[] = [];
 vi.mock('electron', () => ({
   BrowserWindow: class { constructor() { const win = new TestWindow(); windows.push(win); return win; } },
+  nativeTheme: { shouldUseDarkColors: false },
   session: { fromPartition: () => ({ setPermissionRequestHandler: vi.fn(), setPermissionCheckHandler: vi.fn() }) },
 }));
 const change = vi.fn();
@@ -92,4 +96,19 @@ it('updates an active viewer and never reopens a closed one for a delayed tick',
   windows[0].destroy();
   expect(await viewer.update(base)).toBe(false);
   expect(windows).toHaveLength(1);
+});
+it('reveals a hidden or minimized viewer on a new presentation while background updates stay quiet', async () => {
+  const first = viewer.present(base);
+  const [win] = windows;
+  win.finish();
+  await first;
+  win.show.mockClear();
+  win.isMinimized.mockReturnValue(true);
+  win.isVisible.mockReturnValue(false);
+  await viewer.update(base);
+  expect(win.show).not.toHaveBeenCalled();
+  expect(win.restore).not.toHaveBeenCalled();
+  await viewer.present(base);
+  expect(win.show).toHaveBeenCalledTimes(1);
+  expect(win.restore).toHaveBeenCalledTimes(1);
 });

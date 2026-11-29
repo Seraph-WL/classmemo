@@ -41,12 +41,13 @@ import {
   useMobile,
   useOperation,
 } from "../ui/context";
-import { colors, ui } from "../ui/theme";
+import { useTheme } from "../ui/theme";
 import { RecordEditor, RecordingSetup } from "./Records";
 import { HomeworkSheet } from './Homework';
 import { ClassesSheet } from "./Students";
 
 export function HomeScreen() {
+  const { colors, ui } = useTheme();
   const app = useMobile();
   const today = dateString();
   const lessons = useEntities<LessonData>("lesson", {
@@ -287,6 +288,7 @@ export function HomeScreen() {
 }
 
 export function TodosSheet() {
+  const { colors, ui } = useTheme();
   const app = useMobile();
   const [tab, setTab] = useState<"open" | "done">("open");
   const [page, setPage] = useState(0);
@@ -403,6 +405,7 @@ export function TodosSheet() {
   );
 }
 function TodoEditor({ original }: { original?: Entity<TodoData> }) {
+  const { ui } = useTheme();
   const app = useMobile();
   const [initial] = useState<TodoData>(
     original?.data || {
@@ -504,6 +507,7 @@ function TodoEditor({ original }: { original?: Entity<TodoData> }) {
   );
 }
 function LessonEditor({ original }: { original?: Entity<LessonData> }) {
+  const { ui } = useTheme();
   const app = useMobile();
   const [initial] = useState<LessonData>(
     original?.data || {

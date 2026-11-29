@@ -1,3 +1,5 @@
+import { validDeskSizes, type RoomSeating } from './seating';
+
 export interface ClassroomSnapshot {
   kind: 'classroom' | 'praise' | 'birthday' | 'timer' | 'slide' | 'blank';
   className: string;
@@ -8,6 +10,7 @@ export interface ClassroomSnapshot {
   studentSeed?: string;
   figures?: string[];
   students?: Array<{ id: string; name: string; seat: string }>;
+  seating?: RoomSeating;
   secondsRemaining?: number;
   celebrating?: boolean;
 }
@@ -46,6 +49,15 @@ export function sanitizeClassroomSnapshot(input: unknown): ClassroomSnapshot {
       const student = record(item);
       return { id: text(student.id, 128), name: text(student.name, 80), seat: text(student.seat, 24) };
     });
+  }
+  if (kind === 'classroom' && source.seating !== undefined) {
+    const shape = record(source.seating), side = record(shape.side);
+    const integer = (v: unknown, min: number, max: number): v is number =>
+      typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
+    if (!validDeskSizes(shape.desks) || !integer(shape.rows, 1, 200) || !integer(side.l, 0, 2) || !integer(side.r, 0, 2)) {
+      throw Error('座位布局无效。');
+    }
+    result.seating = { desks: [...shape.desks], rows: shape.rows, side: { l: side.l, r: side.r } };
   }
   if (kind === 'praise' || kind === 'birthday') {
     if (source.studentName !== undefined) result.studentName = text(source.studentName, 80);

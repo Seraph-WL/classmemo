@@ -1,4 +1,3 @@
-import type { LocalReader } from "./Library";
 import { QuestionStudio } from "./QuestionStudio";
 import { useState } from "react";
 import { Download, ExternalLink } from "lucide-react";
@@ -13,8 +12,6 @@ import {
   Panel,
 } from "../components/ui";
 import examIndex from "./exam-index.json";
-import textbooks from "./textbooks.json";
-import curriculumFiles from "../../../../packages/shared/src/curriculum-downloads.json";
 import { paperSources, type PaperSource } from "./paper-sources";
 import {
   installPractice,
@@ -145,12 +142,12 @@ export function ResourceCatalog({
   selection,
   library,
   onSaved,
-  onRead,
+  onBooks,
 }: {
   selection: ResourceSelection;
   library: Extension<LibraryResource>[];
   onSaved: () => void;
-  onRead: (view: LocalReader) => void;
+  onBooks: () => void;
 }) {
   const [year, setYear] = useState(0);
   const [region, setRegion] = useState("");
@@ -213,47 +210,6 @@ export function ResourceCatalog({
       paper.id,
     );
   };
-  const references = curriculumFiles.filter(
-    (file) =>
-      file.subjects.includes(subject) &&
-      file.stages.includes(stage) &&
-      (!file.grade || file.grade === selection.grade),
-  );
-  const downloadReference = async (file: (typeof curriculumFiles)[number]) => {
-    const fetch = bridge().downloadOfficialPaper;
-    if (!fetch) throw new Error("当前工作台未连接原件下载服务。");
-    const copy = await fetch(file.id);
-    return storeResource(
-      {
-        ...teachingRange(selection),
-        grade: file.grade || "学段通用",
-        edition: file.publisher,
-        volume: file.kind,
-        chapter: "",
-        syllabus: "",
-        knowledgePoints: [],
-        title: file.title,
-        type: file.kind === "学生用书" ? "textbook" : "reference",
-        source: file.publisher,
-        sourceUrl: file.sourceUrl,
-        attachmentIds: [copy.id],
-        answerIds: [],
-        questionIds: [],
-      },
-      file.id + "-" + stage,
-    );
-  };
-  const matchedBooks = textbooks.filter(
-    (book) =>
-      book.stage === stage &&
-      book.subject === subject &&
-      (!book.grade || book.grade === selection.grade) &&
-      (!book.volume || book.volume === selection.volume) &&
-      (!/A版|B版/.test(selection.edition) ||
-        book.title.includes(selection.edition.includes("A版") ? "A版" : "B版")),
-  );
-  const pepEdition = /人教|统编/.test(selection.edition);
-  const pepSubject = subject === "生物" ? "生物学" : subject;
   const pageNumber = Math.min(
     page,
     Math.max(0, Math.ceil(entries.length / 8) - 1),
@@ -266,124 +222,10 @@ export function ResourceCatalog({
         download={download}
         onSaved={onSaved}
       />
-      <Panel padded title="教材与课程标准" className="mt">
-        {library
-          .filter(
-            (row) =>
-              row.data.value.type === "textbook" &&
-              row.data.value.subject === subject &&
-              row.data.value.stage === stage &&
-              row.data.value.attachmentIds.length,
-          )
-          .map((row) => (
-            <div className="resource-row" key={row.id}>
-              <div>
-                <Badge>本机教材 · 离线</Badge>
-                <h3>{row.data.value.title}</h3>
-              </div>
-              <Button small onClick={() => onRead({ row })}>
-                阅读本机教材
-              </Button>
-            </div>
-          ))}
-        {pepEdition &&
-          matchedBooks.map((book) => (
-            <div className="resource-row" key={book.url}>
-              <div>
-                <Badge>出版方电子教材</Badge>
-                <h3>{book.title}</h3>
-                <p>人民教育出版社 · 在线原版，访问以出版社开放状态为准</p>
-              </div>
-              <div className="button-group">
-                <Button
-                  small
-                  onClick={() =>
-                    void op.run(async () => {
-                      const open = bridge().openPublisherBook;
-                      if (!open) throw Error("此版本未连接教材阅读器。");
-                      await open(book.url);
-                    })
-                  }
-                >
-                  工作台内阅读
-                </Button>
-                <ExternalButton url={book.url}>浏览器阅读</ExternalButton>
-              </div>
-            </div>
-          ))}
-        {references.map((file) => (
-          <div className="resource-row" key={file.id}>
-            <div>
-              <Badge>{file.kind}</Badge>
-              <h3>{file.title}</h3>
-              <p>
-                {file.publisher} · PDF · {(file.bytes / 1048576).toFixed(1)} MiB
-              </p>
-            </div>
-            <div className="button-group">
-              <ExternalButton url={file.sourceUrl}>来源</ExternalButton>
-              <Button
-                small
-                icon={Download}
-                disabled={op.busy}
-                onClick={() =>
-                  void op.run(async () => {
-                    let local = library.find(
-                      (row) => row.data.key === file.id + "-" + stage,
-                    );
-                    if (!local) {
-                      local = await downloadReference(file);
-                      onSaved();
-                    }
-                    onRead({ row: local });
-                  })
-                }
-              >
-                {has(file.id + "-" + stage) ? "阅读本机原件" : "下载并阅读"}
-              </Button>
-            </div>
-          </div>
-        ))}
-        <div className="button-group">
-          <ExternalButton
-            url={
-              "https://jc.pep.com.cn/?" +
-              new URLSearchParams({ filed: stage, subject: pepSubject })
-            }
-          >
-            人教社 · {stage}
-            {subject}电子教材
-          </ExternalButton>
-          <Button
-            small
-            onClick={() =>
-              void op.run(async () => {
-                const open = bridge().openPublisherBook;
-                if (!open) throw Error("此版本未连接教材阅读器。");
-                await open("https://basic.smartedu.cn/tchMaterial");
-              })
-            }
-          >
-            多版本教材 · 工作台阅读
-          </Button>
-          <ExternalButton url="https://basic.smartedu.cn/tchMaterial">
-            多版本教材 · 浏览器入口
-          </ExternalButton>
-          <ExternalButton
-            url={
-              stage === "高中"
-                ? "https://www.moe.gov.cn/srcsite/A26/s8001/202006/t20200603_462199.html"
-                : "https://www.moe.gov.cn/srcsite/A26/s8001/202204/t20220420_619921.html"
-            }
-          >
-            教育部 · {stage === "高中" ? "普通高中" : "义务教育"}课程标准
-          </ExternalButton>
-        </div>
-        <p className="field-hint mt-sm">
-          在发布方阅读对应版本。已有获准使用的教材
-          PDF，可在「本地资料」按册导入。
-        </p>
-      </Panel>
+      <div className="book-entry">
+        <span>教材与课程标准</span>
+        <Button small onClick={onBooks}>打开教材书架</Button>
+      </div>
       <Panel
         padded
         title="原创练习包"

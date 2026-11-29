@@ -4,6 +4,7 @@ import { createToolsController, mountTools } from "./workstation/tools";
 import "./workstation/integration.css";
 import "./workstation/classroom.css";
 import "./select";
+import "./workstation/interaction.css";
 
 function loadUpstream() {
   return new Promise<void>((resolve, reject) => {

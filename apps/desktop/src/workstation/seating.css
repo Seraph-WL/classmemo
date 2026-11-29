@@ -1,0 +1,14 @@
+.cm-seat-fields,.cm-seat-desks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin-bottom:12px}
+.cm-seat-field{display:grid;gap:5px;min-width:0;font-size:12px;font-weight:600;color:var(--ink2)}
+.cm-seat-field .sel{width:100%;min-width:0}
+.cm-seat-mixed{margin:0 0 14px;font-size:12px}
+.cm-seat-mixed summary{cursor:pointer;font-weight:600;color:var(--ink2);overflow-wrap:anywhere}
+.cm-seat-desks{grid-template-columns:repeat(auto-fit,minmax(80px,1fr));margin:10px 0}
+.cm-seat-onboarding-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:8px 10px}
+.cm-seat-onboarding-row>.field{min-width:0;margin:0}
+.cm-seat-setup,.cm-seat-setup>.cm-seat-fields{display:contents}
+.cm-seat-setup>.cm-seat-mixed,.cm-seat-setup>.hint{grid-column:1/-1;margin:0}
+.cm-seat-setup>.hint,#cfLayout .cf-prev .hint{color:var(--ink3);font-size:12px;line-height:1.45}
+#cfLayout .cf-prev .hint{margin-top:8px}
+#cfLayout .cf-prev{min-width:0}
+#cfLayout .mini-room{max-height:250px;overflow:auto}

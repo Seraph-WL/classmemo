@@ -3,9 +3,10 @@ import { Text, View } from 'react-native';
 import { homeworkOverview, homeworkLabels, markCounts, type Entity } from '@classmemo/shared';
 import { Sheet, Select, Button, Card, ErrorNotice, Loading } from '../components/common';
 import { useMobile, useResource, useOperation } from '../ui/context';
-import { ui } from '../ui/theme';
+import { useTheme } from '../ui/theme';
 
 export function HomeworkSheet() {
+  const { ui } = useTheme();
   const app = useMobile(),
     op = useOperation();
   const [choice, setChoice] = useState(app.classId || app.classes[0]?.id || '');

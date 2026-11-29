@@ -24,7 +24,34 @@ const defaults: SyncConfig = {
   prefix: "classmemo",
   syncAttachments: true,
 };
-function validate(config: SyncConfig): void {
+type SecretField = (typeof secretFields)[number];
+type SecretRefs = Partial<Record<SecretField, string>>;
+type SavedConfig = SyncConfig & {
+  secretRefs?: SecretRefs;
+  targetSecrets?: Record<string, SecretRefs>;
+};
+const manifestData = {
+  protocol: "classmemo-sync",
+  schemaVersion: 1,
+  format: "immutable-changes",
+};
+function supplied(incoming: Record<string, unknown>, field: SecretField) {
+  return (
+    incoming[field] != null ||
+    (field === "passphrase"
+      ? incoming.clearPassphrase === true
+      : incoming.clearCredentials === true)
+  );
+}
+function destination(config: SyncConfig) {
+  return canonical([
+    config.backend,
+    new URL(config.endpoint).toString().replace(/\/+$/, ""),
+    config.backend === "s3" ? config.bucket || "" : config.username || "",
+    (config.prefix || "").replace(/^\/+|\/+$/g, ""),
+  ]);
+}
+function validate(config: SyncConfig, requireCredentials = true): void {
   if (
     typeof config.enabled !== "boolean" ||
     !["webdav", "s3"].includes(config.backend)
@@ -64,6 +91,7 @@ function validate(config: SyncConfig): void {
   )
     throw new Error("同步前缀无效");
   if (
+    requireCredentials &&
     config.enabled &&
     config.backend === "s3" &&
     (!config.bucket ||
@@ -73,28 +101,59 @@ function validate(config: SyncConfig): void {
   )
     throw new Error("S3需要bucket、access key和secret key");
 }
+async function requireEmptyNamespace(remote: RemoteStorage) {
+  for (const folder of ["changes/", "attachments/", "blobs/"]) {
+    if ((await remote.list(folder)).length)
+      throw Error(
+        "此同步位置已有数据但缺少清单。请恢复原清单，或使用新的空前缀。",
+      );
+  }
+}
 export class SyncEngine {
   private state: "idle" | "syncing" | "error" = "idle";
   private error?: string;
   private active?: Promise<SyncStatus>;
+  private configuring?: Promise<void>;
   constructor(
     private readonly repository: Repository,
     private readonly native: NativeServices,
     private readonly emit: (event: AppEvent) => void,
   ) {}
-  private async config(): Promise<SyncConfig> {
+  private async snapshot() {
     const raw = await this.repository.meta("sync_config");
-    const config: SyncConfig = raw ? JSON.parse(raw) : { ...defaults };
+    const {
+      secretRefs: savedRefs,
+      targetSecrets = {},
+      ...settings
+    }: SavedConfig = raw ? JSON.parse(raw) : { ...defaults };
+    const config: SyncConfig = { ...settings },
+      refs: SecretRefs = {};
     for (const field of secretFields) {
-      const secret = await this.native.secrets.get(`classmemo.sync.${field}`);
-      if (secret) config[field] = secret;
+      const ref = savedRefs ? savedRefs[field] : `classmemo.sync.${field}`;
+      if (!ref) continue;
+      const value = await this.native.secrets.get(ref);
+      if (value) {
+        config[field] = value;
+        refs[field] = ref;
+      } else if (savedRefs?.[field]) refs[field] = ref;
     }
-    return config;
+    return { config, refs, history: targetSecrets };
   }
   async configure(incoming: Record<string, unknown>): Promise<SyncStatus> {
-    if (this.active) throw new Error("同步正在进行，请完成后再修改配置");
+    if (this.active || this.configuring)
+      throw new Error("同步或设置保存正在进行，请稍后再修改配置");
+    const saving = this.saveConfig(incoming);
+    this.configuring = saving;
+    try {
+      await saving;
+    } finally {
+      this.configuring = undefined;
+    }
+    return this.status();
+  }
+  private async saveConfig(incoming: Record<string, unknown>) {
     object(incoming);
-    const current = await this.config();
+    const { config: current, refs, history } = await this.snapshot();
     const config: SyncConfig = { ...current };
     for (const key of [
       "enabled",
@@ -120,23 +179,143 @@ export class SyncEngine {
       ] as const)
         delete config[field];
     if (incoming.clearPassphrase) delete config.passphrase;
-    validate(config);
+    validate(config, false);
+    const oldTarget = current.endpoint ? destination(current) : "";
+    const target = config.endpoint ? destination(config) : "";
+    const targetChanged = oldTarget !== target;
+    const key = digest(utf8(target));
+    if (oldTarget) history[digest(utf8(oldTarget))] = refs;
+    const remembered = history[key];
+    const oldHandles = new Set(
+      Object.values(history).flatMap(Object.values).concat(Object.values(refs)),
+    );
+    const sameAccount =
+      current.endpoint &&
+      config.endpoint &&
+      current.backend === config.backend &&
+      new URL(current.endpoint).origin === new URL(config.endpoint).origin &&
+      (config.backend === "s3" || current.username === config.username);
+    const baseRefs: SecretRefs = {};
     for (const field of secretFields) {
-      if (config[field])
-        await this.native.secrets.set(
-          `classmemo.sync.${field}`,
-          config[field]!,
-        );
-      else await this.native.secrets.delete(`classmemo.sync.${field}`);
-      delete config[field];
+      const explicit = supplied(incoming, field);
+      const inherited =
+        !targetChanged || sameAccount || field === "passphrase"
+          ? refs[field]
+          : undefined;
+      const ref = remembered ? remembered[field] : inherited;
+      if (ref) baseRefs[field] = ref;
+      if (!explicit && targetChanged) {
+        const previous = ref ? await this.native.secrets.get(ref) : null;
+        if (previous) config[field] = previous;
+        else delete config[field];
+      }
     }
-    await this.repository.setMeta("sync_config", JSON.stringify(config));
+    validate(config);
+    const previousPass = remembered?.passphrase
+      ? await this.native.secrets.get(remembered.passphrase)
+      : null;
+    const forgetWhileDisabled =
+      !config.enabled &&
+      (incoming.clearPassphrase === true || incoming.passphrase === "");
+    if (
+      remembered &&
+      (incoming.passphrase != null || incoming.clearPassphrase) &&
+      !forgetWhileDisabled &&
+      ((previousPass || "") !== (config.passphrase || "") ||
+        (!!remembered.passphrase && !previousPass))
+    ) {
+      const remote = new RemoteStorage(config, this.native.fetch);
+      const stored = await remote.get("manifest.json");
+      if (stored) {
+        try {
+          const plain = await new EnvelopeCodec(
+            this.native.crypto,
+            config.passphrase || "",
+          ).decode("manifest.json", stored);
+          if (
+            canonical(JSON.parse(decodeText(plain))) !== canonical(manifestData)
+          )
+            throw Error();
+        } catch {
+          throw Error(
+            "新口令无法读取此同步位置的现有数据。原设置已保留。更换加密口令请使用新的空前缀。",
+          );
+        }
+      } else if (
+        target === oldTarget &&
+        (await this.repository.meta("last_synced_at"))
+      ) {
+        throw Error(
+          "此位置的已同步清单缺失。请检查同步地址，或选择新前缀。原口令已保留。",
+        );
+      } else await requireEmptyNamespace(remote);
+    }
+
+    // Publish the new handles in one SQLite write after staging their values.
+    // A failed save cannot destroy the last working credentials.
+    const nextRefs: SecretRefs = {};
+    const staged: string[] = [];
+    const secretFree = { ...config };
+    try {
+      for (const field of secretFields) {
+        const value = config[field];
+        const ref = baseRefs[field];
+        const explicit = supplied(incoming, field);
+        if (
+          value &&
+          (!ref || (explicit && (await this.native.secrets.get(ref)) !== value))
+        ) {
+          const handle = `classmemo.sync.${field}.${this.native.crypto.uuid()}`;
+          staged.push(handle);
+          await this.native.secrets.set(handle, value);
+          nextRefs[field] = handle;
+        } else if (ref && (value || !explicit)) {
+          nextRefs[field] = ref;
+        }
+        delete secretFree[field];
+      }
+      if (target) history[key] = nextRefs;
+      const serialized = JSON.stringify({
+        ...secretFree,
+        secretRefs: nextRefs,
+        targetSecrets: history,
+      });
+      if (targetChanged) {
+        // Publishing a destination and marking its full history pending are one operation.
+        await this.repository.database.transaction(async (db) => {
+          await db.exec(
+            "UPDATE changes SET uploaded=0; UPDATE attachments SET uploaded=0;",
+          );
+          await db.run(
+            "INSERT INTO meta(key,value) VALUES ('sync_config',?), ('last_synced_at',''), ('sync_delivery_namespace',?) " +
+              "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            serialized,
+            target,
+          );
+        });
+      } else await this.repository.setMeta("sync_config", serialized);
+    } catch (e) {
+      await Promise.all(
+        staged.map((ref) => this.native.secrets.delete(ref).catch(() => {})),
+      );
+      throw e;
+    }
+    const used = new Set(
+      Object.values(history)
+        .flatMap(Object.values)
+        .concat(Object.values(nextRefs)),
+    );
+    await Promise.all(
+      [...oldHandles]
+        .filter((ref) => !used.has(ref))
+        .map((ref) => this.native.secrets.delete(ref).catch(() => {})),
+    );
     this.state = "idle";
     this.error = undefined;
-    return this.status();
   }
   async status(): Promise<SyncStatus> {
-    const config = await this.config();
+    if (this.configuring) await this.configuring.catch(() => {});
+    const { config } = await this.snapshot();
     const publicConfig: any = {
       ...config,
       hasCredential: Boolean(config.password || config.secretAccessKey),
@@ -158,6 +337,7 @@ export class SyncEngine {
     };
   }
   run(): Promise<SyncStatus> {
+    if (this.configuring) return this.configuring.then(() => this.run());
     if (this.active) return this.active;
     const run = this.once().finally(() => {
       this.active = undefined;
@@ -166,19 +346,16 @@ export class SyncEngine {
     return run;
   }
   private async once(): Promise<SyncStatus> {
-    const config = await this.config();
+    const { config, refs } = await this.snapshot();
     if (!config.enabled) return this.status();
     this.state = "syncing";
     this.error = undefined;
     this.emit({ type: "sync.updated", status: await this.status() });
     try {
       validate(config);
-      const namespace = canonical([
-        config.backend,
-        config.endpoint,
-        config.bucket ?? "",
-        config.prefix ?? "",
-      ]);
+      if (secretFields.some((field) => refs[field] && !config[field]))
+        throw Error("安全存储中的同步凭据暂不可读，请解锁设备或重新填写。");
+      const namespace = destination(config);
       if (
         (await this.repository.meta("sync_delivery_namespace")) !== namespace
       ) {
@@ -207,6 +384,7 @@ export class SyncEngine {
           await compare(existing);
           return;
         }
+        if (key === "manifest.json") await requireEmptyNamespace(remote);
         if (!(await remote.put(key, await codec.encode(key, plain)))) {
           const current = await remote.get(
             key,
@@ -216,17 +394,7 @@ export class SyncEngine {
           await compare(current);
         }
       };
-      await put(
-        "manifest.json",
-        utf8(
-          JSON.stringify({
-            protocol: "classmemo-sync",
-            schemaVersion: 1,
-            format: "immutable-changes",
-          }),
-        ),
-        true,
-      );
+      await put("manifest.json", utf8(JSON.stringify(manifestData)), true);
       const known = await this.repository.knownChanges(),
         incoming: SyncChange[] = [];
       for (const key of await remote.list("changes/")) {

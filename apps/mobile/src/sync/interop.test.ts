@@ -17,6 +17,7 @@ import {
 import { homeworkOverview, markCounts, WORKBENCH_NAMESPACE, MARK_COLLECTION } from "@classmemo/shared";
 import { Repository } from "../data/repository";
 import { SyncEngine } from "./engine";
+import { EnvelopeCodec } from "./wire";
 import type {
   SqlConnection,
   NativeServices,
@@ -208,7 +209,12 @@ test("mobile SQLite and actual Rust worker exchange encrypted changes, deletion 
       passphrase: "desktop and mobile secret",
       syncAttachments: true,
     };
-    await sync.configure(config);
+    // Upgrade an installed mobile workspace with the original fixed SecureStore keys.
+    const {password, passphrase, ...legacySettings} = config;
+    secrets.set("classmemo.sync.password", password);
+    secrets.set("classmemo.sync.passphrase", passphrase);
+    await repository.setMeta("sync_config", JSON.stringify(legacySettings));
+    await sync.configure({enabled:true});
     await rpc("sync.configure", { config });
     const first = await repository.request("entity.put", {
       kind: "class",
@@ -277,6 +283,70 @@ test("mobile SQLite and actual Rust worker exchange encrypted changes, deletion 
     );
     for (const value of objects.values())
       assert.ok(!value.toString().includes("手机修改"));
+    const snapshots = () => new Map([...objects].filter(([path]) => path.startsWith("/interop/")));
+    const baseline = snapshots();
+    const savedConfig = await repository.meta("sync_config");
+    const originalSecrets = new Map(secrets);
+    assert.ok(!savedConfig!.includes(config.passphrase));
+    assert.equal(await repository.pendingCount(), 0);
+    for (const change of [{passphrase:"wrong"}, {clearPassphrase:true}, {passphrase:""}]) {
+      await assert.rejects(sync.configure(change), /新口令无法读取/);
+      assert.equal(await repository.meta("sync_config"), savedConfig);
+      assert.deepEqual(secrets, originalSecrets);
+      assert.deepEqual(snapshots(), baseline);
+    }
+
+    raw.exec("CREATE TEMP TRIGGER fail_save BEFORE INSERT ON meta WHEN NEW.key='sync_config' BEGIN SELECT RAISE(ABORT,'disk full'); END;");
+    await assert.rejects(sync.configure({prefix:"failed-target",passphrase:"staged but not published"}), /disk full/);
+    raw.exec("DROP TRIGGER fail_save");
+    assert.equal(await repository.pendingCount(), 0);
+    assert.deepEqual(secrets, originalSecrets);
+    assert.equal(await repository.meta("sync_config"), savedConfig);
+
+    let resume!: () => void;
+    let entered!: () => void;
+    const paused = new Promise<void>(resolve => { resume = resolve; });
+    const atPublish = new Promise<void>(resolve => { entered = resolve; });
+    const storeSecret = native.secrets.set;
+    native.secrets.set = async (key,value) => {
+      if (value === "new target secret") { entered(); await paused; }
+      return storeSecret(key,value);
+    };
+    const switching = sync.configure({prefix:"second", passphrase:"new target secret"});
+    await atPublish;
+    await assert.rejects(sync.configure({prefix:"ignored"}), /正在进行/);
+    const queuedRun = sync.run();
+    assert.equal(objects.has("/second/manifest.json"), false);
+    resume();
+    const switched = await switching;
+    native.secrets.set = storeSecret;
+    assert.equal(switched.lastSyncedAt, undefined);
+    assert.ok(switched.pending > 0);
+    assert.equal((await queuedRun).status, "idle");
+    assert.equal(await repository.pendingCount(), 0);
+    const second = [...objects.keys()].filter(path => path.startsWith("/second/"));
+    assert.deepEqual(second.map(path=>path.slice("/second/".length)).sort(),
+      [...baseline.keys()].map(path=>path.slice("/interop/".length)).sort());
+    assert.equal(second.filter(path=>path.includes("/changes/")).length, (await repository.knownChanges()).size);
+    const codec = new EnvelopeCodec(native.crypto,"new target secret");
+    const blobKey = `blobs/${hash}.bin`;
+    assert.deepEqual(Buffer.from(await codec.decode(blobKey,objects.get(`/second/${blobKey}`)!)), bytes);
+    await assert.rejects(codec.decode("manifest.json",objects.get("/interop/manifest.json")!), /无法解密/);
+    assert.deepEqual(snapshots(), baseline);
+
+    const reopened = new SyncEngine(repository, native, () => {});
+    assert.ok((await reopened.configure({prefix:"interop"})).pending > 0);
+    assert.equal((await reopened.run()).status, "idle");
+    assert.deepEqual(snapshots(), baseline);
+    const publicStatus = JSON.stringify(await reopened.status());
+    assert.ok(!publicStatus.includes(config.passphrase) && !publicStatus.includes("classmemo.sync."));
+    await reopened.configure({prefix:"orphan",passphrase:"orphan candidate"});
+    objects.set("/orphan/changes/example.json", Buffer.from("old immutable object"));
+    const orphan = await reopened.run();
+    assert.equal(orphan.status, "error");
+    assert.match(orphan.error!, /缺少清单/);
+    assert.equal(objects.has("/orphan/manifest.json"), false);
+    assert.equal(objects.get("/orphan/changes/example.json")?.toString(), "old immutable object");
   } finally {
     worker.kill();
     await new Promise<void>((r) => server.close(() => r()));

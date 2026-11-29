@@ -17,3 +17,7 @@ tokio.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# Same revision as the original ClassMemo listener, including the Mac Fn flag fix.
+keytap = { git = "https://github.com/that-yolanda/keytap.git", rev = "6fecb8bf94158b0534e61723937f73ab794ed299" }

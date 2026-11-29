@@ -162,6 +162,8 @@ test("mobile HTTP organization returns reviewed drafts and isolates provider cre
       return;
     }
     assert.equal(request.model, "teacher-model");
+    assert.equal(JSON.parse(request.messages[1].content).teacherTemplate.body, "提取计算过程中的步骤");
+    assert(!request.messages[0].content.includes("提取计算过程中的步骤"));
     res.end(
       JSON.stringify({
         choices: [
@@ -217,6 +219,11 @@ test("mobile HTTP organization returns reviewed drafts and isolates provider cre
         status: "pending",
       },
     });
+    await env.workspace.request("entity.put", {id:"records-organize-templates-v1",kind:"workstation",data:{
+      namespace:"teacher-workbench-v3",collection:"__organizeTemplates",key:"templates",value:{
+        activeId:"math",templates:[{id:"math",name:"计算",body:"提取计算过程中的步骤"}],
+      },
+    }});
     const result = await env.workspace.request<OrganizeResult>(
       "records.organize",
       { recordId: record.id },

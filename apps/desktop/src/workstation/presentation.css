@@ -160,3 +160,39 @@ body, h1, h2, p { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+.room-options { flex: none; display: flex; align-items: flex-start; max-height: 28%; overflow-y: auto; }
+.room-options:has(details) { border-top: 1px solid var(--line); }
+.room-names { flex: 1; min-width: 0; }
+.room-zoom { display: none; }
+@media (max-width: 680px) {
+  .room-options { border-top: 1px solid var(--line); }
+  .room-zoom { display: block; min-height: 44px; margin-left: auto; flex: none; border: 0; padding: 8px 14px; color: inherit; background: transparent; font: inherit; cursor: pointer; }
+  .room-zoom:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+  .room-floor.zoomed { display: block; overflow: auto; }
+  .zoomed .room-plan { width: max(100%, var(--plan-width)); height: max(100%, var(--plan-height)); }
+}
+.room-names summary { min-height: 44px; padding: 11px 16px; cursor: pointer; font-weight: 600; }
+.room-names summary:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.room-names ul { margin: 0; padding: 0 32px 12px; overflow-wrap: anywhere; }
+.lesson-slide .katex-display { overflow: auto hidden; padding-block: .2em; }
+.lesson-slide img { background: white; border-radius: 4px; }
+@media (max-width: 540px) {
+  .card { grid-template-columns: minmax(0, 1fr); row-gap: 26px; }
+  .card-art { width: min(42vw, 170px); }
+  .card-copy { border-left: 0; padding: 0; }
+  .lesson-slide img { display: block; max-width: 100%; margin-block: .6em; }
+  .class-label { white-space: normal; overflow-wrap: anywhere; }
+}
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: dark; color: #f4eee4; background: #202521; --ink: #b1cfbc; --orange: #ffa27d; --line: #586159; }
+  .mode-label, .empty-room { color: #c8c9be; }
+  .room, .card, .lesson-slide { background: #2c342e; }
+  .room, .card, .card.birthday { border-color: var(--line); box-shadow: none; }
+  .card { border-top: 6px solid var(--ink); }
+  .card.birthday { border-top-color: var(--orange); }
+  .room-floor { background-color: #333d35; background-image: repeating-linear-gradient(0deg, transparent 0 49px, #434d43 50px, transparent 51px); }
+  .chalkboard, .timer-board { border-color: #827761; background: #252c26; }
+  .card h1 { color: #d8c9b0; }
+  .card-copy { border-color: #746f60; }
+  .portrait { box-shadow: 4px 5px 0 #504e42; }
+}

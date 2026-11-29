@@ -1,3 +1,4 @@
+import { OrganizeTemplatesSheet } from "./OrganizeTemplates";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import * as Crypto from "expo-crypto";
@@ -49,7 +50,7 @@ import {
   useOperation,
   useResource,
 } from "../ui/context";
-import { colors, ui } from "../ui/theme";
+import { useTheme } from "../ui/theme";
 import { TasksSheet } from "./Records";
 
 const capabilityNames: Record<Capability, string> = {
@@ -68,6 +69,7 @@ const protocols: Record<ProviderProtocol, string> = {
 };
 
 export function SettingsSheet() {
+  const { colors, ui } = useTheme();
   const app = useMobile();
   return (
     <Sheet
@@ -132,6 +134,7 @@ export function SettingsSheet() {
 }
 
 function ProvidersSheet() {
+  const { colors, ui } = useTheme();
   const app = useMobile();
   const [testResult, setTestResult] = useState<{
     id: string;
@@ -174,6 +177,7 @@ function ProvidersSheet() {
         语音转写、文本理解、视觉识别和语音朗读各自使用对应的默认服务。云端调用使用你的服务账户。
       </Info>
       <ErrorNotice error={op.error} />
+      <Button onPress={() => app.open(<OrganizeTemplatesSheet />)}>AI 整理模板</Button>
       {app.providers.length ? (
         app.providers.map((profile) => (
           <Card key={profile.id}>
@@ -292,6 +296,7 @@ function ProvidersSheet() {
 }
 
 function ProviderEditor({ original }: { original?: ProviderProfile }) {
+  const { ui } = useTheme();
   const app = useMobile();
   const [initial] = useState<ProviderProfile>(
     original || {
@@ -593,6 +598,7 @@ function ProviderEditor({ original }: { original?: ProviderProfile }) {
 }
 
 function SyncSheet() {
+  const { colors, ui } = useTheme();
   const app = useMobile();
   const status = useResource<SyncStatus>("sync-screen", () =>
     app.request("sync.status"),
@@ -911,6 +917,7 @@ function SyncSheet() {
 }
 
 function ConflictSheet({ conflict }: { conflict: SyncConflict }) {
+  const { ui } = useTheme();
   const app = useMobile();
   const [merge, setMerge] = useState(false);
   const [json, setJson] = useState(

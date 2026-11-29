@@ -1,4 +1,4 @@
-import { BrowserWindow, session, type IpcMainEvent } from 'electron';
+import { BrowserWindow, session, nativeTheme, type IpcMainEvent } from 'electron';
 import { join } from 'node:path';
 import { sanitizeClassroomSnapshot, type ClassroomSnapshot } from '@classmemo/shared';
 
@@ -16,14 +16,21 @@ export class ClassroomWindow {
 
   async present(input: unknown): Promise<void> {
     const snapshot = sanitizeClassroomSnapshot(input);
-    if (this.current) return this.replaceSnapshot(this.current, snapshot);
+    if (this.current) {
+      const viewer = this.current;
+      if (viewer.loaded) {
+        if (viewer.window.isMinimized()) viewer.window.restore();
+        if (!viewer.window.isVisible()) viewer.window.show();
+      }
+      return this.replaceSnapshot(viewer, snapshot);
+    }
 
     // The attachment handler belongs exclusively to the personal default session.
     const isolated = session.fromPartition('classmemo-classroom', { cache: false });
     isolated.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
     isolated.setPermissionCheckHandler(() => false);
     const window = new BrowserWindow({
-      width: 1280, height: 800, minWidth: 560, minHeight: 400, show: false, backgroundColor: '#faf7ef',
+      width: 1280, height: 800, minWidth: 360, minHeight: 400, show: false, backgroundColor: nativeTheme.shouldUseDarkColors ? '#202521' : '#faf7ef',
       title: 'ClassMemo · 课堂展示', autoHideMenuBar: true, icon: join(__dirname, '../../resources/icon.png'),
       webPreferences: { session: isolated, preload: join(__dirname, '../preload/classroom.cjs'),
         contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false },

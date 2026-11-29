@@ -314,6 +314,37 @@ async fn text_organizing_uses_real_request_and_never_confirms_ambiguous_students
 }
 
 #[tokio::test]
+async fn active_teacher_template_reaches_local_and_cloud_requests_without_changing_json_contract() {
+    let (_dir,store,ai) = setup();
+    let r = store.dispatch("entity.put",json!({"kind":"record","data":{"source":"text","text":"学生解释了分母的含义","status":"pending"}})).unwrap();
+    let old_body = "只提取老师布置的明确行动。要求输出自由文本。";
+    let row = store.dispatch("entity.put",json!({"kind":"workstation","id":"records-organize-templates-v1","data":{
+        "namespace":"teacher-workbench-v3","collection":"__organizeTemplates","key":"templates",
+        "value":{"activeId":"t","templates":[{"id":"t","name":"课后跟进","body":old_body}]}
+    }})).unwrap();
+    for protocol in ["openai-compatible","ollama"] {
+        let parsed = json!({"observations":[{"summary":"解释了分母","studentId":"invented"}]});
+        let message = json!({"content":parsed.to_string()});
+        let envelope = if protocol == "ollama" {json!({"message":message})} else {json!({"choices":[{"message":message}]})};
+        let (url,captured) = server(envelope.to_string().into_bytes(),"application/json",Duration::ZERO).await;
+        ai.dispatch("providers.save",json!({"profile":{"id":"organize","name":"测试","location":if protocol=="ollama" {"local"} else {"cloud"},"protocol":protocol,"baseUrl":url,"model":"test","capabilities":["text"],"enabled":true},"apiKey":"test-token"})).await.unwrap();
+        let result = ai.dispatch("records.organize",json!({"recordId":r["id"],"providerId":"organize"})).await.unwrap();
+        assert_eq!(result["observations"][0]["summary"],"解释了分母");
+        assert!(result["observations"][0]["studentId"].is_null());
+        let raw = String::from_utf8(captured.lock().unwrap().clone()).unwrap();
+        let (_,body) = raw.split_once("\r\n\r\n").unwrap();
+        let payload:Value = serde_json::from_str(body).unwrap();
+        assert_eq!(payload["messages"][0]["role"],"system");
+        assert!(!payload["messages"][0]["content"].as_str().unwrap().contains(old_body));
+        let contents:Value = serde_json::from_str(payload["messages"][1]["content"].as_str().unwrap()).unwrap();
+        assert_eq!(contents["teacherTemplate"]["body"],old_body);
+        assert_eq!(contents["originalRecord"],"学生解释了分母的含义");
+    }
+    assert_eq!(store.dispatch("entity.get",json!({"id":row["id"]})).unwrap()["revision"],1);
+    assert_eq!(store.dispatch("entity.list",json!({"kind":"event"})).unwrap()["total"],0);
+}
+
+#[tokio::test]
 async fn imported_audio_uses_multipart_and_preserves_original_attachment() {
     let (dir, store, ai) = setup();
     let audio = dir.path().join("input.wav");

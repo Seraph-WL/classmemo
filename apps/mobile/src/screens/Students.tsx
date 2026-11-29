@@ -47,10 +47,11 @@ import {
   useOperation,
   useResource,
 } from "../ui/context";
-import { colors, ui } from "../ui/theme";
+import { useTheme } from "../ui/theme";
 import { RecordEditor } from "./Records";
 
 export function StudentsScreen() {
+  const { colors, ui } = useTheme();
   const app = useMobile();
   const [query, setQuery] = useState("");
   const search = useDebounced(query);
@@ -165,6 +166,7 @@ export function StudentsScreen() {
 }
 
 export function ClassesSheet() {
+  const { colors, ui } = useTheme();
   const app = useMobile();
   const [query, setQuery] = useState("");
   const search = useDebounced(query);
@@ -330,6 +332,7 @@ function ClassEditor({ original }: { original?: Entity<ClassData> }) {
 }
 
 function StudentEditor({ original }: { original?: Entity<StudentData> }) {
+  const { ui } = useTheme();
   const app = useMobile();
   const [initial] = useState<StudentData>(
     original?.data || {
@@ -436,6 +439,7 @@ function StudentEditor({ original }: { original?: Entity<StudentData> }) {
 }
 
 export function StudentProfile({ id }: { id: string }) {
+  const { colors, ui } = useTheme();
   const app = useMobile();
   const student = useResource<Entity<StudentData> | null>(`profile:${id}`, () =>
     app.request("entity.get", { id }),
@@ -692,6 +696,7 @@ export function StudentProfile({ id }: { id: string }) {
 }
 
 function SummaryEditor({ student }: { student: Entity<StudentData> }) {
+  const { ui } = useTheme();
   const app = useMobile();
   const [providerId, setProviderId] = useState("");
   const [draft, setDraft] = useState<{

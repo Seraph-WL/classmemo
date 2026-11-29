@@ -138,7 +138,7 @@ export function MobileProvider({
   const notify = useCallback((text: string) => {
     if (notificationTimer.current) clearTimeout(notificationTimer.current);
     setNotification(text);
-    notificationTimer.current = setTimeout(() => setNotification(""), 5000);
+    if (text && text.length <= 80) notificationTimer.current = setTimeout(() => setNotification(""), 5000);
   }, []);
   const confirm = useCallback(
     (options: Confirmation) =>

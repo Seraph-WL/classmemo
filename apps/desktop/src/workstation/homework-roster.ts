@@ -39,13 +39,20 @@ export function rosterControls(
   root.className = 'cm-hw-roster';
   root.innerHTML =
     '<div class="cm-hw-bar"><input type="search" placeholder="姓名、学号或拼音首字母" aria-label="搜索作业名单"><div role="group" aria-label="名单排序"><button type="button" value="no">按学号</button><button type="button" value="name">按姓名拼音</button></div></div>' +
-    '<div class="cm-hw-actions"><button type="button" data-pick>选中当前名单</button><span data-count></span></div><div class="cm-hw-members" role="group" aria-label="本班作业名单"></div>' +
+    '<div class="cm-hw-actions"><button type="button" data-pick>选中当前名单</button><span data-count role="status"></span><button type="button" data-clear hidden>清空全部选择</button></div><div class="cm-hw-members" role="group" aria-label="本班作业名单"></div>' +
     '<div class="cm-hw-actions" data-set><strong>将选中学生登记为</strong></div><div class="cm-hw-actions" data-rest><strong>本班其余未登记</strong></div>';
   const search = root.querySelector('input')!,
     grid = root.querySelector<HTMLElement>('.cm-hw-members')!;
   const selected = new Map<string, Mark>();
+  const members = new Map<string, HTMLButtonElement>();
   let sort = 'no',
     undo: MarkChange[] = [];
+  const changedSinceWrite = new Set<string>();
+  function remember(applied: MarkChange[]) {
+    if (!applied.length) return;
+    undo = applied;
+    changedSinceWrite.clear();
+  }
   const action = (holder: Element, label: string, fn: () => void) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -59,21 +66,27 @@ export function rosterControls(
   const set = root.querySelector('[data-set]')!,
     rest = root.querySelector('[data-rest]')!;
   const undoButton = action(set, '撤销上次登记', () => {
-    const applied = write(undo.map((c) => ({ id: c.id, before: c.after, after: c.before })));
-    inform(
-      '已撤销 ' + applied.length + ' 人的登记' + (applied.length < undo.length ? '，其他已变更的记录保留。' : '。'),
-    );
-    undo = [];
+    const { students, st } = current();
+    const roster = new Set(students.map(student => student.id));
+    const reversible = undo.filter(change => !changedSinceWrite.has(change.id) && roster.has(change.id) && (st[change.id] ?? null) === change.after);
+    const changes = reversible.map(change => ({ id: change.id, before: change.after, after: change.before }));
+    const applied = changes.length ? write(changes) : [];
+    const completed = new Set(applied.map(change => change.id));
+    const skipped = undo.length - reversible.length;
+    undo = reversible.filter(change => !completed.has(change.id));
+    inform('已撤销 ' + applied.length + ' 人的登记' + (skipped ? '，已保留其他变更' : '') +
+      (undo.length ? '，还有 ' + undo.length + ' 人可重试。' : '。'));
     render();
   });
   for (const [value, label] of [...Object.entries(homeworkLabels), [null, '清除选中登记']] as [Mark, string][]) {
     selectedButtons.push(
       action(set, label, () => {
-        const changes = Array.from(selected, ([id, before]) => ({ id, before, after: value }));
-        const applied = write(changes);
-        if (applied.length) undo = applied;
+        const changes = Array.from(selected, ([id, before]) => ({ id, before, after: value }))
+          .filter(change => change.before !== change.after);
+        const applied = changes.length ? write(changes) : [];
+        remember(applied);
         selected.clear();
-        inform('已更新 ' + applied.length + ' 人，状态相同或已变更的记录保留。');
+        inform(changes.length ? '已更新 ' + applied.length + ' 人，状态相同或已变更的记录保留。' : '所选学生均已是该状态。');
         render();
       }),
     );
@@ -83,9 +96,10 @@ export function rosterControls(
     remainderButtons.push(
       action(rest, '其余都' + homeworkLabels[value], () => {
         const { students, st } = current();
-        undo = write(students.filter((s) => !st[s.id]).map((s) => ({ id: s.id, before: null, after: value })));
+        const applied = write(students.filter((s) => !st[s.id]).map((s) => ({ id: s.id, before: null, after: value })));
+        remember(applied);
         selected.clear();
-        inform('已登记 ' + undo.length + ' 人。');
+        inform('已登记 ' + applied.length + ' 人。');
         render();
       }),
     );
@@ -99,7 +113,9 @@ export function rosterControls(
       else selected.set(s.id, st[s.id] ?? null);
     render();
   };
-  search.oninput = () => {
+  search.oninput = render;
+  const clear = root.querySelector<HTMLButtonElement>('[data-clear]')!;
+  clear.onclick = () => {
     selected.clear();
     render();
   };
@@ -113,31 +129,47 @@ export function rosterControls(
     const { students, st } = current(),
       visible = sortedRoster(students, search.value, sort);
     const ids = new Set(visible.map((s) => s.id));
-    for (const [id, before] of selected) if (!ids.has(id) || before !== (st[id] ?? null)) selected.delete(id);
-    grid.replaceChildren();
-    for (const student of visible) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.dataset.sid = student.id;
-      b.setAttribute('aria-pressed', String(selected.has(student.id)));
-      const no = document.createElement('small'),
-        name = document.createElement('strong'),
-        state = document.createElement('span');
-      no.textContent = String(student.no || '—');
-      name.textContent = student.name;
-      const mark = st[student.id];
-      state.textContent = mark ? homeworkLabels[mark] : '未登记';
-      state.dataset.mark = mark || '';
-      b.append(no, name, state);
-      b.onclick = () => {
-        if (selected.has(student.id)) selected.delete(student.id);
-        else selected.set(student.id, mark ?? null);
-        render();
-        grid.querySelector<HTMLButtonElement>('button[data-sid="' + CSS.escape(student.id) + '"]')?.focus();
-      };
-      grid.append(b);
+    const classIds = new Set(students.map(student => student.id));
+    for (const [id, before] of selected) if (!classIds.has(id) || before !== (st[id] ?? null)) selected.delete(id);
+    for (const [id, button] of members) if (!ids.has(id)) {
+      button.remove();
+      members.delete(id);
     }
-    root.querySelector('[data-count]')!.textContent = '已选 ' + selected.size + ' / ' + visible.length + ' 人';
+    visible.forEach((student, index) => {
+      const id = student.id;
+      let button = members.get(id);
+      if (!button) {
+        button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.sid = id;
+        button.append(document.createElement('small'), document.createElement('strong'), document.createElement('span'));
+        button.onclick = () => {
+          if (selected.has(id)) selected.delete(id);
+          else selected.set(id, current().st[id] ?? null);
+          render();
+        };
+        members.set(id, button);
+      }
+      const [number, name, status] = button.children;
+      const mark = st[id], label = mark ? homeworkLabels[mark] : '未登记';
+      const no = String(student.no || '—');
+      if (number.textContent !== no) number.textContent = no;
+      if (name.textContent !== student.name) name.textContent = student.name;
+      if (status.textContent !== label) {
+        status.textContent = label;
+        (status as HTMLElement).dataset.mark = mark || '';
+      }
+      const pressed = String(selected.has(id));
+      if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
+      if (grid.children[index] !== button) grid.insertBefore(button, grid.children[index] ?? null);
+    });
+    const hiddenCount = Array.from(selected.keys()).filter(id => !ids.has(id)).length;
+    const count = root.querySelector('[data-count]')!;
+    const status = '共选 ' + selected.size + ' 人' + (search.value.trim()
+      ? ' · 搜索结果 ' + visible.length + ' 人' + (hiddenCount ? ' · 已选中筛选外 ' + hiddenCount + ' 人' : '')
+      : ' · 全班 ' + students.length + ' 人');
+    if (count.textContent !== status) count.textContent = status;
+    clear.hidden = selected.size === 0;
     pick.textContent = visible.length && visible.every((s) => selected.has(s.id)) ? '取消当前选择' : '选中当前名单';
     pick.disabled = !visible.length;
     selectedButtons.forEach((b) => {
@@ -148,7 +180,10 @@ export function rosterControls(
       b.disabled = !!search.value.trim() || !students.some((s) => !st[s.id]);
       b.title = search.value.trim() ? '清除搜索后可填写全班剩余未登记学生' : '';
     });
-    undoButton.disabled = !undo.length;
+    for (const change of undo) {
+      if (!classIds.has(change.id) || (st[change.id] ?? null) !== change.after) changedSinceWrite.add(change.id);
+    }
+    undoButton.disabled = undo.every(change => changedSinceWrite.has(change.id));
     root
       .querySelectorAll<HTMLButtonElement>('[value]')
       .forEach((b) => b.setAttribute('aria-pressed', String(b.value === sort)));

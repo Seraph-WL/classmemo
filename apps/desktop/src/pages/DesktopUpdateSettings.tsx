@@ -7,8 +7,8 @@ import { Button, InlineError, Panel } from '../components/ui';
 
 const releases = 'https://github.com/Seraph-WL/classmemo/releases/latest';
 const labels: Record<DesktopUpdate['phase'], string> = {
-  idle: '可检查正式版本。', checking: '正在检查更新…', current: '已是最新正式版本。',
-  available: '有新版本可下载。', downloading: '正在下载安装包…', ready: '安装包已下载，可以选择重启时间。',
+  idle: '工作台会在后台检查并下载正式更新。', checking: '正在检查更新…', current: '已是最新正式版本。',
+  available: '有新版本可下载。', downloading: '正在下载安装包…', ready: '更新已准备好，正常退出应用时安装。也可以现在重启。',
   installing: '正在准备重启安装…', error: '更新未完成。', unsupported: '当前运行方式支持手动更新。',
 };
 
@@ -32,8 +32,8 @@ export function DesktopUpdateSettings() {
   }, []);
   const phase = status?.phase;
   useEffect(() => {
-    if (!phase || !['checking', 'downloading', 'installing'].includes(phase)) return;
-    const timer = setInterval(() => void refresh('status'), 700);
+    if (!phase || phase === 'unsupported') return;
+    const timer = setInterval(() => void refresh('status'), ['checking', 'downloading', 'installing'].includes(phase) ? 700 : 5000);
     return () => clearInterval(timer);
   }, [phase]);
   const act = async (action: UpdateAction) => {
@@ -52,7 +52,7 @@ export function DesktopUpdateSettings() {
     {phase === 'downloading' && <p><progress value={status?.percent ?? 0} max={100} aria-label="下载进度" /> {status?.percent ?? 0}%</p>}
     {error && <InlineError error={error} />}
     <div className="button-row">
-      {phase && phase !== 'unsupported' && <Button icon={RefreshCw} disabled={active} onClick={() => void act('check')}>检查更新</Button>}
+      {phase && phase !== 'unsupported' && phase !== 'ready' && <Button icon={RefreshCw} disabled={active} onClick={() => void act('check')}>检查更新</Button>}
       {phase === 'available' && <Button tone="primary" icon={Download} disabled={active} onClick={() => void act('download')}>下载更新</Button>}
       {phase === 'ready' && <Button tone="primary" icon={RotateCw} disabled={active} onClick={() => void act('install')}>重启并安装</Button>}
       <Button icon={ExternalLink} disabled={phase === 'installing'} onClick={() => void bridge().openExternal(releases).catch(e => setError(errorMessage(e)))}>正式发布页</Button>

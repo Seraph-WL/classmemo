@@ -1,0 +1,1212 @@
+[
+  {
+    "id": "main-csp-0",
+    "stages": [
+      "小学"
+    ],
+    "grade": "三年级",
+    "subjects": [
+      "英语"
+    ],
+    "title": "义务教育教科书 · 英语 三年级下册",
+    "edition": "科普版",
+    "volume": "下册",
+    "publisher": "中国科学技术出版社",
+    "sourceUrl": "https://www.cspbooks.com.cn/content/923",
+    "pdfUrl": "https://docs.cspbooks.com.cn/2020/02/08/books/xiaoxueyingyu3xiajc.pdf?attname=",
+    "release": "2020 春公开版",
+    "usage": "出版方公开教学使用",
+    "kind": "学生用书",
+    "bytes": 4935501,
+    "sha256": "a7c35e1482506f243f4cbea5a4f2636714aa5a55cee382cd53a80502b5b08946",
+    "pages": 82
+  },
+  {
+    "id": "main-csp-1",
+    "stages": [
+      "小学"
+    ],
+    "grade": "四年级",
+    "subjects": [
+      "英语"
+    ],
+    "title": "义务教育教科书 · 英语 四年级下册",
+    "edition": "科普版",
+    "volume": "下册",
+    "publisher": "中国科学技术出版社",
+    "sourceUrl": "https://www.cspbooks.com.cn/content/923",
+    "pdfUrl": "https://docs.cspbooks.com.cn/2020/02/08/books/xiaoxueyingyu4xiajc.pdf?attname=",
+    "release": "2020 春公开版",
+    "usage": "出版方公开教学使用",
+    "kind": "学生用书",
+    "bytes": 5374165,
+    "sha256": "90302d8660dda0d4debd25544c449575c3195a2ed8f43c78f7a52b6aa9f28e73",
+    "pages": 90
+  },
+  {
+    "id": "main-csp-2",
+    "stages": [
+      "小学"
+    ],
+    "grade": "五年级",
+    "subjects": [
+      "英语"
+    ],
+    "title": "义务教育教科书 · 英语 五年级下册",
+    "edition": "科普版",
+    "volume": "下册",
+    "publisher": "中国科学技术出版社",
+    "sourceUrl": "https://www.cspbooks.com.cn/content/923",
+    "pdfUrl": "https://docs.cspbooks.com.cn/2020/02/08/books/xiaoxueyingyu5xiajc.pdf?attname=",
+    "release": "2020 春公开版",
+    "usage": "出版方公开教学使用",
+    "kind": "学生用书",
+    "bytes": 5584182,
+    "sha256": "cb3d3356b86b5c5ced7c3f18d3cb0819f81f4adc7f37ab0d4ea2425b1e8079e8",
+    "pages": 90
+  },
+  {
+    "id": "main-csp-3",
+    "stages": [
+      "小学"
+    ],
+    "grade": "六年级",
+    "subjects": [
+      "英语"
+    ],
+    "title": "义务教育教科书 · 英语 六年级下册",
+    "edition": "科普版",
+    "volume": "下册",
+    "publisher": "中国科学技术出版社",
+    "sourceUrl": "https://www.cspbooks.com.cn/content/923",
+    "pdfUrl": "https://docs.cspbooks.com.cn/2020/02/08/books/xiaoxueyingyu6xiajc.pdf?attname=",
+    "release": "2020 春公开版",
+    "usage": "出版方公开教学使用",
+    "kind": "学生用书",
+    "bytes": 5248983,
+    "sha256": "4ac2a5384cffc69c94ed4e4663ab2a9b685d3e14734ca49f0f20581f161eae2b",
+    "pages": 90
+  },
+  {
+    "id": "main-csp-4",
+    "stages": [
+      "初中"
+    ],
+    "grade": "七年级",
+    "subjects": [
+      "英语"
+    ],
+    "title": "义务教育教科书 · 英语 七年级下册",
+    "edition": "仁爱版",
+    "volume": "下册",
+    "publisher": "中国科学技术出版社",
+    "sourceUrl": "https://www.cspbooks.com.cn/content/923",
+    "pdfUrl": "https://docs.cspbooks.com.cn/2020/02/08/books/yingyu7xia.pdf?attname=",
+    "release": "2020 春公开版",
+    "usage": "出版方公开教学使用",
+    "kind": "学生用书",
+    "bytes": 35155115,
+    "sha256": "f9855f877f1f3d3e983ee1ca18a7815df27d5f833c5079a788b5f0961e859688",
+    "pages": 162
+  },
+  {
+    "id": "main-csp-5",
+    "stages": [
+      "初中"
+    ],
+    "grade": "八年级",
+    "subjects": [
+      "英语"
+    ],
+    "title": "义务教育教科书 · 英语 八年级下册",
+    "edition": "仁爱版",
+    "volume": "下册",
+    "publisher": "中国科学技术出版社",
+    "sourceUrl": "https://www.cspbooks.com.cn/content/923",
+    "pdfUrl": "https://docs.cspbooks.com.cn/2020/02/08/books/yingyu8xia.pdf?attname=",
+    "release": "2020 春公开版",
+    "usage": "出版方公开教学使用",
+    "kind": "学生用书",
+    "bytes": 38054544,
+    "sha256": "c62f8a993ed245275397cb410c3bcde77d971becf9fcd102862c727b2c3b8500",
+    "pages": 161
+  },
+  {
+    "id": "main-csp-6",
+    "stages": [
+      "初中"
+    ],
+    "grade": "九年级",
+    "subjects": [
+      "英语"
+    ],
+    "title": "义务教育教科书 · 英语 九年级下册",
+    "edition": "仁爱版",
+    "volume": "下册",
+    "publisher": "中国科学技术出版社",
+    "sourceUrl": "https://www.cspbooks.com.cn/content/923",
+    "pdfUrl": "https://docs.cspbooks.com.cn/2020/02/08/books/yingyu9xia.pdf?attname=",
+    "release": "2020 春公开版",
+    "usage": "出版方公开教学使用",
+    "kind": "学生用书",
+    "bytes": 25528024,
+    "sha256": "964f0d224ea8123171af4e5660755fd017e5b51c3575f57df9b4d4228037dd8e",
+    "pages": 96
+  },
+  {
+    "id": "main-csp-7",
+    "stages": [
+      "初中"
+    ],
+    "grade": "七年级",
+    "subjects": [
+      "地理"
+    ],
+    "title": "义务教育教科书 · 地理 七年级下册",
+    "edition": "仁爱版",
+    "volume": "下册",
+    "publisher": "中国科学技术出版社",
+    "sourceUrl": "https://www.cspbooks.com.cn/content/923",
+    "pdfUrl": "https://docs.cspbooks.com.cn/2020/02/08/books/dili7xia.pdf?attname=",
+    "release": "2020 春公开版",
+    "usage": "出版方公开教学使用",
+    "kind": "学生用书",
+    "bytes": 35307992,
+    "sha256": "520628fc1a0d1c107f1131fe328760377499610b65a6e3cd49fed914bf09d399",
+    "pages": 114
+  },
+  {
+    "id": "main-csp-8",
+    "stages": [
+      "初中"
+    ],
+    "grade": "八年级",
+    "subjects": [
+      "地理"
+    ],
+    "title": "义务教育教科书 · 地理 八年级下册",
+    "edition": "仁爱版",
+    "volume": "下册",
+    "publisher": "中国科学技术出版社",
+    "sourceUrl": "https://www.cspbooks.com.cn/content/923",
+    "pdfUrl": "https://docs.cspbooks.com.cn/2020/02/08/books/dili8xia.pdf?attname=",
+    "release": "2020 春公开版",
+    "usage": "出版方公开教学使用",
+    "kind": "学生用书",
+    "bytes": 35972368,
+    "sha256": "5be1c23a6a5bb6113aa8ca2071b0f7e6c55f766b1d70a393078b29e155be52de",
+    "pages": 106
+  },
+  {
+    "id": "main-csp-9",
+    "stages": [
+      "初中"
+    ],
+    "grade": "九年级",
+    "subjects": [
+      "化学"
+    ],
+    "title": "义务教育教科书 · 化学 九年级下册",
+    "edition": "仁爱版",
+    "volume": "下册",
+    "publisher": "中国科学技术出版社",
+    "sourceUrl": "https://www.cspbooks.com.cn/content/923",
+    "pdfUrl": "https://docs.cspbooks.com.cn/2020/02/08/books/huaxue9xia.pdf?attname=",
+    "release": "2020 春公开版",
+    "usage": "出版方公开教学使用",
+    "kind": "学生用书",
+    "bytes": 36146810,
+    "sha256": "e974335b6ba2673fb6fc4a9f3d2a6f3ce65b14ca9b4e475664194b45006181c4",
+    "pages": 124
+  },
+  {
+    "id": "main-hn-0",
+    "stages": [
+      "初中"
+    ],
+    "grade": "七年级",
+    "subjects": [
+      "地理"
+    ],
+    "title": "湘教版地理七年级下",
+    "edition": "湘教版",
+    "volume": "下册",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-03/fYE9_ZEhQc6Z94ETAhZh5Q.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 51680005,
+    "sha256": "02147b44161b20b9e789f8593d4cdff30a5f0e541e30183bd90a945a47b06706",
+    "pages": 120
+  },
+  {
+    "id": "main-hn-1",
+    "stages": [
+      "初中"
+    ],
+    "grade": "八年级",
+    "subjects": [
+      "地理"
+    ],
+    "title": "湘教版地理八年级下",
+    "edition": "湘教版",
+    "volume": "下册",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-03/A88jO9a2Sji21bOuoAv-fQ.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 35613261,
+    "sha256": "b156dd11d32d714dc9662b42d52fa53b54bdc315a52c7e8e1139d49f2f88504a",
+    "pages": 120
+  },
+  {
+    "id": "main-hn-2",
+    "stages": [
+      "初中"
+    ],
+    "grade": "七年级",
+    "subjects": [
+      "数学"
+    ],
+    "title": "湘教版数学七年级下",
+    "edition": "湘教版",
+    "volume": "下册",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-03/oqrlu2k0QI637LBWIafJDA.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 122251314,
+    "sha256": "7b37da8ce97ebeaa01b6c96c89dd60caf6d7b79f75608d4349e8cd2729a5c7c8",
+    "pages": 168
+  },
+  {
+    "id": "main-hn-3",
+    "stages": [
+      "初中"
+    ],
+    "grade": "八年级",
+    "subjects": [
+      "数学"
+    ],
+    "title": "湘教版数学八年级下",
+    "edition": "湘教版",
+    "volume": "下册",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-03/GKipNB9tQJW3AQw1yek0yg.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 128335524,
+    "sha256": "25e95627d0f18b274b5eeaf9a572eeee6db41ba0acc86534e377393261b94162",
+    "pages": 172
+  },
+  {
+    "id": "main-hn-4",
+    "stages": [
+      "初中"
+    ],
+    "grade": "九年级",
+    "subjects": [
+      "数学"
+    ],
+    "title": "湘教版数学九年级下",
+    "edition": "湘教版",
+    "volume": "下册",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-03/BL_HVRtZRzGv27cDf8ObtQ.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 124632599,
+    "sha256": "e30c28dadf44f85326df1098ea357692086a63d4cf3457e0a5c03d384ae10a0c",
+    "pages": 156
+  },
+  {
+    "id": "main-hn-5",
+    "stages": [
+      "高中"
+    ],
+    "grade": "",
+    "subjects": [
+      "地理"
+    ],
+    "title": "湘教版高中地理必修1",
+    "edition": "湘教版",
+    "volume": "必修1",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-03/iqslDEBmQVuxRpxFaVccAw.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 34023138,
+    "sha256": "fa738f953b59dcae9d9eab64fe7009a0297d31f0d61ac36087d99f8213a8ab70",
+    "pages": 116
+  },
+  {
+    "id": "main-hn-6",
+    "stages": [
+      "高中"
+    ],
+    "grade": "",
+    "subjects": [
+      "地理"
+    ],
+    "title": "湘教版高中地理必修2",
+    "edition": "湘教版",
+    "volume": "必修2",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-03/N9PyB62fRJyd7x_LXThubA.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 34680782,
+    "sha256": "e058111246643e4f2aa275681870d8d90e04240c20667d44b8698a633ad57159",
+    "pages": 112
+  },
+  {
+    "id": "main-hn-7",
+    "stages": [
+      "高中"
+    ],
+    "grade": "",
+    "subjects": [
+      "地理"
+    ],
+    "title": "湘教版高中地理必修3",
+    "edition": "湘教版",
+    "volume": "必修3",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-03/2x8wQ0uQRuGKR2CYMk1HUQ.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 34685878,
+    "sha256": "3d2f10dd6a503bc00425d823b85d6ca5d5258c61bbd2b13ac81a85e3b04e4d36",
+    "pages": 112
+  },
+  {
+    "id": "main-hn-8",
+    "stages": [
+      "高中"
+    ],
+    "grade": "",
+    "subjects": [
+      "地理"
+    ],
+    "title": "湘教版高中地理选修3",
+    "edition": "湘教版",
+    "volume": "选修3",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-03/zXtVm6vMRieuXUQpOAahfQ.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 27678709,
+    "sha256": "90698fcdbab4df0732054dee42b8cc37cef6a51da0b9c84453f6900ac8fa6ab9",
+    "pages": 100
+  },
+  {
+    "id": "main-hn-9",
+    "stages": [
+      "高中"
+    ],
+    "grade": "",
+    "subjects": [
+      "地理"
+    ],
+    "title": "湘教版高中地理选修6",
+    "edition": "湘教版",
+    "volume": "选修6",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-03/A4uJbtfFSW-evGH2oEKLOw.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 30164034,
+    "sha256": "ed3d4cfb2a3904a559b2ae7c0d32c8419aff2d4ac8b0ed72b562e5e8cb69bb22",
+    "pages": 104
+  },
+  {
+    "id": "main-hn-10",
+    "stages": [
+      "高中"
+    ],
+    "grade": "",
+    "subjects": [
+      "地理"
+    ],
+    "title": "普通高中教科书 · 地理 必修第一册（2019 版）",
+    "edition": "湘教版",
+    "volume": "必修第一册",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-07-28/UBkHWBcHT3yXSAfj-5uYTw.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 42792951,
+    "sha256": "8ce7ed6901c21d3acc3c128e35e94c682af3192c401fbae2d87672bf8818aca9",
+    "pages": 138
+  },
+  {
+    "id": "main-hn-11",
+    "stages": [
+      "高中"
+    ],
+    "grade": "",
+    "subjects": [
+      "地理"
+    ],
+    "title": "普通高中教科书 · 地理 必修第二册（2019 版）",
+    "edition": "湘教版",
+    "volume": "必修第二册",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-25/I5ZhVLemQYmswYsF7PEvSw.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 128735783,
+    "sha256": "3f21e716935d88954739c8832dc3d20d4b109f0c2c78bb73bf0b5bb6c36aa204",
+    "pages": 133
+  },
+  {
+    "id": "main-hn-12",
+    "stages": [
+      "高中"
+    ],
+    "grade": "",
+    "subjects": [
+      "地理"
+    ],
+    "title": "普通高中教科书 地理 选择性必修1 自然地理基础",
+    "edition": "湘教版",
+    "volume": "选择性必修第一册",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-12-01/Q6Zgaw9wQDWookH2iK9r5w.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 31708859,
+    "sha256": "b8022cb383cfa16fb8fb4464e7b0b75222fc464fc9a83889249d79b0368187ca",
+    "pages": 127
+  },
+  {
+    "id": "main-hn-13",
+    "stages": [
+      "高中"
+    ],
+    "grade": "",
+    "subjects": [
+      "地理"
+    ],
+    "title": "普通高中教科书 地理 选择性必修2 区域发展",
+    "edition": "湘教版",
+    "volume": "选择性必修第二册",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-12-01/HcE6dJSZQg-efvEVIh8etw.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 46181253,
+    "sha256": "9e6ed86562abc6a050370da9774321e722285aa1401a84a45877830e5ed13e4b",
+    "pages": 122
+  },
+  {
+    "id": "main-hn-14",
+    "stages": [
+      "高中"
+    ],
+    "grade": "",
+    "subjects": [
+      "地理"
+    ],
+    "title": "普通高中教科书 地理 选择性必修3 资源 环境与国家安全",
+    "edition": "湘教版",
+    "volume": "选择性必修第三册",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-12-01/q4tUeVycSHiyQ81aLE2a2g.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 31523488,
+    "sha256": "3960fe7486d8d92e768b48ed101129e9841791cb3b0bd64273c82b6e238c7c63",
+    "pages": 126
+  },
+  {
+    "id": "main-hn-15",
+    "stages": [
+      "高中"
+    ],
+    "grade": "",
+    "subjects": [
+      "数学"
+    ],
+    "title": "湘教版高中数学第三册（必修）",
+    "edition": "湘教版",
+    "volume": "必修第三册",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-03/EObrPsZHRjyoz87OGnoE9w.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 49102043,
+    "sha256": "42070d1e5caa74f60e4cf0340570498f36e1f9e5c3468c337a9a1d78a9da5457",
+    "pages": 145
+  },
+  {
+    "id": "main-hn-16",
+    "stages": [
+      "高中"
+    ],
+    "grade": "",
+    "subjects": [
+      "数学"
+    ],
+    "title": "湘教版高中数学第四册（必修）",
+    "edition": "湘教版",
+    "volume": "必修第四册",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-03/DkI-rcBbQ8iYqxpNC2KMOw.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 59454625,
+    "sha256": "388f04149ac982f6f892add012eaf3c6a8ee86992e03572975cc3e207157fc8b",
+    "pages": 125
+  },
+  {
+    "id": "main-hn-17",
+    "stages": [
+      "高中"
+    ],
+    "grade": "",
+    "subjects": [
+      "数学"
+    ],
+    "title": "湘教版高中数学第五册（必修）",
+    "edition": "湘教版",
+    "volume": "必修第五册",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-03/9mEKIWfCRxamjTquY4RqVw.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 68439604,
+    "sha256": "65e70b6b69024cff1b871168a0990e1f0da8fe3383a3d4f2cd1d5d469fef2db5",
+    "pages": 161
+  },
+  {
+    "id": "main-hn-18",
+    "stages": [
+      "高中"
+    ],
+    "grade": "",
+    "subjects": [
+      "数学"
+    ],
+    "title": "湘教版高中数学选修1-1(文科)",
+    "edition": "湘教版",
+    "volume": "选修1-1(文科)",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-03/pnXj-IG3StiyZcBzk2vK4w.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 69204035,
+    "sha256": "5f1b1d75cfabf26036ac01db920edf9f394d59e8189aa41568af1e8e18b9c690",
+    "pages": 153
+  },
+  {
+    "id": "main-hn-19",
+    "stages": [
+      "高中"
+    ],
+    "grade": "",
+    "subjects": [
+      "数学"
+    ],
+    "title": "湘教版高中数学选修1-2(文科)",
+    "edition": "湘教版",
+    "volume": "选修1-2(文科)",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-03/AbET9LOKRt2Xl7cELfNndw.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 56624569,
+    "sha256": "1fa981091bcf2090473d8b50a32d0b8b6567da864722f9f2dc7ad25a1cc93a0e",
+    "pages": 129
+  },
+  {
+    "id": "main-hn-20",
+    "stages": [
+      "高中"
+    ],
+    "grade": "",
+    "subjects": [
+      "数学"
+    ],
+    "title": "湘教版高中数学选修4-1",
+    "edition": "湘教版",
+    "volume": "选修4-1",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-03/ClnkxETTQaeyjdVo5LNrUg.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 32078967,
+    "sha256": "28aee3314d3cb75af1baa675dcd4056f2f1fd9112704aeec2b3a5c85b5074ba2",
+    "pages": 89
+  },
+  {
+    "id": "main-hn-21",
+    "stages": [
+      "高中"
+    ],
+    "grade": "",
+    "subjects": [
+      "数学"
+    ],
+    "title": "湘教版高中数学选修4-4",
+    "edition": "湘教版",
+    "volume": "选修4-4",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-03/v1graYxjQ1iUGqD7KOTDuQ.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 10263197,
+    "sha256": "29cf50afc23d499af9382e6eff6c1529b8287477a4cc3d7a1053d34c18c51daa",
+    "pages": 77
+  },
+  {
+    "id": "main-hn-22",
+    "stages": [
+      "高中"
+    ],
+    "grade": "",
+    "subjects": [
+      "数学"
+    ],
+    "title": "湘教版高中数学选修4-5",
+    "edition": "湘教版",
+    "volume": "选修4-5",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-03/po5-sC4QSZWaaTbFax1kgA.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 3329924,
+    "sha256": "fe4daf6fe95e6f4656adabd4b9e34df52bf169a12ed55e791fc5bdf3a7c4cce9",
+    "pages": 80
+  },
+  {
+    "id": "main-hn-23",
+    "stages": [
+      "高中"
+    ],
+    "grade": "",
+    "subjects": [
+      "数学"
+    ],
+    "title": "湘教版高中数学选修2-1(理科)",
+    "edition": "湘教版",
+    "volume": "选修2-1(理科)",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-03/arufWpW4RaeELmLylUcuEw.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 66804704,
+    "sha256": "46bdba1b3f9cc4cfc6515da1338e36f3e3d890650c4709661041700b9384cacc",
+    "pages": 157
+  },
+  {
+    "id": "main-hn-24",
+    "stages": [
+      "高中"
+    ],
+    "grade": "",
+    "subjects": [
+      "数学"
+    ],
+    "title": "湘教版高中数学选修2-2(理科)",
+    "edition": "湘教版",
+    "volume": "选修2-2(理科)",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-03/S_AFVogKSTyIPECcnKPKpw.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 10634925,
+    "sha256": "0b4d0a9f9f7515fe1e904ef11d55692922e496efa85273e60958f1165ea4f1d9",
+    "pages": 161
+  },
+  {
+    "id": "main-hn-25",
+    "stages": [
+      "高中"
+    ],
+    "grade": "",
+    "subjects": [
+      "数学"
+    ],
+    "title": "湘教版高中数学选修2-3(理科)",
+    "edition": "湘教版",
+    "volume": "选修2-3(理科)",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-03/QLe-ACmBQRuCbLr-LPMm0g.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 53883092,
+    "sha256": "086ca3d0179cd9489def1c5fbf15f841c64dbd7a0a00a03bf68a91ee85dd56ab",
+    "pages": 117
+  },
+  {
+    "id": "main-hn-26",
+    "stages": [
+      "高中"
+    ],
+    "grade": "",
+    "subjects": [
+      "数学"
+    ],
+    "title": "普通高中教科书数学必修 第二册",
+    "edition": "湘教版",
+    "volume": "必修第二册",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2021-02-08/t3wcFr7RSOC3Q09G4EPt3A.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 40065328,
+    "sha256": "543117373b3ebb3e5f67473734edab77df4e9197f7c80010179a86a98ce764d3",
+    "pages": 268
+  },
+  {
+    "id": "main-hn-27",
+    "stages": [
+      "小学"
+    ],
+    "grade": "三年级",
+    "subjects": [
+      "英语"
+    ],
+    "title": "湘鲁教版小学英语三下",
+    "edition": "湘鲁教版",
+    "volume": "下册",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-12/ptqkycjlT8aeA7exhuyfGA.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 28544506,
+    "sha256": "337284af59695b207f6483311ba4250e281cc96690003803b9795929e20fb007",
+    "pages": 80
+  },
+  {
+    "id": "main-hn-28",
+    "stages": [
+      "小学"
+    ],
+    "grade": "四年级",
+    "subjects": [
+      "英语"
+    ],
+    "title": "湘鲁教版小学英语四下",
+    "edition": "湘鲁教版",
+    "volume": "下册",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-12/555OILkRS0Swji8boLo0ig.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 27345547,
+    "sha256": "fcbd6db52535c6ee80e84545849cb129dd59f4ca3f1a83b66f3723ac0993a9ef",
+    "pages": 80
+  },
+  {
+    "id": "main-hn-29",
+    "stages": [
+      "小学"
+    ],
+    "grade": "五年级",
+    "subjects": [
+      "英语"
+    ],
+    "title": "湘鲁教版小学英语五下",
+    "edition": "湘鲁教版",
+    "volume": "下册",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-12/xy-amsRJSR2ESEuJmTXRCg.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 30049567,
+    "sha256": "048789359493e8c014c5fa19a2a6635b38a712aecf3eb46246f960858d5e0536",
+    "pages": 96
+  },
+  {
+    "id": "main-hn-30",
+    "stages": [
+      "小学"
+    ],
+    "grade": "六年级",
+    "subjects": [
+      "英语"
+    ],
+    "title": "湘鲁教版小学英语六下",
+    "edition": "湘鲁教版",
+    "volume": "下册",
+    "publisher": "湖南教育出版社",
+    "sourceUrl": "https://news.bakclass.com/news/newsArticle?newsId=1772",
+    "pdfUrl": "https://bkw-legacy-1253158545.cos.ap-guangzhou.myqcloud.com/cms/news/2020-02-12/vvCmECMtRveZ2OhrBrpzkQ.pdf",
+    "release": "2020 春公开版",
+    "usage": "发布方限定非商业使用",
+    "kind": "学生用书",
+    "bytes": 29642811,
+    "sha256": "aa4ac6a9e13949ca2354ee1024b0e5fd57c26e3de6801be114032b3e79bd39f7",
+    "pages": 96
+  },
+  {
+    "id": "main-jx-1936",
+    "stages": [
+      "小学"
+    ],
+    "grade": "一年级",
+    "subjects": [
+      "美术"
+    ],
+    "title": "义务教育教科书 · 艺术·美术 一年级上册",
+    "edition": "赣美版",
+    "volume": "上册",
+    "publisher": "江西美术出版社",
+    "sourceUrl": "https://www.jxms.net/news?id=1936",
+    "pdfUrl": "https://www.jxms.net//upload/20260903/cd6c161a54af4f2c9b2ad320b13d8e68.pdf",
+    "release": "发布 2025-03-24",
+    "usage": "出版方提供下载浏览",
+    "kind": "学生用书",
+    "bytes": 26411349,
+    "sha256": "cb2523c4b797a610af776bc8fb1e464894c3c64902f5f71c918ad6a46ba06102",
+    "pages": 30
+  },
+  {
+    "id": "main-jx-2286",
+    "stages": [
+      "小学"
+    ],
+    "grade": "二年级",
+    "subjects": [
+      "美术"
+    ],
+    "title": "义务教育教科书 · 艺术·美术 二年级上册",
+    "edition": "赣美版",
+    "volume": "上册",
+    "publisher": "江西美术出版社",
+    "sourceUrl": "https://www.jxms.net/news?id=2286",
+    "pdfUrl": "https://www.jxms.net//upload/20260903/a140cfe66ef54839a28ba612b43c3ac5.pdf",
+    "release": "发布 2025-09-03",
+    "usage": "出版方提供下载浏览",
+    "kind": "学生用书",
+    "bytes": 26985065,
+    "sha256": "e58ab7b91e5f4e74547f21449514b250324d5276dd2437af3214dc643e9fdfe2",
+    "pages": 30
+  },
+  {
+    "id": "main-jx-2287",
+    "stages": [
+      "小学"
+    ],
+    "grade": "三年级",
+    "subjects": [
+      "美术"
+    ],
+    "title": "义务教育教科书 · 艺术·美术 三年级上册",
+    "edition": "赣美版",
+    "volume": "上册",
+    "publisher": "江西美术出版社",
+    "sourceUrl": "https://www.jxms.net/news?id=2287",
+    "pdfUrl": "https://www.jxms.net//upload/20260903/81fe3d7bd94049e28d6262c0a1897de9.pdf",
+    "release": "发布 2025-09-03",
+    "usage": "出版方提供下载浏览",
+    "kind": "学生用书",
+    "bytes": 24318427,
+    "sha256": "8e29d5000895ff72b6f1db082d7ec09378f1a4b5c3cb3571eec64ed2944072d7",
+    "pages": 28
+  },
+  {
+    "id": "main-jx-2288",
+    "stages": [
+      "初中"
+    ],
+    "grade": "八年级",
+    "subjects": [
+      "美术"
+    ],
+    "title": "义务教育教科书 · 艺术·美术 八年级上册",
+    "edition": "赣美版",
+    "volume": "上册",
+    "publisher": "江西美术出版社",
+    "sourceUrl": "https://www.jxms.net/news?id=2288",
+    "pdfUrl": "https://www.jxms.net//upload/20260903/ebba110602e247beb4c2f46feecc0ec3.pdf",
+    "release": "发布 2025-09-03",
+    "usage": "出版方提供下载浏览",
+    "kind": "学生用书",
+    "bytes": 31857572,
+    "sha256": "3d637ea5e7de0f05bdbc62b3ca6fd2dfd51e36054ce632b2fe7ac87156586109",
+    "pages": 56
+  },
+  {
+    "id": "main-jx-485711873",
+    "stages": [
+      "初中"
+    ],
+    "grade": "九年级",
+    "subjects": [
+      "美术"
+    ],
+    "title": "义务教育教科书 · 艺术·美术 九年级上册",
+    "edition": "赣美版",
+    "volume": "上册",
+    "publisher": "江西美术出版社",
+    "sourceUrl": "https://www.jxms.net/news?id=485711873",
+    "pdfUrl": "https://www.jxms.net//upload/20260903/da6f9345591e4e7e934c74cd345cb8a6.pdf",
+    "release": "发布 2026-09-03",
+    "usage": "出版方提供下载浏览",
+    "kind": "学生用书",
+    "bytes": 39236096,
+    "sha256": "80775c6fbd98faee405f16caca11604d52cd14952f369e1f072d2319d79e76fc",
+    "pages": 52
+  },
+  {
+    "id": "main-jx-1005805570",
+    "stages": [
+      "小学"
+    ],
+    "grade": "二年级",
+    "subjects": [
+      "美术"
+    ],
+    "title": "义务教育教科书 · 艺术·美术 二年级下册",
+    "edition": "赣美版",
+    "volume": "下册",
+    "publisher": "江西美术出版社",
+    "sourceUrl": "https://www.jxms.net/news?id=1005805570",
+    "pdfUrl": "https://www.jxms.net//upload/20260317/1961fdace854424eafb08280d99e74fa.pdf",
+    "release": "发布 2026-03-17",
+    "usage": "出版方提供下载浏览",
+    "kind": "学生用书",
+    "bytes": 31062666,
+    "sha256": "481ade2d10aaa5abef406ff5814ba3e9128f5eb2aecd9864e91ee68d43e3f9ff",
+    "pages": 30
+  },
+  {
+    "id": "main-jx-1144217601",
+    "stages": [
+      "小学"
+    ],
+    "grade": "六年级",
+    "subjects": [
+      "美术"
+    ],
+    "title": "义务教育教科书 · 艺术·美术 六年级上册",
+    "edition": "赣美版",
+    "volume": "上册",
+    "publisher": "江西美术出版社",
+    "sourceUrl": "https://www.jxms.net/news?id=1144217601",
+    "pdfUrl": "https://www.jxms.net//upload/20260903/686d6bd33eb24128ba757838bc24d69f.pdf",
+    "release": "发布 2026-09-03",
+    "usage": "出版方提供下载浏览",
+    "kind": "学生用书",
+    "bytes": 11699460,
+    "sha256": "b05647ad6f19dad8f261afea5cfb91f348ac1e0d6c23d76334d4bfdb2fc16f31",
+    "pages": 28
+  },
+  {
+    "id": "main-jx-1316184066",
+    "stages": [
+      "小学"
+    ],
+    "grade": "四年级",
+    "subjects": [
+      "美术"
+    ],
+    "title": "义务教育教科书 · 艺术·美术 四年级上册",
+    "edition": "赣美版",
+    "volume": "上册",
+    "publisher": "江西美术出版社",
+    "sourceUrl": "https://www.jxms.net/news?id=1316184066",
+    "pdfUrl": "https://www.jxms.net//upload/20260903/f66b974fdfe54e69902c90409ce1dff1.pdf",
+    "release": "发布 2026-09-03",
+    "usage": "出版方提供下载浏览",
+    "kind": "学生用书",
+    "bytes": 10947787,
+    "sha256": "d29730345fc47ec9900634b5caa32fdfaa9ae12c581b85fe48a7b5d2bf9b5a16",
+    "pages": 28
+  },
+  {
+    "id": "main-jx-1370710017",
+    "stages": [
+      "小学"
+    ],
+    "grade": "五年级",
+    "subjects": [
+      "美术"
+    ],
+    "title": "义务教育教科书 · 艺术·美术 五年级上册",
+    "edition": "赣美版",
+    "volume": "上册",
+    "publisher": "江西美术出版社",
+    "sourceUrl": "https://www.jxms.net/news?id=1370710017",
+    "pdfUrl": "https://www.jxms.net//upload/20260903/25849344352144cea50db7925a83b0a0.pdf",
+    "release": "发布 2026-09-03",
+    "usage": "出版方提供下载浏览",
+    "kind": "学生用书",
+    "bytes": 14399484,
+    "sha256": "1d566e4e9c32ec690328b1592f5341fb5542665a16fcf28e9aa50562ad645f6d",
+    "pages": 28
+  },
+  {
+    "id": "main-jx-1899192321",
+    "stages": [
+      "初中"
+    ],
+    "grade": "八年级",
+    "subjects": [
+      "美术"
+    ],
+    "title": "义务教育教科书 · 艺术·美术 八年级下册",
+    "edition": "赣美版",
+    "volume": "下册",
+    "publisher": "江西美术出版社",
+    "sourceUrl": "https://www.jxms.net/news?id=1899192321",
+    "pdfUrl": "https://www.jxms.net//upload/20260317/9666dd162d59411bb6c81f8576554b6a.pdf",
+    "release": "发布 2026-03-17",
+    "usage": "出版方提供下载浏览",
+    "kind": "学生用书",
+    "bytes": 8152610,
+    "sha256": "099dfde20450accb74291f7b774ee450b45f9f84c651117bb1c20de2421d8e69",
+    "pages": 30
+  },
+  {
+    "id": "main-sx-0",
+    "stages": [
+      "小学"
+    ],
+    "grade": "三年级",
+    "subjects": [
+      "语文"
+    ],
+    "title": "书法练习指导 三年级下册",
+    "edition": "山西人民版",
+    "volume": "下册",
+    "publisher": "山西人民出版社",
+    "sourceUrl": "https://www.sxpmg.com/rms/6353.jhtml",
+    "pdfUrl": "https://www.sxpmg.com/u/cms/sxpmg1/202002/06173106o6sa.pdf",
+    "release": "2020 春公开版",
+    "usage": "出版社提供电子版下载",
+    "kind": "学生用书",
+    "bytes": 14530391,
+    "sha256": "8f4d576165ca21e165205bc96e66d7b22ab3a59985906f12888e9b57ccdd928c",
+    "pages": 86
+  },
+  {
+    "id": "main-sx-1",
+    "stages": [
+      "小学"
+    ],
+    "grade": "四年级",
+    "subjects": [
+      "语文"
+    ],
+    "title": "书法练习指导 四年级下册",
+    "edition": "山西人民版",
+    "volume": "下册",
+    "publisher": "山西人民出版社",
+    "sourceUrl": "https://www.sxpmg.com/rms/6353.jhtml",
+    "pdfUrl": "https://www.sxpmg.com/u/cms/sxpmg1/202002/06173116nnum.pdf",
+    "release": "2020 春公开版",
+    "usage": "出版社提供电子版下载",
+    "kind": "学生用书",
+    "bytes": 14803292,
+    "sha256": "9c7f8548650190288eb257fccf5ca9a3dac027d3a719f089179fcc975dae25f6",
+    "pages": 86
+  },
+  {
+    "id": "main-sx-2",
+    "stages": [
+      "小学"
+    ],
+    "grade": "五年级",
+    "subjects": [
+      "语文"
+    ],
+    "title": "书法练习指导 五年级下册",
+    "edition": "山西人民版",
+    "volume": "下册",
+    "publisher": "山西人民出版社",
+    "sourceUrl": "https://www.sxpmg.com/rms/6353.jhtml",
+    "pdfUrl": "https://www.sxpmg.com/u/cms/sxpmg1/202002/06173125tp14.pdf",
+    "release": "2020 春公开版",
+    "usage": "出版社提供电子版下载",
+    "kind": "学生用书",
+    "bytes": 14839340,
+    "sha256": "261b9198a088eab503b5398ffe3e2331d20b3882303d1e5c6e35a7ca7ed68006",
+    "pages": 86
+  },
+  {
+    "id": "main-sx-3",
+    "stages": [
+      "小学"
+    ],
+    "grade": "六年级",
+    "subjects": [
+      "语文"
+    ],
+    "title": "书法练习指导 六年级下册",
+    "edition": "山西人民版",
+    "volume": "下册",
+    "publisher": "山西人民出版社",
+    "sourceUrl": "https://www.sxpmg.com/rms/6353.jhtml",
+    "pdfUrl": "https://www.sxpmg.com/u/cms/sxpmg1/202002/0617313489jr.pdf",
+    "release": "2020 春公开版",
+    "usage": "出版社提供电子版下载",
+    "kind": "学生用书",
+    "bytes": 14748877,
+    "sha256": "3ae62b70a232b6bf121d9480ba98e9835fcc4c8a350de682c7bcc177abb4a6a8",
+    "pages": 86
+  }
+]

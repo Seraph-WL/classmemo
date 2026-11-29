@@ -38,3 +38,23 @@ it('shows the remaining time, including an hour and the final zero', () => {
     expect(root.querySelector('[role="timer"]')?.textContent).toBe(label);
   }
 });
+
+it('keeps an opened full-name list in place across equivalent public snapshots', () => {
+  const snapshot = { ...base, students: [{ id: 'one', name: '阿依古丽·艾合买提', seat: '0-0' }] };
+  renderPresentation(root, snapshot);
+  const names = root.querySelector('details')!;
+  names.open = true;
+  renderPresentation(root, structuredClone(snapshot));
+  expect(root.querySelector('details')).toBe(names);
+  expect(names.open).toBe(true);
+  expect(names.textContent).toContain(snapshot.students[0].name);
+  renderPresentation(root, { ...base, students: [] });
+  expect(root.querySelector('details')).toBeNull();
+});
+it('updates the clock without replacing the rest of the view', () => {
+  renderPresentation(root, { ...base, kind: 'timer', secondsRemaining: 4 });
+  const clock = root.querySelector('.clock');
+  renderPresentation(root, { ...base, kind: 'timer', secondsRemaining: 3 });
+  expect(root.querySelector('.clock')).toBe(clock);
+  expect(clock?.textContent).toBe('00:03');
+});

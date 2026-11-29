@@ -152,7 +152,7 @@ impl AiService {
                 }
             }
             "audio.start" => self.start_recording(params).await,
-            "audio.stop" => self.stop_recording().await,
+            "audio.stop" => self.stop_recording(optional(&params, "recordId")).await,
             "audio.import" => {
                 let attachment_id = required(&params, "attachmentId")?.to_string();
                 self.inner.store.resolve_attachment(&attachment_id)?;
@@ -296,14 +296,14 @@ impl AiService {
         (self.inner.emit)(json!({"type":"audio.state","state":"recording","recordId":id}));
         Ok(json!({"recordId":id,"state":"recording"}))
     }
-    async fn stop_recording(&self) -> Result<Value> {
-        let recording = self
-            .inner
-            .recording
-            .lock()
-            .await
-            .take()
-            .ok_or_else(|| anyhow!("当前没有进行中的录音"))?;
+    async fn stop_recording(&self, expected: Option<&str>) -> Result<Value> {
+        let recording = {
+            let mut slot = self.inner.recording.lock().await;
+            if expected.is_some_and(|id| slot.as_ref().map(|r| r.id.as_str()) != Some(id)) {
+                return Ok(json!({"stopped":false}));
+            }
+            slot.take().ok_or_else(|| anyhow!("当前没有进行中的录音"))?
+        };
         let path = recording.capture.path.clone();
         let id = recording.id;
         let stopped = tokio::task::spawn_blocking(move || recording.capture.stop())

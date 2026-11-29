@@ -59,9 +59,10 @@ import {
   importAudioFile,
   retryAudioAttachment,
 } from "../ui/workflows";
-import { colors, ui } from "../ui/theme";
+import { useTheme } from "../ui/theme";
 
 export function RecordsScreen() {
+  const { colors, ui } = useTheme();
   const app = useMobile();
   const [query, setQuery] = useState("");
   const search = useDebounced(query);
@@ -210,6 +211,7 @@ export function RecordsScreen() {
 }
 
 export function RecordEditor({ original }: { original?: Entity<RecordData> }) {
+  const { ui } = useTheme();
   const app = useMobile();
   const [entity, setEntity] = useState(original);
   const [initial] = useState<RecordData>(
@@ -536,6 +538,7 @@ export function RecordEditor({ original }: { original?: Entity<RecordData> }) {
 }
 
 function ArchivedObservations({ recordId }: { recordId: string }) {
+  const { ui } = useTheme();
   const [page, setPage] = useState(0);
   const events = useEntities<EventData>("event", { filters: { recordId }, limit: 20, offset: page * 20 });
   if (!events.error && !events.data?.total) return null;
@@ -567,6 +570,7 @@ function ObservationEditor({
   onChange: (item: ObservationDraft) => void;
   onRemove: () => void;
 }) {
+  const { colors, ui } = useTheme();
   const extras = (item.tags || []).filter(tag => !observationTopics.includes(tag)).join("、");
   const [tagText, setTagText] = useState(extras);
   const lastEmitted = useRef(extras);
@@ -638,6 +642,7 @@ function ObservationEditor({
 }
 
 export function RecordingSetup() {
+  const { colors, ui } = useTheme();
   const app = useMobile();
   const [providerId, setProviderId] = useState("");
   return (
@@ -836,6 +841,7 @@ function RetryTranscription({
 }
 
 export function TasksSheet() {
+  const { colors, ui } = useTheme();
   const app = useMobile();
   const op = useOperation();
   return (
@@ -894,7 +900,7 @@ export function TasksSheet() {
                   <View
                     style={{
                       height: 4,
-                      backgroundColor: "#edf2f6",
+                      backgroundColor: colors.blueSoft,
                       borderRadius: 4,
                     }}
                   >

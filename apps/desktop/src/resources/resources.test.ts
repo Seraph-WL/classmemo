@@ -4,12 +4,22 @@ import {
   workbenchToEntities,
   type Entity,
 } from "@classmemo/shared";
-import { defaultSelection, extensionWrite, libraryCollection } from "./model";
+import { defaultSelection, extensionWrite, libraryCollection, type Extension, type LibraryResource } from "./model";
 import { parseBank } from "./question-bank";
 import { practicePacks, practiceSheet } from "./practice";
 import textbooks from "./textbooks.json";
 import examIndex from "./exam-index.json";
 import papers from "../../../../packages/shared/src/official-papers.json";
+
+import curriculumFiles from "../../../../packages/shared/src/curriculum-downloads.json";
+import mainlandFiles from "../../../../packages/shared/src/mainland-textbooks.json";
+import {
+  curriculumReferences,
+  findLocalBook,
+  mainlandBooks,
+  matchBooks,
+  pepBooks,
+} from "./textbook-model";
 
 it("round trips a PDF and a separate answer attachment through a workstation edit", async () => {
   const value = {
@@ -165,4 +175,55 @@ it("keeps original material unique and offers source-locked dataset and exam sel
     expect(c.top).toBeLessThan(c.bottom);
     expect(c.answer).toMatch(/^[A-D]$/);
   }
+});
+
+
+it("separates publisher PDFs, publisher reader entries and regional supplements", () => {
+  expect(new Set(mainlandFiles.map((file) => file.id)).size).toEqual(mainlandFiles.length);
+  expect(new Set(mainlandFiles.map((file) => file.sha256)).size).toEqual(mainlandFiles.length);
+  for (const file of mainlandFiles) {
+    expect(file.pages).toBeGreaterThan(12);
+    expect(file.bytes).toBeGreaterThan(1024);
+    expect(file.sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(new URL(file.sourceUrl).protocol).toBe("https:");
+    expect(file.usage).toBeTruthy();
+  }
+  for (const file of curriculumFiles.filter((item) => item.kind === "课程标准")) {
+    expect(file.pdfUrl).toMatch(/^https?:\/\/www\.moe\.gov\.cn\/srcsite\/A26\/s8001\/202204\/W\d+\.pdf$/);
+    expect(file.sha256).toMatch(/^[a-f0-9]{64}$/);
+  }
+  const defaults = [...mainlandBooks, ...pepBooks];
+  expect(defaults.every((book) => book.region === "内地")).toBe(true);
+  expect(curriculumReferences.some((book) => book.region === "其他地区")).toBe(true);
+  expect(pepBooks.every((book) => !book.downloadId)).toBe(true);
+  expect(pepBooks.some((book) => book.pages && book.pages > 50)).toBe(true);
+  const options = { all: true, query: "语文 一年级 上册", grade: "", edition: "", access: "" };
+  const chinese = matchBooks(defaults, defaultSelection, options);
+  expect(chinese.some((book) => book.bookUrl?.includes("1211001101241"))).toBe(true);
+  const download = matchBooks(defaults, defaultSelection, {
+    all: false,
+    query: "",
+    grade: "七年级",
+    edition: "湘教版",
+    access: "本机 PDF",
+  });
+  expect(download.map((book) => book.title)).toEqual(["湘教版数学七年级下"]);
+});
+
+
+it("keeps each stage and subject of the shared arts standard separate and reuses matching legacy records", () => {
+  const books = [...mainlandBooks, ...pepBooks, ...curriculumReferences];
+  expect(new Set(books.map((book) => book.key)).size).toBe(books.length);
+  const arts = curriculumReferences.filter((book) => book.downloadId === "standard-15");
+  expect(arts).toHaveLength(4);
+  const music = arts.find((book) => book.stage === "初中" && book.subject === "音乐")!;
+  const art = arts.find((book) => book.stage === "初中" && book.subject === "美术")!;
+  const row = (key: string, subject: string) => ({
+    data: { key, value: { stage: "初中", subject } },
+  } as Extension<LibraryResource>);
+  const legacyMusic = row("standard-15-初中", "音乐");
+  const localArt = row(art.key, "美术");
+  expect(findLocalBook(music, [legacyMusic])).toBe(legacyMusic);
+  expect(findLocalBook(art, [legacyMusic])).toBeUndefined();
+  expect(findLocalBook(art, [legacyMusic, localArt])).toBe(localArt);
 });

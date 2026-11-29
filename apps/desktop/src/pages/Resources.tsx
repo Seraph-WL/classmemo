@@ -13,6 +13,7 @@ import {
   Tabs,
 } from "../components/ui";
 import { useDirty, useOperation, useResource } from "../hooks";
+import { TextbookShelf } from "../resources/TextbookShelf";
 import { ResourceCatalog } from "../resources/Catalog";
 import { Library, DocumentFiles, type LocalReader } from "../resources/Library";
 import { RangeLinks } from "../resources/RangeLinks";
@@ -34,6 +35,7 @@ import sheet from "../resources/resources.css?inline";
 
 const sections = [
   { id: "catalog", label: "资源目录" },
+  { id: "books", label: "教材书架" },
   { id: "library", label: "本地资料" },
   { id: "links", label: "课程与考试范围" },
 ] as const;
@@ -350,8 +352,20 @@ export function ResourcesPage({
           value={tab}
           onChange={setTab}
         />
-        {tab === "catalog" ? (
+        <div hidden={tab !== "catalog"}>
           <ResourceCatalog
+            selection={selection}
+            library={library.data || []}
+            onSaved={library.reload}
+            onBooks={() => {
+              setTab("books");
+              scrollHost()?.scrollTo({ top: 0 });
+            }}
+          />
+        </div>
+        {tab === "books" ? (
+          <TextbookShelf
+            key={selection.stage + selection.subject}
             selection={selection}
             library={library.data || []}
             onSaved={library.reload}
@@ -366,13 +380,15 @@ export function ResourcesPage({
             onSelect={pick}
           />
         ) : (
-          <RangeLinks
-            initialAssessmentId={
-              app.route.action === "exam-range" ? app.route.id : undefined
-            }
-            selection={selection}
-            onSelect={pick}
-          />
+          tab === "links" && (
+            <RangeLinks
+              initialAssessmentId={
+                app.route.action === "exam-range" ? app.route.id : undefined
+              }
+              selection={selection}
+              onSelect={pick}
+            />
+          )
         )}
       </div>
     </div>

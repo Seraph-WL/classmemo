@@ -16,6 +16,7 @@ interface Cache {
   snapshot: HomeworkSnapshot;
   pending: MarkRequest[];
   conflicts: string[];
+  revoked?: true;
 }
 interface TerminalAPI {
   initial(): Promise<{ id: string; snapshot: HomeworkSnapshot }>;
@@ -29,8 +30,11 @@ async function run() {
   const cached = localStorage.getItem(key);
   let state: Cache = cached ? JSON.parse(cached) : { snapshot: initial.snapshot, pending: [], conflicts: [] };
   let exchanging = false,
-    revoked = false;
-  let status = '正在连接教师电脑…';
+    revoked = !!state.revoked;
+  const revokedStatus = '作业授权已失效，请联系教师。';
+  let status = revoked ? revokedStatus : '正在连接教师电脑…';
+  let conflictVersion = '';
+  let writeError = '';
   function persist(next: Cache) {
     localStorage.setItem(key, JSON.stringify(next));
     state = next;
@@ -41,10 +45,12 @@ async function run() {
     return { students: state.snapshot.students, st };
   }
   function write(changes: MarkChange[]) {
+    writeError = '';
     if (revoked) return [];
     const { students, st } = effective();
     const allowed = changes.filter((c) => !state.conflicts.includes(c.id));
     const applied = applyMarks(st, students, allowed);
+    if (!applied.length) return [];
     let pending = state.pending.slice();
     for (const change of applied) {
       const student = students.find((s) => s.id === change.id)!;
@@ -62,7 +68,7 @@ async function run() {
     try {
       persist({ ...state, pending });
     } catch {
-      node('message').textContent = '本机空间不足，登记未保存。';
+      writeError = '本机空间不足，登记未保存。';
       return [];
     }
     draw();
@@ -70,19 +76,29 @@ async function run() {
     return applied;
   }
   const controls = rosterControls(effective, write, (msg) => {
-    node('message').textContent = msg;
+    node('message').textContent = writeError || msg;
+    writeError = '';
   });
   node('roster').append(controls.root);
   function draw() {
     node('title').textContent = state.snapshot.title;
     node('class').textContent = state.snapshot.className + ' · ' + state.snapshot.date;
-    node('sync').textContent = status + ' · 本机待同步 ' + state.pending.length + ' 人';
+    const sync = status + ' · 本机待同步 ' + state.pending.length + ' 人';
+    if (node('sync').textContent !== sync) node('sync').textContent = sync;
+    node('sync').dataset.state = revoked ? 'revoked' : status.startsWith('已连接') ? 'connected' : 'waiting';
     const counts = markCounts(Object.values(effective().st).map((mark) => ({ mark })));
     node('counts').textContent = Object.entries(homeworkLabels)
       .map(([k, v]) => v + ' ' + counts[k as keyof typeof homeworkLabels])
       .concat('未登记 ' + counts.none)
       .join('  ·  ');
     controls.render();
+    node('roster').inert = revoked;
+    node('conflicts').inert = revoked;
+    const version = JSON.stringify(state.conflicts.map(id => [
+      id, state.pending.find(edit => edit.id === id), state.snapshot.students.find(student => student.id === id),
+    ]));
+    if (version === conflictVersion) return;
+    conflictVersion = version;
     node('conflicts').replaceChildren();
     for (const id of state.conflicts) {
       const p = state.pending.find((e) => e.id === id),
@@ -100,9 +116,15 @@ async function run() {
         const btn = document.createElement('button');
         btn.textContent = keep ? '提交本机状态' : '采用教师端';
         btn.onclick = () => {
+          if (revoked) return;
           const pending = state.pending.filter((e) => e.id !== id);
           if (keep && student) pending.push({ ...p, before: student.mark, version: student.version });
-          persist({ ...state, pending, conflicts: state.conflicts.filter((v) => v !== id) });
+          try {
+            persist({ ...state, pending, conflicts: state.conflicts.filter((v) => v !== id) });
+          } catch {
+            node('message').textContent = '本机空间不足，登记未保存。';
+            return;
+          }
           draw();
           void poll();
         };
@@ -110,7 +132,6 @@ async function run() {
       }
       node('conflicts').append(div);
     }
-    (node('roster') as HTMLElement).inert = revoked;
   }
   async function poll() {
     if (exchanging || revoked) return;
@@ -121,7 +142,8 @@ async function run() {
       if (!('snapshot' in reply)) {
         if (reply.revoked) {
           revoked = true;
-          status = '作业授权已失效，请联系教师。';
+          status = revokedStatus;
+          persist({ ...state, revoked: true });
         } else status = '未找到授权，请检查网络或向教师重新领取登记入口。';
       } else {
         const pending = state.pending.slice();
@@ -138,10 +160,10 @@ async function run() {
           else pending[idx] = { ...pending[idx], before: remote.mark, version: remote.version };
         }
         persist({ snapshot: reply.snapshot, pending, conflicts: [...conflicts] });
-        status = '已连接教师电脑 · ' + new Date().toLocaleTimeString('zh-CN');
+        status = '已连接教师电脑';
       }
     } catch {
-      status = '离线 · 登记保存在此电脑，将自动重试';
+      status = revoked ? revokedStatus : '离线 · 登记保存在此电脑，将自动重试';
     } finally {
       exchanging = false;
       draw();
@@ -150,7 +172,8 @@ async function run() {
   persist(state);
   draw();
   void poll();
-  window.setInterval(() => void poll(), 5000);
+  const retry = window.setInterval(() => void poll(), 5000);
+  window.addEventListener('pagehide', () => window.clearInterval(retry), { once: true });
 }
 void run().catch(() => {
   node('sync').textContent = '无法读取本机登记，请检查磁盘空间并重新打开授权文件。';

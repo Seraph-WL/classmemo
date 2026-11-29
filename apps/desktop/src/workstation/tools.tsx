@@ -1,3 +1,4 @@
+import { restoreReadingPosition } from "./interaction";
 import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -101,6 +102,20 @@ function Tools({ controller, host, onClose, gradedQuestions }: { gradedQuestions
   const replaying = useRef(false);
   const replay = useRef<(() => void) | null>(null);
   const section = useRef<HTMLElement>(null);
+  const scrollPositions = useRef(new Map<string, number>());
+  const positionKey = JSON.stringify([app.route.page, app.route.id, app.route.action, app.route.query, app.selectedClassId, app.route.studentId]);
+  useLayoutEffect(() => {
+    const viewport = section.current;
+    if (!open || !viewport) return;
+    const cancel = restoreReadingPosition(viewport, scrollPositions.current.get(positionKey) || 0);
+    const remember = () => {
+      const positions = scrollPositions.current;
+      if (!positions.has(positionKey) && positions.size >= 80) positions.delete(positions.keys().next().value!);
+      positions.set(positionKey, viewport.scrollTop);
+    };
+    viewport.addEventListener("scroll", remember, { passive: true });
+    return () => { cancel(); viewport.removeEventListener("scroll", remember); };
+  }, [positionKey, open]);
   const priorFocus = useRef<HTMLElement | null>(null);
   const route = useRef(app.route);
   const target = useRef<{ page: MainPage; classId?: string; section?: string } | undefined>(undefined);
@@ -251,7 +266,7 @@ function Tools({ controller, host, onClose, gradedQuestions }: { gradedQuestions
         {contextual && <Button icon={ArrowLeft} className="cm-context-back" small onClick={() => void back()}>{backLabel}</Button>}
         <InlineError error={app.connectionError} retry={app.refresh} />
         <RecordingBar />
-        <div key={`${app.route.page}:${requestId}:${app.route.action || ""}`}>{page}</div>
+        <div data-page-content key={`${app.route.page}:${requestId}:${app.route.action || ""}`}>{page}</div>
       </main>
     ) : phase === "returning" ? null : <div className="classmemo-floating-recording"><RecordingBar /></div>}
     {search && <EntitySearchDialog onClose={() => setSearch(false)} />}

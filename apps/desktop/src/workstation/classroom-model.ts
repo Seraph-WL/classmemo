@@ -1,5 +1,6 @@
 import { characterSvg, sanitizeClassroomSnapshot, type ClassroomSnapshot } from '@classmemo/shared';
 import type { Upstream } from './runtime';
+import { roomSeating } from './seating';
 
 type Student = { id: string; name: string };
 type Class = { id: string; name: string; students: Student[] };
@@ -45,8 +46,10 @@ export function undoPraise(u: Upstream, id: string) {
 export const classroomView = (u: Upstream) => u.viewFlip() ? 'teacher' as const : 'student' as const;
 export function roomSnapshot(u: Upstream, title = '我们的教室'): ClassroomSnapshot {
   const cls: Class | undefined = u.curCls();
-  const seats = u.seatMapOf(cls, u.clsLayout(cls)).of;
+  const layout = u.clsLayout(cls);
+  const seats = u.seatMapOf(cls, layout).of;
   return sanitizeClassroomSnapshot({ kind: 'classroom', className: cls?.name ?? '', view: classroomView(u), title,
+    seating: cls ? roomSeating(layout) : undefined,
     students: (cls?.students ?? []).map(s => ({ id: s.id, name: s.name, seat: seats[s.id] ?? '' })) });
 }
 

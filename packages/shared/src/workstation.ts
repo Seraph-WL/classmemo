@@ -1,5 +1,6 @@
 import type { Entity, EntityKind } from './domain';
 import { MARK_COLLECTION, markData, isMark } from './homework';
+import { automaticDeskLayout, packDesks, seatColumns, validDeskSizes } from './seating';
 
 /** The upstream application deliberately permits additional JSON fields. */
 export type WorkbenchState = Record<string, any>;
@@ -74,6 +75,14 @@ const questionType: Record<string, string> = { choice: 'single', multi: 'multipl
 const upstreamType: Record<string, string> = { single: 'choice', multiple: 'multi', fill: 'blank', short: 'short', essay: 'write' };
 const difficulty = ['easy', 'medium', 'hard'];
 const numberOr = (value: unknown, fallback: number): number => typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+function layoutColumns(layout: JsonObject | undefined, count: number, fallback: number) {
+  if (validDeskSizes(layout?.deskSizes)) return seatColumns(layout.deskSizes);
+  if (layout && layout.auto !== false) {
+    const per = [1, 2, 3].includes(layout.per) ? layout.per : 2;
+    return automaticDeskLayout(count, per).groups * per;
+  }
+  return numberOr(layout?.groups, 0) * numberOr(layout?.per, 0) || fallback;
+}
 const dateOf = (value: unknown, fallback = '1970-01-01') => /^\d{4}-\d{2}-\d{2}$/.test(String(value || '')) ? String(value) : fallback;
 const total = (row: unknown) => Object.values(object(row)).filter((value): value is number => typeof value === 'number' && Number.isFinite(value)).reduce((sum, value) => sum + value, 0);
 const scorePresent = (row: unknown) => Object.values(object(row)).some(value => typeof value === 'number' && Number.isFinite(value));
@@ -157,9 +166,14 @@ export function entitiesToWorkbench(defaultState: WorkbenchState, all: Entity[])
   for (const e of active) { const entries = idMaps.get(e.kind) || new Map<string, string>(); entries.set(e.id, rawId(e)); idMaps.set(e.kind, entries); }
   const upstreamId = (kind: EntityKind, id: unknown) => typeof id === 'string' ? idMaps.get(kind)?.get(id) || id : '';
   const classes = new Map<string, JsonObject>();
+  const rosterCounts = new Map<string, number>();
+  for (const e of active.filter(e => e.kind === 'student')) {
+    for (const cid of array(e.data.classIds)) rosterCounts.set(cid, (rosterCounts.get(cid) || 0) + 1);
+  }
   for (const e of active.filter(e => e.kind === 'class')) {
     const m = meta(e), raw = object(m?.value), d = e.data;
-    const value: JsonObject = m ? copy(raw) : { id: e.id, name: d.name, color: classes.size, room: '', seats: {}, layout: { per: 2, auto: false, groups: Math.ceil(numberOr(d.seatColumns, 6) / 2), rows: 6, order: 'row', side: { l: 0, r: 0 } } };
+    const desks = packDesks(numberOr(d.seatColumns, 6), 2);
+    const value: JsonObject = m ? copy(raw) : { id: e.id, name: d.name, color: classes.size, room: '', seats: {}, layout: { per: 2, auto: false, groups: desks.length, deskSizes: desks, rows: 6, order: 'row', side: { l: 0, r: 0 } } };
     value.id = rawId(e); value.name = d.name; value.students = [];
     if (d.note !== undefined && (has(raw, 'note') || d.note)) value.note = d.note;
     value.seats = object(value.seats);
@@ -177,7 +191,7 @@ export function entitiesToWorkbench(defaultState: WorkbenchState, all: Entity[])
       value.tags ||= []; value.comments ||= []; value.note ??= '';
       cls.students.push({ value, index: numberOr(object(m?.classIndexes)[cls.id], Number.MAX_SAFE_INTEGER) });
       if (!m && typeof d.seat === 'number' && d.seat > 0 && !cls.seats[value.id]) {
-        const columns = numberOr(classes.get(cid)?.layout?.groups, 3) * numberOr(classes.get(cid)?.layout?.per, 2);
+        const columns = layoutColumns(cls.layout, rosterCounts.get(cid) || 0, 6);
         cls.seats[value.id] = `${Math.floor((d.seat - 1) / columns)}-${(d.seat - 1) % columns}`;
       }
     }
@@ -320,7 +334,7 @@ export async function workbenchToEntities(state: WorkbenchState, previous: Workb
     const id = await resolve('class', cls.id); classIds.set(String(cls.id), id);
     const { students: ignored, ...raw } = cls;
     const base = object(existing.get(id)?.data);
-    const columns = numberOr(cls.layout?.groups, 0) * numberOr(cls.layout?.per, 0);
+    const columns = layoutColumns(cls.layout, array(cls.students).length, 0);
     add(id, 'class', { ...base, name: cls.name, ...(has(cls, 'note') ? { note: cls.note } : {}), ...(columns > 0 ? { seatColumns: columns } : {}), upstream: metadata('classes', String(cls.id), raw, index) });
     mark('classes', index);
     for (const [studentIndex, value] of array(cls.students).entries()) {
@@ -353,9 +367,12 @@ export async function workbenchToEntities(state: WorkbenchState, previous: Workb
     const memberships = [...new Set([...entries.map(entry => classIds.get(entry.cid)!), ...preserved])];
     const classValues = Object.fromEntries(entries.map(entry => [entry.cid, entry.raw]));
     const classIndexes = Object.fromEntries(entries.map(entry => [entry.cid, entry.index]));
-    const owner = classes.find(c => c.id === entries[0].cid), position = String(object(owner?.seats)[sid] || '').match(/^(\d+)-(\d+)$/);
-    const columns = numberOr(owner?.layout?.groups, 3) * numberOr(owner?.layout?.per, 2);
-    add(id, 'student', { ...base, name: sharedField('name', 'name'), classIds: memberships,
+    const owner = classes.find(c => c.id === entries[0].cid), key = String(object(owner?.seats)[sid] || '');
+    const position = key.match(/^(\d+)-(\d+)$/);
+    const columns = layoutColumns(owner?.layout, array(owner?.students).length, 6);
+    const studentData = { ...base };
+    if (/^[LR][01]$/.test(key)) delete studentData.seat;
+    add(id, 'student', { ...studentData, name: sharedField('name', 'name'), classIds: memberships,
       ...(has(primary, 'no') ? { number: String(sharedField('no', 'number') ?? '') } : {}), ...(has(primary, 'note') ? { note: sharedField('note', 'note') ?? '' } : {}),
       ...(position ? { seat: Number(position[1]) * columns + Number(position[2]) + 1 } : {}),
       upstream: { ...metadata('students', sid, primary), classValues, classIndexes } });

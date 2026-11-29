@@ -43,8 +43,9 @@ it('only fills unregistered students and undoes unchanged marks after concurrent
   click('选中当前名单');
   search.value = 'LL';
   search.dispatchEvent(new Event('input'));
+  expect(tools.root.querySelector('[data-count]')!.textContent).toMatch(/共选 1 人.*筛选外 1 人/);
   click('未交');
-  expect(st).toEqual({ a: 'good', b: 'redo', c: 'redo' });
+  expect(st).toEqual({ a: 'miss', b: 'redo', c: 'redo' });
 });
 
 it('drops selections on class changes and rejects clicks from a detached assignment', async () => {
@@ -85,4 +86,55 @@ it('drops selections on class changes and rejects clicks from a detached assignm
     stop();
     document.body.replaceChildren();
   }
+});
+
+it('accumulates across searches, announces hidden choices, and clears only stale or removed students', () => {
+  const st: Record<string, Mark> = {};
+  const list = [...students];
+  const controls = rosterControls(() => ({ students: list, st }), changes => applyMarks(st, list, changes), () => {});
+  const search = controls.root.querySelector('input')!;
+  const filter = (q: string) => { search.value = q; search.dispatchEvent(new Event('input')); };
+  const select = (id: string) => controls.root.querySelector<HTMLButtonElement>('[data-sid="' + id + '"]')!.click();
+  const count = controls.root.querySelector('[data-count]')!;
+  select('a'); select('b');
+  filter('曾'); select('c');
+  expect(count.textContent).toMatch(/共选 3 人.*搜索结果 1 人.*筛选外 2 人/);
+  filter('');
+  expect(controls.root.querySelectorAll('.cm-hw-members [aria-pressed="true"]')).toHaveLength(3);
+  filter('雪');
+  st.a = 'good';
+  list.splice(1, 1);
+  controls.render();
+  expect(count.textContent).toMatch(/共选 1 人/);
+  filter('李');
+  expect(count.textContent).toMatch(/共选 1 人.*搜索结果 0 人.*筛选外 1 人/);
+  controls.root.querySelector<HTMLButtonElement>('[data-clear]')!.click();
+  expect(count.textContent).toMatch(/共选 0 人/);
+  expect(controls.root.querySelector<HTMLButtonElement>('[data-set] button')!.disabled).toBe(true);
+});
+
+it('keeps no-op registrations out of writes and undo, preserves remote edits, and retries a failed undo', () => {
+  const st: Record<string, Mark> = { a: 'ok' };
+  let writes = 0, offline = false;
+  const controls = rosterControls(() => ({ students, st }), changes => {
+    writes++;
+    expect(changes.every(c => c.before !== c.after)).toBe(true);
+    return offline ? [] : applyMarks(st, students, changes);
+  }, () => {});
+  const click = (name: string) => Array.from(controls.root.querySelectorAll('button')).find(b => b.textContent === name)!.click();
+  const a = controls.root.querySelector<HTMLButtonElement>('[data-sid="a"]')!;
+  const undo = Array.from(controls.root.querySelectorAll('button')).find(b => b.textContent === '撤销上次登记')!;
+  a.click(); click('已交');
+  expect(writes).toBe(0); expect(undo.disabled).toBe(true);
+  click('选中当前名单'); click('已交');
+  expect(st).toEqual({ a: 'ok', b: 'ok', c: 'ok' });
+  a.click(); click('已交');
+  expect(writes).toBe(1); expect(undo.disabled).toBe(false);
+  st.b = 'redo'; controls.render();
+  st.b = 'ok'; controls.render();
+  offline = true; undo.click();
+  expect(undo.disabled).toBe(false);
+  offline = false; undo.click();
+  expect(st).toEqual({ a: 'ok', b: 'ok' });
+  expect(undo.disabled).toBe(true);
 });

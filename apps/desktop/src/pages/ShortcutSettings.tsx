@@ -1,3 +1,4 @@
+import { FnHoldSettings } from "./FnHoldSettings";
 import { useState, type KeyboardEvent } from 'react';
 import { defaultShortcuts, validShortcut, type ShortcutAction, type ShortcutState } from '@classmemo/shared';
 import { bridge, errorMessage } from '../api';
@@ -35,7 +36,7 @@ export function ShortcutSettings() {
     void save(action, value);
   };
   const format = (value: string) => value.replace('CommandOrControl', mac ? '⌘' : 'Ctrl').replace('Space', '空格').replace('Alt', mac ? 'Option' : 'Alt').replaceAll('+', ' + ');
-  return <Panel title="快捷键">
+  return <><Panel title="快捷键">
     <InlineError error={error || settings.error} />
     <div className="cm-shortcut-row"><strong>搜索工作空间</strong><kbd>{format('CommandOrControl+K')}</kbd></div>
     {(['records', 'recording'] as const).map(action => {
@@ -51,5 +52,5 @@ export function ShortcutSettings() {
         {item && item.accelerator !== defaultShortcuts[action] && <Button small tone="ghost" disabled={busy} onClick={() => void save(action, defaultShortcuts[action])}>恢复默认</Button>}
       </div>;
     })}
-  </Panel>;
+  </Panel><FnHoldSettings /></>;
 }

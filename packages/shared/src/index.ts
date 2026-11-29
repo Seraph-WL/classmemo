@@ -4,8 +4,10 @@ export * from './protocol';
 export * from './workstation';
 export * from './characters';
 export * from './classroom';
+export * from './seating';
 
 export * from './homework';
 export * from './shortcuts';
 export * from './observation-tags';
 export * from './asr-hotwords';
+export * from './organize-templates';

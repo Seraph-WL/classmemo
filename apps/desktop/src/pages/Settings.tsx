@@ -1,3 +1,4 @@
+import { OrganizeTemplateSettings } from "./OrganizeTemplateSettings";
 import { HotwordSettings } from "./HotwordSettings";
 import { ShortcutSettings } from "./ShortcutSettings";
 import { DesktopUpdateSettings } from "./DesktopUpdateSettings";
@@ -85,7 +86,7 @@ const capabilities: Capability[] = ["asr", "tts", "text", "vision"];
 export type DesktopSection = "providers" | "sync" | "data" | "update" | "shortcuts";
 export function SettingsSection({ section }: { section: DesktopSection }) {
   switch (section) {
-    case "providers": return <><ProviderSettings /><HotwordSettings /></>;
+    case "providers": return <><ProviderSettings /><OrganizeTemplateSettings /><HotwordSettings /></>;
     case "sync": return <SyncSettings />;
     case "data": return <DataSettings />;
     case "update": return <DesktopUpdateSettings />;

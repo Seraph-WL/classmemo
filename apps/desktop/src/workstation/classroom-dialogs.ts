@@ -56,16 +56,37 @@ export function feedbackDialog(u: Upstream, publish: Publish, sid?: string, init
           target.append(row);
         }
       };
-      const highlight = () => host.querySelectorAll('[data-cm="reason"]').forEach(b => b.setAttribute('aria-pressed', String(b.textContent === reason.value)));
-      for (const b of host.querySelectorAll<HTMLButtonElement>('[data-cm="reason"]')) b.onclick = () => { reason.value = b.textContent!; highlight(); };
+      const save = action(host, 'save');
+      const drafts = new Map<string, { reason: string; detail: string; point: boolean }>();
+      let current = student.value;
+      const highlight = () => {
+        host.querySelectorAll('[data-cm="reason"]').forEach(b => b.setAttribute('aria-pressed', String(b.textContent === reason.value)));
+        save.disabled = !reason.value.trim();
+      };
+      for (const b of host.querySelectorAll<HTMLButtonElement>('[data-cm="reason"]')) b.onclick = () => {
+        reason.value = reason.value === b.textContent ? '' : b.textContent!;
+        highlight();
+      };
+      const restore = () => {
+        const draft = drafts.get(current);
+        reason.value = draft?.reason || '';
+        detail.value = draft?.detail || '';
+        point.checked = draft?.point ?? preferences(u).pointByDefault;
+        highlight(); refreshHistory();
+      };
       reason.oninput = highlight;
-      student.onchange = () => { detail.value = ''; reason.value = ''; point.checked = preferences(u).pointByDefault; highlight(); refreshHistory(); };
-      action(host, 'save').onclick = () => {
+      student.onchange = () => {
+        drafts.set(current, {reason: reason.value, detail: detail.value, point: point.checked});
+        current = student.value;
+        restore();
+      };
+      save.onclick = () => {
+        if (save.disabled) return;
         try {
-          savePraise(u, student.value, reason.value, detail.value, point.checked);
+          savePraise(u, current, reason.value, detail.value, point.checked);
+          drafts.delete(current);
+          restore();
           refreshPrivate(u);
-          // Rebuild the saved form to clear its draft inputs and prevent double submission.
-          feedbackDialog(u, publish, student.value);
           u.UI.toast('已保存表现记录');
         } catch (e) { u.UI.toast(errorMessage(e)); }
       };

@@ -33,6 +33,13 @@ for (const [wrapper, call] of [
   script = replaceUnique(script, prefix + call, prefix + 'ART.' + call);
 }
 // Adapt only these checked vendor strings. Keep the pinned file byte-for-byte intact.
+// The same seat geometry drives desks, their shadows and pointer hit areas in either viewpoint.
+script = replaceUnique(script, 'var L = layout(data.rows, data.pairs,', 'var L = ART.layout(data.rows, data.pairs,');
+script = replaceUnique(script, '已保存，其他同学已按学号重新入座', '已保存桌椅排列');
+for (const expression of ['Math.floor(+p[1] / (lay.per || 1))', "Math.floor(+k.split('-')[1] / lay.per)"]) {
+  const column = expression.includes('split') ? "+k.split('-')[1]" : '+p[1]';
+  script = replaceUnique(script, expression, '(lay.deskIndex ? lay.deskIndex(' + column + ') : ' + expression + ')');
+}
 script = replaceUnique(script, '>回答得好 +1</button>', '>记录回答表现</button>');
 script = replaceUnique(script, 'title="让 AI 写一段生日祝福"', 'title="制作生日贺卡"');
 script = replaceUnique(script, "document.execCommand('copy'); UI.toast('已复制');", "if (!document.execCommand('copy')) throw Error('copy failed'); UI.toast('已复制');");
@@ -64,10 +71,18 @@ script = replaceUnique(script, originalSummary, scopedSummary);
 const artworkExport = 'avatar: avatar, teacherAvatar: teacherAvatar, hash: hash, rng: rng';
 script = replaceUnique(script, artworkExport, artworkExport + ', studentFigure: studentFigure, studentFront: studentFront, teacherBack: teacherBack, teacherFigure: teacherFigure');
 const notice = `/* Derived from cyberdaddyleo/workstation-teacher @ ${metadata.commit}.\n * Copyright (c) 2026 赛博老爸. Noncommercial license: third_party/workstation-teacher/LICENSE.\n * Original source preserved; this generated copy defers boot, separates CSS/JS and exposes classroom artwork and teacher-control hooks.\n */\n`;
+// Use the workbench paper color for UI surfaces. Drawings and printed documents keep their own colors.
+const themedCss = css.replace(/(background(?:-color)?:\s*)#fff(?:fff)?(?=\s*[;}])/gi, '$1var(--panel)');
+for (const [color, token] of [['#dcebfd', 'high'], ['#eef5fe', 'above'], ['#fdf3df', 'below'], ['#fdecea', 'low']]) {
+  script = replaceUnique(script, "return 'background:" + color + "';", "return 'background:var(--heat-" + token + "," + color + ")';");
+}
+script = replaceUnique(script, '<div class="sign" style="padding-top:28px">Developed by @赛博老爸</div>', '');
+script = replaceUnique(script, '<b>先看看示例数据</b>3 个班，其中 3 班是班主任班：课表、全科成绩、考勤和值日表，随时可以清空', '<b>先体验示例班级</b>用示例名单熟悉课堂和作业登记');
+script = replaceUnique(script, '<b>直接用我的班级</b>填上任教的班，再导入学生、排课表', '<b>建立我的班级</b>先填班名，学生名单可以稍后导入');
 const assets = resolve(root, 'apps/desktop/public/workstation');
 await mkdir(assets, { recursive: true });
 await writeFile(resolve(assets, 'upstream.js'), notice + script);
-await writeFile(resolve(assets, 'upstream.css'), notice + css);
+await writeFile(resolve(assets, 'upstream.css'), notice + themedCss);
 const brandIcon = await readFile(resolve(root, 'assets/brand/icon.svg'), 'utf8');
 const iconLink = `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(brandIcon)}" />`;
 const policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: classmemo:; font-src 'self' data:; media-src 'self' classmemo: blob:; frame-src 'self' classmemo:; connect-src 'self' ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'";

@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   BackHandler,
   Pressable,
+  ScrollView,
   Text,
   View,
 } from "react-native";
@@ -33,7 +34,8 @@ import {
   useMobile,
   type MobileTab,
 } from "./src/ui/context";
-import { colors, ui } from "./src/ui/theme";
+import { MotionSurface, useMotionEnabled } from "./src/ui/Motion";
+import { useTheme } from "./src/ui/theme";
 import { HomeScreen } from "./src/screens/Home";
 import {
   RecordsScreen,
@@ -52,6 +54,8 @@ const tabs = [
 ];
 
 function Workbench() {
+  const motion = useMotionEnabled();
+  const { colors, ui } = useTheme();
   const app = useMobile();
   const insets = useSafeAreaInsets();
   const activeTasks = app.tasks.filter(
@@ -69,14 +73,14 @@ function Workbench() {
   }, [app.sheets.length, app.hasRecording, app.pendingAudio]);
   return (
     <SafeAreaView style={ui.root} edges={["top", "left", "right"]}>
-      <StatusBar style="dark" />
+      <StatusBar style="auto" />
       <View
         style={{ flex: 1, width: "100%", maxWidth: 860, alignSelf: "center" }}
       >
         <View style={ui.header}>
           <View style={ui.row}>
             <View style={ui.brandMark}>
-              <BookMarked size={19} strokeWidth={1.6} color="#fff" />
+              <BookMarked size={19} strokeWidth={1.6} color={colors.onAccent} />
             </View>
             <Text style={ui.brand}>ClassMemo</Text>
           </View>
@@ -101,7 +105,7 @@ function Workbench() {
                     justifyContent: "center",
                   }}
                 >
-                  <Text style={{ fontSize: 8, color: "#fff" }}>
+                  <Text style={{ fontSize: 8, color: colors.onAccent }}>
                     {activeTasks}
                   </Text>
                 </View>
@@ -121,7 +125,7 @@ function Workbench() {
             {
               paddingHorizontal: 21,
               paddingVertical: 10,
-              backgroundColor: "#fbfcfd",
+              backgroundColor: colors.card,
             },
           ]}
         >
@@ -206,7 +210,7 @@ function Workbench() {
             ) : null}
           </View>
         )}
-        <View
+        <MotionSurface enabled={motion} transitionKey={app.route.tab}
           style={{ flex: 1 }}
           importantForAccessibility={
             app.sheets.length ? "no-hide-descendants" : "auto"
@@ -221,7 +225,7 @@ function Workbench() {
           ) : (
             <StudentsScreen />
           )}
-        </View>
+        </MotionSurface>
         <View style={[ui.nav, { paddingBottom: Math.max(10, insets.bottom) }]}>
           {tabs.map((tab) => (
             <Pressable
@@ -231,7 +235,7 @@ function Workbench() {
               key={tab.id}
               style={[
                 ui.navItem,
-                app.route.tab === tab.id && { backgroundColor: "#f3f7fa" },
+                app.route.tab === tab.id && { backgroundColor: colors.blueSoft },
               ]}
             >
               <tab.icon
@@ -254,7 +258,7 @@ function Workbench() {
           ))}
         </View>
         {app.sheets.map((sheet, index) => (
-          <View
+          <MotionSurface enabled={motion} transitionKey={String(sheet.id)}
             key={sheet.id}
             style={[ui.overlay, { zIndex: 10 + index }]}
             pointerEvents={index === app.sheets.length - 1 ? "auto" : "none"}
@@ -264,7 +268,7 @@ function Workbench() {
             }
           >
             {sheet.content}
-          </View>
+          </MotionSurface>
         ))}
         {app.confirmation && (
           <View style={ui.confirmBackdrop} accessibilityViewIsModal>
@@ -291,7 +295,10 @@ function Workbench() {
         )}
         {!!app.notification && (
           <View style={ui.toast} accessibilityLiveRegion="polite">
-            <Text style={[ui.text, { fontSize: 12 }]}>{app.notification}</Text>
+            <ScrollView style={{ maxHeight: 150 }} keyboardShouldPersistTaps="handled">
+              <Text style={[ui.text, { fontSize: 12 }]}>{app.notification}</Text>
+            </ScrollView>
+            {app.notification.length > 80 && <Button small onPress={() => app.notify("")}>关闭提示</Button>}
           </View>
         )}
       </View>
@@ -300,6 +307,7 @@ function Workbench() {
 }
 
 function Startup() {
+  const { colors, ui } = useTheme();
   const [workspace, setWorkspace] = useState<MobileWorkspace | null>(null);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -326,7 +334,7 @@ function Startup() {
           <View
             style={[ui.brandMark, { width: 47, height: 49, borderRadius: 14 }]}
           >
-            <BookMarked size={27} color="#fff" strokeWidth={1.5} />
+            <BookMarked size={27} color={colors.onAccent} strokeWidth={1.5} />
           </View>
           <Text style={[ui.brand, { fontSize: 24 }]}>ClassMemo</Text>
           <Text style={ui.small}>正在打开你的本地教学工作空间</Text>

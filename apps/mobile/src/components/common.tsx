@@ -38,7 +38,7 @@ import type {
   EntityKind,
   StudentData,
 } from "@classmemo/shared";
-import { colors, ui } from "../ui/theme";
+import { useTheme } from "../ui/theme";
 import {
   formatDate,
   useDebounced,
@@ -66,8 +66,9 @@ export function Button({
   small?: boolean;
   style?: ViewStyle;
 }) {
+  const { colors, ui } = useTheme();
   const tint =
-    tone === "primary" ? "#fff" : tone === "danger" ? colors.red : colors.text;
+    tone === "primary" ? colors.onAccent : tone === "danger" ? colors.red : colors.text;
   return (
     <Pressable
       accessibilityRole="button"
@@ -106,6 +107,7 @@ export function IconButton({
   label: string;
   onPress: () => void;
 }) {
+  const { colors, ui } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
@@ -125,6 +127,7 @@ export function Card({
   children: ReactNode;
   style?: ViewStyle;
 }) {
+  const { ui } = useTheme();
   return <View style={[ui.card, style]}>{children}</View>;
 }
 export function Header({
@@ -138,6 +141,7 @@ export function Header({
   eyebrow?: string;
   action?: ReactNode;
 }) {
+  const { ui } = useTheme();
   return (
     <View style={[ui.row, ui.between, { alignItems: "flex-start" }]}>
       <View style={ui.grow}>
@@ -156,6 +160,7 @@ export function Input({
   style,
   ...props
 }: TextInputProps & { label?: string; hint?: string }) {
+  const { ui } = useTheme();
   return (
     <View style={ui.field}>
       {label && <Text style={ui.label}>{label}</Text>}
@@ -181,12 +186,13 @@ export function SearchInput({
   onChange: (value: string) => void;
   placeholder?: string;
 }) {
+  const { colors, ui } = useTheme();
   return (
     <View
       style={[
         ui.row,
         {
-          backgroundColor: "#fff",
+          backgroundColor: colors.card,
           borderRadius: 9,
           borderWidth: 1,
           borderColor: colors.line,
@@ -213,6 +219,7 @@ export function ErrorNotice({
   error?: string;
   retry?: () => void;
 }) {
+  const { colors, ui } = useTheme();
   return error ? (
     <View style={ui.error} accessibilityRole="alert">
       <AlertCircle size={16} color={colors.red} />
@@ -228,6 +235,7 @@ export function ErrorNotice({
   ) : null;
 }
 export function Info({ children }: { children: string }) {
+  const { ui } = useTheme();
   return (
     <View style={ui.info}>
       <Text style={[ui.small, { color: "#758fa4" }]}>{children}</Text>
@@ -241,6 +249,7 @@ export function Badge({
   children: string;
   tone?: "muted" | "blue" | "green" | "orange" | "red";
 }) {
+  const { colors, ui } = useTheme();
   return (
     <View
       style={[
@@ -262,6 +271,7 @@ export function Badge({
   );
 }
 export function Loading() {
+  const { colors, ui } = useTheme();
   return (
     <View
       style={[ui.empty, { flexDirection: "row", justifyContent: "center" }]}
@@ -282,6 +292,7 @@ export function Empty({
   description: string;
   action?: ReactNode;
 }) {
+  const { ui } = useTheme();
   return (
     <View style={ui.empty}>
       <View style={ui.emptyIcon}>
@@ -306,6 +317,7 @@ export function Tabs<T extends string>({
   value: T;
   onChange: (id: T) => void;
 }) {
+  const { colors, ui } = useTheme();
   return (
     <View style={ui.tabs}>
       {options.map((option) => (
@@ -314,7 +326,7 @@ export function Tabs<T extends string>({
           accessibilityState={{ selected: value === option.id }}
           key={option.id}
           onPress={() => onChange(option.id)}
-          style={[ui.tab, value === option.id && { backgroundColor: "#fff" }]}
+          style={[ui.tab, value === option.id && { backgroundColor: colors.card }]}
         >
           <Text
             style={[
@@ -340,6 +352,7 @@ export function Pagination({
   size?: number;
   onChange: (page: number) => void;
 }) {
+  const { ui } = useTheme();
   if (!total) return null;
   return (
     <View style={[ui.row, ui.between, { paddingVertical: 16 }]}>
@@ -384,6 +397,7 @@ export function Sheet({
   busy?: boolean;
   scroll?: boolean;
 }) {
+  const { ui } = useTheme();
   const insets = useSafeAreaInsets();
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -452,6 +466,7 @@ export function Select({
   onChange: (id: string) => void;
   hint?: string;
 }) {
+  const { colors, ui } = useTheme();
   const app = useMobile();
   return (
     <View>
@@ -494,6 +509,7 @@ function ChoiceSheet({
   selected: string;
   onSelect: (id: string) => void;
 }) {
+  const { colors, ui } = useTheme();
   const app = useMobile();
   const [query, setQuery] = useState("");
   return (
@@ -589,6 +605,7 @@ export function StudentSelect({
   classId?: string;
   label?: string;
 }) {
+  const { colors, ui } = useTheme();
   const app = useMobile();
   const selected = useResource<Entity<StudentData> | null>(
     `student-name:${value}`,
@@ -633,6 +650,7 @@ export function EntityPicker({
   classId?: string;
   onSelect: (item: Entity | null) => void;
 }) {
+  const { colors, ui } = useTheme();
   const app = useMobile();
   const [query, setQuery] = useState("");
   const search = useDebounced(query);
@@ -695,6 +713,7 @@ export function EntityPicker({
   );
 }
 export function AttachmentBlock({ id }: { id: string }) {
+  const { colors, ui } = useTheme();
   const app = useMobile();
   const file = useResource<{ attachment: Attachment; uri: string }>(
     `attachment:${id}`,
@@ -733,6 +752,7 @@ export function AttachmentBlock({ id }: { id: string }) {
   );
 }
 export function AudioPlayer({ uri }: { uri: string }) {
+  const { ui } = useTheme();
   const player = useAudioPlayer({ uri });
   const status = useAudioPlayerStatus(player);
   return (
@@ -766,6 +786,7 @@ export function Toggle({
   value: boolean;
   onChange: (value: boolean) => void;
 }) {
+  const { colors, ui } = useTheme();
   return (
     <Pressable
       accessibilityRole="checkbox"

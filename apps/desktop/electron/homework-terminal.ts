@@ -1,4 +1,4 @@
-import { BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { BrowserWindow, ipcMain, nativeTheme, type IpcMainInvokeEvent } from 'electron';
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -111,15 +111,19 @@ export async function openHomeworkTerminal(path: string) {
   if (existing) {
     existing.enrollment = doc;
     existing.endpoint = undefined;
-    existing.win.restore();
-    existing.win.show();
-    existing.win.focus();
+    if (!existing.win.webContents.isLoadingMainFrame()) {
+      if (existing.win.isMinimized()) existing.win.restore();
+      existing.win.show();
+      existing.win.focus();
+    }
     return;
   }
   const win = new BrowserWindow({
     width: 1050,
     height: 750,
-    minWidth: 620,
+    minWidth: 360,
+    show: false,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#19221e' : '#f4f6f2',
     minHeight: 480,
     title: 'ClassMemo · 课代表登记',
     autoHideMenuBar: true,
@@ -143,8 +147,9 @@ export async function openHomeworkTerminal(path: string) {
   win.once('closed', () => windows.delete(identity));
   try {
     await win.loadURL(url);
+    if (!win.isDestroyed()) win.show();
   } catch (error) {
-    win.destroy();
+    if (!win.isDestroyed()) win.destroy();
     throw error;
   }
 }

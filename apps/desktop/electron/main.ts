@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, net, protocol, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, net, protocol, shell, Tray } from 'electron';
 import { existsSync, readFileSync } from 'node:fs';
 import { writeFile, mkdir, mkdtemp, rm, readFile, stat } from 'node:fs/promises';
 import { join, resolve, dirname } from 'node:path';
@@ -11,6 +11,8 @@ import { ClassroomWindow } from './classroom-window';
 import { WorkerClient } from './worker-client';
 import { autoUpdater } from 'electron-updater';
 import { registerShortcuts } from './shortcuts';
+import { createFnHold } from './fn-hold';
+import { powerMonitor, systemPreferences } from 'electron';
 import { DesktopUpdates, restartBlocker } from './desktop-update';
 import type { SyncStatus, Task } from '@classmemo/shared';
 import { assertExternalUrl, assertRendererRequest, isAttachmentId, isTrustedSender } from './security';
@@ -48,6 +50,7 @@ let syncInterval: ReturnType<typeof setInterval> | undefined;
 let syncPromise: Promise<unknown> | undefined;
 let printing = false;
 let updates: DesktopUpdates | undefined;
+let hideAfterFullscreen = false;
 
 function runSync() {
   if (!syncPromise) {
@@ -70,7 +73,14 @@ function scheduleSync(delay = 4_000) {
 }
 
 function send(event: AppEvent) { if (window && !window.isDestroyed()) window.webContents.send('classmemo:event', event); }
-function showWindow() { if (!window) return; if (window.isMinimized()) window.restore(); window.show(); window.focus(); }
+function showWindow() {
+  hideAfterFullscreen = false;
+  if (!window || window.isDestroyed()) return;
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+  if (window.webContents.isCrashed()) window.webContents.reload();
+}
 function trusted(event: Electron.IpcMainInvokeEvent, allowDuringUpdate = false) {
   if (!window || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame || !isTrustedSender(event.senderFrame.url, appUrl)) throw new Error('请求来源无效。');
   if (!allowDuringUpdate && updates?.installing) throw Error('正在准备重启更新。');
@@ -86,7 +96,7 @@ function bootWindow() {
   const preload = join(__dirname, '../preload/index.cjs');
   window = new BrowserWindow({
     width: 1440, height: 940, minWidth: 720, minHeight: 560, show: false,
-    title: 'ClassMemo · 教师工作台', backgroundColor: '#f5f5f4', autoHideMenuBar: true,
+    title: 'ClassMemo · 教师工作台', backgroundColor: nativeTheme.shouldUseDarkColors ? '#202322' : '#f5f5f4', autoHideMenuBar: true,
     icon: join(__dirname, '../../resources/icon.png'),
     webPreferences: { preload, contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
   });
@@ -114,7 +124,23 @@ function bootWindow() {
   // reopen a window the teacher has already hidden to the tray.
   window.once('ready-to-show', showInitialWindow);
   window.webContents.once('did-finish-load', showInitialWindow);
-  window.on('close', event => { if (!quitting && !updates?.installing && tray) { event.preventDefault(); window?.hide(); } });
+  // Hiding a native fullscreen window directly leaves an empty Space on macOS.
+  window.on('leave-full-screen', () => {
+    if (hideAfterFullscreen) {
+      hideAfterFullscreen = false;
+      initialWindow.hide();
+    }
+  });
+  window.on('close', event => {
+    if (quitting || updates?.installing || (!tray && process.platform !== 'darwin')) return;
+    event.preventDefault();
+    if (process.platform === 'darwin' && initialWindow.isFullScreen()) {
+      if (!hideAfterFullscreen) {
+        hideAfterFullscreen = true;
+        initialWindow.setFullScreen(false);
+      }
+    } else if (!hideAfterFullscreen) initialWindow.hide();
+  });
   window.on('closed', () => { classroom?.close(); window = null; });
   void window.loadURL(appUrl);
 }
@@ -224,7 +250,8 @@ async function ready() {
       return restartBlocker(hasUnsavedChanges, printing || worker.hasPendingRequests, audio.state, tasks, syncPromise ? 'syncing' : sync.status);
     }, locked => {
       if (window && !window.isDestroyed()) window.setEnabled(!locked);
-    });
+    }, version => send({ type: 'desktop.update-ready', version }));
+  updates.startAutomaticChecks();
   ipcMain.handle('classmemo:update-desktop', (event, action) => {
     trusted(event, true);
     return updates!.handle(action);
@@ -348,6 +375,34 @@ async function ready() {
     records: () => { showWindow(); send({ type: 'navigate', page: 'records' }); },
     recording: () => { showWindow(); send({ type: 'record-toggle' }); },
   });
+  const fnHold = createFnHold({
+    command: nativeWorkerPath(), settingsFile: join(app.getPath('userData'), 'fn-hold.json'),
+    notify: send, micStatus: () => systemPreferences.getMediaAccessStatus('microphone'),
+    requestMic: () => systemPreferences.askForMediaAccess('microphone'),
+    start: params => {
+      if (quitting || updates?.installing) throw Error('正在退出或准备重启更新。');
+      return worker.request('audio.start', params);
+    },
+    stop: async recordId => {
+      const result = await worker.request<{ recordId?: string }>('audio.stop', {recordId});
+      if (result.recordId) send({type:'fn.notice',message:'录音已保存到课堂记录'});
+    },
+  });
+  ipcMain.handle('classmemo:fn-state', event => { trusted(event); return fnHold.state(); });
+  ipcMain.handle('classmemo:fn-set', (event, enabled) => { trusted(event); return fnHold.set(enabled); });
+  ipcMain.on('classmemo:fn-context', (event, token, classId, studentId) => {
+    try { trusted(event, true); } catch { return; }
+    fnHold.context(token, classId, studentId);
+  });
+  ipcMain.handle('classmemo:fn-permission', (event, kind) => {
+    trusted(event);
+    if (process.platform !== 'darwin' || !['microphone','input'].includes(kind)) throw Error('未知的权限设置。');
+    return shell.openExternal('x-apple.systempreferences:com.apple.preference.security?' + (kind === 'microphone' ? 'Privacy_Microphone' : 'Privacy_ListenEvent'));
+  });
+  powerMonitor.on('suspend', () => fnHold.sleep('power')); powerMonitor.on('lock-screen', () => fnHold.sleep('screen'));
+  powerMonitor.on('resume', () => fnHold.wake('power')); powerMonitor.on('unlock-screen', () => fnHold.wake('screen'));
+  app.once('will-quit', fnHold.close);
+  void fnHold.initial();
   ipcMain.handle('classmemo:get-shortcuts', event => { trusted(event); return shortcuts.state(); });
   ipcMain.handle('classmemo:set-shortcut', (event, action, key) => { trusted(event); return shortcuts.set(action, key); });
   app.on('activate', () => { if (window) showWindow(); else bootWindow(); });
@@ -370,7 +425,7 @@ else {
       const choice = dialog.showMessageBoxSync(window, { type: 'question', title: '还有未保存的修改', message: '退出将放弃当前未保存的修改。', buttons: ['继续编辑', '放弃修改并退出'], defaultId: 0, cancelId: 0, noLink: true });
       if (choice !== 1) { showWindow(); return; }
     }
-    event.preventDefault(); quitting = true; homeworkHost?.stop(); classroom?.close(); clearTimeout(syncTimer); clearInterval(syncInterval); globalShortcut.unregisterAll(); tray?.destroy();
+    event.preventDefault(); quitting = true; updates?.stopAutomaticChecks(); homeworkHost?.stop(); classroom?.close(); clearTimeout(syncTimer); clearInterval(syncInterval); globalShortcut.unregisterAll(); tray?.destroy();
     void (async () => { if (worker) { try { await worker.request('audio.stop', {}, 5_000); } catch {} await worker.stop(); } window?.destroy(); app.quit(); })();
   });
   void app.whenReady().then(ready).catch(error => { dialog.showErrorBox('ClassMemo 无法启动', error instanceof Error ? error.message : '请检查应用安装。'); quitting = true; app.quit(); });

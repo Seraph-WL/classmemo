@@ -76,3 +76,36 @@
   .toast-stack { left: auto; right: 12px; bottom: 12px; width: max-content; max-width: min(310px, calc(100% - 32px)); gap: 4px; }
   .toast-stack .toast { padding: 8px 12px; }
 }
+
+/* Fields and actions share a line until the content needs another row. */
+:host { overflow-wrap: anywhere; }
+:is(.page-head, .panel-header, .provider-header, .record-main, .toolbar, .row) > :where(div, label, span) { min-width: 0; }
+.field-hint, .inline-error, .toast, .record-title, .provider-name, .modal-title, .modal-header, .page-description { overflow-wrap: anywhere; }
+.field input, .field select, .field textarea, .button-group { max-width: 100%; }
+.panel + .panel, .panel + .tabs, .tabs + .panel { margin-block-start: 14px; }
+:is(.stack, .grid, .settings-grid) > .panel + .panel { margin-block-start: 0; }
+.toast-stack { max-height: 45dvh; overflow-y: auto; }
+.toast { white-space: normal; }
+@media (prefers-reduced-motion: no-preference) {
+  .classmemo-tools-content > [data-page-content] { animation: cm-tool-enter var(--motion-change,155ms) var(--ease-workbench,ease-out); }
+  .check-button.checked > svg { animation: cm-tool-enter var(--motion-fast,90ms) ease-out; }
+  .button:enabled:active, .icon-button:enabled:active { opacity: .72; }
+  @keyframes cm-tool-enter { from { opacity: .55; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+}
+@media (prefers-color-scheme: dark) {
+  :host { --muted: #a9b3ab; --success-ink: #95d5a7; --warning-ink: #eac98d; --error-ink: #f0a399; }
+  .button.primary, .tabs button.active, .check-button.checked { color: var(--on-action); }
+  .button.primary:hover { background: #cad4cb; }
+  .badge.green, .info-box.success { background: var(--green-soft); color: var(--success-ink); }
+  .badge.blue, .info-box { background: var(--blue-soft); color: var(--ink); }
+  .badge.amber, .info-box.warning { background: var(--amber-soft); color: var(--warning-ink); }
+  .inline-error, .badge.red { background: var(--red-soft); color: var(--error-ink); }
+  .deck-preview { background: #fafaf8; color: #252723; }
+}
+.modal-backdrop { backdrop-filter: none; }
+.toast details { min-inline-size: 0; }
+.toast details > span { display: block; padding-block-start: 6px; white-space: pre-wrap; }
+.toast details > summary { cursor: pointer; }
+@media (prefers-color-scheme: dark) {
+  .modal { border-color: var(--line2); }
+}

@@ -9,3 +9,9 @@ await import('./e2e-homework.mjs');
 await import('./e2e-selects.mjs');
 await import('./e2e-observation-tags.mjs');
 await import('./e2e-hotwords.mjs');
+
+await import('./e2e-seating.mjs');
+await import('./e2e-fn-templates.mjs');
+await import('./e2e-interaction.mjs');
+await import('./e2e-workstation-layout.mjs');
+await import('./e2e-presentation-terminal-ux.mjs');

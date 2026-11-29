@@ -131,13 +131,18 @@ export function AppProvider({ children, initialRoute = { page: "today" } }: { ch
   const toast = useCallback(
     (message: string, tone: "success" | "error" = "success") => {
       const id = ++toastIds.current;
-      setToasts((all) => [...all.slice(-3), { id, message, tone }]);
-      timers.current.push(
-        setTimeout(
-          () => setToasts((all) => all.filter((item) => item.id !== id)),
-          6500,
-        ),
-      );
+      // Keep one expandable message. Four persistent summaries can cover the working area on a small screen.
+      setToasts((all) => [
+        ...all.filter(item => item.message !== message && (message.length <= 80 || item.message.length <= 80)).slice(-2),
+        { id, message, tone },
+      ]);
+      if (message.length <= 80) {
+        const timer = setTimeout(() => {
+          setToasts((all) => all.filter((item) => item.id !== id));
+          timers.current = timers.current.filter(existing => existing !== timer);
+        }, 6500);
+        timers.current.push(timer);
+      }
     },
     [],
   );
@@ -364,7 +369,9 @@ export function AppProvider({ children, initialRoute = { page: "today" } }: { ch
             key={item.id}
           >
             {item.tone === "error" ? <AlertCircle /> : <CheckCircle2 />}
-            <span>{item.message}</span>
+            {item.message.length > 80
+              ? <details><summary title="展开完整提示">{item.message.slice(0, 42)}…</summary><span>{item.message}</span></details>
+              : <span>{item.message}</span>}
             <IconButton
               icon={X}
               label="关闭通知"
