@@ -303,7 +303,7 @@ export function AttachmentView({ id }: { id: string }) {
           style={{
             width: "100%",
             height: 340,
-            border: "1px solid #e7ebf0",
+            border: "1px solid var(--line)",
             borderRadius: 8,
             marginTop: 10,
           }}
@@ -590,14 +590,15 @@ export function EntitySearchDialog({ onClose }: { onClose: () => void }) {
                 onClose();
                 void navigate({
                   page: pages[item.kind] || "records",
-                  id:
-                    item.kind === "event"
-                      ? String(item.data.studentId || "")
-                      : item.id,
+                  id: item.kind === "class" ? undefined
+                    : item.kind === "event" ? String(item.data.studentId || "")
+                    : item.kind === "score" ? String(item.data.assessmentId || "")
+                    : item.id,
+                  classId: item.kind === "class" ? item.id : undefined,
                 });
               }}
             >
-              <FileText size={17} color="#99adbd" />
+              <FileText size={17} color="var(--muted)" />
               <div className="grow">
                 <div className="row-title">
                   {String(

@@ -235,7 +235,10 @@ export function createPrintProxy(bridge: DesktopBridge, onError: (message: strin
   };
 }
 
+export type MainPage = "class" | "students" | "qpaper" | "scores" | "timetable";
 export interface WorkstationRuntime {
+  gradedQuestions: (assessmentId: string) => Record<string, string[]>;
+  returnTo: (page?: MainPage, classId?: string) => Promise<void>;
   flush: () => Promise<void>;
   context: () => { classId?: string; studentId?: string; className?: string; studentName?: string };
   refresh: () => Promise<void>;
@@ -250,7 +253,7 @@ export async function mountWorkstation(bridge: DesktopBridge, openTools: (reques
   let disposed = false;
   let externalPending = false;
   let externalGeneration = 0;
-  let refreshing = false;
+  let activeRefresh: Promise<void> | undefined;
   let externalTimer: ReturnType<typeof setTimeout> | undefined;
   let persistStatus: SaveStatus = { phase: "idle", dirty: false, revision: 0 };
   const dirtySource = Symbol("upstream-write"), editSource = Symbol("upstream-form");
@@ -295,18 +298,22 @@ export async function mountWorkstation(bridge: DesktopBridge, openTools: (reques
     renderStatus();
     if (!status.dirty && externalPending) scheduleRefresh();
   });
+  let studentDrawer: { sid: string; tab?: string } | undefined;
   const context = () => {
-    const studentId: string | undefined = upstream.UI.drawerSid || undefined;
-    const classData = studentId ? upstream.clsOfStu?.(studentId) : upstream.curCls?.();
-    return { classId: classData?.id || upstream.S?.settings?.cur || undefined, studentId, className: classData?.name, studentName: studentId ? upstream.stuById?.(studentId)?.name : undefined };
+    const sid: string | undefined = upstream.UI.drawerSid || undefined;
+    const current = upstream.curCls?.();
+    const cls = sid && !current?.students?.some((st: { id: string }) => st.id === sid) ? upstream.clsOfStu?.(sid) : current;
+    return {
+      classId: repository.entityId("class", cls?.id || upstream.S?.settings?.cur),
+      studentId: repository.entityId("student", sid), className: cls?.name,
+      studentName: sid ? upstream.stuById?.(sid)?.name : undefined,
+    };
   };
-  const open = (page: Route["page"], action?: string, studentId?: string) => {
+  const open = (page: Route["page"], action?: string, id?: string, classId?: string) => {
     const selected = context();
-    if (studentId) {
-      selected.studentId = studentId;
-      selected.classId = upstream.clsOfStu?.(studentId)?.id || selected.classId;
-    }
-    openTools({ page, action, ...selected });
+    if (classId) selected.classId = repository.entityId("class", classId);
+    const kind = page === "papers" ? "paper" : page === "assessments" ? "assessment" : "student";
+    openTools({ ...selected, page, action, id: repository.entityId(kind, id) });
   };
   const loadImages = () => {
     if (upstream.S) upstream.S.qimg ||= {};
@@ -382,7 +389,7 @@ export async function mountWorkstation(bridge: DesktopBridge, openTools: (reques
       const additions = [
         ["cm-records", "课堂记录", upstream.ICON?.doc || ""],
         ["cm-todos", "待办与跟进", upstream.ICON?.clip || ""],
-        ["cm-models", "模型与同步", upstream.ICON?.gear || ""],
+        ["cm-today", "今日工作台", upstream.ICON?.grid || ""],
       ];
       for (const [action, label, icon] of additions) {
         const link = document.createElement("a"); link.href = "#"; link.dataset.act = action;
@@ -398,10 +405,121 @@ export async function mountWorkstation(bridge: DesktopBridge, openTools: (reques
     renderStatus();
   };
   upstream.UI.act["cm-records"] = () => open("records");
-  upstream.UI.act["cm-record-new"] = (element: HTMLElement) => open("records", "new", element.dataset.sid);
+  upstream.UI.act["cm-record-new"] = () => open("records", "new");
+  upstream.UI.act["cm-today"] = () => open("today");
+  upstream.UI.act["cm-record-audio"] = () => open("records", "record");
+  const classroom = upstream.UI.pages.class;
+  const renderClassroom = classroom.render;
+  classroom.render = function (main: HTMLElement) {
+    renderClassroom.call(this, main);
+    const toolbar = main.querySelector(".class-page .top-tools");
+    if (!toolbar) return;
+    const record = document.createElement("button");
+    record.type = "button";
+    record.className = "btn btn-light";
+    record.dataset.act = "cm-record-audio";
+    record.title = "开始课堂录音";
+    record.textContent = "录音";
+    toolbar.prepend(record);
+  };
   upstream.UI.act["cm-models"] = () => open("settings", "providers");
   upstream.UI.act["cm-sync"] = () => open("settings", "sync");
   upstream.UI.act["cm-todos"] = () => open("todos");
+  // The rail keeps its quick entry and checkboxes. Its full list opens the
+  // same manager as the sidebar, including personal tasks without a class.
+  const renderRail = upstream.Cls?.renderRail;
+  if (renderRail) upstream.Cls.renderRail = function (element?: HTMLElement) {
+    renderRail.call(this, element);
+    const rail = element || document.getElementById("rail");
+    const privacy = rail?.querySelector(".privacy");
+    const storage = privacy?.querySelector("span");
+    if (storage) storage.textContent = "教学数据已保存在本机";
+    const backup = privacy?.querySelector<HTMLElement>('[data-act="backup"]');
+    if (backup) backup.dataset.act = "cm-data";
+    const heading = rail?.querySelector("#todoNew")?.closest(".rail-sec")?.querySelector(".rail-k");
+    if (!heading || heading.querySelector('[data-act="cm-todos"]')) return;
+    const manage = document.createElement("button");
+    manage.type = "button";
+    manage.dataset.act = "cm-todos";
+    manage.textContent = "查看全部待办";
+    heading.append(manage);
+  };
+  function addTool(parent: Element, action: string, label: string) {
+    const button = document.createElement("button");
+    button.type = "button"; button.className = "btn btn-light btn-sm";
+    button.dataset.act = action; button.textContent = label; parent.append(button);
+  }
+  for (const [page, action, label] of [
+    ["scores", "cm-feedback", "成绩评语与错题"],
+    ["timetable", "cm-lessons", "按日备课"],
+    ["progress", "cm-lessons", "按日备课"],
+  ]) {
+    const entry = upstream.UI.pages[page];
+    if (!entry) continue;
+    const render = entry.render;
+    entry.render = function (main: HTMLElement, options?: unknown) {
+      render.call(this, main, options);
+      const header = main.querySelector(".page-head");
+      if (!header || (page === "scores" && !upstream.Sc.exam)) return;
+      addTool(header, action, label);
+    };
+  }
+  // Use the existing import dialog and current paper's print menu.
+  const renderImport = upstream.renderQI;
+  if (renderImport) upstream.renderQI = function () {
+    renderImport.apply(this, arguments);
+    const source = upstream.QI;
+    const choices = document.querySelector("#qiBody .seg");
+    if (choices && source.tab === "file" && !source.text && !source.list.length && !source.busy && !source.files.length && !source.run) {
+      addTool(choices, "cm-review", "识题与校对");
+    }
+  };
+  upstream.UI.act["cm-review"] = () => { upstream.UI.closeModal(); open("questions"); };
+  const printMenu = upstream.UI.act["qp-print-menu"];
+  if (printMenu) upstream.UI.act["qp-print-menu"] = function (button: HTMLElement) {
+    printMenu.call(this, button);
+    const menu = document.querySelector('[data-act="qp-print"]')?.parentElement;
+    if (menu) addTool(menu, "cm-export", "预览与导出 PDF");
+  };
+  upstream.UI.act["cm-lessons"] = () => open("lessons");
+  upstream.UI.act["cm-export"] = () => {
+    const paper = upstream.curPaper(false);
+    upstream.UI.closePop();
+    if (paper) { upstream.save(true); open("papers", "preview", paper.id); }
+  };
+  upstream.UI.act["cm-feedback"] = () => open("assessments", "feedback", upstream.Sc.exam, upstream.Sc.cid);
+  upstream.UI.act["cm-student"] = () => open("students", "profile", upstream.UI.drawerSid);
+  upstream.UI.act["cm-data"] = () => open("settings", "data");
+  const wrongPage = upstream.UI.pages.qwrong;
+  if (wrongPage) {
+    const render = wrongPage.render;
+    wrongPage.render = function (main: HTMLElement, options?: { sec?: string }) {
+      render.call(this, main, options);
+      const header = main.querySelector(".page-head");
+      if (!header) return;
+      const filters = main.querySelector(".filterbar") ? upstream.QW : {};
+      const since = filters.range ? upstream.qwSince() : "";
+      const student = filters.tab === "stu" ? filters.sid : options?.sec;
+      const reported = new Set<string>();
+      for (const row of upstream.qwStats().stus) {
+        for (const wrong of row.wrong) reported.add(JSON.stringify([row.sid, wrong.p.id, wrong.i]));
+      }
+      const rows = repository.confirmedWrongQuestions().filter(row =>
+        (!filters.cid || filters.cid === row.cid) && (!filters.pid || filters.pid === row.pid) &&
+        (!student || student === row.sid) && row.date >= since && !reported.has(JSON.stringify([row.sid, row.pid, row.index])));
+      if (!rows.length) return;
+      const panel = document.createElement("section"); panel.className = "panel classmemo-wrong";
+      const heading = document.createElement("h2"); heading.className = "panel-title";
+      heading.textContent = "教师标记的错题"; panel.append(heading);
+      for (const row of rows) {
+        const link = document.createElement("button"); link.type = "button"; link.className = "mini-item";
+        link.textContent = row.student + " · " + row.title + " · 第 " + (row.index + 1) + " 题　" + row.stem;
+        link.onclick = () => openTools({ page: "assessments", action: "score-feedback", id: row.examId, studentId: row.studentId, classId: row.classId });
+        panel.append(link);
+      }
+      header.after(panel);
+    };
+  }
   const originalStudent = upstream.openStudent;
   if (originalStudent) upstream.openStudent = function () {
     originalStudent.apply(this, arguments);
@@ -409,6 +527,7 @@ export async function mountWorkstation(bridge: DesktopBridge, openTools: (reques
     if (actions && !actions.querySelector('[data-act="cm-record-new"]')) {
       const button = document.createElement("button"); button.type = "button"; button.className = "btn btn-sm btn-light";
       button.dataset.act = "cm-record-new"; button.dataset.sid = upstream.UI.drawerSid; button.textContent = "课堂记录"; actions.prepend(button);
+      addTool(actions, "cm-student", "观察与跟进");
     }
   };
   const renderSettings = upstream.renderSetBody;
@@ -424,11 +543,24 @@ export async function mountWorkstation(bridge: DesktopBridge, openTools: (reques
     renderSettings();
     const target = document.getElementById("setBody");
     if (upstream.SetP.sec === "data" && target) {
-      target.querySelectorAll(".panel-sub").forEach((node) => {
-        if (node.textContent?.includes("浏览器")) node.textContent = "教学数据保存在本机数据库中；启用多设备同步后使用加密同步。便携备份包含题目图片，可用于恢复原工作台内容。";
-      });
-      const tip = target.querySelector(".upgrade-tip small");
-      if (tip) tip.textContent = "更新桌面应用会保留本机数据。迁移电脑时可使用加密同步，或在此恢复工作台 JSON 备份。";
+      const tip = target.querySelector(".upgrade-tip");
+      if (tip) {
+        const full = document.createElement("section"); full.className = "panel set-sec";
+        const title = document.createElement("div"); title.className = "panel-title"; title.textContent = "桌面工作空间";
+        const description = document.createElement("div"); description.className = "panel-sub";
+        description.textContent = "完整备份包含教学数据库、课堂录音、照片和文档附件。";
+        full.append(title, description); addTool(full, "cm-data", "桌面数据备份与回收站"); tip.replaceWith(full);
+      }
+      const exportButton = target.querySelector<HTMLElement>('[data-act="backup"]');
+      const portable = exportButton?.closest(".panel");
+      if (exportButton && portable) {
+        exportButton.textContent = "导出工作台 JSON";
+        const title = portable.querySelector(".panel-title"), description = portable.querySelector(".panel-sub");
+        if (title) title.textContent = "工作台 JSON 交换";
+        if (description) description.textContent = "可与原教师工作台交换教学数据和题目图片。课堂录音、原始记录及其他附件保存在桌面工作空间备份中。";
+        const restore = portable.querySelector('[data-chg="restore"]')?.parentElement;
+        if (restore) for (const child of restore.childNodes) if (child.nodeType === Node.TEXT_NODE) child.textContent = "从工作台 JSON 恢复";
+      }
     }
     if (upstream.SetP.sec === "about" && target) {
       const paragraph = document.createElement("p"); paragraph.className = "classmemo-about";
@@ -461,8 +593,13 @@ export async function mountWorkstation(bridge: DesktopBridge, openTools: (reques
       !upstream.Cls?.down && !upstream.QM?.run && !upstream.AI?.busy;
   };
   async function refreshExternal() {
-    if (!externalPending || refreshing || !safeToRefresh()) { renderStatus(); return; }
-    refreshing = true;
+    if (activeRefresh) return activeRefresh;
+    if (!externalPending || !safeToRefresh()) { renderStatus(); return; }
+    activeRefresh = reloadClassroom();
+    try { await activeRefresh; }
+    finally { activeRefresh = undefined; }
+  }
+  async function reloadClassroom() {
     const revision = queue.status.revision;
     const generation = externalGeneration;
     const accept = () => safeToRefresh() && revision === queue.status.revision && generation === externalGeneration;
@@ -474,15 +611,19 @@ export async function mountWorkstation(bridge: DesktopBridge, openTools: (reques
       externalPending = generation !== externalGeneration;
       const page = upstream.UI.page, options = upstream.UI.opts;
       upstream.UI.shell(); upstream.UI.go(page, options);
-    } catch (error) { upstream.UI.toast(`新数据暂时未载入：${errorMessage(error)}`, 6000); }
-    finally {
-      refreshing = false; renderStatus();
+    } catch (error) {
+      // A newer database change can invalidate pagination during the read.
+      if (generation === externalGeneration) throw error;
+    } finally {
+      renderStatus();
       if (externalPending && generation !== externalGeneration && safeToRefresh()) scheduleRefresh();
     }
   }
   function scheduleRefresh() {
     clearTimeout(externalTimer);
-    externalTimer = setTimeout(() => { void refreshExternal(); }, 350);
+    externalTimer = setTimeout(() => {
+      void refreshExternal().catch(error => upstream.UI.toast(`新数据暂时未载入：${errorMessage(error)}`, 6000));
+    }, 350);
   }
   const changedInput = (event: Event) => {
     const element = event.target;
@@ -533,9 +674,46 @@ export async function mountWorkstation(bridge: DesktopBridge, openTools: (reques
     const origin = document.createElement("div"); origin.className = "classmemo-origin"; origin.textContent = "ClassMemo · 非官方非商业增强版"; welcome.append(origin);
   }
   renderStatus();
+  async function refresh() {
+    await ai?.refresh();
+    externalGeneration++;
+    externalPending = true;
+    do { await refreshExternal(); } while (externalPending && safeToRefresh());
+  }
   return {
-    flush: () => queue.flush(), context, status: () => queue.status,
-    refresh: async () => { await ai?.refresh(); externalGeneration++; externalPending = true; await refreshExternal(); },
+    flush: () => queue.flush(), context, status: () => queue.status, refresh,
+    gradedQuestions: (assessmentId) => {
+      const eid = repository.rawKey("assessment", assessmentId);
+      const pid = eid && upstream.examById(eid)?.paper;
+      if (!pid) return {};
+      const byStudent: Record<string, string[]> = Object.create(null);
+      for (const student of upstream.qStats({ pid }).stus) {
+        const sid = repository.entityId("student", student.sid);
+        if (!sid) continue;
+        byStudent[sid] = student.wrong.map(({ q }: { q: { id: string; qid?: string } }) => repository.entityId("question", q.qid || q.id));
+      }
+      return byStudent;
+    },
+    returnTo: async (page, classId) => {
+      // Refresh read-only student drawers before restoring the selected tab.
+      cleanDrafts();
+      if (upstream.UI.drawerSid && !drafts.size && !document.querySelector("#modalHost .modal")) {
+        studentDrawer = { sid: upstream.UI.drawerSid, tab: upstream.Stu?.tab };
+        upstream.UI.closeDrawer();
+      }
+      await refresh();
+      if (page) {
+        const cid = classId && repository.rawKey("class", classId);
+        if (cid && upstream.S.settings.cur !== cid && upstream.clsById?.(cid)) {
+          upstream.S.settings.cur = cid; upstream.save(); upstream.UI.shell();
+        }
+        if (page === "students" && cid) upstream.Stu.q = "";
+        upstream.UI.go(page, page === "students" && cid ? { sec: cid } : undefined);
+      } else if (studentDrawer && upstream.stuById?.(studentDrawer.sid)) {
+        upstream.openStudent(studentDrawer.sid, studentDrawer.tab);
+      }
+      studentDrawer = undefined;
+    },
     dispose: () => {
       disposed = true; clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
       window.open = oldOpen; window.removeEventListener("beforeunload", beforeUnload);

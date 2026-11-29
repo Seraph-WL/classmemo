@@ -19,6 +19,7 @@ const has = (value: object, key: string) => Object.prototype.hasOwnProperty.call
 const validId = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
 const meta = (entity: Entity): JsonObject | undefined => entity.data.upstream && object(entity.data.upstream).namespace === WORKBENCH_NAMESPACE ? entity.data.upstream as JsonObject : undefined;
 const rawId = (entity: Entity): string => text(meta(entity)?.value?.id, text(meta(entity)?.key, entity.id));
+export { rawId as workbenchRawId };
 const same = (a: unknown, b: unknown) => stableJson(a) === stableJson(b);
 const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 
@@ -179,18 +180,27 @@ export function entitiesToWorkbench(defaultState: WorkbenchState, all: Entity[])
   for (const e of active) {
     const m = meta(e), raw = object(m?.value), d = e.data, index = numberOr(m?.index, Number.MAX_SAFE_INTEGER);
     const value: JsonObject = m ? copy(raw) : {};
-    if (e.kind === 'question' && d.reviewed === true) push('qb', readQuestion(d, raw, rawId(e), state), index);
+    if (e.kind === 'question' && d.reviewed === true) {
+      const question = readQuestion(d, raw, rawId(e), state);
+      if (!m) question.ct = Date.parse(e.updatedAt) || 0;
+      push('qb', question, index);
+    }
     if (e.kind === 'todo') {
       Object.assign(value, { id: rawId(e), text: d.content, done: d.done });
-      for (const [up, native, kind] of [['cid', 'classId', 'class'], ['sid', 'studentId', 'student']] as const) if (d[native]) value[up] = upstreamId(kind, d[native]);
+      for (const [up, native, kind] of [['cid', 'classId', 'class'], ['sid', 'studentId', 'student']] as const) {
+        if (d[native]) value[up] = upstreamId(kind, d[native]);
+        else delete value[up];
+      }
       if (d.dueAt) value.due = d.dueAt;
+      else delete value.due;
       push('todos', value, index);
     }
     if (e.kind === 'event' && d.studentId) {
       Object.assign(value, { id: rawId(e), sid: upstreamId('student', d.studentId), text: d.summary });
       if (!m) { value.type = '其他'; value.date = text(d.occurredAt, e.updatedAt).slice(0, 10); }
       else if (d.occurredAt) value.date = String(d.occurredAt).slice(0, 10);
-      if (has(raw, 'cid') && d.classId) value.cid = upstreamId('class', d.classId);
+      if (d.classId && (has(raw, 'cid') || !m)) value.cid = upstreamId('class', d.classId);
+      if (!d.classId) delete value.cid;
       push('records', value, index);
     }
     if (e.kind === 'paper') {
@@ -198,11 +208,15 @@ export function entitiesToWorkbench(defaultState: WorkbenchState, all: Entity[])
       if (!m) Object.assign(value, { kind: 'quiz', sub: text(d.subject), cids: d.classId ? [upstreamId('class', d.classId)] : [], date: e.updatedAt.slice(0, 10), note: text(d.instructions), key: false, pub: { exam: '', hw: {} }, ct: Date.parse(e.updatedAt) || 0, ut: Date.parse(e.updatedAt) || 0 });
       if (d.subject !== undefined && (has(raw, 'sub') || d.subject)) value.sub = d.subject;
       if (d.instructions !== undefined && (has(raw, 'note') || d.instructions)) value.note = d.instructions;
-      value.items = array(d.items).map((item, itemIndex) => {
-        const original = object(array(raw.items)[itemIndex]);
+      value.items = array(d.items).map(item => {
         const qdata = object(item.question || questionEntities.get(item.questionId)?.data);
-        const q = readQuestion(qdata, original, text(original.id, String(item.questionId)), state);
-        q.qid = has(original, 'qid') ? original.qid : upstreamId('question', item.questionId);
+        const qid = upstreamId('question', item.questionId);
+        const itemId = qdata.upstream?.collection === 'paperItems' ? qdata.upstream.value?.id : undefined;
+        const original = object(array(raw.items).find(q => itemId && q.id === itemId)
+          || array(raw.items).find(q => (q.qid || q.id) === qid));
+        const q = readQuestion(qdata, original, text(original.id, String(qid)), state);
+        if (!original.id) q.id = String(itemId || qid);
+        q.qid = has(original, 'qid') ? original.qid : qid;
         q.score = item.points; return q;
       });
       push('papers', value, index);
@@ -223,10 +237,11 @@ export function entitiesToWorkbench(defaultState: WorkbenchState, all: Entity[])
       }
       Object.assign(value, { id: rawId(e), title: d.title, date: d.date, status: d.status });
       if (d.classId) value.cid = upstreamId('class', d.classId);
-      if (d.startTime) value.start = d.startTime;
-      if (d.endTime) value.end = d.endTime;
-      if (d.content && (!m || has(raw, 'content'))) value.content = d.content;
-      if (d.subject && (!m || has(raw, 'subject'))) value.subject = d.subject;
+      else delete value.cid;
+      for (const [native, up] of [['startTime', 'start'], ['endTime', 'end'], ['content', 'content'], ['subject', 'subject']]) {
+        if (d[native]) value[up] = d[native];
+        else if (value[up]) delete value[up];
+      }
       push('lessons', value, index);
     }
     if (e.kind === 'attendance') {
@@ -349,7 +364,8 @@ export async function workbenchToEntities(state: WorkbenchState, previous: Workb
     const id = await resolve('paper', p.id), base = object(existing.get(id)?.data), items = [];
     for (const [itemIndex, value] of array(p.items).entries()) {
       const q = object(value), questionId = await resolve('question', q.qid || q.id, `${p.id}-item-${itemIndex}`);
-      const oldItem = object(array(base.items)[itemIndex]);
+      const oldItem = object(array(base.items).find(item => item.question?.upstream?.value?.id === q.id)
+        || array(base.items).find(item => item.questionId === questionId));
       items.push({ questionId, points: Math.max(0, numberOr(q.score, 5)), question: { ...questionData(q, object(oldItem.question), state, previous), upstream: metadata('paperItems', String(q.id || itemIndex), q, itemIndex) } });
     }
     const cids = array(p.cids).map(cid => classIds.get(String(cid))).filter(Boolean);

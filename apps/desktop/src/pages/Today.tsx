@@ -28,7 +28,7 @@ import {
   TextLink,
 } from "../components/ui";
 
-export function TodayPage() {
+export function TodayPage({ integrated = false }: { integrated?: boolean } = {}) {
   const app = useApp();
   const date = new Date();
   const today = localDate(date);
@@ -74,63 +74,25 @@ export function TodayPage() {
           weekday: "long",
         })}
         title="今日工作台"
-        description={
-          selectedClass
-            ? `${selectedClass.data.name} · 课堂中的每一次进步，都值得被看见。`
-            : "从容开始今天的教学，把重要的细节留下来。"
-        }
+        description={selectedClass?.data.name}
         actions={
-          <Button
-            icon={CalendarDays}
-            onClick={() => void app.navigate({ page: "lessons" })}
-          >
-            查看课表
-          </Button>
-        }
-      />
-      <section className="hero">
-        <div className="hero-copy">
-          <div className="hero-label">陪伴教学的每一天</div>
-          <h2>把注意力，留给课堂。</h2>
-          <p>
-            {hasClasses
-              ? "随手记下课堂观察，让零散的瞬间成为清晰的成长记录。"
-              : "建立班级、认识学生、留下一条课堂记录。你的教学工作空间，从这里开始。"}
-          </p>
-          <div className="button-group">
+          <>
+            <Button icon={CalendarDays} onClick={() => void app.navigate({ page: "lessons", action: integrated ? "timetable" : undefined })}>
+              查看课表
+            </Button>
+            <Button icon={FilePenLine} onClick={() => void app.navigate({ page: "records", action: "new" })}>
+              写一条记录
+            </Button>
             <Button
               tone="primary"
               icon={hasClasses ? Mic : Plus}
-              onClick={() =>
-                void app.navigate({
-                  page: hasClasses ? "records" : "students",
-                  action: hasClasses ? "record" : undefined,
-                })
-              }
+              onClick={() => void app.navigate(hasClasses ? { page: "records", action: "record" } : { page: "students" })}
             >
               {hasClasses ? "开始课堂录音" : "建立我的班级"}
             </Button>
-            <Button
-              icon={FilePenLine}
-              onClick={() =>
-                void app.navigate({ page: "records", action: "new" })
-              }
-            >
-              写一条记录
-            </Button>
-          </div>
-        </div>
-        <div className="hero-note">
-          <strong>{String(date.getDate()).padStart(2, "0")}</strong>
-          <div>
-            {date.toLocaleDateString("zh-CN", { weekday: "long" })}
-            <p>
-              {date.getFullYear()} /{" "}
-              {String(date.getMonth() + 1).padStart(2, "0")}
-            </p>
-          </div>
-        </div>
-      </section>
+          </>
+        }
+      />
       <div className="stats">
         <div className="stat">
           <div>
@@ -188,10 +150,10 @@ export function TodayPage() {
       <div className="section-grid">
         <div className="stack">
           <Panel
-            title="今日课程"
+            title="今日备课"
             action={
               <TextLink onClick={() => void app.navigate({ page: "lessons" })}>
-                完整课表
+                全部备课
               </TextLink>
             }
           >
@@ -269,7 +231,7 @@ export function TodayPage() {
                 <EmptyState
                   compact
                   icon={CalendarDays}
-                  title="今天的课表，等你安排"
+                  title="今天还没有备课记录"
                   description="把课程、教学目标和进度放在一起，备课时更有条理。"
                   action={
                     <Button
@@ -279,7 +241,7 @@ export function TodayPage() {
                         void app.navigate({ page: "lessons", action: "new" })
                       }
                     >
-                      安排课程
+                      添加备课
                     </Button>
                   }
                 />
@@ -478,7 +440,6 @@ export function TodayPage() {
           </Button>
         </div>
       )}
-      <p className="footer-caption">ClassMemo · 本地优先，让教学记录自然发生</p>
     </>
   );
 }

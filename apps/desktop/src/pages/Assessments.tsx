@@ -117,7 +117,6 @@ export function AssessmentsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="ASSESSMENT & PROGRESS"
         title="测评与学情"
         description="从一次练习了解学习进度，让分数背后的问题有处可查。"
         actions={
@@ -388,17 +387,24 @@ function StudentName({ id }: { id: string }) {
   );
 }
 
-function AssessmentDetail({
+export function AssessmentDetail({
   assessment,
   onClose,
+  feedback = false,
+  graded = {},
 }: {
   assessment: Entity<AssessmentData>;
+  feedback?: boolean;
+  graded?: Record<string, string[]>;
   onClose: () => void;
 }) {
   const app = useApp();
   const [page, setPage] = useState(0);
   const [editor, setEditor] = useState<Entity<ScoreData> | "new" | null>(null);
   const scores = useEntities<ScoreData>("score", {
+    studentId: feedback && app.route.action === "score-feedback" ? app.route.studentId : undefined,
+    classId: feedback && app.route.action === "feedback" && (assessment.data.classIds?.length ?? 0) > 1
+      ? app.route.classId : undefined,
     filters: { assessmentId: assessment.id },
     limit: 30,
     offset: page * 30,
@@ -435,9 +441,9 @@ function AssessmentDetail({
       footer={
         <>
           <Button onClick={onClose}>关闭</Button>
-          <Button tone="primary" icon={Plus} onClick={() => setEditor("new")}>
+          {!feedback && <Button tone="primary" icon={Plus} onClick={() => setEditor("new")}>
             录入成绩 / 批改建议
-          </Button>
+          </Button>}
         </>
       }
     >
@@ -463,7 +469,6 @@ function AssessmentDetail({
                     <button
                       className="name"
                       onClick={() => {
-                        onClose();
                         void app.navigate({
                           page: "students",
                           id: score.data.studentId,
@@ -474,7 +479,7 @@ function AssessmentDetail({
                     </button>
                   </td>
                   <td>
-                    <strong style={{ fontWeight: 500, color: "#587b97" }}>
+                    <strong style={{ fontWeight: 500, color: "var(--ink)" }}>
                       {score.data.score}
                     </strong>
                     <span className="subtle tiny">
@@ -482,7 +487,7 @@ function AssessmentDetail({
                       / {score.data.maxScore || assessment.data.maxScore}
                     </span>
                   </td>
-                  <td>{score.data.wrongQuestionIds?.length || 0} 道</td>
+                  <td>{new Set([...(graded[score.data.studentId] || []), ...(score.data.wrongQuestionIds || [])]).size} 道</td>
                   <td className="tiny">
                     {shortText(score.data.comment || "—", 40)}
                   </td>
@@ -490,15 +495,15 @@ function AssessmentDetail({
                     <div className="button-group">
                       <IconButton
                         icon={Pencil}
-                        label="编辑成绩"
+                        label={feedback ? "编辑评语与错题" : "编辑成绩"}
                         onClick={() => setEditor(score)}
                       />
-                      <IconButton
+                      {!feedback && <IconButton
                         icon={Trash2}
                         danger
                         label="删除成绩"
                         onClick={() => void remove(score)}
-                      />
+                      />}
                     </div>
                   </td>
                 </tr>
@@ -509,9 +514,9 @@ function AssessmentDetail({
       ) : (
         <EmptyState
           icon={GraduationCap}
-          title="把这次学习的结果记下来"
-          description="选择学生后录入成绩，也可以上传答卷获取批改建议，再由你确认。"
-          action={
+          title={feedback ? "还没有可填写评语的成绩" : "把这次学习的结果记下来"}
+          description={feedback ? "在成绩录入页填写分数后，可在这里补充学生评语、答卷和错题。" : "选择学生后录入成绩，也可以上传答卷获取批改建议，再由你确认。"}
+          action={!feedback &&
             <Button tone="primary" icon={Plus} onClick={() => setEditor("new")}>
               录入第一条成绩
             </Button>
@@ -526,6 +531,8 @@ function AssessmentDetail({
       {editor && (
         <ScoreEditor
           assessment={assessment}
+          feedback={feedback}
+          graded={editor === "new" ? undefined : graded[editor.data.studentId]}
           original={editor === "new" ? undefined : editor}
           onClose={() => setEditor(null)}
         />
@@ -544,10 +551,14 @@ interface ReviewSuggestion {
 function ScoreEditor({
   assessment,
   original,
+  feedback,
+  graded = [],
   onClose,
 }: {
   assessment: Entity<AssessmentData>;
   original?: Entity<ScoreData>;
+  feedback?: boolean;
+  graded?: string[];
   onClose: () => void;
 }) {
   const app = useApp();
@@ -605,8 +616,8 @@ function ScoreEditor({
       setSuggestion(result);
       setData((current) => ({
         ...current,
-        score: result.score,
-        maxScore: result.maxScore,
+        score: feedback ? current.score : result.score,
+        maxScore: feedback ? current.maxScore : result.maxScore,
         comment: result.comment,
         wrongQuestionIds: result.wrongQuestionIds || [],
         reviewed: false,
@@ -651,8 +662,8 @@ function ScoreEditor({
   };
   return (
     <Dialog
-      title={original ? "编辑成绩与错题" : "录入成绩"}
-      subtitle="批改建议不会直接写入成绩，保存前请核对分数、错题和评语。"
+      title={feedback ? "编辑评语与错题" : original ? "编辑成绩与错题" : "录入成绩"}
+      subtitle={feedback ? "分数来自工作台成绩录入。可在这里补充评语、答卷和错题。" : "批改建议不会直接写入成绩，保存前请核对分数、错题和评语。"}
       wide
       nested
       busy={op.busy}
@@ -671,23 +682,24 @@ function ScoreEditor({
             busy={op.busy}
             onClick={() => void save()}
           >
-            确认保存成绩
+            {feedback ? "保存评语与错题" : "确认保存成绩"}
           </Button>
         </>
       }
     >
       <div className="form-stack">
-        <StudentSelect
+        {feedback ? <StudentName id={data.studentId} /> : <StudentSelect
           required
           classId={assessment.data.classId}
           value={data.studentId}
           onChange={(studentId) => setData({ ...data, studentId })}
-        />
+        />}
         <div className="form-grid">
           <Field label="得分">
             <input
               aria-label="得分"
               type="number"
+              readOnly={feedback}
               min="0"
               max={data.maxScore || assessment.data.maxScore}
               step="0.5"
@@ -700,6 +712,7 @@ function ScoreEditor({
           <Field label="评分满分">
             <input
               type="number"
+              readOnly={feedback}
               min="1"
               value={data.maxScore || assessment.data.maxScore}
               onChange={(e) =>
@@ -717,7 +730,7 @@ function ScoreEditor({
           </Field>
         </div>
         <div>
-          <span className="field-label">标记错题</span>
+          <span className="field-label">{feedback ? "教师标记的错题" : "标记错题"}</span>
           {paper.data?.data.items.length ? (
             paper.data.data.items.map((item, index) => (
               <label
@@ -745,6 +758,7 @@ function ScoreEditor({
                 <MathText
                   text={item.question?.stem || "题目内容请在试卷中查看"}
                 />
+                {graded.includes(item.questionId) && <Badge>批改已判错</Badge>}
                 <Badge>{item.points} 分</Badge>
               </label>
             ))

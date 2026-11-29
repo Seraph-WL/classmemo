@@ -98,9 +98,8 @@ export function LessonsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="TEACHING SCHEDULE"
-        title="课程与进度"
-        description="把课表、备课与教学进度放在同一个地方，心中有数地走进课堂。"
+        title="按日备课"
+        description="按日期记录教学目标、课堂内容和完成情况。"
         actions={
           <Button tone="primary" icon={Plus} onClick={() => add()}>
             安排课程

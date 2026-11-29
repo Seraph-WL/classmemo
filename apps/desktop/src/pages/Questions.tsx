@@ -66,7 +66,7 @@ export const blankQuestion = (): QuestionData => ({
   reviewed: false,
 });
 
-export function QuestionsPage() {
+export function QuestionsPage({ reviewOnly = false }: { reviewOnly?: boolean } = {}) {
   const app = useApp();
   const [query, setQuery] = useState(app.route.query || "");
   const search = useDebounced(query);
@@ -78,6 +78,7 @@ export function QuestionsPage() {
   const op = useOperation();
   const questions = useEntities<QuestionData>("question", {
     query: search || undefined,
+    filters: reviewOnly ? { reviewed: false } : undefined,
     limit: 20,
     offset: page * 20,
   });
@@ -126,14 +127,13 @@ export function QuestionsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="QUESTION LIBRARY"
-        title="习题库"
-        description="把值得留下的好题，整理成自己的教学资源。"
+        title={reviewOnly ? "识题与校对" : "习题库"}
+        description={reviewOnly ? "导入图片或文档，或继续处理手机传来的题目。确认后可在题库组卷。" : "把值得留下的好题，整理成自己的教学资源。"}
         actions={
           <>
-            <Button icon={Plus} onClick={() => setEditor("new")}>
+            {!reviewOnly && <Button icon={Plus} onClick={() => setEditor("new")}>
               手动录题
-            </Button>
+            </Button>}
             <Button
               tone="primary"
               icon={ScanText}
@@ -146,7 +146,7 @@ export function QuestionsPage() {
       />
       <div className="toolbar">
         <span className="subtle">
-          已保存 {questions.data?.total || 0} 道习题
+          {reviewOnly ? "待校对" : "已保存"} {questions.data?.total || 0} 道习题
         </span>
         <SearchField
           label="搜索习题"
@@ -165,19 +165,19 @@ export function QuestionsPage() {
         <Panel>
           <EmptyState
             icon={BookOpen}
-            title={query ? "暂未找到相关习题" : "你的好题，从这里积累"}
+            title={query ? "暂未找到相关习题" : reviewOnly ? "没有待校对的题目" : "你的好题，从这里积累"}
             description={
               query
                 ? "更换关键词，或清空搜索查看全部题目。"
-                : "上传图片或文档识别后校对入库，也可以直接手动录入。每道题都保留答案与解析。"
+                : reviewOnly ? "可以从图片、PDF 或文本文档开始识题。" : "上传图片或文档识别后校对入库，也可以直接手动录入。每道题都保留答案与解析。"
             }
             action={
               <Button
                 tone="primary"
                 icon={Plus}
-                onClick={() => setEditor("new")}
+                onClick={() => reviewOnly ? setRecognize(true) : setEditor("new")}
               >
-                录入第一道题
+                {reviewOnly ? "导入题目" : "录入第一道题"}
               </Button>
             }
           />
@@ -737,7 +737,7 @@ function QuestionRecognition({ onClose, inbox }: { onClose: () => void; inbox?: 
           </div>
           {attachments.map((attachment, index) => (
             <div className="list-row" key={`${attachment.id}-${index}`}>
-              <FileImage size={18} color="#92aabd" />
+              <FileImage size={18} color="var(--muted)" />
               <span className="row-title grow">{attachment.name}</span>
               <IconButton
                 icon={Trash2}

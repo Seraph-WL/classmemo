@@ -127,7 +127,6 @@ export function ClassroomPage() {
     return (
       <>
         <PageHeader
-          eyebrow="IN THE CLASSROOM"
           title="我的教室"
           description="点名、计时、随手记录，为每一堂课准备好。"
         />
@@ -152,7 +151,6 @@ export function ClassroomPage() {
   return (
     <>
       <PageHeader
-        eyebrow="IN THE CLASSROOM"
         title={classEntity.data.name}
         description={`${classEntity.data.subject || "课堂工作空间"} · 点击学生座位切换考勤状态，课堂观察随手记录。`}
         actions={
@@ -490,7 +488,7 @@ function RandomPicker({
     <Panel>
       <div className="panel-header">
         <h2>随机点名</h2>
-        <Shuffle size={16} color="#9aafbf" />
+        <Shuffle size={16} color="var(--muted)" />
       </div>
       <div className="panel-body" style={{ textAlign: "center" }}>
         <p className="field-hint">每一轮尽量让每位同学都有机会</p>
@@ -578,7 +576,7 @@ function Timer() {
     <Panel>
       <div className="panel-header">
         <h2>课堂计时</h2>
-        <Clock3 size={16} color="#9aafbf" />
+        <Clock3 size={16} color="var(--muted)" />
       </div>
       <div className="timer-card" style={{ paddingTop: 0 }}>
         <div

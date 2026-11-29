@@ -1,6 +1,6 @@
 import {
-  attachmentIdFromUrl, entitiesToWorkbench, sanitizeWorkbenchState, stableJson, workbenchToEntities,
-  type DesktopBridge, type Entity, type ListResult, type WorkbenchEntity, type WorkbenchState,
+  attachmentIdFromUrl, entitiesToWorkbench, sanitizeWorkbenchState, stableJson, workbenchToEntities, workbenchRawId,
+  type DesktopBridge, type Entity, type EntityKind, type PaperData, type ListResult, type WorkbenchEntity, type WorkbenchState,
 } from '@classmemo/shared';
 
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
@@ -17,6 +17,41 @@ export class WorkstationRepository {
   private importedImages = new Map<string, Promise<string>>();
 
   constructor(private readonly bridge: DesktopBridge) {}
+
+  entityId(kind: EntityKind, rawId?: string): string | undefined {
+    if (!rawId) return undefined;
+    const direct = this.entities.get(rawId);
+    if (direct?.kind === kind && !direct.deletedAt && workbenchRawId(direct) === rawId) return rawId;
+    for (const row of this.entities.values()) {
+      if (!row.deletedAt && row.kind === kind && workbenchRawId(row) === rawId) return row.id;
+    }
+    return rawId;
+  }
+
+  rawKey(kind: EntityKind, id: string) {
+    const row = this.entities.get(id);
+    return row?.kind === kind ? workbenchRawId(row) : undefined;
+  }
+
+  confirmedWrongQuestions() {
+    const rows = [];
+    for (const score of this.entities.values()) {
+      if (score.kind !== 'score' || score.deletedAt || score.data.reviewed === false || !Array.isArray(score.data.wrongQuestionIds) || !score.data.wrongQuestionIds.length) continue;
+      const exam = this.entities.get(String(score.data.assessmentId));
+      const student = this.entities.get(String(score.data.studentId));
+      const paper = this.entities.get(String(exam?.data.paperId));
+      if (!exam || exam.deletedAt || !student || student.deletedAt || !paper || paper.deletedAt) continue;
+      const cid = String(score.data.classId || exam.data.classId || '');
+      const items = (paper.data as unknown as PaperData).items;
+      for (const [index, item] of items.entries()) {
+        if (!score.data.wrongQuestionIds.includes(item.questionId)) continue;
+        rows.push({ examId: exam.id, studentId: student.id, classId: cid, sid: workbenchRawId(student),
+          pid: workbenchRawId(paper), cid: this.rawKey('class', cid), index, date: String(exam.data.date || ''),
+          student: String(student.data.name), title: String(paper.data.title), stem: item.question?.stem || '' });
+      }
+    }
+    return rows.sort((a, b) => b.date.localeCompare(a.date));
+  }
 
   private serial<T>(work: () => Promise<T>): Promise<T> {
     const result = this.queue.then(work);

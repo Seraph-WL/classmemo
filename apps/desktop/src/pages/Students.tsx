@@ -120,7 +120,6 @@ export function StudentsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="CLASS & STUDENTS"
         title={selectedClass?.data.name || "班级与学生"}
         description={
           selectedClass
@@ -1069,7 +1068,6 @@ export function StudentProfile({
                     <Button
                       small
                       onClick={() => {
-                        onClose();
                         void app.navigate({
                           page: "assessments",
                           id: score.data.assessmentId,
@@ -1128,7 +1126,6 @@ export function StudentProfile({
                 <Button
                   className="mt"
                   onClick={() => {
-                    onClose();
                     void app.navigate({ page: "records", id: source.id });
                   }}
                 >

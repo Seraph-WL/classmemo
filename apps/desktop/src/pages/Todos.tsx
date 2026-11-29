@@ -37,6 +37,7 @@ import {
 export function TodosPage() {
   const app = useApp();
   const [tab, setTab] = useState<"open" | "done" | "all">("open");
+  const [classFilter, setClassFilter] = useState("");
   const [query, setQuery] = useState("");
   const search = useDebounced(query);
   const [page, setPage] = useState(0);
@@ -45,7 +46,7 @@ export function TodosPage() {
   );
   const op = useOperation();
   const todos = useEntities<TodoData>("todo", {
-    classId: app.selectedClassId || undefined,
+    classId: classFilter || undefined,
     query: search || undefined,
     filters: tab === "all" ? undefined : { done: tab === "done" },
     limit: 30,
@@ -53,7 +54,7 @@ export function TodosPage() {
   });
   useEffect(() => {
     setPage(0);
-  }, [tab, search, app.selectedClassId]);
+  }, [tab, search, classFilter]);
   useEffect(() => {
     if (!app.route.id) return;
     let live = true;
@@ -100,9 +101,8 @@ export function TodosPage() {
   return (
     <>
       <PageHeader
-        eyebrow="FOLLOW UPS"
         title="待办与跟进"
-        description="一件件处理值得关注的小事，让每次观察都有后续。"
+        description="查看个人待办和课堂观察生成的跟进事项。"
         actions={
           <Button tone="primary" icon={Plus} onClick={() => setEditor("new")}>
             添加待办
@@ -119,6 +119,15 @@ export function TodosPage() {
           value={tab}
           onChange={setTab}
         />
+        <select
+          className="todo-class-filter"
+          aria-label="按班级筛选待办"
+          value={classFilter}
+          onChange={(event) => setClassFilter(event.target.value)}
+        >
+          <option value="">所有待办（含个人）</option>
+          {app.classes.map((item) => <option value={item.id} key={item.id}>{item.data.name}</option>)}
+        </select>
         <SearchField
           label="搜索待办"
           value={query}
@@ -231,6 +240,7 @@ export function TodosPage() {
       </Panel>
       {editor && (
         <TodoEditor
+          initialClassId={classFilter || app.selectedClassId}
           original={editor === "new" ? undefined : editor}
           onClose={() => setEditor(null)}
         />
@@ -240,9 +250,11 @@ export function TodosPage() {
 }
 
 export function TodoEditor({
+  initialClassId,
   original,
   onClose,
 }: {
+  initialClassId: string;
   original?: Entity<TodoData>;
   onClose: () => void;
 }) {
@@ -251,7 +263,7 @@ export function TodoEditor({
     original?.data || {
       content: "",
       done: false,
-      classId: app.selectedClassId || undefined,
+      classId: initialClassId || undefined,
     },
   );
   const [data, setData] = useState(initial);

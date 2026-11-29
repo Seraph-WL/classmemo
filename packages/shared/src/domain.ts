@@ -15,7 +15,7 @@ export interface QuestionData { title?: string; stem: string; type: 'single' | '
 export interface PaperItem { questionId: string; points: number; question?: QuestionData; }
 export interface PaperData { title: string; subject?: string; classId?: string; duration?: number; instructions?: string; items: PaperItem[]; }
 export interface LessonData { title: string; classId?: string; subject?: string; date: string; startTime?: string; endTime?: string; objectives?: string; content?: string; status: 'planned' | 'completed'; }
-export interface AssessmentData { title: string; classId?: string; paperId?: string; date: string; maxScore: number; }
+export interface AssessmentData { title: string; classId?: string; classIds?: string[]; paperId?: string; date: string; maxScore: number; }
 export interface ScoreData { assessmentId: string; studentId: string; classId?: string; score: number; maxScore?: number; comment?: string; wrongQuestionIds?: string[]; attachmentId?: string; reviewed?: boolean; }
 export interface AttendanceData { classId: string; date: string; students: Record<string, 'present' | 'absent' | 'late' | 'leave'>; }
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };

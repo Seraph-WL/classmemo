@@ -134,6 +134,24 @@ describe('workbench entity mapping', () => {
     expect(db.batches).toHaveLength(count);
   });
 
+  it('keeps a cleared class, student and due date cleared after checking a todo in the rail', async () => {
+    const db = new Database(), repo = await repository(db);
+    await repo.load(defaults());
+    await repo.save(completeState());
+    const row = db.rows.get('todo1')!;
+    delete row.data.classId;
+    delete row.data.studentId;
+    delete row.data.dueAt;
+    row.revision++;
+    const loaded = await repo.load(defaults());
+    expect(loaded.todos[0]).toEqual({ id: 'todo1', text: '回访家长', done: false });
+    loaded.todos[0].done = true;
+    await repo.save(loaded);
+    const updated = db.rows.get('todo1')!;
+    expect(updated.data.done).toBe(true);
+    for (const field of ['classId', 'studentId', 'dueAt']) expect(updated.data).not.toHaveProperty(field);
+  });
+
   it('pages through existing entities, preserves multi-class students and protects all unreviewed questions', async () => {
     const db = new Database();
     db.add(entity('a', 'class', { name: '一班', seatColumns: 6 }), entity('b', 'class', { name: '二班' }),
@@ -307,6 +325,46 @@ describe('workbench entity mapping', () => {
     await expect(repo.save(state)).rejects.toThrow(/未校对/);
     expect(db.rows.get('photo')?.data.reviewed).toBe(false);
     expect(db.rows.get('photo')?.revision).toBe(1);
+  });
+
+  it('keeps printed snapshots, custom fields and sources with the same question when reordering', async () => {
+    const db = new Database(), repo = await repository(db);
+    await repo.load(defaults());
+    const state = completeState();
+    state.papers[0].items.push({
+      ...state.papers[0].items[0], id: 'item2', qid: 'q2', type: 'calc', stem: '另一道题', custom: { second: true },
+    });
+    await repo.save(state);
+    const row = db.rows.get('p1')!;
+    const items = row.data.items as { question: Record<string, any>; questionId: string }[];
+    items[0].question.attachmentIds = ['source1'];
+    items[1].question.attachmentIds = ['source2'];
+    const loaded = await repo.load(defaults());
+    loaded.papers[0].items.reverse();
+    await repo.save(loaded);
+    const updated = db.rows.get('p1')!.data.items as typeof items;
+    expect(updated.map(item => item.question.attachmentIds)).toEqual([['source2'], ['source1']]);
+    // A second reorder by a native client must also retain upstream snapshot IDs.
+    updated.reverse();
+    const native = await repo.load(defaults());
+    expect(native.papers[0].items.map((q: any) => [q.id, q.qid, q.custom])).toEqual([
+      ['item1', 'q1', { retained: true }], ['item2', 'q2', { second: true }],
+    ]);
+  });
+
+  it('preserves new and cleared dated lesson fields across the workbench', async () => {
+    const db = new Database(), repo = await repository(db);
+    await repo.load(defaults());
+    await repo.save(completeState());
+    const lesson = db.rows.get('lesson1')!.data;
+    delete lesson.startTime; delete lesson.endTime; delete lesson.classId;
+    lesson.content = '新的课堂内容'; lesson.subject = '数学';
+    const loaded = await repo.load(defaults());
+    expect(loaded.lessons[0]).toMatchObject({ content: '新的课堂内容', subject: '数学' });
+    for (const key of ['start', 'end', 'cid']) expect(loaded.lessons[0]).not.toHaveProperty(key);
+    loaded.lessons[0].title = '更新课题';
+    await repo.save(loaded);
+    expect(db.rows.get('lesson1')!.data).not.toHaveProperty('classId');
   });
 
   it('keeps distinct long dictionary keys and duplicate array values without truncating identifiers', async () => {

@@ -135,7 +135,6 @@ export function RecordsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="CLASSROOM NOTES"
         title="课堂记录"
         description="先记下来，再慢慢整理。每条观察，都能回到当时的原始记录。"
         actions={

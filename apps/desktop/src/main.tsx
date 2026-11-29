@@ -22,7 +22,7 @@ async function start() {
   await loadUpstream();
   const controller = createToolsController();
   let runtime: WorkstationRuntime | undefined;
-  mountTools(controller, () => { void runtime?.refresh().catch(() => {}); });
+  mountTools(controller, async (page, classId) => { await runtime?.returnTo(page, classId); }, id => runtime?.gradedQuestions(id) ?? {});
   runtime = await mountWorkstation(native, (request) => {
     void (runtime?.flush() || Promise.resolve()).then(() => controller.open(request)).catch((error) => {
       // The persistent sidebar retry remains available. Avoid opening an editor

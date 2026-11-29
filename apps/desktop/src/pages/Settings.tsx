@@ -99,7 +99,6 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="YOUR WORKSPACE"
         title="设置"
         description="按照自己的教学习惯，选择模型、同步方式与数据管理。"
       />
@@ -969,7 +968,7 @@ function SyncSettings() {
               先在本地保存，再同步业务变更与附件。不同设备同时修改时，会保留两个版本供你选择。
             </p>
           </div>
-          <Cloud size={29} color="#8da9bd" />
+          <Cloud size={29} color="var(--muted)" />
         </div>
         <div className="metadata-grid mt">
           <div className="metadata-item">
@@ -1578,7 +1577,7 @@ function DataSettings() {
             {trash.data?.items.length ? (
               trash.data.items.map((item) => (
                 <div className="list-row" key={item.id}>
-                  <Trash2 size={16} color="#a2b0bc" />
+                  <Trash2 size={16} color="var(--muted)" />
                   <div className="grow">
                     <p className="row-title">
                       {String(

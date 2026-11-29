@@ -119,7 +119,6 @@ export function PapersPage() {
   return (
     <>
       <PageHeader
-        eyebrow="PAPER STUDIO"
         title="试卷工坊"
         description="挑选合适的题，编排成适合这一次课堂的练习。"
         actions={
