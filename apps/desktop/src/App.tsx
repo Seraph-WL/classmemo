@@ -26,6 +26,8 @@ import { ClassroomPage } from "./pages/Classroom";
 import { RecordingBar, RecordsPage } from "./pages/Records";
 import { QuestionsPage } from "./pages/Questions";
 import { PapersPage } from "./pages/Papers";
+import { ResourcesPage } from "./pages/Resources";
+import { CoursewarePage } from "./pages/Courseware";
 import { LessonsPage } from "./pages/Lessons";
 import { AssessmentsPage } from "./pages/Assessments";
 import { TodosPage } from "./pages/Todos";
@@ -47,6 +49,7 @@ const navigation = [
     section: "记录与资源",
   },
   { page: "questions" as const, label: "习题库", icon: BookOpen },
+  { page: "resources" as const, label: "科目资源", icon: BookOpen },
   { page: "papers" as const, label: "试卷工坊", icon: FileStack },
   {
     page: "lessons" as const,
@@ -139,6 +142,10 @@ function Workspace() {
       <QuestionsPage />
     ) : app.route.page === "papers" ? (
       <PapersPage />
+    ) : app.route.page === "resources" ? (
+      <ResourcesPage onCourseware={material => void app.navigate({page:"courseware",material})}/>
+    ) : app.route.page === "courseware" ? (
+      <CoursewarePage/>
     ) : app.route.page === "lessons" ? (
       <LessonsPage />
     ) : app.route.page === "assessments" ? (

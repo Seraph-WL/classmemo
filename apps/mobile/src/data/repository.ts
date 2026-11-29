@@ -174,6 +174,12 @@ export class Repository {
           throw new Error(`${key}筛选必须是布尔值`);
         where.push(`json_extract(data,'$.${key}')=?`);
         params.push(Number(value));
+      } else if (key === "homeworkId") {
+        where.push("kind='workstation' AND json_extract(data,'$.collection')='__hwStatus' AND json_extract(data,'$.value.aid')=?");
+        params.push(text(value, "homeworkId"));
+      } else if (key === "collection") {
+        where.push("kind='workstation' AND json_extract(data,'$.collection')=?");
+        params.push(text(value, "collection"));
       } else if (key === "status") {
         where.push("json_extract(data,'$.status')=?");
         params.push(text(value, "status"));
@@ -395,6 +401,14 @@ export class Repository {
           throw new Error("批处理最多10000项");
         if (new TextEncoder().encode(JSON.stringify(p)).length > MAX_ENTITY_BATCH_BYTES)
           throw new Error("批处理内容最多7MiB");
+        if (p.preconditions !== undefined) {
+          if (!Array.isArray(p.preconditions) || p.preconditions.length > MAX_ENTITY_BATCH_OPERATIONS)
+            throw new Error("批处理前置条件无效");
+          for (const guard of p.preconditions) {
+            const row = await this.get(text(guard.id, "id"), db);
+            if ((row?.changeId ?? null) !== (guard.changeId ?? null)) throw new Error("Revision conflict: 前置条件已变更");
+          }
+        }
         const results = [];
         for (const op of p.operations) {
           if (

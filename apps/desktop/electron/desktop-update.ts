@@ -1,0 +1,99 @@
+import type { AppUpdater } from 'electron-updater';
+import type { DesktopUpdate, SyncStatus, Task, UpdateAction } from '@classmemo/shared';
+
+type UpdateEngine = Pick<AppUpdater, 'autoDownload' | 'autoInstallOnAppQuit' | 'allowPrerelease' | 'allowDowngrade' |
+  'checkForUpdates' | 'downloadUpdate' | 'quitAndInstall' | 'on'>;
+
+export function restartBlocker(dirty: boolean, busy: boolean, audio: string, tasks: Pick<Task, 'status'>[], sync: SyncStatus['status']) {
+  if (dirty) return '请先保存或放弃当前草稿。';
+  if (audio !== 'idle') return '请先结束录音并保存录音内容。';
+  if (tasks.some(task => task.status === 'running' || task.status === 'queued')) return '请等待后台任务完成，或先取消任务。';
+  if (sync === 'syncing') return '正在同步，请等同步结束后再安装。';
+  if (busy) return '正在处理工作台操作，请稍后重试。';
+}
+
+function updateFailure(error: unknown, installing: boolean) {
+  const message = String(error);
+  if (/sha512|checksum|signature|code ?sign|签名|ShipIt/i.test(message)) return '安装包校验或签名验证失败。请重新检查更新，或从正式发布页获取安装包。';
+  if (/404|NO_PUBLISHED_VERSIONS|CHANNEL_FILE_NOT_FOUND/i.test(message)) return '发布页尚未提供此平台和架构的更新清单。';
+  if (/ENOSPC|space left/i.test(message)) return '磁盘空间不足。请释放空间后重试。';
+  return installing ? '安装程序未能完成更新。可以重新检查更新，或从正式发布页下载安装包。'
+    : '更新服务未能完成请求。请检查网络后重试，或查看正式发布页。';
+}
+
+export class DesktopUpdates {
+  private state: DesktopUpdate;
+  get installing() { return this.state.phase === 'installing'; }
+
+  constructor(private readonly current: string, private readonly engine: UpdateEngine | undefined,
+    private readonly artifactSuffix: string, private readonly prepareInstall: () => Promise<string | undefined>,
+    private readonly lockWorkspace: (locked: boolean) => void) {
+    this.state = engine ? { current, phase: 'idle' } :
+      { current, phase: 'unsupported', detail: '当前运行方式支持从正式发布页获取安装包。应用内更新需要安装版或 AppImage。' };
+    if (!engine) return;
+    engine.autoDownload = false;
+    engine.autoInstallOnAppQuit = false;
+    engine.allowPrerelease = false;
+    engine.allowDowngrade = false;
+    engine.on('download-progress', progress => {
+      if (this.state.phase === 'downloading' && Number.isFinite(progress.percent)) {
+        this.state = { ...this.state, percent: Math.max(0, Math.min(100, Math.round(progress.percent))) };
+      }
+    });
+    // On macOS native signature/installation errors can arrive after quitAndInstall returns.
+    engine.on('error', error => { if (this.installing) this.fail(error); });
+  }
+
+  private fail(error: unknown) {
+    const installing = this.installing;
+    if (installing) this.lockWorkspace(false);
+    this.state = { current: this.current, phase: 'error', detail: updateFailure(error, installing) };
+  }
+
+  private async check() {
+    const result = await this.engine!.checkForUpdates();
+    if (!result) throw Error('更新服务未启用。');
+    if (!result.isUpdateAvailable) {
+      this.state = { current: this.current, phase: 'current' };
+      return;
+    }
+    const { version, files } = result.updateInfo;
+    const archiveType = this.artifactSuffix.slice(this.artifactSuffix.lastIndexOf('.'));
+    const candidates = files.filter(file => file.url.endsWith(archiveType));
+    if (!candidates.length || candidates.some(file => !file.url.endsWith(this.artifactSuffix) || !file.sha512)) {
+      this.state = { current: this.current, phase: 'error', detail: '此版本缺少与本机架构匹配的安装包或校验值。' };
+      return;
+    }
+    this.state = { current: this.current, phase: 'available', version };
+  }
+
+  async handle(action: UpdateAction): Promise<DesktopUpdate> {
+    if (!['status', 'check', 'download', 'install'].includes(action)) throw Error('更新操作无效。');
+    if (action === 'status' || !this.engine || ['checking', 'downloading', 'installing'].includes(this.state.phase)) return this.state;
+    if (action === 'check') {
+      this.state = { current: this.current, phase: 'checking' };
+      void this.check().catch(error => this.fail(error));
+    } else if (action === 'download' && this.state.phase === 'available') {
+      const version = this.state.version;
+      this.state = { current: this.current, phase: 'downloading', version, percent: 0 };
+      void this.engine.downloadUpdate().then(() => {
+        this.state = { current: this.current, phase: 'ready', version };
+      }).catch(error => this.fail(error));
+    } else if (action === 'install' && this.state.phase === 'ready') {
+      this.state = { ...this.state, phase: 'installing', detail: undefined };
+      this.lockWorkspace(true);
+      try {
+        const blocked = await this.prepareInstall();
+        if (blocked) {
+          this.lockWorkspace(false);
+          this.state = { ...this.state, phase: 'ready', detail: blocked };
+        } else {
+          this.engine.quitAndInstall(false, true);
+        }
+      } catch (error) {
+        this.fail(error);
+      }
+    }
+    return this.state;
+  }
+}

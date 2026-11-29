@@ -127,6 +127,15 @@
   }
 }
 
+.deck-fields { min-width: 0; border: 0; padding: 0; margin: 0; }
+.deck-layout { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(0, 3fr); align-items: start; gap: 16px; }
+.deck-pages { display: grid; gap: 4px; margin-bottom: 12px; }
+.deck-pages button { background: transparent; border: 0; padding: 8px; text-align: left; border-radius: 6px; overflow-wrap: anywhere; }
+.deck-pages [aria-current=page] { background: #e7edeb; color: #23483e; font-weight: 600; }
+.deck-preview { background: #fafaf8; border: 1px solid var(--line); border-radius: 8px; padding: 20px; margin-top: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.deck-preview .deck-heading { font-weight: 700; font-size: 20px; margin-bottom: 10px; }
+.deck-preview img { max-width: 48%; max-height: 240px; object-fit: contain; }
+@media(max-width:760px) { .deck-layout { grid-template-columns: 1fr; } }
 .classmemo-tools-panel.contextual {
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
 }

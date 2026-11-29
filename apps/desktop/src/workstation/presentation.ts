@@ -1,4 +1,5 @@
-import { characterFigure, characterSvg, type ClassroomSnapshot } from '@classmemo/shared';
+import katex from 'katex';
+import { splitMath, characterFigure, characterSvg, type ClassroomSnapshot } from '@classmemo/shared';
 
 const svgNS = 'http://www.w3.org/2000/svg';
 
@@ -94,7 +95,7 @@ function seating(snapshot: ClassroomSnapshot) {
   return scene;
 }
 
-const modeLabels = { classroom: '课堂座位', praise: '课堂表扬', birthday: '生日祝福', timer: '课堂计时', blank: '' };
+const modeLabels = { slide: '教学课件', classroom: '课堂座位', praise: '课堂表扬', birthday: '生日祝福', timer: '课堂计时', blank: '' };
 
 function header(snapshot: ClassroomSnapshot) {
   const top = element('header', 'scene-header');
@@ -151,9 +152,28 @@ function timer(snapshot: ClassroomSnapshot) {
   return section;
 }
 
+function slidePage(snapshot: ClassroomSnapshot) {
+  const page = element('section', 'lesson-slide');
+  const format = (tag: string, source: string) => {
+    const block = element(tag, '');
+    for (const part of splitMath(source)) {
+      if (!part.math) { block.append(document.createTextNode(part.text)); continue; }
+      const formula = element('span', '');
+      katex.render(part.text, formula, { displayMode: part.display, trust: false, throwOnError: false, maxExpand: 1000 });
+      block.append(formula);
+    }
+    return block;
+  };
+  page.append(format('h1', snapshot.title), format('div', snapshot.message || ''));
+  for (const figure of snapshot.figures || []) {
+    const image = document.createElement('img'); image.alt = '课堂题图'; image.src = figure; page.append(image);
+  }
+  return page;
+}
+
 export function renderPresentation(root: HTMLElement, snapshot: ClassroomSnapshot) {
   root.dataset.mode = snapshot.kind;
   if (snapshot.kind === 'blank') { root.replaceChildren(); return; }
-  const content = snapshot.kind === 'classroom' ? room(snapshot) : snapshot.kind === 'timer' ? timer(snapshot) : card(snapshot);
+  const content = snapshot.kind === 'slide' ? slidePage(snapshot) : snapshot.kind === 'classroom' ? room(snapshot) : snapshot.kind === 'timer' ? timer(snapshot) : card(snapshot);
   root.replaceChildren(header(snapshot), content);
 }

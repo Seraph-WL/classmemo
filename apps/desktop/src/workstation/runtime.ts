@@ -1,6 +1,8 @@
 import type { DesktopBridge, ProviderProfile, Task, WorkbenchState } from "@classmemo/shared";
 import { errorMessage } from "../api";
 import type { Route } from "../app-context";
+import { decorateWrongQuestions, installAssessmentTools } from "./assessment-tools";
+import { installHomework } from "./homework";
 import { installClassroom } from "./classroom";
 import { installBrand } from "./brand";
 import { hasWorkspaceDirty, setWorkspaceDirty } from "./dirty";
@@ -387,6 +389,15 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       return result;
     };
   }
+  // A delayed bank search otherwise navigates back after the teacher has already opened a paper.
+  const navigate = upstream.UI.go;
+  upstream.UI.go = function (page: string, ...options: unknown[]) {
+    if (page !== upstream.UI.page) {
+      if (upstream.UI.page === "qbank") clearTimeout(upstream.QB?.t);
+      if (upstream.UI.page === "qpaper") clearTimeout(upstream.QP?.t);
+    }
+    return navigate.call(this, page, ...options);
+  };
   const shell = upstream.UI.shell;
   upstream.UI.shell = function () {
     shell.apply(this, arguments);
@@ -396,6 +407,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     if (nav) {
       const additions = [
         ["cm-records", "课堂记录", upstream.ICON?.doc || ""],
+        ["cm-resources", "科目资源", upstream.ICON?.book || ""],
         ["cm-todos", "待办与跟进", upstream.ICON?.clip || ""],
         ["cm-today", "今日工作台", upstream.ICON?.grid || ""],
       ];
@@ -458,7 +470,11 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     button.dataset.act = action; button.textContent = label; parent.append(button);
   }
   for (const [page, action, label] of [
+    ["qbank", "cm-resources", "科目资源"],
+    ["qpaper", "cm-resources", "题库与教材"],
+    ["progress", "cm-courseware", "制作课件"],
     ["scores", "cm-feedback", "成绩评语与错题"],
+    ["scores", "cm-exam-range", "考试科目与范围"],
     ["timetable", "cm-lessons", "按日备课"],
     ["progress", "cm-lessons", "按日备课"],
   ]) {
@@ -489,12 +505,16 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     const menu = document.querySelector('[data-act="qp-print"]')?.parentElement;
     if (menu) addTool(menu, "cm-export", "预览与导出 PDF");
   };
+  upstream.UI.act["cm-resources"] = () => open("resources");
+  upstream.UI.act["cm-courseware"] = () => open("courseware");
+  upstream.UI.act["cm-update"] = () => open("settings", "update");
   upstream.UI.act["cm-lessons"] = () => open("lessons");
   upstream.UI.act["cm-export"] = () => {
     const paper = upstream.curPaper(false);
     upstream.UI.closePop();
     if (paper) { upstream.save(true); open("papers", "preview", paper.id); }
   };
+  upstream.UI.act["cm-exam-range"] = () => openTools({ ...context(), page: "resources", action:"exam-range", id:repository.entityId("assessment",upstream.Sc.exam) });
   upstream.UI.act["cm-feedback"] = () => open("assessments", "feedback", upstream.Sc.exam, upstream.Sc.cid);
   upstream.UI.act["cm-student"] = () => open("students", "profile", upstream.UI.drawerSid);
   upstream.UI.act["cm-data"] = () => open("settings", "data");
@@ -505,6 +525,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       render.call(this, main, options);
       const header = main.querySelector(".page-head");
       if (!header) return;
+      decorateWrongQuestions(upstream, main);
       const filters = main.querySelector(".filterbar") ? upstream.QW : {};
       const since = filters.range ? upstream.qwSince() : "";
       const student = filters.tab === "stu" ? filters.sid : options?.sec;
@@ -572,6 +593,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       }
     }
     if (upstream.SetP.sec === "about" && target) {
+      addTool(target, "cm-update", "检查桌面更新");
       const paragraph = document.createElement("p"); paragraph.className = "classmemo-about";
       paragraph.textContent = "此版本由 ClassMemo 独立整合，是基于 @赛博老爸「教师班主任工作台」的非官方、非商业增强版本。原作者的界面与教学功能保留，新增本地数据库、原生记录、统一模型和加密同步。来源与修改记录见随附 THIRD_PARTY_NOTICES.md。";
       target.append(paragraph);
@@ -663,7 +685,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       externalGeneration++; externalPending = true; scheduleRefresh(); renderStatus();
     }
     if (event.type === "navigate" && typeof event.page === "string") {
-      const pages: Route["page"][] = ["today", "classroom", "students", "records", "questions", "papers", "lessons", "assessments", "todos", "settings"];
+      const pages: Route["page"][] = ["today", "classroom", "students", "records", "questions", "papers", "lessons", "assessments", "todos", "settings", "courseware", "resources"];
       if (pages.includes(event.page as Route["page"])) openTools({ ...context(), page: event.page as Route["page"], id: typeof event.id === "string" ? event.id : undefined, action: typeof event.action === "string" ? event.action : undefined });
     }
     if (event.type === "record-toggle") {
@@ -676,6 +698,8 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     }
   });
   const restoreBrand = installBrand(upstream);
+  const restoreAssessment = installAssessmentTools(upstream);
+  const restoreHomework = installHomework(upstream, bridge, () => queue.flush());
   const restoreClassroom = installClassroom(upstream, bridge);
   upstream.boot();
   const welcome = document.getElementById("welcome");
@@ -726,7 +750,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       studentDrawer = undefined;
     },
     dispose: () => {
-      disposed = true; restoreClassroom(); restoreBrand(); clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
+      disposed = true; restoreAssessment(); restoreHomework(); restoreClassroom(); upstream.UI.go = navigate; restoreBrand(); clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
       window.open = oldOpen; window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("input", changedInput, true); document.removeEventListener("change", changedInput, true); document.removeEventListener("focusout", scheduleRefresh);
       setWorkspaceDirty(bridge, dirtySource, false); setWorkspaceDirty(bridge, editSource, false);

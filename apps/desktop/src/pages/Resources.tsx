@@ -1,0 +1,339 @@
+import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
+import { Presentation, Save } from "lucide-react";
+import { useApp } from "../app-context";
+import { TagInput } from "../components/controls";
+import {
+  Button,
+  Field,
+  InlineError,
+  Loading,
+  PageHeader,
+  Panel,
+  Tabs,
+} from "../components/ui";
+import { useDirty, useOperation, useResource } from "../hooks";
+import { ResourceCatalog } from "../resources/Catalog";
+import { Library } from "../resources/Library";
+import { RangeLinks } from "../resources/RangeLinks";
+import {
+  defaultSelection,
+  grades,
+  listResources,
+  loadSelectionRecord,
+  loadTeacher,
+  rangeLabel,
+  saveResourceSelection,
+  setTeacherSubject,
+  stages,
+  subjects,
+  type ResourceSelection,
+  type Stage,
+} from "../resources/model";
+import sheet from "../resources/resources.css?inline";
+
+const sections = [
+  { id: "catalog", label: "资源目录" },
+  { id: "library", label: "本地资料" },
+  { id: "links", label: "课程与考试范围" },
+] as const;
+export function ResourcesPage({
+  onCourseware,
+}: {
+  onCourseware?: (selection: ResourceSelection) => void | Promise<void>;
+}) {
+  const app = useApp();
+  const library = useResource("teaching-resources", listResources);
+  const stored = useResource("teaching-profile", async () => {
+    const [row, teacher] = await Promise.all([
+      loadSelectionRecord(),
+      loadTeacher(),
+    ]);
+    const raw = !row?.deletedAt && row?.data.value;
+    return {
+      revision: row?.revision || 0,
+      value: raw
+        ? { ...defaultSelection, ...raw }
+        : {
+            ...defaultSelection,
+            subject: teacher?.data.value.subject || defaultSelection.subject,
+          },
+      teacher: teacher?.data.value.subject || "数学",
+    };
+  });
+  const [tab, setTab] = useState<(typeof sections)[number]["id"]>(
+    app.route.action === "exam-range" ? "links" : "catalog",
+  );
+  const [selection, setSelection] = useState<ResourceSelection>();
+  const [saved, setSaved] = useState<ResourceSelection>();
+  const [revision, setRevision] = useState(0);
+  const [expanded, setExpanded] = useState(app.route.action === "exam-range");
+  const op = useOperation();
+  const dirty = JSON.stringify(selection) !== JSON.stringify(saved);
+  useDirty(dirty);
+  useEffect(() => {
+    if (
+      stored.data &&
+      (!selection || (!dirty && stored.data.revision > revision))
+    ) {
+      setSelection(stored.data.value);
+      setSaved(stored.data.value);
+      setRevision(stored.data.revision);
+    }
+  }, [stored.data, selection, dirty, revision]);
+  const persist = async () => {
+    if (!selection) throw new Error("教学范围尚未加载。");
+    if (!dirty && revision) return selection;
+    const row = await saveResourceSelection(selection, revision);
+    flushSync(() => {
+      setSaved(selection);
+      setRevision(row.revision);
+    });
+    return selection;
+  };
+  if (!selection)
+    return stored.error ? (
+      <InlineError error={stored.error} retry={stored.reload} />
+    ) : (
+      <Loading />
+    );
+  const edit = (patch: Partial<ResourceSelection>) =>
+    setSelection({ ...selection, ...patch });
+  const changeBook = (patch: Partial<ResourceSelection>) =>
+    edit({
+      ...patch,
+      chapter: "",
+      syllabus: "",
+      knowledgePoints: [],
+      resourceIds: [],
+      questionIds: [],
+      lessonId: undefined,
+    });
+  const scopes = [
+    ...new Set([selection.subject, ...subjects[selection.stage]]),
+  ];
+  const pick = (next: ResourceSelection) => {
+    setSelection(next);
+    setExpanded(true);
+    app.toast("已载入当前备课范围");
+  };
+  return (
+    <div className="teaching-resources">
+      <style>{sheet}</style>
+      <PageHeader
+        title="学科资源中心"
+        description="按教材与教学范围选择原件、练习和试卷。"
+        actions={
+          onCourseware && (
+            <Button
+              icon={Presentation}
+              tone="primary"
+              busy={op.busy}
+              onClick={() =>
+                void op.run(async () => {
+                  const value = await persist();
+                  await onCourseware(value);
+                  return true;
+                })
+              }
+            >
+              制作课件
+            </Button>
+          )
+        }
+      />
+      <Panel
+        padded
+        title="教学范围"
+        action={
+          <Button small onClick={() => setExpanded(!expanded)}>
+            {expanded ? "收起章节设置" : "章节与大纲"}
+          </Button>
+        }
+      >
+        <div className="resource-profile">
+          <Field label="学段">
+            <select
+              value={selection.stage}
+              onChange={(e) => {
+                const stage = e.target.value as Stage;
+                changeBook({
+                  stage,
+                  grade: grades[stage][0],
+                  volume: stage === "高中" ? "必修第一册" : "上册",
+                  subject: subjects[stage].includes(selection.subject)
+                    ? selection.subject
+                    : "数学",
+                });
+              }}
+            >
+              {stages.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="学科">
+            <select
+              value={selection.subject}
+              onChange={(e) => changeBook({ subject: e.target.value })}
+            >
+              {scopes.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="年级">
+            <select
+              value={selection.grade}
+              onChange={(e) => changeBook({ grade: e.target.value })}
+            >
+              {[...new Set([...grades[selection.stage], selection.grade])].map(
+                (s) => (
+                  <option key={s}>{s}</option>
+                ),
+              )}
+            </select>
+          </Field>
+          <Field label="教材版本">
+            <input
+              list="edition-options"
+              value={selection.edition}
+              onChange={(e) => edit({ edition: e.target.value })}
+            />
+            <datalist id="edition-options">
+              {[
+                "人教版",
+                "人教A版",
+                "人教B版",
+                "统编版",
+                "北师大版",
+                "苏教版",
+                "沪教版",
+                "浙教版",
+                "外研版",
+                "译林版",
+                "校本专题",
+              ].map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </datalist>
+          </Field>
+          <Field label="册次">
+            <input
+              list="volume-options"
+              value={selection.volume}
+              onChange={(e) => edit({ volume: e.target.value })}
+            />
+            <datalist id="volume-options">
+              {[
+                "上册",
+                "下册",
+                "全一册",
+                "必修第一册",
+                "必修第二册",
+                "选择性必修第一册",
+                "专题",
+              ].map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </datalist>
+          </Field>
+        </div>
+        {expanded && (
+          <div className="form-grid mt">
+            <Field label="教材章节">
+              <input
+                value={selection.chapter}
+                placeholder="例如：第二章 一元一次方程"
+                onChange={(e) => edit({ chapter: e.target.value })}
+              />
+            </Field>
+            <Field label="知识点">
+              <TagInput
+                value={selection.knowledgePoints}
+                onChange={(knowledgePoints) => edit({ knowledgePoints })}
+                placeholder="用顿号分隔"
+              />
+            </Field>
+            <Field label="教学 / 考试大纲" className="full">
+              <textarea
+                value={selection.syllabus}
+                placeholder="教材页码、教学目标、考查单元及范围"
+                onChange={(e) => edit({ syllabus: e.target.value })}
+              />
+            </Field>
+          </div>
+        )}
+        <div className="resource-summary">
+          <div>
+            <strong>{rangeLabel(selection)}</strong>
+            <p>
+              我的任教学科 · {stored.data?.teacher || "数学"}　｜　已选{" "}
+              {selection.resourceIds.length} 份资料、
+              {selection.questionIds.length} 道题
+              {selection.lessonId ? "、1 节课" : ""}
+            </p>
+          </div>
+          <div className="button-group">
+            {stored.data?.teacher !== selection.subject && (
+              <Button
+                small
+                busy={op.busy}
+                onClick={() =>
+                  void op.run(async () => {
+                    await setTeacherSubject(selection.subject);
+                    stored.reload();
+                    return true;
+                  }, "任教学科已更新")
+                }
+              >
+                设为任教学科
+              </Button>
+            )}
+            <Button
+              small
+              icon={Save}
+              disabled={op.busy || (!dirty && !!revision)}
+              onClick={() => void op.run(persist, "教学范围已保存")}
+            >
+              保存教学范围
+            </Button>
+          </div>
+        </div>
+      </Panel>
+      <InlineError
+        error={op.error || stored.error || library.error}
+        retry={library.error ? library.reload : undefined}
+      />
+      <Tabs
+        label="教学资源分类"
+        options={[...sections]}
+        value={tab}
+        onChange={setTab}
+      />
+      {tab === "catalog" ? (
+        <ResourceCatalog
+          key={selection.stage + selection.subject}
+          selection={selection}
+          library={library.data || []}
+          onSaved={library.reload}
+        />
+      ) : tab === "library" ? (
+        <Library
+          selection={selection}
+          library={library.data || []}
+          onSaved={library.reload}
+          onSelect={pick}
+        />
+      ) : (
+        <RangeLinks
+          initialAssessmentId={
+            app.route.action === "exam-range" ? app.route.id : undefined
+          }
+          selection={selection}
+          onSelect={pick}
+        />
+      )}
+    </div>
+  );
+}

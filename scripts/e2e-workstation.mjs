@@ -42,6 +42,7 @@ try {
       const input = JSON.parse(body), prompt = JSON.stringify(input.messages);
       let result;
       if (prompt.includes('E2E原工作台对话')) { genericRequests++; result = '本地模型已接入原工作台。'; }
+      else if (prompt.includes('逐步解释这道题')) result = '先观察等号两边的数量，再逐步计算并验算。';
       else if (prompt.includes('observations')) result = { observations: [{ candidateName: fixtureStudentName, studentId: fixtureStudentId, summary: '主动解释分数比较的方法', tags: ['课堂参与'], sentiment: 'positive', todos: ['下次课跟进应用题思路'] }] };
       else {
         if (prompt.includes('data:image/png;base64,')) visionRequests++;
@@ -354,7 +355,16 @@ try {
   await go('qwrong');
   assert.equal(await manual.count(), 0, 'a graded wrong is already listed by the workbench');
   assert(await page.evaluate(({paperId, sid}) => window.qStats({pid:paperId}).stus.find(s => s.sid === sid).wrong.length === 1, {paperId:paper.id, sid:fixtureStudentId}));
+  await page.locator('[data-act="qw-tab"][data-v="class"]').click();
+  await page.locator('[data-act="qw-cls"][data-c=""]').click();
+  await page.locator('[data-act="qw-range"][data-v="all"]').click();
+  await page.locator('[data-chg="qw-paper"]').selectOption(paper.id);
+  await page.locator('.qw-it').getByText(/历史错题率 100%（1\/1）/).waitFor();
+  await page.getByRole('button', {name:'AI 讲解这道题'}).click();
+  await page.getByText('先观察等号两边的数量，再逐步计算并验算。', {exact:true}).waitFor();
+  await page.waitForFunction(() => !window.AIP.busy);
   await page.locator('#app .nav a[data-page="class"]').click();
+  await flush();
   await page.reload();
   await page.locator('#stage .scene-svg').waitFor();
   assert.equal((await api('entity.list', { kind: 'todo', query: railText })).items[0].id, savedTasks.items[0].id);

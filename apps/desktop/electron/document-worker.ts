@@ -2,11 +2,11 @@ import { parentPort, workerData } from 'node:worker_threads';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-interface Input { path: string; extension: string; temporary: string; }
+interface Input { path: string; extension: string; temporary: string; previewPage?: number; }
 interface Page { imagePath: string; number: number; }
-export interface ParsedDocument { text?: string; pages?: Page[]; warnings: string[]; }
+export interface ParsedDocument { text?: string; pages?: Page[]; warnings: string[]; preview?: { page: number; total: number; image: string }; }
 
-async function parse({ path, extension, temporary }: Input): Promise<ParsedDocument> {
+async function parse({ path, extension, temporary, previewPage }: Input): Promise<ParsedDocument> {
   if (extension !== '.pdf') {
     let text: string;
     const warnings: string[] = [];
@@ -25,14 +25,19 @@ async function parse({ path, extension, temporary }: Input): Promise<ParsedDocum
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const pdf = await pdfjs.getDocument({ data: new Uint8Array(await readFile(path)), useSystemFonts: true, stopAtErrors: true }).promise;
   try {
-    if (pdf.numPages > 30) throw new Error('单次识别最多 30 页，请拆分 PDF。原始文件已保存。');
+    if (previewPage && previewPage > pdf.numPages) throw new Error('页码超出原件范围。');
+    if (!previewPage && pdf.numPages > 30) throw new Error('单次识别最多 30 页，请拆分 PDF。原始文件已保存。');
     const pages: Page[] = [];
-    for (let number = 1; number <= pdf.numPages; number++) {
+    for (let number = previewPage || 1; number <= (previewPage || pdf.numPages); number++) {
       const page = await pdf.getPage(number);
       const original = page.getViewport({ scale: 1 });
       const viewport = page.getViewport({ scale: Math.min(2, 2200 / Math.max(original.width, original.height)) });
       const surface = canvas.createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
       await page.render({ canvasContext: surface.getContext('2d') as unknown as CanvasRenderingContext2D, canvas: surface as unknown as HTMLCanvasElement, viewport }).promise;
+      if (previewPage) {
+        const image = 'data:image/jpeg;base64,' + (await surface.encode('jpeg', 85)).toString('base64');
+        return { warnings: [], preview: { page: number, total: pdf.numPages, image } };
+      }
       const imagePath = join(temporary, `page-${number}.png`);
       await writeFile(imagePath, await surface.encode('png'));
       pages.push({ imagePath, number });

@@ -111,7 +111,12 @@ pub fn list(c: &Connection, p: &Value) -> Result<Value> {
                         SqlValue::Integer(i64::from(flag)),
                     )
                 }
-                "status" => {
+                "homeworkId" => {
+                    let id = value.as_str().filter(|s| !s.is_empty())
+                        .ok_or_else(|| anyhow::anyhow!("Invalid params: homeworkId must be text"))?;
+                    ("kind='workstation' AND json_extract(data,'$.collection')='__hwStatus' AND json_extract(data,'$.value.aid')=?".into(), SqlValue::Text(id.into()))
+                }
+                "collection" | "subject" | "status" => {
                     if value.is_null() {
                         continue;
                     }
@@ -119,10 +124,10 @@ pub fn list(c: &Connection, p: &Value) -> Result<Value> {
                         .as_str()
                         .filter(|s| !s.is_empty() && s.len() <= 100)
                         .ok_or_else(|| {
-                            anyhow::anyhow!("Invalid params: status filter must be text")
+                            anyhow::anyhow!("Invalid params: {field} filter must be text")
                         })?;
                     (
-                        "json_extract(data,'$.status')=?".to_string(),
+                        format!("json_extract(data,'$.{field}')=?"),
                         SqlValue::Text(status.into()),
                     )
                 }
@@ -354,6 +359,16 @@ pub fn batch(c: &Connection, device: &str, p: &Value) -> Result<Value> {
     }
     if serde_json::to_vec(p)?.len() > crate::MAX_ENTITY_BATCH_BYTES {
         bail!("Invalid params: batch exceeds 7 MiB");
+    }
+    if let Some(guards) = p.get("preconditions") {
+        let guards = guards.as_array().filter(|v| v.len() <= crate::MAX_ENTITY_BATCH_OPERATIONS)
+            .ok_or_else(|| anyhow::anyhow!("Invalid params: invalid batch preconditions"))?;
+        for guard in guards {
+            let current = get(c, validation::required_str(guard, "id")?)?;
+            if guard.get("changeId").and_then(Value::as_str) != current.as_ref().map(|e| e.change_id.as_str()) {
+                bail!("Revision conflict: a prerequisite changed");
+            }
+        }
     }
     let mut results = Vec::new();
     for op in ops {

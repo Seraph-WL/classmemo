@@ -2,12 +2,21 @@ appId: app.classmemo.desktop
 productName: ClassMemo
 executableName: classmemo
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+publish:
+  provider: github
+  owner: Seraph-WL
+  repo: classmemo
+  channel: latest-${arch}
 directories:
   output: ../../release
 files:
   - dist/**
   - resources/*.png
   - package.json
+fileAssociations:
+  - ext: cmhomework
+    name: ClassMemo 课代表作业登记
+    role: Editor
 asar: true
 asarUnpack:
   - node_modules/ffmpeg-static/**
@@ -18,7 +27,7 @@ extraResources:
   - from: resources/licenses
     to: licenses
 mac:
-  icon: resources/icon.png
+  icon: resources/icon.icns
   category: public.app-category.education
   target: [dmg, zip]
   extendInfo:

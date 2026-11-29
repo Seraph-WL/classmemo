@@ -2,3 +2,6 @@
 // A rejected import exits nonzero and prevents subsequent scenarios from running.
 await import('./e2e-workstation.mjs');
 await import('./e2e-classroom.mjs');
+await import('./e2e-courseware.mjs');
+
+await import('./e2e-homework.mjs');

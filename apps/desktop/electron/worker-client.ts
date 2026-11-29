@@ -14,6 +14,8 @@ export class WorkerClient {
   private stopped = false;
   constructor(private readonly options: Options) {}
 
+  get hasPendingRequests() { return this.pending.size > 0; }
+
   onEvent(listener: (event: AppEvent) => void): () => void {
     this.listeners.add(listener); return () => { this.listeners.delete(listener); };
   }

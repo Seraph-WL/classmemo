@@ -1,3 +1,4 @@
+import { RangeSummary } from "../resources/RangeSummary";
 import { useEffect, useState } from "react";
 import {
   BookOpen,
@@ -520,15 +521,23 @@ function QuestionEditor({
         </>
       }
     >
+      {data.teachingRange && <RangeSummary ranges={[data.teachingRange]}/>}
       <QuestionFields value={data} onChange={setData} />
       <InlineError error={op.error} />
     </Dialog>
   );
 }
 
-function QuestionRecognition({ onClose, inbox }: { onClose: () => void; inbox?: Entity<QuestionData> }) {
+export interface ResourceIntake {
+  initialDrafts?: QuestionData[];
+  files: Attachment[];
+  answerIds: string[];
+  defaults: Partial<QuestionData>;
+  saveReviewed: (questions: QuestionData[]) => Promise<unknown>;
+}
+export function QuestionRecognition({ onClose, inbox, resource }: { onClose: () => void; inbox?: Entity<QuestionData>; resource?: ResourceIntake }) {
   const app = useApp();
-  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [attachments, setAttachments] = useState<Attachment[]>(resource?.files || []);
   const [text, setText] = useState("");
   const [textProviderId, setTextProviderId] = useState("");
   const [visionProviderId, setVisionProviderId] = useState("");
@@ -547,12 +556,12 @@ function QuestionRecognition({ onClose, inbox }: { onClose: () => void; inbox?: 
   const isTextDocument = (attachment: Attachment) =>
     /\.(docx|txt|md)$/i.test(attachment.name) ||
     attachment.mimeType.startsWith("text/");
-  const [drafts, setDrafts] = useState<QuestionData[]>([]);
+  const [drafts, setDrafts] = useState<QuestionData[]>(resource?.initialDrafts || []);
   const [status, setStatus] = useState("");
   const [active, setActive] = useState(0);
   const op = useOperation();
   const close = useGuardedClose(
-    !!text || !!drafts.length || (!inbox && !!attachments.length),
+    !!text || !!drafts.length || (!inbox && !resource && !!attachments.length),
     onClose,
   );
   const pick = async (kind: "image" | "document") => {
@@ -606,7 +615,11 @@ function QuestionRecognition({ onClose, inbox }: { onClose: () => void; inbox?: 
     setStatus("");
     setWarnings(notices);
     if (result || all.length) {
-      setDrafts(result || all);
+      setDrafts((result || all).map(question => resource ? {
+        ...question, ...resource.defaults,
+        knowledgePoints: [...new Set([...(question.knowledgePoints || []), ...(resource.defaults.knowledgePoints || [])])],
+        attachmentIds: [...new Set([...(question.attachmentIds || []), ...resource.answerIds])],
+      } : question));
       setActive(0);
       if (result && !result.length)
         app.toast("没有识别到完整题目，请检查原图或尝试手动录题。");
@@ -620,6 +633,7 @@ function QuestionRecognition({ onClose, inbox }: { onClose: () => void; inbox?: 
         )
       )
         throw new Error("请为每道题补全题干和参考答案后再保存。");
+      if (resource) return resource.saveReviewed(drafts);
       return request("entity.batch", {
         operations: [...drafts.map((data) => ({
           method: "entity.put",
@@ -671,6 +685,7 @@ function QuestionRecognition({ onClose, inbox }: { onClose: () => void; inbox?: 
       }
     >
       <InlineError error={sourceError} />
+      {!!resource?.answerIds.length && <details className="mb"><summary>查看随卷参考答案（{resource.answerIds.length} 份）</summary>{resource.answerIds.map(id => <AttachmentView key={id} id={id} />)}</details>}
       {inbox && <div className="info-box mb"><Info /><span>这是已保存的待识别照片，可以继续识别或关闭后稍后处理。校对并保存后，会移出待识别状态。</span></div>}
       {warnings.length > 0 && (
         <div className="info-box warning mb">

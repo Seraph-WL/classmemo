@@ -1,0 +1,157 @@
+[
+  {
+    "id": "fj-2022-general",
+    "title": "2022 福建中考七科试卷及答案合订本",
+    "year": 2022,
+    "subjects": [
+      "语文",
+      "数学",
+      "英语",
+      "物理",
+      "化学",
+      "历史",
+      "道德与法治"
+    ],
+    "sourceUrl": "https://jyj.fuzhou.gov.cn/zwgk/cswz/fzygzz/zlxz/202206/t20220627_4386935.htm",
+    "pdfUrl": "https://jyj.fuzhou.gov.cn/zwgk/cswz/fzygzz/zlxz/202206/P020220627476637861255.pdf",
+    "sha256": "02c9382a903fde30879a664c124f097dc8b8279e48fd36685a4bc94c5a63d67e",
+    "bytes": 131318147
+  },
+  {
+    "id": "fj-2022-geo-bio",
+    "title": "2022 福建中考地理、生物合订本",
+    "year": 2022,
+    "subjects": [
+      "地理",
+      "生物"
+    ],
+    "sourceUrl": "https://jyj.fuzhou.gov.cn/zwgk/cswz/fzygzz/zlxz/202206/t20220627_4387422.htm",
+    "pdfUrl": "https://jyj.fuzhou.gov.cn/zwgk/cswz/fzygzz/zlxz/202206/P020220627688548044496.pdf",
+    "sha256": "eb5eb85d1708e4ed03a524d529f3e218e22bb2c04b3f30570be639a23032b894",
+    "bytes": 26492766
+  },
+  {
+    "id": "fj-2023-general",
+    "title": "2023 福建中考七科试卷及答案合订本",
+    "year": 2023,
+    "subjects": [
+      "语文",
+      "数学",
+      "英语",
+      "物理",
+      "化学",
+      "历史",
+      "道德与法治"
+    ],
+    "sourceUrl": "https://jyj.fuzhou.gov.cn/zwgk/cswz/fzygzz/zlxz/202306/t20230626_4626661.htm",
+    "pdfUrl": "https://jyj.fuzhou.gov.cn/zwgk/cswz/fzygzz/zlxz/202306/P020230626469161406768.pdf",
+    "sha256": "e63cec3823d51b03b244f0456bcf3277815c58887c491c54da3de7c42a43a616",
+    "bytes": 157064519
+  },
+  {
+    "id": "fj-2023-geo-bio",
+    "title": "2023 福建中考地理、生物合订本",
+    "year": 2023,
+    "subjects": [
+      "地理",
+      "生物"
+    ],
+    "sourceUrl": "https://jyj.fuzhou.gov.cn/zwgk/cswz/fzygzz/zlxz/202306/t20230626_4627069.htm",
+    "pdfUrl": "https://jyj.fuzhou.gov.cn/zwgk/cswz/fzygzz/zlxz/202306/P020230626684856889191.pdf",
+    "sha256": "31792d0e0a0943ec85a26d04d93cd0767617436b7f5fba347c9cba604aa73b6d",
+    "bytes": 31493169
+  },
+  {
+    "id": "fj-2024-general",
+    "title": "2024 福建中考七科试卷及答案合订本",
+    "year": 2024,
+    "subjects": [
+      "语文",
+      "数学",
+      "英语",
+      "物理",
+      "化学",
+      "历史",
+      "道德与法治"
+    ],
+    "sourceUrl": "https://jyj.fuzhou.gov.cn/zwgk/cswz/fzygzz/tzgg/202406/t20240621_4847383.htm",
+    "pdfUrl": "https://jyj.fuzhou.gov.cn/zwgk/cswz/fzygzz/tzgg/202406/P020240621476563479575.pdf",
+    "sha256": "73ecead0e2070db5306362b0dbb129350e936bb05c8912bd5f2749f7bb56f846",
+    "bytes": 142386168
+  },
+  {
+    "id": "fj-2024-geo-bio",
+    "title": "2024 福建中考地理、生物合订本",
+    "year": 2024,
+    "subjects": [
+      "地理",
+      "生物"
+    ],
+    "sourceUrl": "https://jyj.fuzhou.gov.cn/zwgk/cswz/fzygzz/zlxz/202406/t20240621_4847790.htm",
+    "pdfUrl": "https://jyj.fuzhou.gov.cn/zwgk/cswz/fzygzz/zlxz/202406/P020240621691107425057.pdf",
+    "sha256": "f7672c8e87bc6b6a545d48e4a3c20f0a86d53653e0f323746c36ed1c0da20c92",
+    "bytes": 34116906
+  },
+  {
+    "id": "fj-2025-general",
+    "title": "2025 福建中考七科试卷及答案合订本",
+    "year": 2025,
+    "subjects": [
+      "语文",
+      "数学",
+      "英语",
+      "物理",
+      "化学",
+      "历史",
+      "道德与法治"
+    ],
+    "sourceUrl": "https://jyj.fuzhou.gov.cn/zwgk/cswz/fzygzz/zlxz/202506/t20250621_5036744.htm",
+    "pdfUrl": "https://jyj.fuzhou.gov.cn/zwgk/cswz/fzygzz/zlxz/202506/P020250621484775049990.pdf",
+    "sha256": "d058fd4db0d94266bca4420b4749c2aa2e2c783d8e41a179d55989abdf0fee06",
+    "bytes": 128900427
+  },
+  {
+    "id": "fj-2025-geo-bio",
+    "title": "2025 福建中考地理、生物合订本",
+    "year": 2025,
+    "subjects": [
+      "地理",
+      "生物"
+    ],
+    "sourceUrl": "https://jyj.fuzhou.gov.cn/zwgk/cswz/fzygzz/zlxz/202506/t20250621_5036745.htm",
+    "pdfUrl": "https://jyj.fuzhou.gov.cn/zwgk/cswz/fzygzz/zlxz/202506/P020250621691786761170.pdf",
+    "sha256": "fda1d774dede4765c6d9d9145c5d40f20e0a4b7234e61ce4e69e8f289ad6a164",
+    "bytes": 54294903
+  },
+  {
+    "id": "fj-2026-general",
+    "title": "2026 福建中考七科试卷及答案合订本",
+    "year": 2026,
+    "subjects": [
+      "语文",
+      "数学",
+      "英语",
+      "物理",
+      "化学",
+      "历史",
+      "道德与法治"
+    ],
+    "sourceUrl": "https://jyj.fuzhou.gov.cn/zwgk/cswz/fzygzz/tzgg/202606/t20260623_5337122.htm",
+    "pdfUrl": "https://jyj.fuzhou.gov.cn/zwgk/cswz/fzygzz/tzgg/202606/P020260623455432491102.pdf",
+    "sha256": "fcc048ddaf9917ffc946746e2faeaf28ac41b38c744bfc2d9ec7b08dd5202f3b",
+    "bytes": 157318946
+  },
+  {
+    "id": "fj-2026-geo-bio",
+    "title": "2026 福建中考地理、生物合订本",
+    "year": 2026,
+    "subjects": [
+      "地理",
+      "生物"
+    ],
+    "sourceUrl": "https://jyj.fuzhou.gov.cn/zwgk/cswz/fzygzz/zlxz/202606/t20260623_5337400.htm",
+    "pdfUrl": "https://jyj.fuzhou.gov.cn/zwgk/cswz/fzygzz/zlxz/202606/P020260623691730456185.pdf",
+    "sha256": "c3a64aeb03f0e2d3218ea4daba22fa6eaf3bb076819dc9b3ee2ba4578059b329",
+    "bytes": 34746091
+  }
+]

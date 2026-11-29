@@ -1,10 +1,11 @@
+import { registerSlideProjector } from './slide-projector';
 import { sanitizeClassroomSnapshot, type ClassroomSnapshot, type DesktopBridge } from '@classmemo/shared';
 import { errorMessage } from '../api';
 import type { Upstream } from './runtime';
 import { action, birthdayDialog, button, feedbackDialog, history, historyRow, refreshPrivate } from './classroom-dialogs';
 import { classroomView, escapeMarkup as esc, preferences, roomSnapshot, studentClass, subjectPraiseContext, undoPraise, type Praise } from './classroom-model';
 
-const labels = { classroom: '班级座位', birthday: '生日祝福', praise: '课堂表扬', timer: '课堂计时', blank: '空白屏' };
+const labels = { slide: '教学课件', classroom: '班级座位', birthday: '生日祝福', praise: '课堂表扬', timer: '课堂计时', blank: '空白屏' };
 type Timer = { end: number; label: string };
 const remaining = (t?: Timer | null) => t ? Math.max(0, Math.ceil((t.end - Date.now()) / 1000)) : 0;
 const displayIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>';
@@ -69,6 +70,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
       status();
     }
   }
+  restore.push(registerSlideProjector(publish));
   function update(snapshot: ClassroomSnapshot) {
     if ((!open && !pendingOpen) || !bridge.updateClassroom || JSON.stringify(snapshot) === JSON.stringify(selected)) return;
     const previous = selected, ticket = ++revision;

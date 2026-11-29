@@ -12,6 +12,8 @@ import type { Entity, PaperData, AssessmentData } from "@classmemo/shared";
 import { RecordingBar, RecordsPage } from "../pages/Records";
 import { QuestionsPage } from "../pages/Questions";
 import { PaperPreview } from "../pages/Papers";
+import { ResourcesPage } from "../pages/Resources";
+import { CoursewarePage } from "../pages/Courseware";
 import { LessonsPage } from "../pages/Lessons";
 import { AssessmentDetail } from "../pages/Assessments";
 import { TodosPage } from "../pages/Todos";
@@ -157,12 +159,14 @@ function Tools({ controller, host, onClose, gradedQuestions }: { gradedQuestions
     : app.route.page === "questions" ? <QuestionsPage reviewOnly />
     : (app.route.page === "papers" || app.route.page === "assessments") && app.route.id
       ? <SelectedDocument gradedQuestions={gradedQuestions} page={app.route.page} id={app.route.id} onClose={() => void close()} />
+    : app.route.page === "resources" ? <ResourcesPage onCourseware={material => void app.navigate({page:"courseware",material})}/>
+    : app.route.page === "courseware" ? <CoursewarePage/>
     : app.route.page === "lessons" ? <LessonsPage />
     : app.route.page === "todos" ? <TodosPage />
     : app.route.page === "settings" ? <SettingsPage /> : null;
   const focused = !!app.route.id && ["students", "assessments", "papers"].includes(app.route.page);
   const showNav = destinations.some(item => item.page === app.route.page);
-  const sectionName = app.route.page === "questions" ? "题库"
+  const sectionName = app.route.page === "resources" ? "科目资源" : app.route.page === "courseware" ? "备课" : app.route.page === "questions" ? "题库"
     : app.route.page === "lessons" ? "课程" : app.route.page === "settings" ? "工作台设置" : "ClassMemo 教学工具";
   return <>
     {open && focused ? <div key={app.route.page + app.route.id}>{page}</div> : open ? <div className="classmemo-tools-backdrop">

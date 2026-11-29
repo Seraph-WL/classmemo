@@ -7,9 +7,9 @@ import type { WorkerClient } from './worker-client';
 import type { ParsedDocument } from './document-worker';
 
 let activeParsers = 0;
-function parseDocument(path: string, extension: string, temporary: string): Promise<ParsedDocument> {
+function parseDocument(path: string, extension: string, temporary: string, previewPage?: number): Promise<ParsedDocument> {
   return new Promise((resolve, reject) => {
-    const thread = new Worker(join(__dirname, 'document-worker.cjs'), { workerData: { path, extension, temporary }, resourceLimits: { maxOldGenerationSizeMb: 512 } });
+    const thread = new Worker(join(__dirname, 'document-worker.cjs'), { workerData: { path, extension, temporary, previewPage }, resourceLimits: { maxOldGenerationSizeMb: 512 } });
     let settled = false;
     const finish = async (error?: Error, result?: ParsedDocument) => {
       if (settled) return;
@@ -24,6 +24,20 @@ function parseDocument(path: string, extension: string, temporary: string): Prom
     thread.once('error', error => finish(error));
     thread.once('exit', code => { if (!settled) finish(new Error(`文档解析进程意外结束（${code}）。原始文件已保留。`)); });
   });
+}
+
+export async function previewResourcePdf(worker: WorkerClient, id: unknown, page: unknown) {
+  if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(id) || typeof page !== 'number' || !Number.isSafeInteger(page) || page < 1) throw new Error('文档页码或编号无效。');
+  const [file] = await worker.request<Attachment[]>('attachments.list', { ids: [id] });
+  if (file?.mimeType !== 'application/pdf') throw new Error('本机未找到 PDF 原件。');
+  const path = await worker.request<string>('internal.attachmentPath', { id });
+  if (activeParsers >= 2) throw new Error('文档正在处理中，请稍后重试。');
+  activeParsers++;
+  try {
+    const result = await parseDocument(path, '.pdf', '', page);
+    if (!result.preview) throw new Error('此页预览失败。');
+    return result.preview;
+  } finally { activeParsers--; }
 }
 
 // Original names come from trusted attachment metadata; storage paths are hashes.

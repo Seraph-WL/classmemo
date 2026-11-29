@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self';"
+    />
+    <title>课代表 · 作业登记</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <small>ClassMemo · 课代表登记</small>
+        <h1 id="title"></h1>
+        <p id="class"></p>
+      </header>
+      <p id="sync" role="status">正在读取班级名单…</p>
+      <p id="counts"></p>
+      <aside id="conflicts"></aside>
+      <div id="roster"></div>
+      <p id="message" role="status"></p>
+    </main>
+    <script type="module" src="/src/homework-terminal.ts"></script>
+  </body>
+</html>

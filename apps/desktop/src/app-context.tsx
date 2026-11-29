@@ -33,9 +33,12 @@ export type Page =
   | "lessons"
   | "assessments"
   | "todos"
+  | "resources"
+  | "courseware"
   | "settings";
 export interface Route {
   page: Page;
+  material?: import("./resources/model").ResourceSelection;
   id?: string;
   query?: string;
   action?: string;

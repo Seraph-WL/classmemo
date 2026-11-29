@@ -4,10 +4,10 @@
 
 ## 数据核心
 
-- `entity.list({kind?,classId?,studentId?,query?,limit?,offset?,includeDeleted?,filters?}) -> {items,total}`，默认分页 100，最大 500。`filters` 支持 status、done、focused、reviewed、deleted、date/dateFrom/dateTo、assessmentId、paperId；筛选先于分页与计数。
+- `entity.list({kind?,classId?,studentId?,query?,limit?,offset?,includeDeleted?,filters?}) -> {items,total}`，默认分页 100，最大 500。`filters` 支持 status、done、focused、reviewed、deleted、date/dateFrom/dateTo、assessmentId、paperId 、工作台集合 collection 和单项作业登记 homeworkId。筛选先于分页与计数。
 - `entity.get({id}) -> Entity|null`；`entity.put({kind,id?,data,expectedRevision?}) -> Entity`。
 - `entity.delete/restore({id,expectedRevision?}) -> Entity`，删除为 tombstone。
-- `entity.batch({operations:[{method,params}]}) -> {results:unknown[]}`，必须原子事务。
+- `entity.batch({operations:[{method,params}],preconditions?:[{id,changeId?}]}) -> {results:unknown[]}`，在同一事务内校验每个前置实体的 changeId，再执行原子写入。省略 changeId 表示该实体须尚未创建。
 - `workspace.summary({}) -> {counts,pendingRecords,openTodos}`；`workspace.demo({remove?:boolean})` 仅在用户主动选择时执行。
 - `workspace.importLegacy({path})` 仅由文件选择器授予路径；旧 SQLite 只读、重复导入幂等。
 - `workspace.backup({path?})` 输出备份信息，不覆盖既有文件。

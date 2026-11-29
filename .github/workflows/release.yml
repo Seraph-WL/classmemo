@@ -93,6 +93,12 @@ jobs:
         run: npm run build
 
       - name: Package installers for this platform
+        env:
+          CSC_LINK: ${{ runner.os == 'macOS' && secrets.MAC_CSC_LINK || runner.os == 'Windows' && secrets.WIN_CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.MAC_CSC_KEY_PASSWORD || runner.os == 'Windows' && secrets.WIN_CSC_KEY_PASSWORD || '' }}
+          APPLE_ID: ${{ runner.os == 'macOS' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
         run: |
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
@@ -100,9 +106,16 @@ jobs:
           const manifest = JSON.parse(readFileSync('apps/desktop/package.json', 'utf8'));
           assert.ok(manifest.scripts.package.includes('--publish never'), 'Desktop packaging must disable publishing');
           NODE
+          for key in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            if [[ -z "${!key}" ]]; then unset "$key"; fi
+          done
+          if [[ -n "${CSC_LINK:-}" ]]; then export CSC_IDENTITY_AUTO_DISCOVERY=true; fi
           npm run package -w @classmemo/desktop -- ${{ matrix.builder }}
 
-      - name: Upload desktop installers
+      - name: Verify update metadata and installer checksums
+        run: node scripts/verify-update-feed.mjs
+
+      - name: Upload installers and update feed
         uses: actions/upload-artifact@v7
         with:
           name: ClassMemo-${{ matrix.artifact }}-${{ github.run_number }}
@@ -112,6 +125,8 @@ jobs:
             release/*.exe
             release/*.dmg
             release/*.zip
+            release/latest-*.yml
+            release/*.blockmap
           if-no-files-found: error
           retention-days: 14
           compression-level: 0

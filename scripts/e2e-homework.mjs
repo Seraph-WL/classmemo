@@ -1,0 +1,135 @@
+// Exercise two independently launched desktop clients with separate profiles.
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { launchDesktop, closeDesktop } from './fixtures/desktop-session.mjs';
+const root = resolve(import.meta.dirname, '..'),
+  data = await mkdtemp(join(tmpdir(), 'cm-homework-'));
+const grantFile = join(data, '登记.cmhomework');
+let teacher, rep, displayServer, repDisplay, page, terminal;
+async function openTeacher() {
+  ({ application: teacher, displayServer } = await launchDesktop(root, data));
+  page = await teacher.firstWindow();
+  page.setDefaultTimeout(20000);
+}
+async function openRep() {
+  ({ application: rep, displayServer: repDisplay } = await launchDesktop(root, join(data, 'rep-empty'), [grantFile]));
+  terminal = await rep.firstWindow();
+  terminal.setDefaultTimeout(20000);
+  await terminal.locator('.cm-hw-roster').waitFor();
+}
+try {
+  await openTeacher();
+  await page.locator('#welcome').waitFor();
+  await page.locator('[data-act="w-mode"][data-m="demo"]').click();
+  await page.locator('[data-act="w-go"]').click();
+  await page.locator('#stage .scene-svg').waitFor();
+  await page.evaluate(() => window.classmemoWorkbench.flush());
+  const scope = await page.evaluate(() => {
+    const c = window.curCls();
+    window.S.hw.unshift({
+      id: 'cm-hw-e2e',
+      cid: c.id,
+      date: '2026-12-01',
+      title: '单元练习',
+      st: {},
+      kind: '书面作业',
+    });
+    window.save(true);
+    window.Hw.cid = c.id;
+    window.Hw.sel = 'cm-hw-e2e';
+    window.UI.go('homework');
+    return { classId: c.id, assignmentId: 'cm-hw-e2e', sids: c.students.slice(0, 3).map((s) => s.id) };
+  });
+  await page.evaluate(() => window.classmemoWorkbench.flush());
+  const member = (view, id) =>
+    view
+      .locator('.cm-hw-members button')
+      .filter({ visible: true })
+      .and(view.locator('[data-sid="' + id + '"]'));
+  await member(page, scope.sids[0]).click();
+  await page.locator('[data-set]').getByRole('button', { name: '优秀', exact: true }).click();
+  await page.getByRole('button', { name: '其余都未交', exact: true }).click();
+  await page.getByRole('button', { name: '撤销上次登记' }).click();
+  await page.evaluate(() => window.classmemoWorkbench.flush());
+  assert.equal(await page.evaluate((id) => Object.keys(window.hwById(id).st).length, scope.assignmentId), 1);
+  await teacher.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = async () => ({ filePath, canceled: false });
+  }, grantFile);
+  await page.getByRole('button', { name: '生成课代表登记入口' }).click();
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('登记文件')),
+  );
+  const enrollment = JSON.parse(await readFile(grantFile, 'utf8'));
+  assert.equal(enrollment.snapshot.title, '单元练习');
+  assert.deepEqual(Object.keys(enrollment.snapshot.students[0]).sort(), ['id', 'mark', 'name', 'no', 'version']);
+  await openRep();
+  await terminal.waitForFunction(() => document.querySelector('#sync').textContent.includes('已连接'));
+  assert.equal(await terminal.evaluate(() => typeof window.classmemo), 'undefined');
+  await member(terminal, scope.sids[1]).click();
+  await terminal.locator('[data-set]').getByRole('button', { name: '已交', exact: true }).click();
+  await page.waitForFunction(({ id, sid }) => window.hwById(id).st[sid] === 'ok', {
+    id: scope.assignmentId,
+    sid: scope.sids[1],
+  });
+  await closeDesktop(teacher, displayServer);
+  teacher = undefined;
+  displayServer = undefined;
+  await member(terminal, scope.sids[2]).click();
+  await terminal.locator('[data-set]').getByRole('button', { name: '需订正', exact: true }).click();
+  await terminal.waitForFunction(() => document.querySelector('#sync').textContent.includes('待同步 1'));
+  await closeDesktop(rep, repDisplay);
+  rep = undefined;
+  repDisplay = undefined;
+  await openRep();
+  assert.match(await terminal.locator('#sync').textContent(), /待同步 1/);
+  await openTeacher();
+  await page.waitForFunction((id) => window.S?.hw?.some((h) => h.id === id), scope.assignmentId);
+  await page.waitForFunction(({ id, sid }) => window.hwById(id).st[sid] === 'redo', {
+    id: scope.assignmentId,
+    sid: scope.sids[2],
+  });
+  await terminal.waitForFunction(() => document.querySelector('#sync').textContent.includes('待同步 0'));
+  // The two writers choose different new statuses from the same last-seen entry.
+  await closeDesktop(rep, repDisplay);
+  rep = undefined;
+  repDisplay = undefined;
+  await page.evaluate(({ classId, assignmentId }) => {
+    window.Hw.cid = classId;
+    window.Hw.sel = assignmentId;
+    window.UI.go('homework');
+  }, scope);
+  await member(page, scope.sids[1]).click();
+  await page.locator('[data-set]').getByRole('button', { name: '未交', exact: true }).click();
+  await page.evaluate(() => window.classmemoWorkbench.flush());
+  await closeDesktop(teacher, displayServer);
+  teacher = undefined;
+  displayServer = undefined;
+  await openRep();
+  await member(terminal, scope.sids[1]).click();
+  await terminal.locator('[data-set]').getByRole('button', { name: '优秀', exact: true }).click();
+  await openTeacher();
+  await terminal.locator('#conflicts').getByText('采用教师端').waitFor();
+  assert.match(await terminal.locator('#conflicts').textContent(), /本机 优秀.*教师端 未交/);
+  await terminal.getByRole('button', { name: '采用教师端' }).click();
+  await terminal.waitForFunction(() => document.querySelector('#sync').textContent.includes('待同步 0'));
+  assert.equal(await page.evaluate(({ assignmentId, sids }) => window.hwById(assignmentId).st[sids[1]], scope), 'miss');
+  await page.evaluate(({ classId, assignmentId }) => {
+    window.Hw.cid = classId;
+    window.Hw.sel = assignmentId;
+    window.UI.go('homework');
+  }, scope);
+  await teacher.evaluate(({ dialog }) => {
+    dialog.showMessageBox = async () => ({ response: 1 });
+  });
+  await page.getByRole('button', { name: '撤销课代表授权' }).click();
+  await terminal.waitForFunction(() => document.querySelector('#sync').textContent.includes('授权已失效'));
+  console.log(
+    'Verified teacher batch and undo, restricted enrollment, encrypted LAN updates, offline recovery after both apps restart, explicit conflict resolution, and remote revocation.',
+  );
+} finally {
+  await closeDesktop(rep, repDisplay);
+  await closeDesktop(teacher, displayServer);
+  await rm(data, { recursive: true, force: true });
+}

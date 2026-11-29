@@ -1,3 +1,5 @@
+import { RangeSummary } from "../resources/RangeSummary";
+import { flushSync } from "react-dom";
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
@@ -269,6 +271,7 @@ export function LessonsPage() {
                       <p className="record-preview">{lesson.data.objectives}</p>
                     )}
                     <div className="button-group mt-sm">
+                      <Button small onClick={() => void app.navigate({page:"courseware", id:lesson.id})}>{lesson.data.slides?.length ? "打开课件" : "制作课件"}</Button>
                       <Button small onClick={() => setEditor(lesson)}>
                         查看备课
                       </Button>
@@ -345,7 +348,7 @@ function LessonEditor({
     onClose,
   );
   const op = useOperation();
-  const save = async () => {
+  const save = async (courseware = false) => {
     const result = await op.run(async () => {
       if (!data.title.trim() || !data.date)
         throw new Error("请填写课程标题和日期。");
@@ -355,7 +358,8 @@ function LessonEditor({
     }, "课程计划已保存");
     if (result) {
       app.refresh();
-      onClose();
+      flushSync(onClose);
+      if (courseware) void app.navigate({page:"courseware",id:result.id});
     }
   };
   const remove = async () => {
@@ -397,6 +401,7 @@ function LessonEditor({
             </Button>
           )}
           <span className="grow" />
+          <Button busy={op.busy} onClick={() => void save(true)}>保存并制作课件</Button>
           <Button onClick={() => void close()}>取消</Button>
           <Button
             tone="primary"
@@ -410,6 +415,7 @@ function LessonEditor({
       }
     >
       <div className="form-grid">
+        {data.teachingRange && <div className="full"><RangeSummary ranges={[data.teachingRange]}/></div>}
         <Field label="课程标题" className="full">
           <input
             value={data.title}

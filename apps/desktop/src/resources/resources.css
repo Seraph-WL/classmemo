@@ -1,0 +1,52 @@
+.teaching-resources .resource-profile {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 12px;
+}
+.teaching-resources .resource-row,
+.teaching-resources .resource-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.teaching-resources .resource-summary {
+  border: 0;
+  padding-bottom: 0;
+}
+.teaching-resources .resource-card {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.teaching-resources .resource-card h3,
+.teaching-resources .resource-row h3 {
+  font-size: 16px;
+  margin: 6px 0;
+}
+.teaching-resources .resource-row p,
+.teaching-resources .resource-summary p,
+.teaching-resources .resource-card p {
+  margin: 4px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.teaching-resources .resource-candidates {
+  max-height: 220px;
+  overflow: auto;
+  margin-top: 12px;
+}
+.teaching-resources .resource-candidates label {
+  display: block;
+  border-bottom: 1px solid var(--line);
+  padding: 8px;
+}
+.teaching-resources .tabs {
+  margin: 16px 0;
+}
+.teaching-resources .resource-row .button-group,
+.teaching-resources .resource-card .button-group {
+  flex-wrap: wrap;
+}

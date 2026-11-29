@@ -1,0 +1,392 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronLeft,
+  ChevronRight,
+  FileDown,
+  Monitor,
+  Plus,
+  Save,
+  Trash2,
+} from 'lucide-react';
+import { validateDeck, type CoursewareSlide } from '@classmemo/shared';
+import { bridge, errorMessage, putEntity } from '../api';
+import { useApp } from '../app-context';
+import { ClassSelect, MathText } from '../components/controls';
+import { Button, Field, IconButton, InlineError, Loading, PageHeader, Panel } from '../components/ui';
+import { useDirty, useOperation } from '../hooks';
+import { openDeck, emptyPage } from '../resources/courseware';
+import { projectSlide } from '../workstation/slide-projector';
+
+type Initial = Awaited<ReturnType<typeof openDeck>>;
+export function CoursewarePage() {
+  const app = useApp();
+  const [loaded, setLoaded] = useState<Initial>();
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
+  const initialClass = useRef(app.selectedClassId);
+  useEffect(() => {
+    let live = true;
+    setLoaded(undefined);
+    setError('');
+    void openDeck(app.route.id, app.route.material, initialClass.current)
+      .then((data) => {
+        if (live) setLoaded(data);
+      })
+      .catch((e) => {
+        if (live) setError(errorMessage(e));
+      });
+    return () => {
+      live = false;
+    };
+  }, [app.route.id, app.route.material, retry]);
+  if (error)
+    return (
+      <>
+        <InlineError error={error} retry={() => setRetry((i) => i + 1)} />
+        <Button onClick={() => void app.navigate({ page: 'resources' })}>返回科目资源</Button>
+      </>
+    );
+  return loaded ? <Editor initial={loaded} /> : <Loading />;
+}
+function Editor({ initial }: { initial: Initial }) {
+  const app = useApp(),
+    op = useOperation();
+  const [original, setOriginal] = useState(initial.original);
+  const [lesson, setLesson] = useState(initial.lesson);
+  const [baseline, setBaseline] = useState(JSON.stringify(initial.lesson));
+  const [index, setIndex] = useState(0);
+  const [live, setLive] = useState(false);
+  const [suggestion, setSuggestion] = useState('');
+  const abort = useRef<AbortController | null>(null);
+  const mounted = useRef(true);
+  const ownsScreen = useRef(false);
+  const selected = lesson.slides[index];
+  useDirty(JSON.stringify(lesson) !== baseline || !!suggestion);
+  useEffect(() => {
+    mounted.current = true;
+    const off = bridge().subscribeClassroom?.((open) => {
+      if (!open) {
+        ownsScreen.current = false;
+        setLive(false);
+      }
+    });
+    return () => {
+      mounted.current = false;
+      abort.current?.abort();
+      off?.();
+      if (ownsScreen.current)
+        void bridge()
+          .closeClassroom?.()
+          .catch(() => {});
+    };
+  }, []);
+  const changePage = (part: Partial<CoursewareSlide>) =>
+    setLesson((l) => ({ ...l, slides: l.slides.map((p, i) => (i === index ? { ...p, ...part } : p)) }));
+  const selectPage = (i: number) => {
+    setIndex(i);
+    setSuggestion('');
+  };
+  const move = (direction: number) => {
+    const list = [...lesson.slides],
+      dest = index + direction;
+    [list[index], list[dest]] = [list[dest], list[index]];
+    setLesson({ ...lesson, slides: list });
+    selectPage(dest);
+  };
+  const save = () =>
+    op.run(async () => {
+      validateDeck(lesson);
+      if (!lesson.date) throw Error('请选择授课日期。');
+      const saved = await putEntity(
+        'lesson',
+        {
+          ...lesson,
+          ...(lesson.teachingRange
+            ? { teachingRange: { ...lesson.teachingRange, subject: lesson.subject || '' } }
+            : {}),
+        },
+        original,
+      );
+      setOriginal(saved);
+      setBaseline(JSON.stringify(lesson));
+      app.refresh();
+    }, '课件已保存到这节课程');
+  const cast = async (i: number) => {
+    const page = lesson.slides[i];
+    const figures = await Promise.all((page.figureIds || []).map((id) => bridge().readAttachmentDataUrl(id)));
+    if (!mounted.current) return;
+    await projectSlide({
+      kind: 'slide',
+      view: 'student',
+      title: page.title,
+      message: page.body,
+      className: [lesson.subject, lesson.title, i + 1 + ' / ' + lesson.slides.length]
+        .filter(Boolean)
+        .join(' · '),
+      figures,
+    });
+    if (mounted.current) {
+      ownsScreen.current = true;
+      setLive(true);
+      selectPage(i);
+    } else await bridge().closeClassroom?.();
+  };
+  const generate = () =>
+    op.run(async () => {
+      const model = (
+        window as unknown as {
+          AIC?: {
+            complete(
+              messages: { role: string; content: string }[],
+              options: { signal: AbortSignal },
+            ): Promise<string>;
+          };
+        }
+      ).AIC;
+      if (!model?.complete) throw Error('请先在模型与语音中配置文本模型。');
+      const controller = new AbortController();
+      abort.current = controller;
+      try {
+        const result = await model.complete(
+          [
+            {
+              role: 'system',
+              content:
+                '你帮助教师备课。根据给定学科、教学范围和本页内容，写这一张幻灯片可直接给学生阅读的正文。保留准确的题干和条件，不透露参考答案，不虚构教材引文。只输出正文，可使用 LaTeX。',
+            },
+            {
+              role: 'user',
+              content: JSON.stringify({
+                学科: lesson.subject,
+                课题: lesson.title,
+                章节: lesson.chapter,
+                范围: lesson.syllabus,
+                知识点: lesson.knowledgePoints,
+                标题: selected.title,
+                正文: selected.body,
+              }),
+            },
+          ],
+          { signal: controller.signal },
+        );
+        if (result.length > 12000 || !result.trim())
+          throw Error('模型返回的正文过长或为空，请缩小本页范围重试。');
+        if (mounted.current) setSuggestion(result);
+      } finally {
+        abort.current = null;
+      }
+    });
+  return (
+    <>
+      <PageHeader
+        title="制作课件"
+        description={[lesson.subject, lesson.chapter, lesson.date].filter(Boolean).join(' · ')}
+        actions={
+          <>
+            <Button onClick={() => void app.navigate({ page: 'resources' })}>科目资源</Button>
+            <Button
+              icon={FileDown}
+              busy={op.busy}
+              onClick={() =>
+                void op.run(async () => {
+                  const exportFile = bridge().exportCourseware;
+                  if (!exportFile) throw Error('当前版本无法导出课件。');
+                  validateDeck(lesson);
+                  const result = await exportFile({ title: lesson.title, slides: lesson.slides });
+                  if (!result.cancelled) app.toast('可编辑课件已导出');
+                })
+              }
+            >
+              导出 PPTX
+            </Button>
+            <Button tone="primary" icon={Save} busy={op.busy} onClick={() => void save()}>
+              保存课件
+            </Button>
+          </>
+        }
+      />
+      <InlineError error={op.error} />
+      <fieldset disabled={op.busy} className="deck-fields">
+        <div className="form-grid mb">
+          <Field label="课件名称">
+            <input
+              maxLength={120}
+              value={lesson.title}
+              onChange={(e) => setLesson({ ...lesson, title: e.target.value })}
+            />
+          </Field>
+          <Field label="学科">
+            <input
+              value={lesson.subject || ''}
+              onChange={(e) => setLesson({ ...lesson, subject: e.target.value })}
+            />
+          </Field>
+          <ClassSelect
+            value={lesson.classId || ''}
+            onChange={(id) => setLesson({ ...lesson, classId: id || undefined })}
+          />
+          <Field label="授课日期">
+            <input
+              type="date"
+              value={lesson.date}
+              onChange={(e) => setLesson({ ...lesson, date: e.target.value })}
+            />
+          </Field>
+        </div>
+        <div className="deck-layout">
+          <Panel title="幻灯片" padded>
+            <nav className="deck-pages" aria-label="幻灯片列表">
+              {lesson.slides.map((slide, i) => (
+                <button
+                  type="button"
+                  key={i}
+                  aria-current={index === i ? 'page' : undefined}
+                  onClick={() => selectPage(i)}
+                >
+                  {i + 1}. {slide.title || '无标题'}
+                </button>
+              ))}
+            </nav>
+            <Button
+              small
+              icon={Plus}
+              disabled={lesson.slides.length >= 100}
+              onClick={() => {
+                setLesson({ ...lesson, slides: [...lesson.slides, emptyPage()] });
+                selectPage(lesson.slides.length);
+              }}
+            >
+              添加一页
+            </Button>
+          </Panel>
+          <Panel padded>
+            <div className="row between mb">
+              <strong>第 {index + 1} 页</strong>
+              <div className="button-group">
+                <IconButton label="上移一页" icon={ArrowUp} disabled={index === 0} onClick={() => move(-1)} />
+                <IconButton
+                  label="下移一页"
+                  icon={ArrowDown}
+                  disabled={index === lesson.slides.length - 1}
+                  onClick={() => move(1)}
+                />
+                <IconButton
+                  label="删除本页"
+                  icon={Trash2}
+                  disabled={lesson.slides.length === 1}
+                  onClick={async () => {
+                    if (
+                      await app.confirm({
+                        title: '删除这页幻灯片？',
+                        message: selected.title || '本页内容将从课件移除。',
+                        confirmLabel: '删除本页',
+                        danger: true,
+                      })
+                    ) {
+                      setLesson({ ...lesson, slides: lesson.slides.filter((_, i) => i !== index) });
+                      selectPage(Math.min(index, lesson.slides.length - 2));
+                    }
+                  }}
+                />
+              </div>
+            </div>
+            <Field label="本页标题">
+              <input
+                maxLength={120}
+                value={selected.title}
+                onChange={(e) => changePage({ title: e.target.value })}
+              />
+            </Field>
+            <Field label="学生可见正文">
+              <textarea
+                maxLength={12000}
+                rows={5}
+                value={selected.body}
+                onChange={(e) => changePage({ body: e.target.value })}
+              />
+            </Field>
+            <Button small onClick={() => void generate()}>
+              AI 拟写本页
+            </Button>
+            {suggestion && (
+              <section className="notice mt-sm">
+                <strong>待确认的 AI 草稿</strong>
+                <MathText text={suggestion} />
+                <Button
+                  small
+                  onClick={() => {
+                    changePage({ body: suggestion });
+                    setSuggestion('');
+                  }}
+                >
+                  采用本稿
+                </Button>{' '}
+                <Button small onClick={() => setSuggestion('')}>
+                  舍弃
+                </Button>
+              </section>
+            )}
+            <Field label="教师备注 · 答案与讲解">
+              <textarea
+                maxLength={12000}
+                rows={3}
+                value={selected.notes}
+                onChange={(e) => changePage({ notes: e.target.value })}
+              />
+            </Field>
+            <div className="deck-preview">
+              <MathText text={selected.title} className="deck-heading" />
+              <MathText text={selected.body} />
+              {selected.figureIds?.map((id) => (
+                <img key={id} alt="课堂题图" src={bridge().attachmentUrl(id)} />
+              ))}
+            </div>
+            <div className="button-group mt">
+              <Button icon={Monitor} onClick={() => void op.run(() => cast(index))}>
+                {live ? '更新展示页' : '投放此页'}
+              </Button>
+              {live && (
+                <>
+                  <IconButton
+                    label="展示上一页"
+                    icon={ChevronLeft}
+                    disabled={!index}
+                    onClick={() => void op.run(() => cast(index - 1))}
+                  />
+                  <IconButton
+                    label="展示下一页"
+                    icon={ChevronRight}
+                    disabled={index === lesson.slides.length - 1}
+                    onClick={() => void op.run(() => cast(index + 1))}
+                  />
+                  <Button
+                    small
+                    onClick={() =>
+                      void op.run(async () => {
+                        await bridge().closeClassroom?.();
+                        ownsScreen.current = false;
+                        setLive(false);
+                      })
+                    }
+                  >
+                    结束展示
+                  </Button>
+                </>
+              )}
+            </div>
+          </Panel>
+        </div>
+        {!!initial.sources.length && (
+          <p className="field-hint">备课资料　{initial.sources.map((r) => r.title).join('、')}</p>
+        )}
+      </fieldset>
+      {op.busy && abort.current && (
+        <Button small onClick={() => abort.current?.abort()}>
+          停止生成
+        </Button>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,342 @@
+[
+  {
+    "id": "standard-1",
+    "title": "义务教育道德与法治课程标准（2022年版）",
+    "sourceUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/t20220420_619921.html",
+    "pdfUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/W020220420582343475848.pdf",
+    "kind": "课程标准",
+    "stages": [
+      "小学",
+      "初中"
+    ],
+    "subjects": [
+      "道德与法治"
+    ],
+    "grade": "",
+    "publisher": "教育部",
+    "bytes": 13357294,
+    "sha256": "16c0a291b522ce5b0afe3b1a28e696d8cca0d4d63cc01ff552a1d6ce06506cf0"
+  },
+  {
+    "id": "standard-2",
+    "title": "义务教育语文课程标准（2022年版）",
+    "sourceUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/t20220420_619921.html",
+    "pdfUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/W020220420582344386456.pdf",
+    "kind": "课程标准",
+    "stages": [
+      "小学",
+      "初中"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "",
+    "publisher": "教育部",
+    "bytes": 20618661,
+    "sha256": "3ef0ec8a30b5a950211202658df07d99f5427f750f8ba0c3cfda12736b7bd71a"
+  },
+  {
+    "id": "standard-3",
+    "title": "义务教育历史课程标准（2022年版）",
+    "sourceUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/t20220420_619921.html",
+    "pdfUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/W020220420582345700037.pdf",
+    "kind": "课程标准",
+    "stages": [
+      "小学",
+      "初中"
+    ],
+    "subjects": [
+      "历史"
+    ],
+    "grade": "",
+    "publisher": "教育部",
+    "bytes": 20053607,
+    "sha256": "c807b9162d7f7a652c9acedc187c39b28d29b73edfa9e6964045f9a8672a90ef"
+  },
+  {
+    "id": "standard-4",
+    "title": "义务教育数学课程标准（2022年版）",
+    "sourceUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/t20220420_619921.html",
+    "pdfUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/W020220510531636118932.pdf",
+    "kind": "课程标准",
+    "stages": [
+      "小学",
+      "初中"
+    ],
+    "subjects": [
+      "数学"
+    ],
+    "grade": "",
+    "publisher": "教育部",
+    "bytes": 40123943,
+    "sha256": "1183b95c58a65eaac4c456f2d2b329bbe42f65a6482993edb537e3eaf8baa144"
+  },
+  {
+    "id": "standard-5",
+    "title": "义务教育英语课程标准（2022年版）",
+    "sourceUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/t20220420_619921.html",
+    "pdfUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/W020220420582349487953.pdf",
+    "kind": "课程标准",
+    "stages": [
+      "小学",
+      "初中"
+    ],
+    "subjects": [
+      "英语"
+    ],
+    "grade": "",
+    "publisher": "教育部",
+    "bytes": 31502213,
+    "sha256": "59ec3971e0dbd6ca487c4e4972cbc80effaf2fd62418d07e5f62c6698fa222fb"
+  },
+  {
+    "id": "standard-6",
+    "title": "义务教育日语课程标准（2022年版）",
+    "sourceUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/t20220420_619921.html",
+    "pdfUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/W020230605524874315398.pdf",
+    "kind": "课程标准",
+    "stages": [
+      "小学",
+      "初中"
+    ],
+    "subjects": [
+      "日语"
+    ],
+    "grade": "",
+    "publisher": "教育部",
+    "bytes": 23446730,
+    "sha256": "1ecd0cc391376ce76fb61a705f90ef804f746426c99f4813cc8367c0496851c6"
+  },
+  {
+    "id": "standard-7",
+    "title": "义务教育俄语课程标准（2022年版）",
+    "sourceUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/t20220420_619921.html",
+    "pdfUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/W020220420582353002089.pdf",
+    "kind": "课程标准",
+    "stages": [
+      "小学",
+      "初中"
+    ],
+    "subjects": [
+      "俄语"
+    ],
+    "grade": "",
+    "publisher": "教育部",
+    "bytes": 15970222,
+    "sha256": "42c9c10a4374ca9b88009a666b86c622b828050da5ebaa636e72ca026b54e1cd"
+  },
+  {
+    "id": "standard-8",
+    "title": "义务教育地理课程标准（2022年版）",
+    "sourceUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/t20220420_619921.html",
+    "pdfUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/W020220420582354066450.pdf",
+    "kind": "课程标准",
+    "stages": [
+      "小学",
+      "初中"
+    ],
+    "subjects": [
+      "地理"
+    ],
+    "grade": "",
+    "publisher": "教育部",
+    "bytes": 14346735,
+    "sha256": "5aade5cb5cfa103c48277c8ff663783df69cafb0fec2411f4aad1924d75c67b8"
+  },
+  {
+    "id": "standard-9",
+    "title": "义务教育科学课程标准（2022年版）",
+    "sourceUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/t20220420_619921.html",
+    "pdfUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/W020220420582355009892.pdf",
+    "kind": "课程标准",
+    "stages": [
+      "小学",
+      "初中"
+    ],
+    "subjects": [
+      "科学"
+    ],
+    "grade": "",
+    "publisher": "教育部",
+    "bytes": 37807196,
+    "sha256": "630b2fb082aed2f0b6aaff1cd30cdea530c41459ee0ffd5847e3e07b7324546f"
+  },
+  {
+    "id": "standard-10",
+    "title": "义务教育物理课程标准（2022年版）",
+    "sourceUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/t20220420_619921.html",
+    "pdfUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/W020220420582357585169.pdf",
+    "kind": "课程标准",
+    "stages": [
+      "小学",
+      "初中"
+    ],
+    "subjects": [
+      "物理"
+    ],
+    "grade": "",
+    "publisher": "教育部",
+    "bytes": 16259415,
+    "sha256": "884069da6c924acb27b966ea20b9c7a4d8f0d6dfc828c80cd252aa72bf990340"
+  },
+  {
+    "id": "standard-11",
+    "title": "义务教育化学课程标准（2022年版）",
+    "sourceUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/t20220420_619921.html",
+    "pdfUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/W020230605524875861384.pdf",
+    "kind": "课程标准",
+    "stages": [
+      "小学",
+      "初中"
+    ],
+    "subjects": [
+      "化学"
+    ],
+    "grade": "",
+    "publisher": "教育部",
+    "bytes": 19780532,
+    "sha256": "8e04592efba9a6baf41ebf6970d868f2461fbd8e43328fb2ddb57165aa0c2b5c"
+  },
+  {
+    "id": "standard-12",
+    "title": "义务教育生物学课程标准（2022年版）",
+    "sourceUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/t20220420_619921.html",
+    "pdfUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/W020220420582359998122.pdf",
+    "kind": "课程标准",
+    "stages": [
+      "小学",
+      "初中"
+    ],
+    "subjects": [
+      "生物"
+    ],
+    "grade": "",
+    "publisher": "教育部",
+    "bytes": 17078346,
+    "sha256": "95993bea87c30104631fa10f2f20f11b98d0718d69c4aeeac46c53a387f43c00"
+  },
+  {
+    "id": "standard-13",
+    "title": "义务教育信息科技课程标准（2022年版）",
+    "sourceUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/t20220420_619921.html",
+    "pdfUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/W020220420582361024968.pdf",
+    "kind": "课程标准",
+    "stages": [
+      "小学",
+      "初中"
+    ],
+    "subjects": [
+      "信息科技"
+    ],
+    "grade": "",
+    "publisher": "教育部",
+    "bytes": 15793942,
+    "sha256": "065f9df22d35da8813508c23782c7853dab3c54e34f552a627f8dd1698fa1e01"
+  },
+  {
+    "id": "standard-14",
+    "title": "义务教育体育与健康课程标准（2022年版）",
+    "sourceUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/t20220420_619921.html",
+    "pdfUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/W020220420582362336303.pdf",
+    "kind": "课程标准",
+    "stages": [
+      "小学",
+      "初中"
+    ],
+    "subjects": [
+      "体育与健康"
+    ],
+    "grade": "",
+    "publisher": "教育部",
+    "bytes": 28034825,
+    "sha256": "bc53754f8fb55e32f1ac49abfbbd120ee587d0385ed5dfbea620baa16624e03d"
+  },
+  {
+    "id": "standard-15",
+    "title": "义务教育艺术课程标准（2022年版）",
+    "sourceUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/t20220420_619921.html",
+    "pdfUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/W020220420582364678888.pdf",
+    "kind": "课程标准",
+    "stages": [
+      "小学",
+      "初中"
+    ],
+    "subjects": [
+      "音乐",
+      "美术"
+    ],
+    "grade": "",
+    "publisher": "教育部",
+    "bytes": 29395030,
+    "sha256": "7c5c688f5e1b9d8e5c2a0ef908055322df67bb36d5b85ca1c540f1c35807230d"
+  },
+  {
+    "id": "standard-16",
+    "title": "义务教育劳动课程标准（2022年版）",
+    "sourceUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/t20220420_619921.html",
+    "pdfUrl": "https://www.moe.gov.cn/srcsite/A26/s8001/202204/W020220420582367012450.pdf",
+    "kind": "课程标准",
+    "stages": [
+      "小学",
+      "初中"
+    ],
+    "subjects": [
+      "劳动"
+    ],
+    "grade": "",
+    "publisher": "教育部",
+    "bytes": 15665310,
+    "sha256": "d5f080fee80df073ef67f6b0dbe303250913777aee32f98bea4f22df1c6247d8"
+  },
+  {
+    "id": "hk-p1-2",
+    "title": "小一中国语文（非华语学生适用）· 第2单元",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P1_Ch2_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "一年级",
+    "publisher": "香港教育局",
+    "bytes": 1174113,
+    "sha256": "dc19deff32c107813bd33978e259265da1ce86ed1d952a053f74d573c43949a9"
+  },
+  {
+    "id": "hk-p1-3",
+    "title": "小一中国语文（非华语学生适用）· 第3单元",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P1_Ch3_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "一年级",
+    "publisher": "香港教育局",
+    "bytes": 3128317,
+    "sha256": "6513d87eb9a1479f043f0c7e4dc4e42c21c5f701da5ddc30678da297bcf374c5"
+  },
+  {
+    "id": "hk-geog-m11",
+    "title": "中国的疆域 · 地理阅读材料",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/pshe/l_and_t_resources/index.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/pshe/l_and_t_resources/M1.1%20reading%20article_extent%20of%20China_tc.pdf",
+    "kind": "教学材料",
+    "stages": [
+      "初中"
+    ],
+    "subjects": [
+      "地理"
+    ],
+    "grade": "七年级",
+    "publisher": "香港教育局",
+    "bytes": 891504,
+    "sha256": "00e59c733a0ba739ac553db744ba814106c42c3843beeaeb2584b39ebe378a9e"
+  }
+]

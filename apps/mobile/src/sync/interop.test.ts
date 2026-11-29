@@ -14,6 +14,7 @@ import {
   createDecipheriv,
   createHash,
 } from "node:crypto";
+import { homeworkOverview, markCounts, WORKBENCH_NAMESPACE, MARK_COLLECTION } from "@classmemo/shared";
 import { Repository } from "../data/repository";
 import { SyncEngine } from "./engine";
 import type {
@@ -255,6 +256,21 @@ test("mobile SQLite and actual Rust worker exchange encrypted changes, deletion 
       await rpc("entity.get", { id: first.id }),
     );
     assert.equal((await rpc("sync.conflicts")).length, 0);
+    // A teacher phone reads the exact legacy baseline and per-student update written by the desktop.
+    await rpc("entity.batch", {operations:[
+      {id:"homework-class", kind:"class", data:{name:"八年级"}},
+      {id:"homework-student", kind:"student", data:{name:"林雨", classIds:["homework-class"]}},
+      {id:"assignment", kind:"workstation", data:{namespace:WORKBENCH_NAMESPACE, collection:"hw", key:"id:hw:0", classId:"homework-class",
+        value:{id:"hw",cid:"homework-class",title:"课堂练习",date:"2026-11-29",st:{"homework-student":"miss"}}}},
+      {id:"student-mark",kind:"workstation",data:{namespace:WORKBENCH_NAMESPACE,collection:MARK_COLLECTION,key:JSON.stringify(["homework-class","hw","homework-student"]),
+        classId:"homework-class",studentId:"homework-student",value:{cid:"homework-class",aid:"hw",sid:"homework-student",status:"redo"}}}
+    ].map(params => ({method:"entity.put",params}))});
+    await rpc("sync.run"); await sync.run();
+    const cls = await repository.get("homework-class");
+    assert.ok(cls);
+    const [overview] = await homeworkOverview(repository.request.bind(repository), cls);
+    assert.equal(overview.title,"课堂练习");
+    assert.deepEqual(markCounts(overview.students),{ok:0,good:0,redo:1,miss:0,none:0});
     const secretRows = await raw.prepare("SELECT payload FROM changes").all();
     assert.ok(
       !JSON.stringify(secretRows).includes("desktop and mobile secret"),

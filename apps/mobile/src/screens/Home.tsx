@@ -43,6 +43,7 @@ import {
 } from "../ui/context";
 import { colors, ui } from "../ui/theme";
 import { RecordEditor, RecordingSetup } from "./Records";
+import { HomeworkSheet } from './Homework';
 import { ClassesSheet } from "./Students";
 
 export function HomeScreen() {
@@ -106,6 +107,7 @@ export function HomeScreen() {
           </Button>
         </View>
       </View>
+      <Button icon={ClipboardCheck} onPress={() => app.open(<HomeworkSheet />)}>查看作业登记</Button>
       <View style={ui.stats}>
         {[
           { label: "教学班级", value: app.summary?.counts.class },

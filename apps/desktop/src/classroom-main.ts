@@ -1,5 +1,6 @@
 import type { ClassroomPresentationBridge } from '@classmemo/shared';
 import { renderPresentation } from './workstation/presentation';
+import 'katex/dist/katex.min.css';
 import './workstation/presentation.css';
 
 declare global {

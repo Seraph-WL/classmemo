@@ -1,3 +1,4 @@
+import { DesktopUpdateSettings } from "./DesktopUpdateSettings";
 import { useEffect, useState } from "react";
 import {
   ArchiveRestore,
@@ -80,8 +81,8 @@ const capabilities: Capability[] = ["asr", "tts", "text", "vision"];
 
 export function SettingsPage() {
   const app = useApp();
-  const [tab, setTab] = useState<"providers" | "sync" | "data">(
-    app.route.action === "sync" ? "sync" : app.route.action === "data" ? "data" : "providers",
+  const [tab, setTab] = useState<"providers" | "sync" | "data" | "update">(
+    app.route.action === "update" ? "update" : app.route.action === "sync" ? "sync" : app.route.action === "data" ? "data" : "providers",
   );
   const changeTab = async (next: typeof tab) => {
     if (
@@ -108,6 +109,7 @@ export function SettingsPage() {
             { id: "providers", label: "模型与语音" },
             { id: "sync", label: "多设备同步" },
             { id: "data", label: "数据与备份" },
+            { id: "update", label: "桌面更新" },
           ]}
           value={tab}
           onChange={(next) => void changeTab(next)}
@@ -117,6 +119,8 @@ export function SettingsPage() {
         <ProviderSettings />
       ) : tab === "sync" ? (
         <SyncSettings />
+      ) : tab === "update" ? (
+        <DesktopUpdateSettings />
       ) : (
         <DataSettings />
       )}

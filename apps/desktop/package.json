@@ -9,7 +9,10 @@
   },
   "homepage": "https://github.com/Seraph-WL/classmemo",
   "desktopName": "classmemo.desktop",
-  "repository": { "type": "git", "url": "https://github.com/Seraph-WL/classmemo.git" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Seraph-WL/classmemo.git"
+  },
   "license": "SEE LICENSE IN resources/licenses/LICENSE",
   "type": "module",
   "main": "dist/main/index.cjs",
@@ -23,12 +26,18 @@
   },
   "dependencies": {
     "@classmemo/shared": "0.2.0",
+    "@napi-rs/canvas": "^0.1.80",
+    "@xmldom/xmldom": "^0.8.15",
+    "electron-updater": "^6.8.11",
     "ffmpeg-static": "^5.2.0",
+    "jszip": "^3.10.2",
     "katex": "^0.16.22",
     "lucide-react": "1.84.0",
     "mammoth": "^1.10.0",
+    "mathml2omml": "^0.5.0",
     "pdfjs-dist": "^5.4.0",
-    "@napi-rs/canvas": "^0.1.80",
+    "pinyin-pro": "^3.29.5",
+    "pptxgenjs": "^4.0.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   }

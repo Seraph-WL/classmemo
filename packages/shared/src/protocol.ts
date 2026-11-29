@@ -1,3 +1,4 @@
+import type { HomeworkScope } from './homework';
 import type { AppEvent, Attachment } from './domain';
 import type { ClassroomSnapshot } from './classroom';
 
@@ -18,11 +19,19 @@ export type RpcResponse = { jsonrpc: '2.0'; id: string; result: unknown } | { js
 export interface DesktopBridge {
   request<T = unknown>(method: RpcMethod, params?: Record<string, unknown>): Promise<T>;
   subscribe(listener: (event: AppEvent) => void): () => void;
-  pickFiles(kind: 'audio' | 'image' | 'document' | 'legacy'): Promise<Attachment[]>;
+  pickFiles(kind: 'audio' | 'image' | 'document' | 'question-bank' | 'pdf' | 'legacy'): Promise<Attachment[]>;
+  readQuestionBank?(id: string): Promise<string>;
+  previewResourcePage?(id: string, page: number): Promise<{ page: number; total: number; image: string }>;
+  downloadOfficialPaper?(id: string): Promise<Attachment>;
+  saveAttachmentCopy?(id: string): Promise<{ cancelled: boolean }>;
   importImage(dataUrl: string, name?: string): Promise<Attachment>;
   readAttachmentDataUrl(id: string): Promise<string>;
   printDocument(input: { html: string; title?: string; format?: 'pdf' | 'print' }): Promise<{ cancelled: boolean; path?: string }>;
+  updateDesktop?(action: import('./courseware').UpdateAction): Promise<import('./courseware').DesktopUpdate>;
+  exportCourseware?(document: import('./courseware').CoursewareDocument): Promise<{ cancelled: boolean; path?: string }>;
   exportPaper(paperId: string, format: 'pdf' | 'print', answers?: boolean): Promise<{ cancelled: boolean; path?: string }>;
+  homeworkGrantStatus?(scope: HomeworkScope): Promise<{listening: boolean; grants: number}>;
+  homeworkGrant?(action: 'issue' | 'revoke', scope: HomeworkScope): Promise<{cancelled: boolean}>;
   attachmentUrl(id: string): string;
   openExternal(url: string): Promise<void>;
   setUnsavedChanges?(dirty: boolean): void;

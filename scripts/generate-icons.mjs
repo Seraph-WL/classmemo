@@ -33,11 +33,24 @@ async function png(svg, width, height = width, background) {
   return canvas.toBuffer('image/png');
 }
 
-await write('apps/desktop/resources/icon.png', await png(icon, 1024));
+const launcher = icon.replace(/(<svg[^>]*>)/, '$1<rect width="128" height="128" rx="27" fill="#fff7eb"/>');
+// ICNS stores a big-endian type and length before each PNG representation.
+function iconChunk(type, payload) {
+  const header = Buffer.alloc(8);
+  header.write(type, 0, 4, 'ascii');
+  header.writeUInt32BE(payload.length + 8, 4);
+  return Buffer.concat([header, payload]);
+}
+const launcherSizes = new Map(await Promise.all([16, 32, 64, 128, 256, 512, 1024]
+  .map(async size => [size, await png(launcher, size)])));
+const macSizes = { icp4: 16, icp5: 32, ic11: 32, ic12: 64, ic07: 128, ic08: 256, ic13: 256, ic09: 512, ic14: 512, ic10: 1024 };
+const macIcons = Object.entries(macSizes).map(([type, size]) => iconChunk(type, launcherSizes.get(size)));
+await write('apps/desktop/resources/icon.icns', iconChunk('icns', Buffer.concat(macIcons)));
+await write('apps/desktop/resources/icon.png', launcherSizes.get(1024));
 await write('apps/desktop/resources/tray.png', await png(tray, 40));
-await write('apps/mobile/assets/icon.png', await png(icon, 1024, 1024, '#292925'));
+await write('apps/mobile/assets/icon.png', await png(icon, 1024, 1024, '#fff7eb'));
 await write('apps/mobile/assets/assistant.png', await png(assistantSvg(192), 192));
-const desktopIcon = await png(icon, 256);
+const desktopIcon = launcherSizes.get(256);
 const header = Buffer.alloc(22);
 header.writeUInt16LE(1, 2);
 header.writeUInt16LE(1, 4);
@@ -47,52 +60,45 @@ header.writeUInt32LE(desktopIcon.length, 14);
 header.writeUInt32LE(22, 18);
 await write('apps/desktop/resources/icon.ico', Buffer.concat([header, desktopIcon]));
 
-function label(x, y, value, size = 14, extra = '') {
-  return `<text x="${x}" y="${y}" font-size="${size}" ${extra}>${value}</text>`;
+function text(x, y, value, size = 14, color = '#675f53', weight = 500) {
+  return `<text x="${x}" y="${y}" fill="${color}" font-size="${size}" font-weight="${weight}">${value}</text>`;
 }
-function row(y, name, sprites) {
-  return `<path d="M36 ${y}H724" stroke="#d8d7cf"/>` + label(36, y + 28, name, 17, 'font-weight="600"') +
-    sprites.map(([caption, art], i) => {
-      const x = 214 + 143 * i;
-      return `<g transform="translate(${x} ${y + 54})">${art}</g>` + label(x, y + 154, caption, 13, 'text-anchor="middle" fill="#64645d"');
-    }).join('');
+
+function placed(x, y, scale, art) {
+  return `<g transform="translate(${x} ${y}) scale(${scale})">${art}</g>`;
 }
-function figure(options, scale, baseline = 0) {
-  return `<g transform="translate(0 ${baseline}) scale(${scale})">${characterFigure(options)}</g>`;
+
+// Demonstration identities are fixed so front and rear rows show the same pupils.
+const students = ['Lin', 'Yun', 'Sam', 'Noor', 'Idris', 'Mika'];
+const teachers = ['teacher-F', 'teacher-M'];
+function roster(view, baseline) {
+  const back = view === 'back';
+  return teachers.map((seed, i) => placed(102 + i * 141, baseline, .94, characterFigure({
+    seed, role: 'teacher', view, pose: i === 1 ? 'wave' : 'standing',
+  }))).join('') + students.map((seed, i) => placed(370 + i * 111, baseline + 9, 1.52, characterFigure({
+    seed, view, pose: back ? 'seated' : i === 1 ? 'wave' : 'standing',
+  }))).join('');
 }
-const student = { seed: 'Mika' };
-const teacher = { seed: 'teacher-F', role: 'teacher' };
-// Fixed sample IDs demonstrate variation independently of a live roster or its data.
-const roster = ['Yuki', 'Mika', 'Ari', 'Yun', 'Noor', 'Lin', 'Idris', 'Anya', 'Uma', 'Michi', 'Lian', 'Theo'].map((seed, i) =>
-  `<g transform="translate(${59 + i * 58} 708) scale(.91)">${characterFigure({ seed })}</g>`);
-function legibility(size, x) {
-  const sprites = [characterSvg(student, size), characterSvg(teacher, size), assistantSvg(size)];
-  return sprites.map((svg, i) => `<g transform="translate(${x + (size + 3) * i} ${849 - size})">${svg}</g>`).join('') +
-    label(x + size * 1.5 + 3, 875, size + ' px', 13, 'text-anchor="middle" fill="#64645d"');
+function actualSize(size, x) {
+  return placed(x, 571 - size / 2, 1, characterSvg({ seed: 'Yun', pose: 'wave' }, size)) +
+    text(x + size / 2 - 10, 633, size + ' px', 12);
 }
-const sheet = `<svg xmlns="http://www.w3.org/2000/svg" width="760" height="902" viewBox="0 0 760 902" role="img" aria-labelledby="title desc">
-<title id="title">ClassMemo classroom characters</title><desc id="desc">Student and teacher drawings from both classroom views, raised hands, and four assistant expressions.</desc>
-<rect width="760" height="902" rx="18" fill="#faf8f3"/>
-<g fill="#292925" font-family="system-ui, sans-serif">
-${label(36, 55, 'ClassMemo', 29, 'font-weight="700"')}
-${label(36, 82, 'Classroom characters', 17, 'fill="#64645d"')}
-${row(108, 'Students', [
-  ['Seated', figure(student, 1.6)], ['Rear view', figure({ ...student, view: 'back' }, 1.6)],
-  ['Hand raised', figure({ seed: 'An', pose: 'wave' }, 1.6)], ['Standing', figure({ seed: 'Idris', pose: 'standing' }, 1.45)],
-])}
-${row(292, 'Teachers', [
-  ['Standing', figure(teacher, 0.91, -4)], ['Rear view', figure({ ...teacher, view: 'back' }, 0.91, -4)],
-  ['Hand raised', figure({ seed: 'teacher-M', role: 'teacher', pose: 'wave' }, 0.91, -4)],
-  ['Rear gesture', figure({ seed: 'teacher-M', role: 'teacher', view: 'back', pose: 'wave' }, 0.91, -4)],
-])}
-${row(476, 'Assistant', ['idle', 'listening', 'working', 'done'].map(state => [state.charAt(0).toUpperCase() + state.slice(1),
-  `<g transform="translate(-50 -23)">${assistantSvg(100, state)}</g>`]))}
-<path d="M36 651H724" stroke="#d8d7cf"/>
-${label(36, 676, 'Student identities', 17, 'font-weight="600"')}
-${roster.join('')}
-<path d="M36 760H724" stroke="#d8d7cf"/>
-${label(36, 788, 'Actual size', 17, 'font-weight="600"')}
-${legibility(24, 174)}${legibility(32, 346)}${legibility(64, 524)}
-</g></svg>\n`.replace(/^[ \t]+$/gm, '');
+const sheet = `<svg xmlns="http://www.w3.org/2000/svg" width="1016" height="662" viewBox="0 0 1016 662" role="img" aria-labelledby="title desc">
+<title id="title">ClassMemo · 墨团班</title><desc id="desc">两位教师与六种学生形象的正面和背面、举手姿势、助手状态及实际尺寸。</desc>
+<rect width="1016" height="662" rx="16" fill="#faf8f3"/>
+<g font-family="Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+${placed(31, 18, .4, icon.replace('<svg ', '<svg width="128" height="128" '))}
+${text(90, 54, 'ClassMemo · 墨团班', 29, '#302e2a', 650)}
+<path d="M37 82h942M37 270h942M37 468h942" stroke="#d8d4c9"/>
+${text(40, 114, '教师', 17, '#514d43', 600)}${text(313, 114, '学生', 17, '#514d43', 600)}
+${roster('front', 176)}
+${text(40, 306, '背面', 17, '#514d43', 600)}
+${roster('back', 369)}
+${text(40, 505, '教学助手', 17, '#514d43', 600)}
+${['idle', 'listening', 'working', 'done'].map((state, i) => placed(44 + i * 106, 530, 1, assistantSvg(72, state)) +
+  text(64 + i * 106, 633, ['待命', '聆听', '思考', '完成'][i], 13)).join('')}
+${text(641, 505, '实际尺寸', 17, '#514d43', 600)}
+${actualSize(24, 658)}${actualSize(32, 741)}${actualSize(64, 843)}
+</g></svg>\n`;
 await write('docs/images/original-characters.svg', sheet);
-await write('docs/images/original-characters.png', await png(sheet, 760, 902));
+await write('docs/images/original-characters.png', await png(sheet, 1016, 662));

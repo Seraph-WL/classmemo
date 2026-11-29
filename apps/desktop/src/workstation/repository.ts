@@ -1,5 +1,5 @@
 import {
-  attachmentIdFromUrl, entitiesToWorkbench, sanitizeWorkbenchState, stableJson, workbenchToEntities, workbenchRawId,
+  MARK_COLLECTION, homeworkEntityId, attachmentIdFromUrl, entitiesToWorkbench, sanitizeWorkbenchState, stableJson, workbenchToEntities, workbenchRawId,
   type DesktopBridge, type Entity, type EntityKind, type PaperData, type ListResult, type WorkbenchEntity, type WorkbenchState,
 } from '@classmemo/shared';
 
@@ -117,7 +117,19 @@ export class WorkstationRepository {
       }
       const operations = [...writes, ...deletions];
       if (operations.length) {
-        const { results } = await this.bridge.request<{ results: Entity[] }>('entity.batch', { operations });
+        const dependencies = new Set<string>();
+        for (const op of writes) {
+          const data = op.params.data as Record<string, any> | undefined;
+          if (data?.collection !== MARK_COLLECTION) continue;
+          const { aid } = data.value;
+          dependencies.add(await homeworkEntityId(aid));
+          if (data.classId) dependencies.add(data.classId);
+          if (data.studentId) dependencies.add(data.studentId);
+          dependencies.add(String(op.params.id));
+        }
+        // Validate the roster and assignment in the same transaction as the edits.
+        const preconditions = Array.from(dependencies, id => ({id, changeId: this.entities.get(id)?.changeId}));
+        const { results } = await this.bridge.request<{ results: Entity[] }>('entity.batch', { operations, ...(preconditions.length ? {preconditions} : {}) });
         // No snapshot, revision, or deletion bookkeeping changes before atomic success.
         for (const entity of results) this.entities.set(entity.id, clone(entity));
       }

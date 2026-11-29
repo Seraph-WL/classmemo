@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import katex from "katex";
+import { splitMath } from "@classmemo/shared";
 import type {
   Attachment,
   Capability,
@@ -210,21 +211,7 @@ export function MathText({
   text: string;
   className?: string;
 }) {
-  const segments: { text: string; math?: boolean; display?: boolean }[] = [];
-  const pattern =
-    /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|(?<!\\)\$[^\n$]+?\$)/g;
-  let cursor = 0;
-  let match;
-  while ((match = pattern.exec(text))) {
-    if (match.index > cursor)
-      segments.push({ text: text.slice(cursor, match.index) });
-    const token = match[0];
-    const display = token.startsWith("$$") || token.startsWith("\\[");
-    const trim = token.startsWith("$") && !display ? 1 : 2;
-    segments.push({ text: token.slice(trim, -trim), math: true, display });
-    cursor = match.index + token.length;
-  }
-  if (cursor < text.length) segments.push({ text: text.slice(cursor) });
+  const segments = splitMath(text);
   return (
     <div className={`math-text ${className}`}>
       {segments.map((part, index) =>

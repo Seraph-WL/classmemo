@@ -1,10 +1,12 @@
 import type { Entity, EntityKind } from './domain';
+import { MARK_COLLECTION, markData, isMark } from './homework';
 
 /** The upstream application deliberately permits additional JSON fields. */
 export type WorkbenchState = Record<string, any>;
 type JsonObject = Record<string, any>;
 export interface WorkbenchEntity { id: string; kind: EntityKind; data: JsonObject; }
-export const WORKBENCH_NAMESPACE = 'teacher-workbench-v3';
+import { WORKBENCH_NAMESPACE, workstationMetadata as meta, workbenchRawId as rawId } from './workstation-identity';
+export { WORKBENCH_NAMESPACE, workbenchRawId } from './workstation-identity';
 
 const standardCollections = new Set(['classes', 'qb', 'papers', 'records', 'todos', 'exams', 'attendance', 'lessons', 'changes']);
 const secretFields = new Set(['apikey', 'apikeys', 'password', 'passwords', 'secret', 'secretkey', 'privatekey', 'secretaccesskey', 'accesskey', 'accesskeyid', 'clientsecret', 'passphrase', 'authorization', 'token', 'accesstoken', 'refreshtoken', 'credential', 'credentials']);
@@ -17,9 +19,6 @@ const array = (value: unknown): any[] => Array.isArray(value) ? value : [];
 const text = (value: unknown, fallback = '') => typeof value === 'string' ? value : fallback;
 const has = (value: object, key: string) => Object.prototype.hasOwnProperty.call(value, key);
 const validId = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
-const meta = (entity: Entity): JsonObject | undefined => entity.data.upstream && object(entity.data.upstream).namespace === WORKBENCH_NAMESPACE ? entity.data.upstream as JsonObject : undefined;
-const rawId = (entity: Entity): string => text(meta(entity)?.value?.id, text(meta(entity)?.key, entity.id));
-export { rawId as workbenchRawId };
 const same = (a: unknown, b: unknown) => stableJson(a) === stableJson(b);
 const copy = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 
@@ -55,6 +54,15 @@ export async function workstationId(...parts: string[]): Promise<string> {
   const bytes = new TextEncoder().encode(JSON.stringify([WORKBENCH_NAMESPACE, ...parts]));
   const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
   return `ws_${Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Uses the existing extension key encoding for arbitrary imported upstream identifiers. */
+export async function workstationKey(collection: string, originalKey: string) {
+  return new TextEncoder().encode(originalKey).length > 400 || originalKey.startsWith('@@')
+    ? `@@${(await workstationId(collection, originalKey)).slice(3)}` : originalKey;
+}
+export async function homeworkEntityId(assignmentId: string) {
+  return workstationId('extension', 'hw', await workstationKey('hw', 'id:' + assignmentId + ':0'));
 }
 
 export function attachmentIdFromUrl(value: unknown): string | undefined {
@@ -265,6 +273,15 @@ export function entitiesToWorkbench(defaultState: WorkbenchState, all: Entity[])
     if (e.data.collection === 'attendanceUnassigned') state.attendance[String(e.data.key)] = { ...object(state.attendance[String(e.data.key)]), ...object(e.data.value) };
   }
   for (const [collection, entries] of indexed) state[collection] = entries.sort((a, b) => a.index - b.index).map(entry => entry.value);
+  const assignments = new Map(array(state.hw).map(hw => [JSON.stringify([hw.cid, hw.id]), hw]));
+  for (const entity of upstream) {
+    const mark = markData(entity);
+    if (!mark) continue;
+    const hw = assignments.get(JSON.stringify([mark.cid, mark.aid]));
+    if (!hw || forbiddenProperties.has(mark.sid)) continue;
+    hw.st ||= {};
+    if (mark.status) hw.st[mark.sid] = mark.status; else delete hw.st[mark.sid];
+  }
   // Existing native classes should open directly; no demonstration data is generated.
   if (classes.size) { state.settings = object(state.settings); state.settings.onboarded = true; state.settings.cur ||= classes.values().next().value?.id || ''; }
   return sanitizeWorkbenchState(state);
@@ -435,6 +452,14 @@ export async function workbenchToEntities(state: WorkbenchState, previous: Workb
     }
     if (Object.keys(unassigned).length || !byClass.size) await extension('attendanceUnassigned', date, unassigned);
   }
+  const persistedMarks = new Map<string, Set<string>>();
+  for (const entity of all) {
+    const m = markData(entity);
+    if (!m) continue;
+    const key = JSON.stringify([m.cid, m.aid]);
+    const ids = persistedMarks.get(key) || new Set<string>();
+    ids.add(m.sid); persistedMarks.set(key, ids);
+  }
   const encodeCollection = async (name: string) => new TextEncoder().encode(name).length <= 100 && !name.startsWith('__') ? name : `root-${(await workstationId(name)).slice(3)}`;
   for (const [name, value] of Object.entries(state)) {
     if (name === 'attendance') { await extension('__shape', name, { name, kind: 'object' }); continue; }
@@ -444,13 +469,30 @@ export async function workbenchToEntities(state: WorkbenchState, previous: Workb
       const entries: [string, any][] = isArray ? value.map((v, i) => [typeof v?.id === 'string' ? `id:${v.id}:${value.slice(0, i).filter((p: any) => p?.id === v.id).length}` : `index:${i}`, v]) : Object.entries(value);
       const keys: string[] = [];
       for (const [index, [originalKey, entry]] of entries.entries()) {
-        const key = new TextEncoder().encode(originalKey).length > 400 || originalKey.startsWith('@@') ? `@@${(await workstationId(collection, originalKey)).slice(3)}` : originalKey;
+        const key = await workstationKey(collection, originalKey);
         keys.push(key);
         if (originalKey !== key) await extension('__keyNames', await workstationId(collection, key), { collection, key, name: originalKey });
         if (isArray && standardCollections.has(name) && handled.get(name)?.has(index)) continue;
         if (name === 'classes' && handled.get(name)?.has(index)) continue;
+        if (name === 'hw' && entry?.id && entry.cid && entry.st && typeof entry.st === 'object') {
+          // Existing inline grades remain the baseline for pre-upgrade workspaces.
+          // Each later student edit has an independent revision and sync history.
+          const metadataId = await workstationId('extension', collection, key);
+          const prior = existing.get(metadataId);
+          const inline = prior && !prior.deletedAt ? object(object(prior.data.value).st) : entry.st;
+          await extension(collection, key, { ...entry, st: inline }, relationLinks(entry));
+          const known = persistedMarks.get(JSON.stringify([entry.cid, entry.id])) || new Set<string>();
+          for (const sid of new Set([...Object.keys(inline), ...Object.keys(entry.st), ...known])) {
+            const status = entry.st[sid] ?? null;
+            if (!isMark(status) || (!known.has(sid) && status === (inline[sid] ?? null))) continue;
+            await extension(MARK_COLLECTION, await workstationKey(MARK_COLLECTION, JSON.stringify([entry.cid, entry.id, sid])), { cid: entry.cid, aid: entry.id, sid, status },
+              { ...relationLinks(entry), ...link(nativeStudentIds.get(sid), 'studentId') });
+          }
+          continue;
+        }
         const image = name === 'qimg' ? attachmentIdFromUrl(entry) : undefined;
-        await extension(collection, key, entry, { ...relationLinks(entry), ...(image ? { attachmentIds: [image] } : {}) });
+        const libraryFiles = name === 'teachingResources' ? array(object(entry).attachmentIds).filter(validId) : [];
+        await extension(collection, key, entry, { ...relationLinks(entry), ...(libraryFiles.length ? { attachmentIds: libraryFiles } : {}), ...(image ? { attachmentIds: [image] } : {}) });
       }
       if (isArray) await extension('__order', collection, keys);
     } else await extension('__state', name, value);

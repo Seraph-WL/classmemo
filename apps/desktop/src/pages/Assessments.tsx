@@ -1,3 +1,4 @@
+import { RangeSummary } from "../resources/RangeSummary";
 import { useEffect, useState } from "react";
 import {
   Check,
@@ -447,6 +448,7 @@ export function AssessmentDetail({
         </>
       }
     >
+      <RangeSummary ranges={assessment.data.teachingRanges}/>
       <InlineError error={scores.error || op.error} />
       {scores.loading && !scores.data ? (
         <Loading />

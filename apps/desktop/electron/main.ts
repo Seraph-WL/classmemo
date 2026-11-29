@@ -5,11 +5,19 @@ import { join, resolve, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import type { AppEvent, Attachment, Entity, PaperData, QuestionData } from '@classmemo/shared';
+import { HomeworkHost } from './homework-host';
+import { enrollmentPath, openHomeworkTerminal, terminalIPC } from './homework-terminal';
 import { ClassroomWindow } from './classroom-window';
 import { WorkerClient } from './worker-client';
+import { autoUpdater } from 'electron-updater';
+import { DesktopUpdates, restartBlocker } from './desktop-update';
+import type { SyncStatus, Task } from '@classmemo/shared';
 import { assertExternalUrl, assertRendererRequest, isAttachmentId, isTrustedSender } from './security';
+import { saveCourseware } from './courseware';
+import { validateDeck } from '@classmemo/shared';
 import { createPaperHtml } from './paper';
-import { recognizeDocument } from './documents';
+import { downloadOfficialPaper, exportResourceFile } from './resource-files';
+import { recognizeDocument, previewResourcePdf } from './documents';
 import { decodeImageDataUrl, guardedPrintDocument, MAX_IMAGE_BYTES } from './workstation-native';
 import ffmpegPath from 'ffmpeg-static';
 
@@ -18,6 +26,17 @@ app.setName('ClassMemo');
 let window: BrowserWindow | null = null;
 let classroom: ClassroomWindow | undefined;
 let tray: Tray | undefined;
+let homeworkHost: HomeworkHost | undefined;
+let startupEnrollment = enrollmentPath(process.argv.slice(1));
+let initialReady = false;
+function openEnrollment(path: string) {
+  void openHomeworkTerminal(path).catch(() => dialog.showErrorBox('作业登记入口无效', '请向教师重新领取课代表登记文件。'));
+}
+app.on('open-file', (event, path) => {
+  if (!enrollmentPath([path])) return;
+  event.preventDefault();
+  if (initialReady) openEnrollment(path); else startupEnrollment = path;
+});
 let quitting = false;
 let hasUnsavedChanges = false;
 let appUrl = '';
@@ -26,6 +45,7 @@ let syncTimer: ReturnType<typeof setTimeout> | undefined;
 let syncInterval: ReturnType<typeof setInterval> | undefined;
 let syncPromise: Promise<unknown> | undefined;
 let printing = false;
+let updates: DesktopUpdates | undefined;
 
 function runSync() {
   if (!syncPromise) {
@@ -36,10 +56,10 @@ function runSync() {
 function scheduleSync(delay = 4_000) {
   clearTimeout(syncTimer);
   syncTimer = setTimeout(async () => {
-    if (quitting) return;
+    if (quitting || updates?.installing) return;
     try {
       const status = await worker.request<{ enabled: boolean }>('sync.status');
-      if (!status.enabled) return;
+      if (!status.enabled || quitting || updates?.installing) return;
       send({ type: 'sync.started' });
       const result = await runSync();
       send({ type: 'sync.completed', result });
@@ -49,8 +69,9 @@ function scheduleSync(delay = 4_000) {
 
 function send(event: AppEvent) { if (window && !window.isDestroyed()) window.webContents.send('classmemo:event', event); }
 function showWindow() { if (!window) return; if (window.isMinimized()) window.restore(); window.show(); window.focus(); }
-function trusted(event: Electron.IpcMainInvokeEvent) {
+function trusted(event: Electron.IpcMainInvokeEvent, allowDuringUpdate = false) {
   if (!window || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame || !isTrustedSender(event.senderFrame.url, appUrl)) throw new Error('请求来源无效。');
+  if (!allowDuringUpdate && updates?.installing) throw Error('正在准备重启更新。');
 }
 function nativeWorkerPath() {
   const name = process.platform === 'win32' ? 'classmemo-worker.exe' : 'classmemo-worker';
@@ -91,7 +112,7 @@ function bootWindow() {
   // reopen a window the teacher has already hidden to the tray.
   window.once('ready-to-show', showInitialWindow);
   window.webContents.once('did-finish-load', showInitialWindow);
-  window.on('close', event => { if (!quitting && tray) { event.preventDefault(); window?.hide(); } });
+  window.on('close', event => { if (!quitting && !updates?.installing && tray) { event.preventDefault(); window?.hide(); } });
   window.on('closed', () => { classroom?.close(); window = null; });
   void window.loadURL(appUrl);
 }
@@ -180,9 +201,46 @@ async function printDocument(input: unknown) {
 }
 
 async function ready() {
+  terminalIPC();
+  initialReady = true;
+  if (startupEnrollment) { openEnrollment(startupEnrollment); return; }
   const dataDir = process.env.CLASSMEMO_DATA_DIR || join(app.getPath('userData'), 'workspace');
   await mkdir(dataDir, { recursive: true });
   worker = new WorkerClient({ command: nativeWorkerPath(), dataDir, env: { ...process.env, ...(ffmpegPath ? { CLASSMEMO_FFMPEG: ffmpegPath.replace('app.asar', 'app.asar.unpacked') } : {}) } });
+  homeworkHost = new HomeworkHost(dataDir, worker);
+  await homeworkHost.start().catch(() => { /* Local teaching remains available when the classroom port is busy. */ });
+  ipcMain.handle('classmemo:homework-status', (event, scope) => { trusted(event); return homeworkHost!.status(scope); });
+  const packageType = join(process.resourcesPath, 'package-type');
+  const suffix = process.platform === 'win32' ? '.exe' : process.platform === 'darwin' ? '.zip' :
+    process.env.APPIMAGE ? '.AppImage' : existsSync(packageType) && readFileSync(packageType, 'utf8').trim() === 'deb' ? '.deb' : undefined;
+  const engine = app.isPackaged && suffix && existsSync(join(process.resourcesPath, 'app-update.yml')) ? autoUpdater : undefined;
+  updates = new DesktopUpdates(app.getVersion(), engine, '-' + process.arch + suffix,
+    async () => {
+      const [audio, tasks, sync] = await Promise.all([
+        worker.request<{state:string}>('audio.status'), worker.request<Task[]>('tasks.list'), worker.request<SyncStatus>('sync.status'),
+      ]);
+      return restartBlocker(hasUnsavedChanges, printing || worker.hasPendingRequests, audio.state, tasks, syncPromise ? 'syncing' : sync.status);
+    }, locked => {
+      if (window && !window.isDestroyed()) window.setEnabled(!locked);
+    });
+  ipcMain.handle('classmemo:update-desktop', (event, action) => {
+    trusted(event, true);
+    return updates!.handle(action);
+  });
+  ipcMain.handle('classmemo:homework-grant', async (event, action, scope) => {
+    trusted(event);
+    if (!scope || typeof scope.classId !== 'string' || typeof scope.assignmentId !== 'string' || !['issue','revoke'].includes(action)) throw Error('作业授权无效。');
+    if (action === 'revoke') {
+      const answer = await dialog.showMessageBox(window!, {type:'question', message:'撤销此项作业的全部课代表授权？', detail:'已登记的数据保留。教室电脑上尚未上传的登记将无法同步。', buttons:['取消','撤销授权'], defaultId:0, cancelId:0});
+      if (answer.response !== 1) return {cancelled:true};
+      await homeworkHost!.revoke(scope);
+    } else {
+      const target = await dialog.showSaveDialog(window!, {title:'保存课代表登记入口', defaultPath:'课代表作业登记.cmhomework', filters:[{name:'ClassMemo 作业登记',extensions:['cmhomework']}]});
+      if (target.canceled || !target.filePath) return {cancelled:true};
+      await homeworkHost!.issue(scope, target.filePath);
+    }
+    return {cancelled:false};
+  });
   worker.onEvent(event => { send(event); if (event.type === 'entity.changed' && !syncPromise) scheduleSync(); });
   protocol.handle('classmemo', async request => {
     try {
@@ -214,7 +272,7 @@ async function ready() {
   });
   ipcMain.handle('classmemo:pick-files', async (event, kind: string) => {
     trusted(event);
-    const extensions: Record<string, string[]> = { audio: ['wav', 'mp3', 'm4a', 'aac', 'ogg', 'flac', 'webm', 'mp4'], image: ['png', 'jpg', 'jpeg', 'webp', 'bmp'], document: ['pdf', 'docx', 'txt', 'md', 'png', 'jpg', 'jpeg', 'webp'], legacy: ['db', 'sqlite', 'sqlite3'] };
+    const extensions: Record<string, string[]> = { audio: ['wav', 'mp3', 'm4a', 'aac', 'ogg', 'flac', 'webm', 'mp4'], image: ['png', 'jpg', 'jpeg', 'webp', 'bmp'], pdf: ['pdf'], 'question-bank': ['json','csv'], document: ['pdf', 'docx', 'txt', 'md', 'png', 'jpg', 'jpeg', 'webp'], legacy: ['db', 'sqlite', 'sqlite3'] };
     if (!(kind in extensions)) throw new Error('文件类型无效。');
     const result = await dialog.showOpenDialog(window!, { title: kind === 'legacy' ? '导入旧版 ClassMemo 数据库' : '选择教学资料', properties: ['openFile', ...(kind === 'legacy' ? [] : ['multiSelections' as const])], filters: [{ name: '支持的文件', extensions: extensions[kind] }] });
     if (result.canceled) return [];
@@ -224,6 +282,24 @@ async function ready() {
       else attachments.push(await worker.request<Attachment>('attachments.import', { path }));
     }
     return attachments;
+  });
+  ipcMain.handle('classmemo:read-question-bank', async (event, id) => {
+    trusted(event);
+    if (typeof id !== 'string' || !isAttachmentId(id)) throw new Error('题库文件标识无效。');
+    const [file] = await worker.request<Attachment[]>('attachments.list', { ids: [id] });
+    if (!file || !/\.(json|csv)$/i.test(file.name) || file.size > 2 * 1024 * 1024) throw new Error('请选择 2 MiB 以内的 UTF-8 JSON 或 CSV 题库。');
+    const path = await worker.request<string>('internal.attachmentPath', { id });
+    return readFile(path, 'utf8');
+  });
+  ipcMain.handle('classmemo:preview-resource-page', (event, id, page) => { trusted(event); return previewResourcePdf(worker, id, page); });
+  ipcMain.handle('classmemo:download-official-paper', (event, id) => { trusted(event); return downloadOfficialPaper(worker, id); });
+  ipcMain.handle('classmemo:save-attachment-copy', (event, id) => { trusted(event); return exportResourceFile(worker, window!, id); });
+  ipcMain.handle('classmemo:export-courseware', async (event, data) => {
+    trusted(event); validateDeck(data);
+    const selected = await dialog.showSaveDialog(window!, { title: '导出可编辑课件', defaultPath: (data.title.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_') || '课件') + '.pptx', filters: [{ name: 'PowerPoint 课件', extensions: ['pptx'] }] });
+    if (selected.canceled || !selected.filePath) return { cancelled: true };
+    await saveCourseware(selected.filePath, data, readAttachmentDataUrl);
+    return { cancelled: false, path: selected.filePath };
   });
   ipcMain.handle('classmemo:export-paper', async (event, paperId, format, answers) => {
     trusted(event);
@@ -272,8 +348,11 @@ async function ready() {
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance', showWindow);
-  app.on('window-all-closed', () => { if (!tray && process.platform !== 'darwin') app.quit(); });
+  app.on('second-instance', (_event, argv) => {
+    const path = enrollmentPath(argv.slice(1));
+    if (path && initialReady) openEnrollment(path); else if (path) startupEnrollment = path; else showWindow();
+  });
+  app.on('window-all-closed', () => { if (startupEnrollment || (!tray && process.platform !== 'darwin')) app.quit(); });
   app.on('before-quit', event => {
     if (quitting) return;
     if (hasUnsavedChanges && window && !window.isDestroyed()) {
@@ -281,7 +360,7 @@ else {
       const choice = dialog.showMessageBoxSync(window, { type: 'question', title: '还有未保存的修改', message: '退出将放弃当前未保存的修改。', buttons: ['继续编辑', '放弃修改并退出'], defaultId: 0, cancelId: 0, noLink: true });
       if (choice !== 1) { showWindow(); return; }
     }
-    event.preventDefault(); quitting = true; classroom?.close(); clearTimeout(syncTimer); clearInterval(syncInterval); globalShortcut.unregisterAll(); tray?.destroy();
+    event.preventDefault(); quitting = true; homeworkHost?.stop(); classroom?.close(); clearTimeout(syncTimer); clearInterval(syncInterval); globalShortcut.unregisterAll(); tray?.destroy();
     void (async () => { if (worker) { try { await worker.request('audio.stop', {}, 5_000); } catch {} await worker.stop(); } window?.destroy(); app.quit(); })();
   });
   void app.whenReady().then(ready).catch(error => { dialog.showErrorBox('ClassMemo 无法启动', error instanceof Error ? error.message : '请检查应用安装。'); quitting = true; app.quit(); });
