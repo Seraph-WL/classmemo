@@ -1,13 +1,10 @@
-import { _electron as electron } from 'playwright';
+import { launchDesktop, closeDesktop } from './fixtures/desktop-session.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, rm, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawn } from 'node:child_process';
-import { createConnection } from 'node:net';
 import { createServer } from 'node:http';
-import { once } from 'node:events';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const data = await mkdtemp(join(tmpdir(), 'classmemo-e2e-'));
@@ -55,24 +52,7 @@ try {
     response.statusCode = 404; response.end(JSON.stringify({ error: 'Unsupported protocol fixture route' }));
   });
   await new Promise(resolveListen => service.listen(0, '127.0.0.1', resolveListen));
-  if (process.env.CLASSMEMO_TEST_XVFB) {
-    const display = 300 + Math.floor(Math.random() * 4_000);
-    let displayError = '';
-    displayServer = spawn(process.env.CLASSMEMO_TEST_XVFB, [`:${display}`, '-screen', '0', '1600x1000x24', '-nolisten', 'unix', '-nolisten', 'local', '-listen', 'tcp', '-ac'], { stdio: ['ignore', 'ignore', 'pipe'] });
-    displayServer.stderr.on('data', chunk => { displayError += chunk; });
-    for (let attempt = 0; attempt < 40; attempt++) {
-      const ready = await new Promise(resolveReady => { const socket = createConnection({ host: '127.0.0.1', port: 6_000 + display }); socket.once('connect', () => { socket.destroy(); resolveReady(true); }); socket.once('error', () => resolveReady(false)); });
-      if (ready) break;
-      if (displayServer.exitCode !== null) throw new Error(`Xvfb exited before becoming ready: ${displayError}`);
-      await new Promise(resolveWait => setTimeout(resolveWait, 100));
-    }
-    process.env.DISPLAY = `127.0.0.1:${display}`;
-  }
-  application = await electron.launch({
-    args: [process.env.CLASSMEMO_TEST_NO_SINGLE_INSTANCE_LOCK === '1' || process.env.CLASSMEMO_TEST_SKIP_READY_TO_SHOW === '1' ? join(root, 'scripts/fixtures/electron-test-entry.cjs') : join(root, 'apps/desktop'), `--user-data-dir=${join(data, 'electron-profile')}`, ...(process.env.CLASSMEMO_TEST_NO_SANDBOX === '1' ? ['--no-sandbox'] : [])],
-    env: { ...process.env, CLASSMEMO_DATA_DIR: data, CLASSMEMO_WORKER_BINARY: join(root, 'target/debug', process.platform === 'win32' ? 'classmemo-worker.exe' : 'classmemo-worker') },
-    timeout: 30_000,
-  });
+  ({ application, displayServer } = await launchDesktop(root, data));
   page = await application.firstWindow();
   page.setDefaultTimeout(20_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -246,15 +226,7 @@ try {
   }
   throw error;
 } finally {
-  // A failed editor assertion can leave an intentionally unsaved form open.
-  // Do not let the OS confirmation dialog block test cleanup.
-  if (application) {
-    const child = application.process();
-    const exited = child.exitCode === null && child.signalCode === null ? once(child, 'exit') : Promise.resolve();
-    await application.evaluate(({ app }) => app.exit(0)).catch(() => {});
-    await exited;
-  }
-  if (displayServer && displayServer.exitCode === null) await new Promise(resolveStopped => { displayServer.once('exit', resolveStopped); displayServer.kill(); });
+  await closeDesktop(application, displayServer);
   service?.close();
   await rm(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }

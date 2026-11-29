@@ -1,3 +1,4 @@
+import { assistantSvg } from "@classmemo/shared";
 import { useEffect, useState } from "react";
 import {
   Check,
@@ -793,7 +794,7 @@ export function RecordingBar() {
   };
   return (
     <div className="recording-banner" role="status">
-      <span className="recording-dot" />
+      <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: assistantSvg(34, op.busy ? "working" : app.audio.state === "recording" ? "listening" : "idle") }} />
       <span className="grow">
         {app.audio.state === "interrupted"
           ? app.audio.error || "录音已中断，请保存已采集的音频。"

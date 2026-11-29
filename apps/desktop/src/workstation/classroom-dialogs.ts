@@ -1,0 +1,151 @@
+import { assistantSvg, characterSvg, type ClassroomSnapshot, type DesktopBridge } from '@classmemo/shared';
+import { errorMessage } from '../api';
+import type { Upstream } from './runtime';
+import { birthdayDocument, birthdayPrompt, cardSnapshot, DraftRefinement, escapeMarkup as esc, praiseSnapshot, preferences, savePraise, studentClass, undoPraise, type Praise } from './classroom-model';
+
+type Publish = (snapshot: ClassroomSnapshot) => Promise<void>;
+export function button(action: string, label: string, primary = false) {
+  return '<button type="button" class="btn btn-sm ' + (primary ? 'btn-dark' : 'btn-light') + '" data-cm="' + action + '">' + label + '</button>';
+}
+export function action(host: ParentNode, key: string) {
+  return host.querySelector<HTMLButtonElement>('[data-cm="' + key + '"]')!;
+}
+function field(host: ParentNode, key: string) {
+  return host.querySelector<HTMLInputElement>('[name="' + key + '"]')!;
+}
+function roster(u: Upstream, sid?: string) {
+  const cls = studentClass(u, sid);
+  if (!cls?.students.length) throw Error('请先在这个班级添加学生。');
+  const options = cls.students.map(s => '<option value="' + esc(s.id) + '"' + (sid === s.id ? ' selected' : '') + '>' + esc(u.stuNm(s)) + '</option>');
+  return '<label class="cm-field">学生 · ' + esc(cls.name) + '<select class="inp" name="student">' + options.join('') + '</select></label>';
+}
+export function history(u: Upstream, sid: string, cid?: string) {
+  return (u.S.records as Praise[]).filter(r => r.source === 'classmemo-praise' && r.sid === sid && (!cid || r.cid === cid)).slice(0, 6);
+}
+export function historyRow(r: Praise) {
+  return '<div class="cm-row-text"><b>' + esc(r.reason) + '</b>' + (r.detail ? '<p>' + esc(r.detail) + '</p>' : '') +
+    '<small>' + esc(r.date) + (r.pointId ? ' · +1 分' : ' · 仅记录') + '</small></div>';
+}
+export function refreshPrivate(u: Upstream) {
+  if (u.UI.page === 'class') { u.drawScene(); u.renderDock(); u.Cls.renderRail(); }
+  if (u.UI.drawerSid) u.openStudent(u.UI.drawerSid, u.Stu.tab);
+}
+export function feedbackDialog(u: Upstream, publish: Publish, sid?: string, initialReason = '') {
+  const reasons = ['认真倾听', '表达清楚', '提出问题', '协助同伴', '坚持尝试'];
+  u.UI.hideCard();
+  u.UI.modal({ title: '记录课堂表现', cls: 'cm-modal', noFocus: true, foot: false,
+    body: roster(u, sid) + '<div class="cm-field"><label for="cm-reason">具体表现</label><div class="cm-reasons">' +
+      reasons.map(r => button('reason', r)).join('') + '</div><input class="inp" id="cm-reason" name="reason" maxlength="240" placeholder="选择一项，或写下观察到的行为" value="' + esc(initialReason) + '"></div>' +
+      '<label class="cm-field">补充观察 <small>仅老师可见</small><textarea class="ta" name="detail" rows="2" maxlength="2400" placeholder="可填写当时的情境或学生的做法"></textarea></label>' +
+      '<div class="cm-actions"><label class="chk"><input type="checkbox" name="point"' + (preferences(u).pointByDefault ? ' checked' : '') + '>同时加 1 分</label>' + button('save', '保存记录', true) + '</div>' +
+      '<section class="cm-history"><h3>最近的表现记录</h3><p class="cm-hint">选择「展示」时，学生屏只显示姓名和具体表现。</p><div data-history></div></section>',
+    mount(host: HTMLElement) {
+      const reason = field(host, 'reason'), detail = field(host, 'detail'), student = field(host, 'student'), point = field(host, 'point');
+      const refreshHistory = () => {
+        const target = host.querySelector('[data-history]')!;
+        const records = history(u, student.value, studentClass(u, student.value)?.id);
+        target.innerHTML = records.length ? '' : '<p class="cm-empty">这位学生还没有表现记录。</p>';
+        for (const r of records) {
+          const row = document.createElement('div'); row.className = 'cm-history-row';
+          row.innerHTML = historyRow(r) + button('display', '展示') + button('undo', '撤销');
+          action(row, 'display').onclick = () => {
+            const live = u.S.records.find((x: Praise) => x.id === r.id && x.source === 'classmemo-praise');
+            if (live) void publish(praiseSnapshot(u, live)).catch(e => u.UI.toast(errorMessage(e)));
+          };
+          action(row, 'undo').onclick = () => { if (undoPraise(u, r.id)) { refreshPrivate(u); u.UI.toast('已撤销这条表现记录'); } refreshHistory(); };
+          target.append(row);
+        }
+      };
+      const highlight = () => host.querySelectorAll('[data-cm="reason"]').forEach(b => b.setAttribute('aria-pressed', String(b.textContent === reason.value)));
+      for (const b of host.querySelectorAll<HTMLButtonElement>('[data-cm="reason"]')) b.onclick = () => { reason.value = b.textContent!; highlight(); };
+      reason.oninput = highlight;
+      student.onchange = () => { detail.value = ''; reason.value = ''; point.checked = preferences(u).pointByDefault; highlight(); refreshHistory(); };
+      action(host, 'save').onclick = () => {
+        try {
+          savePraise(u, student.value, reason.value, detail.value, point.checked);
+          refreshPrivate(u);
+          // Rebuild the saved form to clear its draft inputs and prevent double submission.
+          feedbackDialog(u, publish, student.value);
+          u.UI.toast('已保存表现记录');
+        } catch (e) { u.UI.toast(errorMessage(e)); }
+      };
+      highlight(); refreshHistory();
+    },
+  });
+}
+
+const defaultWish = '生日快乐！愿你在新的一岁里，继续做喜欢的事，也发现更多让自己开心的小事。';
+export function birthdayDialog(u: Upstream, bridge: DesktopBridge, publish: Publish, sid?: string) {
+  const job = new DraftRefinement();
+  const drafts = new Map<string, string>();
+  let version = 0;
+  u.UI.hideCard();
+  u.UI.modal({ title: '生日祝福', cls: 'cm-modal', foot: false, noFocus: true,
+    body: roster(u, sid) + '<label class="cm-field">祝福正文<textarea class="ta" name="wish" rows="3" maxlength="1200"></textarea></label>' +
+      '<div class="cm-birthday-tools">' + button('ai', 'AI 润色') + button('cancel', '停止润色') + '<span class="cm-ai-icon" aria-hidden="true"></span><span role="status" class="cm-hint"></span></div>' +
+      '<button class="cm-preview-toggle" type="button" data-cm="preview" aria-expanded="true">贺卡预览</button><div class="cm-birthday-preview"></div>' +
+      '<div class="cm-actions cm-export">' + button('copy', '复制正文') + button('pdf', '导出 PDF') + button('print', '打印') + button('display', '课堂展示', true) + '</div>',
+    onClose: () => { version++; job.cancel(); },
+    mount(host: HTMLElement) {
+      const student = field(host, 'student'), wish = field(host, 'wish'), preview = host.querySelector<HTMLElement>('.cm-birthday-preview')!;
+      const status = host.querySelector<HTMLElement>('[role="status"]')!;
+      const selected = () => {
+        const cls = studentClass(u, student.value), s = cls?.students.find(s => s.id === student.value);
+        if (!cls || !s) throw Error('找不到这位学生。');
+        return { cls, s };
+      };
+      const render = () => {
+        const { s } = selected();
+        preview.innerHTML = '<span class="cm-portrait">' + characterSvg({ seed: s.id, pose: 'wave' }, 76) + '</span><div><small>生日快乐</small><strong>' + esc(s.name) + '</strong><p>' + esc(wish.value) + '</p></div>';
+      };
+      const busy = (on: boolean) => {
+        action(host, 'cancel').hidden = !on;
+        for (const key of ['ai', 'copy', 'display', 'print', 'pdf']) action(host, key).disabled = on;
+      };
+      const icon = host.querySelector<HTMLElement>('.cm-ai-icon')!;
+      const stop = () => { version++; job.cancel(); busy(false); icon.replaceChildren(); };
+      wish.oninput = () => {
+        drafts.set(student.value, wish.value);
+        if (action(host, 'ai').disabled) { stop(); status.textContent = '已保留你的修改。'; }
+        render();
+      };
+      student.onchange = () => { stop(); status.textContent = ''; wish.value = drafts.get(student.value) ?? defaultWish; render(); };
+      action(host, 'preview').onclick = e => {
+        preview.hidden = !preview.hidden;
+        (e.currentTarget as HTMLElement).setAttribute('aria-expanded', String(!preview.hidden));
+      };
+      action(host, 'ai').onclick = async () => {
+        if (!wish.value.trim()) { status.textContent = '请先写下祝福正文。'; return; }
+        if (!u.AIC.ready()) { status.textContent = '尚未配置模型，可继续编辑或导出贺卡。'; return; }
+        const ticket = ++version, prompt = birthdayPrompt(u, wish.value);
+        busy(true); icon.innerHTML = assistantSvg(26, 'working'); status.textContent = '正在润色…';
+        try {
+          const applied = await job.run(() => wish.value, text => {
+            if (text.length > 1200) throw Error('润色结果过长，已保留原稿。');
+            wish.value = text; drafts.set(student.value, text); render();
+          }, signal => u.AIC.complete(prompt, { capability: 'text', signal, maxTokens: 500 }));
+          if (version === ticket && applied) { icon.innerHTML = assistantSvg(26, 'done'); status.textContent = '已润色，可继续修改。'; }
+        } catch (e) { if (version === ticket) { icon.replaceChildren(); status.textContent = errorMessage(e); } }
+        finally { if (version === ticket) busy(false); }
+      };
+      action(host, 'cancel').onclick = () => { stop(); status.textContent = '已停止润色，保留原稿。'; };
+      action(host, 'copy').onclick = () => { if (wish.value.trim()) u.copyText(wish.value); else status.textContent = '请先填写祝福正文。'; };
+      for (const format of ['pdf', 'print'] as const) action(host, format).onclick = async () => {
+        if (!wish.value.trim()) { status.textContent = '请先填写祝福正文。'; return; }
+        const { s } = selected();
+        try {
+          const result = await bridge.printDocument({ html: birthdayDocument(s.name, wish.value, s.id), title: s.name + ' · 生日祝福', format });
+          status.textContent = result.cancelled ? '已取消。' : format === 'pdf' ? '已导出 PDF。' : '已发送至打印机。';
+        } catch (e) { status.textContent = errorMessage(e); }
+      };
+      action(host, 'display').onclick = async () => {
+        try {
+          const { s, cls } = selected();
+          await publish(cardSnapshot(u, 'birthday', cls, s.id, wish.value));
+          status.textContent = '祝福已展示。';
+        } catch (e) { status.textContent = errorMessage(e); }
+      };
+      wish.value = defaultWish; busy(false); render();
+    },
+  });
+}

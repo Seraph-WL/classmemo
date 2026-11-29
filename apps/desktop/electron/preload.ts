@@ -16,6 +16,14 @@ const bridge: DesktopBridge = {
   attachmentUrl: id => `classmemo://attachment/${encodeURIComponent(id)}`,
   openExternal: url => ipcRenderer.invoke('classmemo:open-external', url),
   setUnsavedChanges: dirty => ipcRenderer.send('classmemo:dirty', dirty === true),
+  presentClassroom: snapshot => ipcRenderer.invoke('classmemo:present-classroom', snapshot),
+  updateClassroom: snapshot => ipcRenderer.invoke('classmemo:update-classroom', snapshot),
+  closeClassroom: () => ipcRenderer.invoke('classmemo:close-classroom'),
+  subscribeClassroom: listener => {
+    const callback = (_event: Electron.IpcRendererEvent, open: boolean) => listener(open);
+    ipcRenderer.on('classmemo:classroom-open', callback);
+    return () => { ipcRenderer.removeListener('classmemo:classroom-open', callback); };
+  },
   platform: process.platform,
 };
 contextBridge.exposeInMainWorld('classmemo', bridge);
