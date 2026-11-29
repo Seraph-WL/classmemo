@@ -20,6 +20,19 @@ let displayServer;
 let service;
 let fixtureStudentId;
 let visionRequests = 0;
+async function screenshot(name) {
+  // Xvfb may report DOM readiness before Chromium has submitted its first
+  // composited frame. Retry only that specific transient capture failure.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await page.screenshot({ path: join(artifacts, name), animations: 'disabled' });
+      return;
+    } catch (error) {
+      if (attempt === 2 || !String(error).includes('Unable to capture screenshot')) throw error;
+      await page.waitForTimeout(250);
+    }
+  }
+}
 try {
   service = createServer(async (request, response) => {
     const chunks = []; for await (const chunk of request) chunks.push(chunk);
@@ -61,6 +74,14 @@ try {
   page.setDefaultTimeout(20_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   page.on('pageerror', error => errors.push(error.message));
+  let visible = false;
+  for (let attempt = 0; attempt < 50; attempt++) {
+    visible = await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some(window => window.isVisible()));
+    if (visible) break;
+    await page.waitForTimeout(100);
+  }
+  assert(visible, 'the real BrowserWindow must be shown before UI capture');
+  await page.evaluate(() => new Promise(resolveFrame => requestAnimationFrame(() => requestAnimationFrame(resolveFrame))));
   await page.getByRole('heading', { name: '今日工作台', exact: true }).waitFor();
   await page.getByText('建立我的班级', { exact: true }).waitFor();
   const api = (method, params = {}) => page.evaluate(({ method, params }) => window.classmemo.request(method, params), { method, params });
@@ -68,13 +89,13 @@ try {
   assert.equal(initial.counts.class, 0, 'fresh installation must not contain demo data');
   assert.equal(await page.evaluate(() => typeof window.require), 'undefined', 'renderer has no Node integration');
   await assert.rejects(api('internal.attachmentPath', { id: 'any' }), /原生|操作/);
-  await page.screenshot({ path: join(artifacts, 'desktop-empty.png'), animations: 'disabled' });
+  await screenshot('desktop-empty.png');
   await page.getByRole('button', { name: '体验示例工作空间' }).click();
   await page.getByRole('button', { name: '添加示例数据', exact: true }).click();
   await page.getByRole('button', { name: '开始课堂录音', exact: true }).waitFor();
   assert.equal((await api('entity.list', { kind: 'class' })).total, 1);
   await page.evaluate(() => { window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; });
-  await page.screenshot({ path: join(artifacts, 'desktop-today.png'), animations: 'disabled' });
+  await screenshot('desktop-today.png');
   for (const label of ['我的教室', '班级与学生', '课堂记录', '习题库', '试卷工坊', '课程与进度', '测评与学情', '待办与跟进', '设置']) {
     await page.getByRole('button', { name: label, exact: true }).first().click();
     await page.getByRole('heading', { name: label, exact: true }).waitFor();
@@ -83,7 +104,7 @@ try {
   await page.getByRole('button', { name: '课堂记录', exact: true }).click();
   await page.getByRole('button', { name: '打开记录：课堂观察（演示）', exact: true }).waitFor();
   console.log('E2E: all ten desktop pages loaded with real local data');
-  await page.screenshot({ path: join(artifacts, 'desktop-records.png'), animations: 'disabled' });
+  await screenshot('desktop-records.png');
   const students = await api('entity.list', { kind: 'student' }); fixtureStudentId = students.items[0].id;
   await api('providers.save', { profile: { id: 'local-protocol-fixture', name: '本地协议验收服务', location: 'local', protocol: 'openai-compatible', capabilities: ['text', 'vision'], defaults: ['text', 'vision'], enabled: true, baseUrl: `http://127.0.0.1:${service.address().port}/v1`, model: 'protocol-fixture' } });
   await page.getByRole('button', { name: '新建文字记录', exact: true }).click();
@@ -146,7 +167,7 @@ try {
 } catch (error) {
   console.error(error);
   if (page) {
-    await page.screenshot({ path: join(artifacts, 'desktop-failure.png'), animations: 'disabled' }).catch(() => {});
+    await screenshot('desktop-failure.png').catch(() => {});
     console.error(await page.locator('[role="alert"], .toast.error').allTextContents().catch(() => []));
   }
   throw error;
