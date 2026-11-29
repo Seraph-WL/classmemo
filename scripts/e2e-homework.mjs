@@ -66,6 +66,17 @@ try {
   assert.deepEqual(Object.keys(enrollment.snapshot.students[0]).sort(), ['id', 'mark', 'name', 'no', 'version']);
   await openRep();
   await terminal.waitForFunction(() => document.querySelector('#sync').textContent.includes('已连接'));
+  await terminal.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    window.restoreHomeworkStorage = () => { Storage.prototype.setItem = write; };
+    Storage.prototype.setItem = function(key, value) {
+      if (key.startsWith('register-v1:')) throw new DOMException('Full', 'QuotaExceededError');
+      return write.call(this, key, value);
+    };
+  });
+  await terminal.waitForFunction(() => document.querySelector('#sync').textContent.includes('本机存储不可用'));
+  await terminal.evaluate(() => window.restoreHomeworkStorage());
+  await terminal.waitForFunction(() => document.querySelector('#sync').dataset.state === 'connected');
   assert.equal(await terminal.evaluate(() => typeof window.classmemo), 'undefined');
   await member(terminal, scope.sids[0]).click();
   const search = terminal.getByRole('searchbox');

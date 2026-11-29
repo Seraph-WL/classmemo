@@ -84,7 +84,24 @@ try {
   await observation.waitFor(); assert.equal(await observation.inputValue(),'家长询问复习进度');
   assert.equal(JSON.parse(captured.messages[1].content).teacherTemplate.body,'记录家长明确提出的问题');
   assert(!captured.messages[0].content.includes('记录家长明确提出的问题'));
-  console.log('Verified templates through real desktop settings, restart, classroom recording editor, HTTP model request and review draft.');
+  await observation.fill('家长希望每周五收到复习进度。');
+  await editor.getByRole('button', {name:'保存记录', exact:true}).click();
+  await editor.waitFor({state:'detached'});
+  await closeDesktop(application,displayServer);
+  application=displayServer=undefined;
+  page=await start();
+  await page.locator('#app .side [data-act="cm-records"]').click();
+  await page.getByRole('button', {name:'打开记录：家访模板验收'}).click();
+  const reopened=page.getByRole('dialog', {name:'记录详情'});
+  assert.equal(await reopened.getByLabel('观察内容 1').inputValue(),'家长希望每周五收到复习进度。');
+  const saved=await page.evaluate(async()=> (await window.classmemo.request('entity.list',{kind:'record',query:'家访模板验收'})).items[0]);
+  assert.equal(saved.data.observationDraft.observations[0].summary,'家长希望每周五收到复习进度。');
+  assert.equal(await page.evaluate(async id=>(await window.classmemo.request('entity.list',{kind:'event',filters:{recordId:id}})).total,saved.id),0);
+  await reopened.getByRole('button',{name:'确认归档'}).click();
+  await page.waitForFunction(async id=>(await window.classmemo.request('entity.get',{id})).data.status==='confirmed',saved.id);
+  assert.equal(await page.evaluate(async id=>(await window.classmemo.request('entity.get',{id})).data.observationDraft,saved.id), undefined);
+  assert.equal(await page.evaluate(async id=>(await window.classmemo.request('entity.list',{kind:'event',filters:{recordId:id}})).total,saved.id),1);
+  console.log('Verified templates, HTTP model request, edited observation draft after a full process restart, and atomic confirmation into one event.');
 
 } finally {
   await closeDesktop(application,displayServer);

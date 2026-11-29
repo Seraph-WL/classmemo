@@ -392,21 +392,107 @@ fn wrong_encryption_passphrase_does_not_import_or_discard_local_records() {
         json!({"kind":"class","data":{"name":"private class"}}),
     );
     call(&a, "sync.run", json!({}));
-    call(
-        &b,
-        "sync.configure",
-        json!({"config":{"passphrase":"wrong key"}}),
-    );
-    let r = call(&b, "sync.run", json!({}));
-    assert_eq!(r["status"], "error");
+    let saved = std::fs::read(db.path().join("private/sync.json")).unwrap();
+    let remote_before = remote.objects.lock().unwrap().clone();
+    for config in [json!({"passphrase":"wrong key"}), json!({"clearPassphrase":true})] {
+        let error = b.dispatch("sync.configure", json!({"config":config})).unwrap_err();
+        assert!(error.to_string().contains("原设置已保留"));
+        assert_eq!(saved,std::fs::read(db.path().join("private/sync.json")).unwrap());
+        assert_eq!(remote_before,*remote.objects.lock().unwrap());
+    }
     assert_eq!(call(&b, "entity.list", json!({}))["total"], 0);
-    call(
-        &b,
-        "sync.configure",
-        json!({"config":{"passphrase":"correct horse battery staple"}}),
-    );
     assert_eq!(call(&b, "sync.run", json!({}))["status"], "idle");
     assert_eq!(call(&b, "entity.list", json!({}))["total"], 1);
+}
+
+#[test]
+fn failed_destination_save_never_activates_the_requested_remote() {
+    let remote = StorageServer::start(false);
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    remote.configure(&store, false, false);
+    call(&store, "entity.put", json!({"kind":"class","data":{"name":"原目标班级"}}));
+    let note = dir.path().join("notes.txt");
+    std::fs::write(&note, "教师附件").unwrap();
+    store.import_attachment(&note).unwrap();
+    assert_eq!(call(&store, "sync.run", json!({}))["pending"], 0);
+    let config_file = dir.path().join("private/sync.json");
+    let original_config = std::fs::read(&config_file).unwrap();
+    let original = remote.objects.lock().unwrap().clone();
+
+    let db = rusqlite::Connection::open(dir.path().join("classmemo.sqlite")).unwrap();
+    // Fail the last write of the delivery reset, after the queued flags have been touched.
+    db.execute_batch("CREATE TRIGGER fail_delivery BEFORE INSERT ON meta
+        WHEN NEW.key = 'sync_delivery_namespace'
+        BEGIN SELECT RAISE(ABORT, 'delivery metadata unavailable'); END;").unwrap();
+    let error = store.dispatch("sync.configure", json!({"config":{"prefix":"unconfirmed"}})).unwrap_err();
+    assert!(error.to_string().contains("delivery metadata unavailable"));
+    let config_after_error = std::fs::read(&config_file).unwrap();
+    let status_after_error = call(&store, "sync.status", json!({}));
+    db.execute_batch("DROP TRIGGER fail_delivery").unwrap();
+
+    // The desktop scheduler calls sync.run without another successful settings save.
+    assert_eq!(call(&store, "sync.run", json!({}))["status"], "idle");
+    assert!(remote.objects.lock().unwrap().keys().all(|key| key.starts_with("/teacher/")),
+        "a rejected destination received workspace data");
+    assert_eq!(config_after_error, original_config);
+    assert_eq!(status_after_error["config"]["prefix"], "teacher");
+    assert_eq!(status_after_error["pending"], 0);
+    assert!(status_after_error["lastSyncedAt"].is_string());
+    drop(store);
+
+    let reopened = Store::open(dir.path()).unwrap();
+    assert_eq!(call(&reopened, "sync.status", json!({}))["config"]["prefix"], "teacher");
+    assert_eq!(call(&reopened, "sync.run", json!({}))["status"], "idle");
+    assert_eq!(*remote.objects.lock().unwrap(), original);
+    let switched = call(&reopened, "sync.configure", json!({"config":{"prefix":"unconfirmed"}}));
+    assert_eq!(switched["pending"], 2);
+    assert_eq!(call(&reopened, "sync.run", json!({}))["pending"], 0);
+    let delivered = remote.objects.lock().unwrap();
+    for (path, bytes) in &original {
+        assert_eq!(delivered.get(path), Some(bytes));
+        assert_eq!(delivered.get(&path.replacen("/teacher/", "/unconfirmed/", 1)), Some(bytes));
+    }
+}
+
+#[test]
+fn changing_destinations_replays_history_and_reopens_the_original_encrypted_space() {
+    let remote = StorageServer::start(false);
+    let dir = tempfile::tempdir().unwrap();
+    let s = Store::open(dir.path()).unwrap();
+    remote.configure(&s, false, true);
+    call(&s,"entity.put",json!({"kind":"class","data":{"name":"历史班级"}}));
+    let audio_path = dir.path().join("notes.txt");
+    std::fs::write(&audio_path,"历史附件").unwrap();
+    s.import_attachment(&audio_path).unwrap();
+    assert_eq!(call(&s,"sync.run",json!({}))["pending"],0);
+    let original = remote.objects.lock().unwrap().clone();
+    let switched = call(&s,"sync.configure",json!({"config":{"prefix":"other","passphrase":"second secret"}}));
+    assert_eq!(switched["pending"],2);
+    assert!(switched.get("lastSyncedAt").is_none());
+    assert!(switched["config"].get("targetSecrets").is_none());
+    assert_eq!(call(&s,"sync.run",json!({}))["status"],"idle");
+    {
+        let stored = remote.objects.lock().unwrap();
+        for (path, bytes) in &original {
+            assert_eq!(stored.get(path),Some(bytes));
+            assert!(stored.contains_key(&path.replacen("/teacher/", "/other/",1)));
+        }
+    }
+    drop(s);
+    let s = Store::open(dir.path()).unwrap();
+    call(&s,"sync.configure",json!({"config":{"prefix":"teacher"}}));
+    assert_eq!(call(&s,"sync.run",json!({}))["status"],"idle");
+    let switched_user = call(&s,"sync.configure",json!({"config":{"username":"second-teacher"}}));
+    assert_eq!(switched_user["pending"],2);
+    assert_eq!(switched_user["config"]["hasCredential"],false);
+    call(&s,"sync.configure",json!({"config":{"username":"teacher"}}));
+    assert_eq!(call(&s,"sync.run",json!({}))["status"],"idle");
+    let mut missing_manifest = original.clone();
+    missing_manifest.remove("/teacher/manifest.json");
+    *remote.objects.lock().unwrap() = missing_manifest.clone();
+    assert_eq!(call(&s,"sync.run",json!({}))["status"],"error");
+    assert_eq!(*remote.objects.lock().unwrap(),missing_manifest);
 }
 
 #[test]

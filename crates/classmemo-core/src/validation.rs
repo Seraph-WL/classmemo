@@ -365,7 +365,7 @@ pub fn entity(kind: &str, d: &Value) -> Result<()> {
     Ok(())
 }
 
-pub fn references(c: &Connection, kind: &str, d: &Value) -> Result<()> {
+pub fn references(c: &Connection, kind: &str, d: &Value, previous: Option<&crate::Entity>) -> Result<()> {
     let check = |id: &str, expected: &str| -> Result<()> {
         let e = crate::entities::get(c, id)?.ok_or_else(|| {
             anyhow::anyhow!("Invalid params: referenced {expected} does not exist")
@@ -387,6 +387,8 @@ pub fn references(c: &Connection, kind: &str, d: &Value) -> Result<()> {
             check(s, target)?;
         }
     }
+    let original_students: std::collections::HashSet<&str> = previous.filter(|e| e.kind == "record")
+        .and_then(|e| e.data["studentIds"].as_array()).into_iter().flatten().filter_map(Value::as_str).collect();
     for (key, target) in [
         ("classIds", "class"),
         ("studentIds", "student"),
@@ -394,7 +396,9 @@ pub fn references(c: &Connection, kind: &str, d: &Value) -> Result<()> {
     ] {
         if let Some(a) = d[key].as_array() {
             for x in a {
-                check(x.as_str().unwrap(), target)?;
+                let id = x.as_str().unwrap();
+                if key == "studentIds" && original_students.contains(id) { continue; }
+                check(id, target)?;
             }
         }
     }

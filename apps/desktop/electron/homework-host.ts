@@ -17,6 +17,7 @@ export class HomeworkHost {
   private grants: Grant[] = [];
   private server?: Server;
   private retry?: ReturnType<typeof setTimeout>;
+  private stopped = false;
   private serial: Promise<unknown> = Promise.resolve();
   private readonly path: string;
   constructor(
@@ -35,9 +36,11 @@ export class HomeworkHost {
     if (this.grants.length) await this.resume();
   }
   private async resume() {
+    if (this.stopped) return;
     try {
       await this.listen();
     } catch {
+      if (this.stopped) return;
       clearTimeout(this.retry);
       this.retry = setTimeout(() => {
         void this.run(() => this.resume());
@@ -53,6 +56,7 @@ export class HomeworkHost {
     };
   }
   private async listen() {
+    if (this.stopped) throw Error('作业登记服务已关闭。');
     if (this.server?.listening) return;
     const server = createServer(
       { requestTimeout: 10_000, headersTimeout: 8_000, maxHeaderSize: 4096 },
@@ -106,6 +110,11 @@ export class HomeworkHost {
         ok();
       });
     });
+    if (this.stopped) {
+      server.close();
+      server.closeAllConnections();
+      throw Error('作业登记服务已关闭。');
+    }
     this.server = server;
   }
   private run<T>(work: () => Promise<T>) {
@@ -163,6 +172,7 @@ export class HomeworkHost {
     });
   }
   stop() {
+    this.stopped = true;
     clearTimeout(this.retry);
     this.server?.close();
     this.server?.closeAllConnections();

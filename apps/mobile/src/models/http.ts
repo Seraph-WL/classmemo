@@ -10,24 +10,38 @@ import { utf8, decodeText, toBase64 } from "../sync/wire";
 import { readResponse } from "../native/http";
 type ModelResponse = Pick<Response, "json" | "arrayBuffer">;
 
+type StoredProfile = ProviderProfile & { credentialRef?: string | null };
+const credentialRef = (profile: StoredProfile) => profile.credentialRef === undefined ? `classmemo.provider.${profile.id}` : profile.credentialRef;
+
 export class Providers {
+  private writes: Promise<unknown> = Promise.resolve();
+  private readonly selectedKeys = new WeakMap<ProviderProfile,string|null>();
   constructor(
     private readonly repo: Repository,
     private readonly native: NativeServices,
   ) {}
-  async list(): Promise<ProviderProfile[]> {
-    return Promise.all(
-      (await this.repo.stored<ProviderProfile>("providers")).map(async (p) => ({
-        ...p,
-        hasCredential: Boolean(
-          await this.native.secrets.get(`classmemo.provider.${p.id}`),
-        ),
-      })),
-    );
+  private async publicProfile(stored: StoredProfile): Promise<ProviderProfile> {
+    const {credentialRef: _ref,...profile} = stored;
+    const ref = credentialRef(stored);
+    const key = ref ? await this.native.secrets.get(ref) : null;
+    profile.hasCredential = !!key;
+    this.selectedKeys.set(profile,key);
+    return profile;
   }
-  async save(params: Record<string, unknown>): Promise<ProviderProfile> {
+  async list(): Promise<ProviderProfile[]> {
+    return Promise.all((await this.repo.stored<StoredProfile>("providers")).map(p=>this.publicProfile(p)));
+  }
+  private edit<T>(fn:()=>Promise<T>):Promise<T> {
+    const result = this.writes.catch(()=>{}).then(fn);
+    this.writes = result;
+    return result;
+  }
+  save(params: Record<string, unknown>): Promise<ProviderProfile> {
+    return this.edit(()=>this.saveProfile(params));
+  }
+  private async saveProfile(params: Record<string, unknown>): Promise<ProviderProfile> {
     const raw = object(params.profile);
-    const profile: ProviderProfile = {
+    const profile: StoredProfile = {
       id: raw.id ?? this.native.crypto.uuid(),
       name: text(raw.name, "配置名称"),
       location: raw.location,
@@ -82,43 +96,40 @@ export class Providers {
     }
     if (!["system-tts", "sherpa-onnx"].includes(profile.protocol))
       this.url(profile, "");
-    if (params.apiKey !== undefined) {
-      if (typeof params.apiKey !== "string")
-        throw new Error("API Key必须是文本");
-      if (params.apiKey)
-        await this.native.secrets.set(
-          `classmemo.provider.${profile.id}`,
-          params.apiKey,
-        );
-      else if (params.clearCredential)
-        await this.native.secrets.delete(`classmemo.provider.${profile.id}`);
+    if (params.apiKey !== undefined && typeof params.apiKey !== "string") throw new Error("API Key必须是文本");
+    const existing = (await this.repo.stored<StoredProfile>("providers")).find(p=>p.id === profile.id);
+    const previous = existing ? credentialRef(existing) : null;
+    profile.credentialRef = previous;
+    let staged: string | undefined;
+    try {
+      if (params.clearCredential) profile.credentialRef = null;
+      else if (typeof params.apiKey === "string" && params.apiKey) {
+        staged = `classmemo.provider.${this.native.crypto.uuid()}`;
+        await this.native.secrets.set(staged,params.apiKey);
+        profile.credentialRef = staged;
+      }
+      await this.repo.database.transaction(async db => {
+        for (const other of await this.repo.stored<StoredProfile>("providers",db)) {
+          if (other.id === profile.id || !other.defaults?.some(c=>profile.defaults?.includes(c))) continue;
+          await this.repo.saveStored("providers",{...other,defaults:other.defaults.filter(c=>!profile.defaults?.includes(c))},db);
+        }
+        await this.repo.saveStored("providers",profile,db);
+      });
+    } catch (error) {
+      if (staged) await this.native.secrets.delete(staged).catch(()=>{});
+      throw error;
     }
-    if (params.clearCredential)
-      await this.native.secrets.delete(`classmemo.provider.${profile.id}`);
-    if (profile.defaults?.length)
-      for (const other of await this.repo.stored<ProviderProfile>("providers"))
-        if (
-          other.id !== profile.id &&
-          other.defaults?.some((c) => profile.defaults!.includes(c))
-        )
-          await this.repo.saveStored("providers", {
-            ...other,
-            defaults: other.defaults.filter(
-              (c) => !profile.defaults!.includes(c),
-            ),
-          });
-    await this.repo.saveStored("providers", profile);
-    return {
-      ...profile,
-      hasCredential: Boolean(
-        await this.native.secrets.get(`classmemo.provider.${profile.id}`),
-      ),
-    };
+    if (previous && previous !== profile.credentialRef) await this.native.secrets.delete(previous).catch(()=>{});
+    return this.publicProfile(profile);
   }
-  async remove(id: string): Promise<void> {
-    validateId(id);
-    await this.repo.deleteProvider(id);
-    await this.native.secrets.delete(`classmemo.provider.${id}`);
+  remove(id:string):Promise<void> {
+    return this.edit(async () => {
+      validateId(id);
+      const existing = (await this.repo.stored<StoredProfile>("providers")).find(p=>p.id === id);
+      await this.repo.deleteProvider(id);
+      const key = existing && credentialRef(existing);
+      if (key) await this.native.secrets.delete(key);
+    });
   }
   async get(id: string): Promise<ProviderProfile> {
     const profile = (await this.list()).find((p) => p.id === id);
@@ -173,9 +184,7 @@ export class Providers {
       signal?: AbortSignal;
     } = {},
   ): Promise<ModelResponse> {
-    const key = await this.native.secrets.get(
-      `classmemo.provider.${profile.id}`,
-    );
+    const key = this.selectedKeys.get(profile);
     if (profile.location === "cloud" && !key)
       throw new Error("此云端配置尚未保存API Key，原始记录已保留");
     const headers: Record<string, string> = {};

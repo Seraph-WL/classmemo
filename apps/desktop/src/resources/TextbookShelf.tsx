@@ -22,6 +22,7 @@ import {
   pepBooks,
   curriculumReferences,
   matchBooks,
+  matchesResourceText,
   findLocalBook,
   type BookEntry,
 } from "./textbook-model";
@@ -148,10 +149,10 @@ export function TextbookShelf({
       (all ||
         (row.data.value.stage === selection.stage &&
           row.data.value.subject === selection.subject)) &&
-      (!query.trim() ||
-        [row.data.value.title, row.data.value.source]
-          .join(" ")
-          .includes(query.trim())),
+      matchesResourceText(query, [
+        row.data.value.title, row.data.value.source, row.data.value.grade,
+        row.data.value.subject, row.data.value.edition, row.data.value.volume,
+      ]),
   );
   const selectedStandards = standards.filter(
     (file) =>

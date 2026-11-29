@@ -41,12 +41,14 @@ SOFTWARE.
 Releases 下载对应平台的 `*-static-lib.tar.bz2` 预编译库并静态链接(无需本机
 从源码编译)。
 
-## keytap（仅旧版归档，MIT OR Apache-2.0）
+## keytap（MIT OR Apache-2.0）
 
 自研全局热键引擎(`legacy/tauri/src-tauri/src/hotkey/*`,移植自 VoicePaste 的
 `src-tauri/src/hotkey/*`,与上文 VoicePaste MIT 段同源)基于
 [keytap](https://github.com/jamiepine/keytap) crate(经 that-yolanda fork 的
 git 分支 `fix/macos-fn-flag-bit`,提供跨平台 observe-only 原始键盘事件流)。
+
+当前桌面版的 macOS Fn 按住录音同样使用 keytap。Rust worker 的监听入口在 `crates/classmemo-worker/src/fn_listener.rs`，依赖固定到 [6fecb8b](https://github.com/that-yolanda/keytap/tree/6fecb8bf94158b0534e61723937f73ab794ed299)。
 
 keytap 以 **MIT OR Apache-2.0** 双许可发布,本项目按 MIT 使用。该许可通过其
 `Cargo.toml` 的 SPDX 字段声明(逐字):
@@ -104,3 +106,7 @@ React Native、Expo、react-native-sherpa-onnx 等模块的版本与上游许可
 原始文件、完整非商业许可、内容校验和本衍生版本的修改说明保存在 [`third_party/workstation-teacher/`](third_party/workstation-teacher/)。当前学生、教师、助手与应用图标是 ClassMemo 新绘的 SVG，源文件位于 `packages/shared/src/characters.ts` 和 `assets/brand/`。
 
 本衍生版本由 ClassMemo 维护者独立制作，**不代表原作者认可、赞助或参与**。分发需完整保留上游署名、许可和修改说明，衍生作品继续适用同一非商业许可。商业使用需事先取得原作者书面授权。
+
+## cn-math-taxonomy 教学资源
+
+教师可按学科从 xiaoyang111222/cn-math-taxonomy 取得知识点、先修关系和 AI 诊断练习。安装包包含版本及文件校验索引；题目、解析与图谱由教师选用时下载。ClassMemo 将题型映射为本机题库格式，附图入库时转换为 PNG。数据采用 CC BY-NC 4.0，商业使用须向作者取得单独授权。题目与参考答案未经上游教师审核。[项目与作者声明](https://github.com/xiaoyang111222/cn-math-taxonomy) · [许可条款](https://creativecommons.org/licenses/by-nc/4.0/)

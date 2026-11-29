@@ -86,6 +86,15 @@ export function useApp() {
   return value;
 }
 
+async function listClasses() {
+  const items: Entity<ClassData>[] = [];
+  for (;;) {
+    const page = await request<ListResult<ClassData>>("entity.list", { kind: "class", limit: 500, offset: items.length });
+    items.push(...page.items);
+    if (items.length >= page.total) return { items, total: page.total };
+    if (!page.items.length) throw Error("班级名单在读取时发生变化，请刷新。");
+  }
+}
 export function AppProvider({ children, initialRoute = { page: "today" } }: { children: ReactNode; initialRoute?: Route }) {
   const [route, setRoute] = useState<Route>(initialRoute);
   const [selectedClassId, updateSelectedClassId] = useState(() => {
@@ -194,11 +203,7 @@ export function AppProvider({ children, initialRoute = { page: "today" } }: { ch
   useEffect(() => {
     let live = true;
     void Promise.allSettled([
-      request<ListResult<ClassData>>("entity.list", {
-        kind: "class",
-        limit: 100,
-        offset: 0,
-      })
+      listClasses()
         .then((result) => {
           if (live) {
             setClasses(result.items);

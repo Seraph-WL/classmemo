@@ -110,6 +110,11 @@ export function findLocalBook(book: BookEntry, library: Extension<LibraryResourc
   );
 }
 
+export function matchesResourceText(query: string, values: (string | undefined)[]) {
+  const content = values.filter(Boolean).join(" ").toLocaleLowerCase();
+  return query.trim().toLocaleLowerCase().split(/\s+/).every(term => content.includes(term));
+}
+
 export function matchBooks(
   books: BookEntry[],
   selection: ResourceSelection,
@@ -121,7 +126,6 @@ export function matchBooks(
     access: string;
   },
 ) {
-  const terms = options.query.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
   const rank = (item: BookEntry) =>
     (item.stage === selection.stage ? 4 : 0) +
     (item.subject === selection.subject ? 8 : 0) +
@@ -136,12 +140,9 @@ export function matchBooks(
         (!options.grade || book.grade === options.grade) &&
         (!options.edition || book.edition === options.edition) &&
         (!options.access || book.access === options.access) &&
-        terms.every((term) =>
-          [book.title, book.subject, book.grade, book.volume, book.edition, book.publisher, book.release]
-            .join(" ")
-            .toLocaleLowerCase()
-            .includes(term),
-        ),
+        matchesResourceText(options.query, [
+          book.title, book.subject, book.grade, book.volume, book.edition, book.publisher, book.release,
+        ]),
     )
     .sort(
       (a, b) =>

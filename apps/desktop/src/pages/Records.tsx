@@ -17,6 +17,8 @@ import {
 } from "lucide-react";
 import type {
   Entity,
+  ListResult,
+  StudentData,
   ObservationDraft,
   EventData,
   OrganizeResult,
@@ -292,6 +294,33 @@ export function RecordsPage() {
   );
 }
 
+async function studentsInClass(ids: string[], classId?: string) {
+  if (!classId || !ids.length) return ids;
+  const wanted = new Set(ids), members = new Set<string>();
+  for (let offset = 0; ;) {
+    const page = await request<ListResult<StudentData>>("entity.list", { kind: "student", classId, limit: 500, offset });
+    for (const student of page.items) if (wanted.has(student.id)) members.add(student.id);
+    offset += page.items.length;
+    if (members.size === wanted.size || offset >= page.total) break;
+    if (!page.items.length) throw Error("班级名单已变化，请重新选择班级。");
+  }
+  return ids.filter(id => members.has(id));
+}
+
+export function mergeRecordEdit(base: RecordData, edit: RecordData, latest: RecordData): RecordData | undefined {
+  const merged = { ...latest };
+  const local = Object.keys({ ...base, ...edit }) as (keyof RecordData)[];
+  for (const field of local) {
+    const before = JSON.stringify(base[field]), value = JSON.stringify(edit[field]), remote = JSON.stringify(latest[field]);
+    if (value === before || value === remote) continue;
+    // The completed transcript remains available separately even when a teacher has corrected the body.
+    const transcribed = field === "text" && !!latest.attachmentId && latest.transcript === latest.text;
+    if ((before !== remote && !transcribed) || (field === "observationDraft" && latest.status === "confirmed")) return;
+    Object.assign(merged, { [field]: edit[field] });
+  }
+  return merged;
+}
+
 export function RecordEditor({
   original,
   onClose,
@@ -313,13 +342,17 @@ export function RecordEditor({
   const [data, setData] = useState<RecordData>(initial);
   const [providerId, setProviderId] = useState("");
   const [asrProviderId, setAsrProviderId] = useState("");
-  const [observations, setObservations] = useState<ObservationDraft[]>([]);
-  const [organizeSummary, setOrganizeSummary] = useState("");
+  const observations = data.observationDraft?.observations || [];
+  const organizeSummary = data.observationDraft?.summary;
+  const setObservations = (update: (items: ObservationDraft[]) => ObservationDraft[]) => {
+    setData(current => {
+      const next = update(current.observationDraft?.observations || []);
+      return { ...current, observationDraft: next.length ? { ...current.observationDraft, observations: next } : undefined };
+    });
+  };
   const [externalChange, setExternalChange] = useState(false);
   const op = useOperation();
-  const dirty =
-    JSON.stringify(data) !== JSON.stringify(entity?.data || initial) ||
-    observations.length > 0;
+  const dirty = JSON.stringify(data) !== JSON.stringify(entity?.data || initial);
   const close = useGuardedClose(dirty, onClose);
   useEffect(
     () =>
@@ -346,16 +379,34 @@ export function RecordEditor({
       "record",
       { ...data, title: data.title?.trim() || "课堂记录" },
       entity,
-    );
+    ).catch(error => {
+      if (/revision conflict/i.test(String(error))) setExternalChange(true);
+      throw error;
+    });
     setEntity(saved);
     setData(saved.data);
     app.refresh();
     return saved;
   };
+  const changeClass = (classId: string) => op.run(async () => {
+    const linked = [...new Set([...(data.studentIds || []), ...observations.flatMap(o => o.studentId ? [o.studentId] : [])])];
+    const kept = new Set(await studentsInClass(linked, classId));
+    setData(current => ({ ...current, classId: classId || undefined,
+      studentIds: current.studentIds?.filter(id => kept.has(id)),
+      observationDraft: current.observationDraft && { ...current.observationDraft,
+        observations: current.observationDraft.observations.map(o => o.studentId && !kept.has(o.studentId) ? { ...o, studentId: undefined } : o) },
+    }));
+    if (kept.size < linked.length) app.toast("已移除其他班级的学生关联，观察内容和跟进事项已保留。");
+  });
   const save = async () => {
-    if (await op.run(persist, "原始记录已保存到本地")) onClose();
+    if (await op.run(persist, observations.length ? "记录与待核对的观察草稿已保存" : "原始记录已保存到本地")) onClose();
   };
   const organize = async () => {
+    if (observations.length && !(await app.confirm({
+      title: "重新整理观察草稿？",
+      message: "新的整理结果会替换当前草稿中的观察和跟进内容。",
+      confirmLabel: "重新整理",
+    }))) return;
     const result = await op.run(async () => {
       const saved =
         !entity || JSON.stringify(data) !== JSON.stringify(entity.data)
@@ -367,10 +418,11 @@ export function RecordEditor({
       });
     });
     if (result) {
-      setObservations(result.observations || []);
-      setOrganizeSummary(result.summary || "");
-      if (!result.observations?.length)
-        app.toast("整理完成，未发现可归档的观察。你可以手动添加。");
+      if (result.observations?.length) {
+        setData(current => ({ ...current, observationDraft: { observations: result.observations, summary: result.summary } }));
+      } else {
+        app.toast(observations.length ? "本次整理未发现新观察，已保留原草稿。" : "整理完成，未发现可归档的观察。你可以手动添加。");
+      }
     }
   };
   const confirm = async () => {
@@ -395,15 +447,13 @@ export function RecordEditor({
           ...item,
           summary: item.summary.trim(),
           studentId: item.studentId || undefined,
-          todos: item.todos?.filter(Boolean),
+          todos: item.todos?.map(content => content.trim()).filter(Boolean),
         })),
       });
     });
     if (result) {
       setEntity(result.record);
       setData(result.record.data);
-      setObservations([]);
-      setOrganizeSummary("");
       app.refresh();
       app.toast(
         `已归档 ${result.events.length} 条观察、${result.todos.length} 项跟进`,
@@ -412,25 +462,21 @@ export function RecordEditor({
   };
   const reloadRecord = async () => {
     if (!entity) return;
-    if (
-      dirty &&
-      !(await app.confirm({
-        title: "重新读取记录？",
-        message: "重新读取将替换当前未保存的修改，请先保存需要保留的内容。",
-        confirmLabel: "重新读取",
+    await op.run(async () => {
+      const fresh = await request<Entity<RecordData> | null>("entity.get", { id: entity.id });
+      if (!fresh || fresh.deletedAt) throw Error("这条记录已被删除。当前草稿仍在编辑框中。");
+      const merged = mergeRecordEdit(entity.data, data, fresh.data);
+      if (!merged && !(await app.confirm({
+        title: "同一处内容已在两端修改",
+        message: "读取最新版本会替换本机未保存的内容。可先取消并复制需要保留的文字。",
+        confirmLabel: "放弃本机修改并读取",
         danger: true,
-      }))
-    )
-      return;
-    const result = await op.run(() =>
-      request<Entity<RecordData>>("entity.get", { id: entity.id }),
-    );
-    if (result) {
-      setEntity(result);
-      setData(result.data);
+      }))) return;
+      setEntity(fresh);
+      setData(merged || fresh.data);
       setExternalChange(false);
-      setObservations([]);
-    }
+      if (merged && dirty) app.toast("已读取更新并保留本机修改。");
+    });
   };
   const updateObservation = (
     index: number,
@@ -487,7 +533,7 @@ export function RecordEditor({
       {externalChange && (
         <div className="info-box mb">
           <Info />
-          <span className="grow">后台转写有了新结果，可以重新读取查看。</span>
+          <span className="grow">这条记录有更新。读取后可继续核对本机修改。</span>
           <Button small icon={RefreshCw} onClick={() => void reloadRecord()}>
             读取更新
           </Button>
@@ -503,9 +549,7 @@ export function RecordEditor({
         </Field>
         <ClassSelect
           value={data.classId || ""}
-          onChange={(classId) =>
-            setData({ ...data, classId: classId || undefined })
-          }
+          onChange={classId => void changeClass(classId)}
         />
         {(data.studentIds?.length || 0) > 1 ? (
           <div className="field"><span className="field-label">关联学生</span><span className="subtle">已关联 {data.studentIds!.length} 名学生</span></div>
@@ -748,10 +792,10 @@ function RecordingDialog({ onClose }: { onClose: () => void }) {
   const recording = ["recording", "interrupted"].includes(app.audio.state);
   const start = async () => {
     const result = await op.run(
-      () =>
+      async () =>
         request("audio.start", {
           classId: classId || undefined,
-          studentIds: app.route.studentId ? [app.route.studentId] : undefined,
+          studentIds: app.route.studentId ? await studentsInClass([app.route.studentId], classId) : undefined,
           providerId: providerId || undefined,
         }),
       "开始录音，原始音频保存在本地",
@@ -838,11 +882,12 @@ function AudioImportDialog({ onClose }: { onClose: () => void }) {
     const result = await op.run(async () => {
       const files = await bridge().pickFiles("audio");
       if (!files.length) return false;
+      const studentIds = app.route.studentId ? await studentsInClass([app.route.studentId], classId) : undefined;
       for (const attachment of files)
         await request("audio.import", {
           attachmentId: attachment.id,
           classId: classId || undefined,
-          studentIds: app.route.studentId ? [app.route.studentId] : undefined,
+          studentIds,
           providerId: providerId || undefined,
         });
       return true;

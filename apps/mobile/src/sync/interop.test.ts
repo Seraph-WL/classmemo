@@ -283,6 +283,16 @@ test("mobile SQLite and actual Rust worker exchange encrypted changes, deletion 
     );
     for (const value of objects.values())
       assert.ok(!value.toString().includes("手机修改"));
+    const draft = {observations:[{summary:"课上主动提问",todos:["课后跟进"]}],summary:"教师核对中"};
+    const record=await repository.request("entity.put",{kind:"record",data:{text:"课堂原文",status:"pending",source:"text",observationDraft:draft}});
+    await sync.run(); await rpc("sync.run");
+    assert.deepEqual((await rpc("entity.get",{id:record.id})).data.observationDraft,draft);
+    await rpc("records.confirm",{recordId:record.id,expectedRevision:record.revision,observations:draft.observations});
+    await rpc("sync.run"); await sync.run();
+    const confirmed=await repository.get(record.id);
+    assert.equal(confirmed?.data.status,"confirmed");
+    assert.equal(confirmed?.data.text,"课堂原文");
+    assert.equal(confirmed?.data.observationDraft,undefined);
     const snapshots = () => new Map([...objects].filter(([path]) => path.startsWith("/interop/")));
     const baseline = snapshots();
     const savedConfig = await repository.meta("sync_config");

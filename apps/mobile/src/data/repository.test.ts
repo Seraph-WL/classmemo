@@ -45,6 +45,26 @@ function database(path: string): SqlDatabase & { close(): void } {
   };
 }
 
+test("resolving one of three concurrent device revisions preserves the other conflict ID and date",async()=>{
+  const dbs=[database(":memory:"),database(":memory:"),database(":memory:")];
+  try {
+    const [a,b,c]=await Promise.all(dbs.map(db=>Repository.open(db,randomUUID)));
+    const row=await a.request("entity.put",{kind:"class",data:{name:"原班名"}});
+    const base=await a.pendingChanges();
+    await b.ingest(base); await c.ingest(base);
+    for (const [repo,name] of [[a,"设备一"],[b,"设备二"],[c,"设备三"]] as const)
+      await repo.request("entity.put",{kind:"class",id:row.id,expectedRevision:1,data:{name}});
+    await a.ingest([...await b.pendingChanges(),...await c.pendingChanges()]);
+    const conflicts=await a.conflicts(); assert.equal(conflicts.length,2);
+    const [chosen,other]=conflicts;
+    await a.resolve({id:chosen.id,choice:"remote"});
+    const remaining=await a.conflicts();
+    assert.equal(remaining.length,1);
+    assert.equal(remaining[0].id,other.id);
+    assert.equal(remaining[0].createdAt,other.createdAt);
+    assert.equal(remaining[0].remote.changeId,other.remote.changeId);
+  } finally { dbs.forEach(db=>db.close()); }
+});
 test("mobile preserves workstation values through synchronization, revision conflicts and tombstones", async () => {
   const db = database(":memory:"), otherDb = database(":memory:");
   try {
@@ -234,13 +254,26 @@ test("mobile filters total, tombstones and restore agree with desktop behavior",
     db.close();
   }
 });
+test("mobile keeps existing archived participants when confirming, but rejects a new event attributed to an archived student",async()=>{
+  const db=database(":memory:");
+  try {
+    const repo=await Repository.open(db,randomUUID);
+    await repo.request("entity.put",{id:"former",kind:"student",data:{name:"已转班学生",classIds:[]}});
+    const record=await repo.request("entity.put",{kind:"record",data:{text:"课堂观察",status:"pending",source:"text",studentIds:["former"]}});
+    await repo.request("entity.delete",{id:"former",expectedRevision:1});
+    await assert.rejects(repo.request("records.confirm",{recordId:record.id,observations:[{summary:"新关联",studentId:"former"}]}));
+    const saved=await repo.request("records.confirm",{recordId:record.id,observations:[{summary:"保留原始记录"}]});
+    assert.deepEqual(saved.record.data.studentIds,["former"]);
+    assert.equal(saved.events.length,1);
+  } finally {db.close();}
+});
 test("mobile confirmation preserves raw text and cannot duplicate archived events", async () => {
   const db = database(":memory:");
   try {
     const repo = await Repository.open(db, randomUUID);
     const record = await repo.request("entity.put", {
       kind: "record",
-      data: { text: "课堂原文", status: "pending", source: "text" },
+      data: { text: "课堂原文", status: "pending", source: "text", observationDraft: {observations:[{summary:"未确认"}]} },
     });
     const params = {
       recordId: record.id,
@@ -250,6 +283,7 @@ test("mobile confirmation preserves raw text and cannot duplicate archived event
     };
     const result = await repo.request("records.confirm", params);
     assert.equal(result.record.data.text, "课堂原文");
+    assert.ok(!("observationDraft" in result.record.data));
     assert.equal(result.events.length, 1);
     await assert.rejects(repo.request("records.confirm", params));
     assert.equal(

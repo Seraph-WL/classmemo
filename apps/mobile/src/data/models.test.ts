@@ -694,3 +694,46 @@ test("tts.stop cancels queued and running generation and prevents later network 
     await env.close();
   }
 });
+
+test("a failed provider save preserves the active default and working credential after reopening",async()=>{
+  const env=await setup();
+  const received:string[]=[];
+  env.native.fetch=async(_url,options)=>{
+    received.push(new Headers(options?.headers).get("authorization") || "");
+    return Response.json({data:[]});
+  };
+  try {
+    const profile={id:"active",name:"模型 A",location:"local",protocol:"openai-compatible",capabilities:["text"],enabled:true,defaults:["text"],baseUrl:"http://localhost:1",model:"text"};
+    await env.workspace.request("providers.save",{profile,apiKey:"first-private-key"});
+    await env.workspace.request("providers.save",{profile:{...profile,id:"other",name:"模型 B",defaults:[]},apiKey:"other-private-key"});
+    env.raw.exec("CREATE TEMP TRIGGER fail_config BEFORE INSERT ON providers WHEN NEW.id='other' BEGIN SELECT RAISE(ABORT,'cannot publish'); END;");
+    await assert.rejects(env.workspace.request("providers.save",{profile:{...profile,id:"other",name:"更名"},apiKey:"new-private-key"}),/cannot publish/);
+    env.raw.exec("DROP TRIGGER fail_config");
+    const reopened=await createMobileWorkspace(env.native);
+    const publicRows=await reopened.request<ProviderProfile[]>("providers.list");
+    assert.ok(!JSON.stringify(publicRows).includes("credentialRef") && !JSON.stringify(publicRows).includes("private-key"));
+    assert.deepEqual(publicRows.find(p=>p.id==="active")?.defaults,["text"]);
+    await reopened.request("providers.models",{id:"other"});
+    assert.deepEqual(received,["Bearer other-private-key"]);
+  } finally {await env.close();}
+});
+
+test("an earlier remote TTS result cannot interrupt a newer system reading",async()=>{
+  const env=await setup();
+  let started!:()=>void, release!:()=>void;
+  const requested=new Promise<void>(r=>{started=r}), paused=new Promise<void>(r=>{release=r});
+  const calls:string[]=[];
+  env.native.audio.speak=async text=>{calls.push(text)};
+  env.native.audio.play=async ()=>{calls.push("stale playback")};
+  env.native.fetch=async ()=>{started();await paused;return new Response(new Uint8Array([1,2,3]));};
+  try {
+    await env.workspace.request("providers.save",{profile:{id:"remote",name:"文件语音",location:"local",protocol:"openai-compatible",capabilities:["tts"],enabled:true,baseUrl:"http://localhost:1",model:"voice"}});
+    await env.workspace.request("providers.save",{profile:{id:"system",name:"系统语音",location:"local",protocol:"system-tts",capabilities:["tts"],enabled:true}});
+    const task=await env.workspace.request<{taskId:string}>("tts.speak",{text:"先前内容",providerId:"remote"});
+    await requested;
+    await env.workspace.request("tts.speak",{text:"最新内容",providerId:"system"});
+    release();
+    assert.equal((await settled(env.workspace,task.taskId)).status,"completed");
+    assert.deepEqual(calls,["最新内容"]);
+  } finally {release();await env.close();}
+});

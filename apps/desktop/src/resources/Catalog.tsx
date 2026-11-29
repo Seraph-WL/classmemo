@@ -1,3 +1,4 @@
+import type { TaxonomyTopic } from "@classmemo/shared";
 import { QuestionStudio } from "./QuestionStudio";
 import { useState } from "react";
 import { Download, ExternalLink } from "lucide-react";
@@ -143,24 +144,31 @@ export function ResourceCatalog({
   library,
   onSaved,
   onBooks,
+  onTopic,
 }: {
   selection: ResourceSelection;
   library: Extension<LibraryResource>[];
   onSaved: () => void;
   onBooks: () => void;
+  onTopic: (topic: TaxonomyTopic) => void;
 }) {
   const [year, setYear] = useState(0);
-  const [region, setRegion] = useState("");
+  const [selectedRegion, setRegion] = useState("");
   const [page, setPage] = useState(0);
   const [allPacks, setAllPacks] = useState(false);
   const op = useOperation();
   const { subject, stage } = selection;
+  const regionOptions = stage === "初中" ? [...new Set([
+    ...paperSources.filter(p => p.stage === stage && p.subjects.includes(subject)).map(p => p.region),
+    ...outside.filter(p => p.stage === stage && p.subject.includes(subject)).map(p => p.region),
+  ])] : regions;
+  const region = regionOptions.includes(selectedRegion) ? selectedRegion : "";
   const papers =
     stage === "初中"
       ? paperSources.filter(
           (p) =>
             p.stage === "初中" &&
-            (!region || region === "福建") &&
+            (!region || p.region === region) &&
             (!year || p.year === year) &&
             p.subjects.includes(subject),
         )
@@ -221,6 +229,7 @@ export function ResourceCatalog({
         library={library}
         download={download}
         onSaved={onSaved}
+        onTopic={onTopic}
       />
       <div className="book-entry">
         <span>教材与课程标准</span>
@@ -232,7 +241,7 @@ export function ResourceCatalog({
         className="mt"
         action={
           <Button small onClick={() => setAllPacks(!allPacks)}>
-            {allPacks ? "仅看本科" : "全部练习包"}
+            {allPacks ? "仅看本学科" : "全部练习包"}
           </Button>
         }
       >
@@ -305,7 +314,7 @@ export function ResourceCatalog({
                 }}
               >
                 <option value="">全国各地区</option>
-                {regions.map((r) => (
+                {regionOptions.map((r) => (
                   <option key={r}>{r}</option>
                 ))}
               </select>

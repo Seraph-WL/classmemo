@@ -33,6 +33,20 @@ for (const [wrapper, call] of [
   script = replaceUnique(script, prefix + call, prefix + 'ART.' + call);
 }
 // Adapt only these checked vendor strings. Keep the pinned file byte-for-byte intact.
+// Delegate edits to existing answer keys before the vendor can recalculate grades by position.
+const editKeyStart = "    if (p.items.length !== items.length) UI.toast('题数变了";
+const editKeyEnd = "  } else {\n    var nb = 0; if (QK.view === 'tbl'";
+const editKeyBody = script.slice(script.indexOf(editKeyStart), script.indexOf(editKeyEnd));
+if (!editKeyBody.startsWith(editKeyStart) || !editKeyBody.includes('r.a.length = Math.min(')) throw new Error('Unexpected answer key edit handler.');
+script = replaceUnique(script, "UI.act['qk-save'] = function ()", "UI.act['qk-save'] = function (button)");
+script = replaceUnique(script, editKeyBody, '    p = UI.cmSaveEditedKey(p, title, items, QK.cids, button);\n    if (!p) return;\n');
+const unknownStart = "  QM.unk.forEach(function (u) { u.pick = ''; });";
+const unknownGuesses = "  var gs = QM.unk.map(function (u) { var g = qmGuess(c, u); u.pick = g ? g.s.id : ''; if (u.imgs && u.imgs[0]) u.imgs[0].guess = u.pick; return g; });";
+script = replaceUnique(script, unknownStart + '\n' + unknownGuesses, '  var gs = UI.cmUnknownSuggestions(c);');
+script = replaceUnique(script, 'id="qmUnk\' + k + \'"', 'id="qmUnk\' + k + \'" data-chg="cm-unknown-student" data-k="\' + k + \'"');
+script = replaceUnique(script, "(g && g.s.id === s.id ? ' selected' : '')", "(u.pick === s.id ? ' selected' : '')");
+script = replaceUnique(script, '(gs.some(Boolean) ?', '(QM.unk.some(function (u) { return !!u.pick; }) ?');
+script = replaceUnique(script, '都按建议对应</button>', '确认已选对应</button>');
 // The same seat geometry drives desks, their shadows and pointer hit areas in either viewpoint.
 script = replaceUnique(script, 'var L = layout(data.rows, data.pairs,', 'var L = ART.layout(data.rows, data.pairs,');
 script = replaceUnique(script, '已保存，其他同学已按学号重新入座', '已保存桌椅排列');
@@ -76,6 +90,8 @@ const themedCss = css.replace(/(background(?:-color)?:\s*)#fff(?:fff)?(?=\s*[;}]
 for (const [color, token] of [['#dcebfd', 'high'], ['#eef5fe', 'above'], ['#fdf3df', 'below'], ['#fdecea', 'low']]) {
   script = replaceUnique(script, "return 'background:" + color + "';", "return 'background:var(--heat-" + token + "," + color + ")';");
 }
+script = replaceUnique(script, '<h1>你好，我是你的教师班主任工作台</h1><p class="lead">先选一个你的形象，它会站在每个班的讲台上</p>', '<h1>ClassMemo</h1><p class="lead">选一个课堂形象，再添加你的班级。</p>');
+script = replaceUnique(script, '<div class="brand-name">教师班主任工作台</div>', '<div class="brand-name">ClassMemo</div>');
 script = replaceUnique(script, '<div class="sign" style="padding-top:28px">Developed by @赛博老爸</div>', '');
 script = replaceUnique(script, '<b>先看看示例数据</b>3 个班，其中 3 班是班主任班：课表、全科成绩、考勤和值日表，随时可以清空', '<b>先体验示例班级</b>用示例名单熟悉课堂和作业登记');
 script = replaceUnique(script, '<b>直接用我的班级</b>填上任教的班，再导入学生、排课表', '<b>建立我的班级</b>先填班名，学生名单可以稍后导入');
@@ -94,7 +110,7 @@ await writeFile(resolve(root, 'apps/desktop/index.html'), `<!doctype html>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f5f5f4" />
     <meta http-equiv="Content-Security-Policy" content="${policy}" />
-    <title>ClassMemo · 教师工作台</title>
+    <title>ClassMemo</title>
     ${iconLink}
     <link rel="stylesheet" href="/workstation/upstream.css" />
   </head>

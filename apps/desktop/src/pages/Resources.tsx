@@ -357,6 +357,13 @@ export function ResourcesPage({
             selection={selection}
             library={library.data || []}
             onSaved={library.reload}
+            onTopic={topic => pick({
+              ...selection, chapter: topic.chapter,
+              grade: topic.stage === "高中" ? selection.grade : topic.grade,
+              volume: topic.volume || selection.volume,
+              syllabus: [...new Set([...selection.syllabus.split("、"), ...topic.standards].filter(Boolean))].join("、"),
+              knowledgePoints: [...new Set([...selection.knowledgePoints, topic.name])],
+            })}
             onBooks={() => {
               setTab("books");
               scrollHost()?.scrollTo({ top: 0 });

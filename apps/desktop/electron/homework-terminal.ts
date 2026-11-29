@@ -74,6 +74,7 @@ export const enrollmentPath = (argv: string[]) => argv.find((p) => !p.startsWith
 export async function openHomeworkTerminal(path: string) {
   if ((await stat(path)).size > 4_000_000) throw Error('课代表登记文件过大。');
   const doc = JSON.parse(await readFile(path, 'utf8')) as Enrollment;
+  if (!doc || typeof doc !== 'object') throw Error('课代表登记文件格式无效。');
   const s = doc.snapshot;
   if (
     doc.format !== 'ClassMemo-Homework-1' ||
@@ -83,6 +84,7 @@ export async function openHomeworkTerminal(path: string) {
     !doc.endpoints.length ||
     doc.endpoints.length > 32 ||
     doc.endpoints.some((item) => {
+      if (typeof item !== 'string' || !URL.canParse(item)) return true;
       const url = new URL(item);
       return (
         url.origin !== item || url.protocol !== 'http:' || !isIPv4(url.hostname) || url.port !== String(HOMEWORK_PORT)

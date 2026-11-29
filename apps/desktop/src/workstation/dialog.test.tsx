@@ -19,3 +19,19 @@ it("traps focus and closes the top dialog inside its ShadowRoot", () => {
   expect(close).toHaveBeenCalledTimes(1);
   view.unmount();
 });
+
+it("locks the workbook editor and its footer while a submitted operation is in flight", () => {
+  const close = vi.fn();
+  const view = (busy: boolean) => <Dialog title="课堂记录" busy={busy} onClose={close}
+    footer={<button onClick={close}>关闭</button>}><textarea defaultValue="原记录" /></Dialog>;
+  const form = render(view(false));
+  const input = form.container.querySelector('textarea')!;
+  input.focus();
+  form.rerender(view(true));
+  expect(input.matches(':disabled')).toBe(true);
+  expect(form.container.querySelector('footer button')!.matches(':disabled')).toBe(true);
+  act(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  expect(close).not.toHaveBeenCalled();
+  form.rerender(view(false));
+  expect(input.matches(':disabled')).toBe(false);
+});

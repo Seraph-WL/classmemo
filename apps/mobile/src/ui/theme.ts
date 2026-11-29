@@ -4,7 +4,7 @@ const light = {
   card: "#ffffff",
   ink: "#2c4052",
   text: "#60788c",
-  muted: "#627684",
+  muted: "#5a6d7b",
   blue: "#547fa5",
   blueSoft: "#edf3f8",
   line: "#e4ebf1",

@@ -35,7 +35,12 @@ try {
   const panel = page.locator('#modalHost .cm-modal');
   const click = name => panel.locator('[data-cm="' + name + '"]').first().click();
   const close = () => panel.locator('[data-act="modal-close"]').click();
-  const controls = () => page.locator('[data-act="cm-classroom"]').click();
+  const controls = async () => {
+    await page.locator('[data-act="cm-classroom"]').click();
+    await page.waitForFunction(() => document.activeElement?.matches('#modalHost .cm-controls'));
+    await page.keyboard.press('Shift+Tab');
+    assert(await page.evaluate(() => !!document.activeElement?.closest('#modalHost .cm-controls')));
+  };
   const capture = async (target, name) => {
     await target.mouse.move(2, 2);
     if (target === page) {

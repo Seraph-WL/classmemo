@@ -159,8 +159,12 @@ async function run() {
           if (pending[idx].after === sentEdit.after) pending.splice(idx, 1);
           else pending[idx] = { ...pending[idx], before: remote.mark, version: remote.version };
         }
-        persist({ snapshot: reply.snapshot, pending, conflicts: [...conflicts] });
-        status = '已连接教师电脑';
+        try {
+          persist({ snapshot: reply.snapshot, pending, conflicts: [...conflicts] });
+          status = '已连接教师电脑';
+        } catch {
+          status = '已收到教师回执，但本机存储不可用。请释放空间，将自动重试';
+        }
       }
     } catch {
       status = revoked ? revokedStatus : '离线 · 登记保存在此电脑，将自动重试';

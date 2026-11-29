@@ -201,11 +201,7 @@ export function StudentsPage() {
               ))}
             </div>
           )}
-          {app.classesTotal > 100 && (
-            <p className="field-hint mt">
-              此处展示最近 100 个班级，可使用顶部全局搜索查找其他班级。
-            </p>
-          )}
+
         </>
       ) : (
         <>

@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { launchDesktop, closeDesktop } from './fixtures/desktop-session.mjs';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const data = await mkdtemp(join(tmpdir(), 'classmemo-grading-key-'));
+let app, display;
+try {
+  ({ application: app, displayServer: display } = await launchDesktop(root, data));
+  const page = await app.firstWindow();
+  page.setDefaultTimeout(12_000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const button = name => page.getByRole('button', { name, exact: true });
+  const action = name => page.locator('[data-act="' + name + '"]');
+  const go = () => page.locator('#app .nav a[data-page="qmark"]').click();
+  const cell = (sid, i) => page.locator('.qm-in[data-sid="' + sid + '"][data-i="' + i + '"]');
+  const pickClass = (pid, cid) => page.locator('.qm-list [data-act="qm-pick"][data-p="' + pid + '"][data-c="' + cid + '"]').click();
+  const originalState = id => page.evaluate(id => {
+    const paper = window.paperById(id);
+    return { paper, marks: window.S.marks.filter(m => m.pid === id), exam: window.examById(paper.pub.exam) };
+  }, id);
+  const flush = () => page.evaluate(() => window.classmemoWorkbench.flush());
+  await page.locator('[data-act="w-mode"][data-m="demo"]').click();
+  await action('w-go').click();
+  await page.locator('#stage .scene-svg').waitFor();
+  await flush();
+  await go();
+  await action('qm-key-new').click();
+  const [c1, c2] = await page.evaluate(() => {
+    const first = window.curCls();
+    return [first, window.S.classes.find(c => c.id !== first.id)].map(c => ({ id: c.id, students: window.studentsOf(c.id).map(s => s.id) }));
+  });
+  await page.locator('[data-act="qk-cls"][data-c="' + c2.id + '"]').click();
+  await page.locator('#qkTitle').fill('课堂答案卡核对');
+  await action('qk-del').last().click();
+  await action('qk-del').last().click();
+  await page.locator('[data-inp="qk-f"][data-k="to"]').fill('3');
+  await page.locator('[data-inp="qk-f"][data-k="ans"]').fill('ABC');
+  await action('qk-to-tbl').click();
+  await page.locator('[data-chg="qkt"][data-i="2"]').selectOption('answer');
+  await page.locator('#qkA2').fill('计算过程');
+  await action('qk-save').click();
+  await action('qm-key-edit').waitFor();
+  const originalId = await page.evaluate(() => window.QM.pid);
+  await pickClass(originalId, c1.id);
+  const sid = c1.students[0], other = c2.students[0];
+  await page.locator('[data-chg="qm-ans-mode"]').check();
+  await cell(sid, 0).fill('A');
+  await cell(sid, 1).fill('D');
+  await page.locator('[data-chg="qm-ans-mode"]').uncheck();
+  await cell(sid, 0).fill('1'); // Teacher awards partial credit despite matching the key.
+  await cell(sid, 2).fill('2');
+  await action('qm-import').click();
+  await page.locator('[data-chg="qm-imp"][data-k="ex"]').check();
+  await action('qm-import-ok').click();
+  await pickClass(originalId, c2.id);
+  await cell(other, 0).fill('0');
+  await cell(other, 1).fill('2');
+  await cell(other, 2).fill('3');
+  await pickClass(originalId, c1.id);
+  await action('qm-key-edit').click();
+  await page.locator('#qkTitle').fill('课堂答案卡核对（初版）');
+  await action('qk-save').click();
+  await action('qm-key-edit').waitFor();
+  assert.equal(await page.evaluate(() => window.QM.pid), originalId);
+  assert.equal(await cell(sid, 0).inputValue(), '1', 'renaming preserves teacher override');
+
+  // Exercise the teacher-facing fallback for grading results from an external model.
+  await page.locator('[data-act="ai-more"][data-k="qm"]').click();
+  await action('ai-prompt').click();
+  await action('qm-prompt').click();
+  await page.locator('#qmPaste').fill(JSON.stringify(['壹', '贰', '叁'].map((name, i) => ({
+    name: '未匹配' + name, items: [{ n: 3, ans: '答卷' + name, score: i + 1 }], comment: '答卷' + name,
+  }))));
+  await action('qm-paste-go').click();
+  const chosen = c1.students[8];
+  await page.locator('#qmUnk1').selectOption(chosen);
+  await page.locator('#qmUnk2').selectOption('');
+  const auto = await page.locator('#qmUnk0').inputValue();
+  assert(auto && auto !== chosen);
+  await action('qm-unk-ok').first().click();
+  assert.equal(await page.locator('#qmUnk0').inputValue(), chosen);
+  assert.equal(await page.locator('#qmUnk1').inputValue(), '');
+  await action('qm-unk-all').click();
+  assert.equal(await page.locator('.qm-unk-it').count(), 1);
+  assert.equal(await page.locator('#qmUnk0').inputValue(), '');
+  const unassigned = await originalState(originalId);
+  const recognized = unassigned.marks.find(m => m.cid === c1.id).rows;
+  assert.equal(recognized[chosen].a[2], '答卷贰');
+  assert.equal(recognized[auto].a[2], '答卷壹');
+  assert(!Object.values(recognized).some(row => row.a.includes('答卷叁')));
+  await action('qm-unk-skip').click();
+
+  const before = await originalState(originalId);
+  assert(before.exam && before.exam.scores[sid]);
+  await action('qm-key-edit').click();
+  await page.locator('[data-act="qkt-del"][data-i="1"]').click();
+  await action('qkt-add').click(); // Same question count, new identity in place of the removed item.
+  await page.locator('#qkA2').fill('新加题');
+  await action('qk-save').click();
+  await button('继续编辑').click();
+  assert.equal(await page.locator('#qkA2').inputValue(), '新加题');
+  assert.deepEqual(await originalState(originalId), before);
+  await action('qk-save').click();
+  await button('另存新版').click();
+  const revisedId = await page.evaluate(() => window.QM.pid);
+  assert.notEqual(revisedId, originalId);
+  let revised = await originalState(revisedId);
+  assert.equal(revised.paper.title, '课堂答案卡核对（初版）（新版）');
+  assert.equal(revised.paper.pub.exam, '');
+  const row = (state, cid, sid) => state.marks.find(m => m.cid === cid).rows[sid];
+  assert.deepEqual(row(revised, c1.id, sid).g, [1, 2, null]);
+  assert.deepEqual(row(revised, c1.id, sid).a, ['A', '', '']);
+  assert.deepEqual(row(revised, c2.id, other).g, [0, 3, null]);
+  assert.deepEqual(await originalState(originalId), before, 'original marks and imported scores stay unchanged');
+  await action('qm-key-edit').click();
+  await page.locator('#qkA0').fill('D');
+  await action('qk-save').click();
+  await button('另存新版').click();
+  const correctedId = await page.evaluate(() => window.QM.pid);
+  await flush();
+  await page.reload();
+  await page.waitForFunction(() => window.classmemoWorkbench && window.S?.papers?.length);
+  await go();
+  await pickClass(correctedId, c1.id);
+  assert.equal(await cell(sid, 0).inputValue(), '');
+  assert.equal(await cell(sid, 1).inputValue(), '2');
+  const corrected = await originalState(correctedId);
+  assert.equal(corrected.paper.title, '课堂答案卡核对（初版）（新版 2）');
+  assert.deepEqual(row(corrected, c1.id, sid).a, ['A', '', '']);
+  assert.deepEqual(row(corrected, c1.id, sid).g, [null, 2, null]);
+  assert.deepEqual((await originalState(originalId)).exam.scores[sid], before.exam.scores[sid]);
+  revised = await originalState(revisedId);
+  assert.deepEqual(row(revised, c2.id, other).g, [0, 3, null]);
+  assert.deepEqual(errors, []);
+  console.log('Electron grading passed: two-class score entry and import, rename, manual/blank student picks across redraw, middle deletion/replacement, rubric revision, original scores and persisted revised marks.');
+} finally {
+  await closeDesktop(app, display);
+  await rm(data, { recursive: true, force: true });
+}

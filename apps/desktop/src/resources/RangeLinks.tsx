@@ -63,14 +63,17 @@ export function RangeLinks({
       ? request<Entity<LinkedData> | null>("entity.get", { id: picked })
       : Promise.resolve(null),
   );
-  const current = selected.data;
+  const current = selected.data?.id === picked ? selected.data : undefined;
   const value = (): RangeLink => ({
     ...teachingRange(selection),
     resourceIds: selection.resourceIds,
     questionIds: selection.questionIds,
   });
+  const differentSubject = !!current?.data.subject &&
+    kind !== "assessment" &&
+    current.data.subject !== selection.subject;
   const link = async () => {
-    if (!current || current.deletedAt || current.kind !== kind) return;
+    if (!current || current.deletedAt || current.kind !== kind || differentSubject) return;
     const range = value();
     const data =
       kind === "assessment"
@@ -86,7 +89,7 @@ export function RangeLinks({
         : {
             ...current.data,
             teachingRange: range,
-            subject: selection.subject,
+            subject: current.data.subject || selection.subject,
             ...(kind === "question"
               ? {
                   knowledgePoints: [
@@ -231,11 +234,14 @@ export function RangeLinks({
             </div>
           ))}
           {!ranges.length && <p>未设置教学范围。</p>}
+          {differentSubject && (
+            <p>所选记录属于{current.data.subject}。请切换上方学科后再写入范围。</p>
+          )}
           <div className="button-group mt-sm">
             <Button
               tone="primary"
               small
-              disabled={op.busy}
+              disabled={op.busy || differentSubject}
               onClick={() => void link()}
             >
               写入当前{selection.subject}范围

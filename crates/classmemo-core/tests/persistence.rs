@@ -138,16 +138,33 @@ fn confirmation_is_atomic_preserves_raw_text_and_is_repeat_safe() {
     let r = call(
         &s,
         "entity.put",
-        json!({"kind":"record","data":{"text":"原文永不丢失","source":"text","status":"pending"}}),
+        json!({"kind":"record","data":{"text":"原文永不丢失","source":"text","status":"pending","observationDraft":{"observations":[{"summary":"尚未确认的草案"}]}}}),
     );
     let p = json!({"recordId":r["id"],"observations":[{"candidateName":"同名同学","summary":"主动回答问题","todos":["跟进"]}]});
+    assert!(s.dispatch("records.confirm",json!({"recordId":r["id"],"observations":[{"summary":"临时"},{"summary":""}]})).is_err());
+    assert_eq!(call(&s,"entity.get",json!({"id":r["id"]}))["data"]["observationDraft"],r["data"]["observationDraft"]);
     let result = call(&s, "records.confirm", p.clone());
+    assert!(result["record"]["data"].get("observationDraft").is_none());
     assert_eq!(result["events"].as_array().unwrap().len(), 1);
     assert_eq!(result["todos"].as_array().unwrap().len(), 1);
     assert_eq!(result["record"]["data"]["text"], "原文永不丢失");
     assert_eq!(result["record"]["data"]["status"], "confirmed");
     assert!(s.dispatch("records.confirm", p).is_err());
     assert_eq!(call(&s, "entity.list", json!({"kind":"event"}))["total"], 1);
+}
+
+#[test]
+fn confirming_after_a_student_is_archived_preserves_the_original_relationship() {
+    let d = tempfile::tempdir().unwrap();
+    let s = Store::open(d.path()).unwrap();
+    call(&s,"entity.put",json!({"id":"former","kind":"student","data":{"name":"已转班学生","classIds":[]}}));
+    let r=call(&s,"entity.put",json!({"kind":"record","data":{"text":"同学完成展示","status":"pending","source":"text","studentIds":["former"]}}));
+    call(&s,"entity.delete",json!({"id":"former","expectedRevision":1}));
+    let invalid=json!({"recordId":r["id"],"observations":[{"summary":"新关联被归档的学生","studentId":"former"}]});
+    assert!(s.dispatch("records.confirm",invalid).is_err());
+    let saved=call(&s,"records.confirm",json!({"recordId":r["id"],"observations":[{"summary":"保留原始记录"}]}));
+    assert_eq!(saved["record"]["data"]["studentIds"],json!(["former"]));
+    assert_eq!(saved["events"].as_array().unwrap().len(),1);
 }
 
 #[test]

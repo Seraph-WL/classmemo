@@ -86,8 +86,9 @@ export function RecordsScreen() {
     void app
       .request<Entity<RecordData> | null>("entity.get", { id: app.route.id })
       .then((record) => {
-        if (alive && record?.kind === "record")
-          app.open(<RecordEditor original={record} />);
+        if (!alive) return;
+        if (record?.kind === "record" && !record.deletedAt) app.open(<RecordEditor original={record} />);
+        else app.notify("这条记录已删除或不存在。");
       })
       .catch((error) => app.notify(String(error)));
     return () => {
@@ -225,7 +226,13 @@ export function RecordEditor({ original }: { original?: Entity<RecordData> }) {
   );
   const [data, setData] = useState(initial);
   const [providerId, setProviderId] = useState("");
-  const [observations, setObservations] = useState<ObservationDraft[]>([]);
+  const observations = data.observationDraft?.observations || [];
+  const setObservations = (update: (current: ObservationDraft[]) => ObservationDraft[]) => {
+    setData(current => {
+      const next = update(current.observationDraft?.observations || []);
+      return {...current, observationDraft: next.length ? {...current.observationDraft, observations:next} : undefined};
+    });
+  };
   const op = useOperation();
   const transcriptionActive = app.tasks.some(
     (task) =>
@@ -234,8 +241,7 @@ export function RecordEditor({ original }: { original?: Entity<RecordData> }) {
         entity?.id,
   );
   const dirty =
-    JSON.stringify(data) !== JSON.stringify(entity?.data || initial) ||
-    !!observations.length;
+    JSON.stringify(data) !== JSON.stringify(entity?.data || initial);
   const close = useCloseGuard(dirty);
   const saveOriginal = async () => {
     if (!data.text.trim() && !data.attachmentId)
@@ -255,11 +261,11 @@ export function RecordEditor({ original }: { original?: Entity<RecordData> }) {
       await op.run(
         saveOriginal,
         observations.length
-          ? "原文已保存，观察草稿仍待确认"
+          ? "原文与观察草稿已保存，可稍后继续核对"
           : "原始记录已保存在本机",
       )
     ) {
-      if (!observations.length) app.close();
+      app.close();
     }
   };
   const organize = async () => {
@@ -274,7 +280,8 @@ export function RecordEditor({ original }: { original?: Entity<RecordData> }) {
       });
     });
     if (result) {
-      setObservations(result.observations);
+      setData(current => ({...current, observationDraft: result.observations.length
+        ? {observations:result.observations,summary:result.summary} : undefined}));
       if (!result.observations.length)
         app.notify("没有发现需要归档的观察，可以手动添加。");
     }
@@ -307,7 +314,6 @@ export function RecordEditor({ original }: { original?: Entity<RecordData> }) {
     if (result) {
       setEntity(result.record);
       setData(result.record.data);
-      setObservations([]);
       app.refresh();
       app.notify(
         `已归档 ${result.events.length} 条观察与 ${result.todos.length} 项跟进`,
@@ -332,7 +338,6 @@ export function RecordEditor({ original }: { original?: Entity<RecordData> }) {
     if (result) {
       setEntity(result);
       setData(result.data);
-      setObservations([]);
     }
   };
   const remove = async () => {

@@ -19,6 +19,7 @@ import { assertExternalUrl, assertRendererRequest, isAttachmentId, isTrustedSend
 import { saveCourseware } from './courseware';
 import { validateDeck } from '@classmemo/shared';
 import { createPaperHtml } from './paper';
+import { manageTaxonomy } from './taxonomy-store';
 import { readExamDataset, openPublisherBook } from './resource-reading';
 import { downloadOfficialPaper, exportResourceFile } from './resource-files';
 import { recognizeDocument, previewResourcePdf } from './documents';
@@ -33,8 +34,15 @@ let tray: Tray | undefined;
 let homeworkHost: HomeworkHost | undefined;
 let startupEnrollment = enrollmentPath(process.argv.slice(1));
 let initialReady = false;
+let openingEnrollments = 0;
 function openEnrollment(path: string) {
-  void openHomeworkTerminal(path).catch(() => dialog.showErrorBox('作业登记入口无效', '请向教师重新领取课代表登记文件。'));
+  openingEnrollments++;
+  void openHomeworkTerminal(path).catch(() => {
+    dialog.showErrorBox('作业登记入口无效', '请向教师重新领取课代表登记文件。');
+  }).finally(() => {
+    openingEnrollments--;
+    if (startupEnrollment && !openingEnrollments && BrowserWindow.getAllWindows().length === 0) app.quit();
+  });
 }
 app.on('open-file', (event, path) => {
   if (!enrollmentPath([path])) return;
@@ -75,11 +83,12 @@ function scheduleSync(delay = 4_000) {
 function send(event: AppEvent) { if (window && !window.isDestroyed()) window.webContents.send('classmemo:event', event); }
 function showWindow() {
   hideAfterFullscreen = false;
-  if (!window || window.isDestroyed()) return;
-  if (window.isMinimized()) window.restore();
-  window.show();
-  window.focus();
-  if (window.webContents.isCrashed()) window.webContents.reload();
+  const target = window ?? (startupEnrollment ? BrowserWindow.getAllWindows()[0] : undefined);
+  if (!target || target.isDestroyed()) return;
+  if (target.isMinimized()) target.restore();
+  target.show();
+  target.focus();
+  if (target.webContents.isCrashed()) target.webContents.reload();
 }
 function trusted(event: Electron.IpcMainInvokeEvent, allowDuringUpdate = false) {
   if (!window || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame || !isTrustedSender(event.senderFrame.url, appUrl)) throw new Error('请求来源无效。');
@@ -96,7 +105,7 @@ function bootWindow() {
   const preload = join(__dirname, '../preload/index.cjs');
   window = new BrowserWindow({
     width: 1440, height: 940, minWidth: 720, minHeight: 560, show: false,
-    title: 'ClassMemo · 教师工作台', backgroundColor: nativeTheme.shouldUseDarkColors ? '#202322' : '#f5f5f4', autoHideMenuBar: true,
+    title: 'ClassMemo', backgroundColor: nativeTheme.shouldUseDarkColors ? '#202322' : '#f5f5f4', autoHideMenuBar: true,
     icon: join(__dirname, '../../resources/icon.png'),
     webPreferences: { preload, contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
   });
@@ -231,7 +240,11 @@ async function printDocument(input: unknown) {
 async function ready() {
   terminalIPC();
   initialReady = true;
-  if (startupEnrollment) { openEnrollment(startupEnrollment); return; }
+  if (startupEnrollment) {
+    app.on('activate', showWindow);
+    openEnrollment(startupEnrollment);
+    return;
+  }
   const dataDir = process.env.CLASSMEMO_DATA_DIR || join(app.getPath('userData'), 'workspace');
   await mkdir(dataDir, { recursive: true });
   worker = new WorkerClient({ command: nativeWorkerPath(), dataDir, env: { ...process.env, ...(ffmpegPath ? { CLASSMEMO_FFMPEG: ffmpegPath.replace('app.asar', 'app.asar.unpacked') } : {}) } });
@@ -321,6 +334,7 @@ async function ready() {
     return readFile(path, 'utf8');
   });
   ipcMain.handle('classmemo:preview-resource-page', (event, id, page) => { trusted(event); return previewResourcePdf(worker, id, page); });
+  ipcMain.handle('classmemo:taxonomy', (event, subject, action, expected) => { trusted(event); return manageTaxonomy(subject, action, expected); });
   ipcMain.handle('classmemo:read-exam-dataset', (event, id) => { trusted(event); return readExamDataset(id); });
   ipcMain.handle('classmemo:open-publisher-book', (event, address) => { trusted(event); return openPublisherBook(window!, address); });
   ipcMain.handle('classmemo:download-official-paper', (event, id) => { trusted(event); return downloadOfficialPaper(worker, id); });
@@ -367,7 +381,7 @@ async function ready() {
   if (process.platform === 'darwin') icon.setTemplateImage(true);
   try {
     tray = new Tray(icon);
-    tray.setToolTip('ClassMemo 教师工作台');
+    tray.setToolTip('ClassMemo');
     tray.setContextMenu(Menu.buildFromTemplate([{ label: '打开工作台', click: showWindow }, { label: '语音速记', click: () => { showWindow(); send({ type: 'navigate', page: 'records', action: 'record' }); } }, { type: 'separator' }, { label: '退出 ClassMemo', click: () => app.quit() }]));
     tray.on('click', showWindow);
   } catch { tray = undefined; }

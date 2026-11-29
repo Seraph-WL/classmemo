@@ -353,6 +353,8 @@ export function Dialog({
   const ref = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
@@ -364,14 +366,14 @@ export function Dialog({
     const focus = () =>
       node
         ?.querySelector<HTMLElement>(
-          "input:not([type=hidden]),textarea,select,button:not([disabled])",
+          "input:enabled:not([type=hidden]),textarea:enabled,select:enabled,button:enabled",
         )
         ?.focus();
     focus();
     const handle = (event: KeyboardEvent) => {
       const dialogs = root.querySelectorAll('[role="dialog"]');
       if (dialogs[dialogs.length - 1] !== node) return;
-      if (event.key === "Escape" && !busy) {
+      if (event.key === "Escape" && !busyRef.current) {
         event.preventDefault();
         event.stopPropagation();
         onCloseRef.current();
@@ -379,7 +381,7 @@ export function Dialog({
       if (event.key === "Tab") {
         const nodes = Array.from(
           node?.querySelectorAll<HTMLElement>(
-            'button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),a[href],[tabindex="0"]',
+            'button:enabled,input:enabled,textarea:enabled,select:enabled,a[href],[tabindex="0"]',
           ) || [],
         ).filter((el) => el.getAttribute("aria-hidden") !== "true");
         if (!nodes.length) {
@@ -408,7 +410,7 @@ export function Dialog({
       body.style.overflow = scroll;
       if (previous?.isConnected) previous.focus();
     };
-  }, [busy]);
+  }, []);
   return (
     <div
       className={`modal-backdrop ${nested ? "nested" : ""}`}
@@ -421,6 +423,7 @@ export function Dialog({
         ref={ref}
         role="dialog"
         aria-modal="true"
+        aria-busy={busy || undefined}
         aria-labelledby={titleId}
         tabIndex={-1}
       >
@@ -436,8 +439,8 @@ export function Dialog({
             onClick={onClose}
           />
         </header>
-        <div className="modal-body">{children}</div>
-        {footer && <footer className="modal-footer">{footer}</footer>}
+        <div className="modal-body"><fieldset disabled={busy} style={{ display: "contents" }}>{children}</fieldset></div>
+        {footer && <footer className="modal-footer"><fieldset disabled={busy} style={{ display: "contents" }}>{footer}</fieldset></footer>}
       </div>
     </div>
   );

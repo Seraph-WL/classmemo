@@ -355,7 +355,7 @@ function ProviderSettings() {
               {profile.capabilities.includes("tts") && profile.enabled && (
                 <div className="mt-sm">
                   <SpeakButton
-                    text="你好，欢迎使用 ClassMemo 教师工作台。"
+                    text="你好，欢迎使用 ClassMemo。"
                     providerId={profile.id}
                   />
                 </div>

@@ -189,6 +189,7 @@ export function HomeScreen() {
           todos.data.items.map((todo) => (
             <View style={ui.item} key={todo.id}>
               <Pressable
+                accessibilityRole="checkbox" accessibilityState={{checked:todo.data.done}}
                 accessibilityLabel={`完成 ${todo.data.content}`}
                 style={{
                   width: 20,

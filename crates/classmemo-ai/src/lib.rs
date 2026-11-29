@@ -72,7 +72,9 @@ impl AiService {
                 speech: Mutex::new(None),
             }),
         };
-        service.recover_recordings()?;
+        if let Err(error) = service.recover_recordings() {
+            (service.inner.emit)(json!({"type":"audio.state","state":"recovery-error","error":error.to_string()}));
+        }
         Ok(service)
     }
     pub async fn dispatch(&self, method: &str, params: Value) -> Result<Value> {
@@ -285,9 +287,23 @@ impl AiService {
                 )
             }) as Arc<dyn Fn(String) + Send + Sync>
         };
-        let capture = tokio::task::spawn_blocking(move || capture::start(&path, on_error))
-            .await
-            .context("录音启动线程异常")??;
+        let output = path.clone();
+        let started = tokio::task::spawn_blocking(move || capture::start(&output, on_error))
+            .await.context("录音启动线程异常").and_then(|result| result);
+        let capture = match started {
+            Ok(capture) => capture,
+            Err(error) => {
+                let empty = match std::fs::metadata(&path) {
+                    Ok(meta) => meta.is_file() && meta.len() <= 44,
+                    Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+                };
+                if empty && self.inner.store.dispatch("entity.delete",json!({"id":id,"expectedRevision":record["revision"]})).is_ok() {
+                    if path.exists() { let _ = std::fs::remove_file(path); }
+                    (self.inner.emit)(json!({"type":"entity.changed"}));
+                }
+                return Err(error);
+            }
+        };
         *slot = Some(Recording {
             id: id.clone(),
             provider_id: optional(&params, "providerId").map(str::to_string),
@@ -340,31 +356,39 @@ impl AiService {
         let directory = self.inner.store.data_dir().join("recordings");
         providers::secure_dir(&directory)?;
         for entry in std::fs::read_dir(directory)? {
-            let entry = entry?;
-            let filename = entry.file_name().to_string_lossy().into_owned();
-            let Some(id) = filename.strip_suffix(".capture.wav") else {
-                continue;
-            };
-            if !entry.file_type()?.is_file() || entry.metadata()?.len() <= 44 {
-                continue;
+            let result = entry.map_err(anyhow::Error::from).and_then(|entry| self.recover_capture(&entry));
+            if let Err(error) = result {
+                (self.inner.emit)(json!({"type":"audio.state","state":"recovery-error","error":error.to_string()}));
             }
-            let record = self.inner.store.dispatch("entity.get", json!({"id":id}))?;
-            if record.is_null() || record["kind"] != "record" {
-                continue;
-            }
-            if capture::recover_header(&entry.path()).is_err() {
-                continue;
-            }
-            let attachment = self.inner.store.import_attachment(&entry.path())?;
-            self.update_record(id, |data| {
-                data["attachmentId"] = attachment["id"].clone();
-                if data["status"] != "confirmed" { data["status"] = json!("pending"); }
-            })?;
-            std::fs::remove_file(entry.path())?;
-            (self.inner.emit)(
-                json!({"type":"audio.state","state":"recovered","recordId":id,"message":"已恢复中断的录音原件，可继续转写"}),
-            );
         }
+        Ok(())
+    }
+
+    fn recover_capture(&self, entry: &std::fs::DirEntry) -> Result<()> {
+        let filename = entry.file_name().to_string_lossy().into_owned();
+        let Some(id) = filename.strip_suffix(".capture.wav") else { return Ok(()); };
+        if !entry.file_type()?.is_file() || entry.metadata()?.len() <= 44 { return Ok(()); }
+        let record = self.inner.store.dispatch("entity.get", json!({"id":id}))?;
+        if record["kind"] != "record" || record["deletedAt"].is_string() { return Ok(()); }
+        let path = entry.path();
+        capture::recover_header(&path)?;
+        if let Some(linked) = record["data"]["attachmentId"].as_str() {
+            // A crash between linking and deleting the capture leaves a duplicate. A
+            // different recording attached by the teacher must stay authoritative.
+            if let Ok(blob) = self.inner.store.resolve_attachment(linked) {
+                if capture::same_audio(&path, &blob)? { std::fs::remove_file(path)?; }
+            }
+            return Ok(());
+        }
+        let attachment = self.inner.store.import_attachment(&path)?;
+        let mut data = record["data"].clone();
+        data["attachmentId"] = attachment["id"].clone();
+        if data["status"] != "confirmed" { data["status"] = json!("pending"); }
+        let saved = self.inner.store.dispatch("entity.put",json!({"kind":"record","id":id,"data":data,
+            "expectedRevision":record["revision"]}))?;
+        std::fs::remove_file(path)?;
+        (self.inner.emit)(json!({"type":"entity.changed","entity":saved}));
+        (self.inner.emit)(json!({"type":"audio.state","state":"recovered","recordId":id,"message":"已恢复中断的录音原件，可继续转写"}));
         Ok(())
     }
     fn update_record(&self, id: &str, mut change: impl FnMut(&mut Value)) -> Result<Value> {

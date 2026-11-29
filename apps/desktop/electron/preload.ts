@@ -11,6 +11,7 @@ const bridge: DesktopBridge = {
   pickFiles: kind => ipcRenderer.invoke('classmemo:pick-files', kind),
   readQuestionBank: id => ipcRenderer.invoke('classmemo:read-question-bank', id),
   previewResourcePage: (id, page) => ipcRenderer.invoke('classmemo:preview-resource-page', id, page),
+  taxonomy: (subject, action, expectedVersion) => ipcRenderer.invoke('classmemo:taxonomy', subject, action, expectedVersion),
   readExamDataset: id => ipcRenderer.invoke('classmemo:read-exam-dataset', id),
   openPublisherBook: url => ipcRenderer.invoke('classmemo:open-publisher-book', url),
   downloadOfficialPaper: id => ipcRenderer.invoke('classmemo:download-official-paper', id),

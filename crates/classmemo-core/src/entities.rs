@@ -257,7 +257,6 @@ pub fn put(c: &Connection, device: &str, p: &Value) -> Result<Entity> {
         .ok_or_else(|| anyhow::anyhow!("Invalid params: data is required"))?
         .clone();
     validation::entity(kind, &data)?;
-    validation::references(c, kind, &data)?;
     let id = match p.get("id").filter(|v| !v.is_null()) {
         Some(v) => v
             .as_str()
@@ -276,6 +275,7 @@ pub fn put(c: &Connection, device: &str, p: &Value) -> Result<Entity> {
             bail!("Entity is deleted; restore it before editing");
         }
     }
+    validation::references(c, kind, &data, previous.as_ref())?;
     create_change(c, device, &id, kind, data, None, previous.as_ref(), vec![])
 }
 pub fn create_change(

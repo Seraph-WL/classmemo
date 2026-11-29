@@ -21,6 +21,7 @@ import type { Attachment, Entity, QuestionData } from "@classmemo/shared";
 import {
   bridge,
   difficultyLabels,
+  errorMessage,
   displayDate,
   putEntity,
   questionTypes,
@@ -237,8 +238,10 @@ export function QuestionCard({
   question,
   index,
   footer,
+  figures,
 }: {
   question: QuestionData;
+  figures?: React.ReactNode;
   index?: number;
   footer?: React.ReactNode;
 }) {
@@ -262,6 +265,7 @@ export function QuestionCard({
       <h3>
         <MathText text={question.stem} />
       </h3>
+      {figures}
       {question.figureAttachmentIds?.map(id => <img key={id} src={bridge().attachmentUrl(id)} alt="试题附图" style={{maxWidth:"100%",height:"auto"}} />)}
       {question.options?.length ? (
         <div className="question-options">
@@ -569,62 +573,51 @@ export function QuestionRecognition({ onClose, inbox, resource }: { onClose: () 
     const files = await op.run(() => bridge().pickFiles(kind));
     if (files?.length) setAttachments((all) => [...all, ...files]);
   };
-  const recognize = async () => {
-    const all: QuestionData[] = [];
-    const notices: string[] = [];
-    setWarnings([]);
+  const [remaining, setRemaining] = useState<{ files: Attachment[]; text: string }>();
+  const [recognizedIds, setRecognizedIds] = useState<string[]>([]);
+  const recognize = async (retry = false) => {
+    const inputs = retry && remaining ? remaining : { files: attachments, text: text.trim() };
     const result = await op.run(async () => {
-      if (!attachments.length && !text.trim())
-        throw new Error("请先选择图片、文档，或粘贴题目文字。");
-      if (text.trim()) {
-        setStatus("正在整理文字中的题目…");
-        const response = await request<{
-          questions: QuestionData[];
-          warnings?: string[];
-        }>("questions.recognize", {
-          text,
-          providerId: textProviderId || undefined,
-        });
-        all.push(...response.questions);
-        notices.push(...(response.warnings || []));
+      if (!inputs.files.length && !inputs.text) throw Error("请先选择图片、文档，或粘贴题目文字。");
+      const questions: QuestionData[] = [], notices: string[] = [], ids: string[] = [];
+      const pending = { files: [] as Attachment[], text: "" };
+      const sources = [...(inputs.text ? [null] : []), ...inputs.files];
+      for (const [index, file] of sources.entries()) {
+        const name = file?.name || "粘贴的文字";
+        setStatus(`正在识别 ${index + 1} / ${sources.length}：${name}`);
+        try {
+          const response = await request<{ questions: QuestionData[]; warnings?: string[] }>("questions.recognize", {
+            ...(file ? { attachmentId: file.id } : { text: inputs.text }),
+            providerId: ((!file || isTextDocument(file)) ? textProviderId : visionProviderId) || undefined,
+          });
+          notices.push(...(response.warnings || []));
+          if (!response.questions.length) throw Error("未识别到完整题目");
+          for (const question of response.questions) {
+            const draft = { ...question, ...(file ? { attachmentIds: [...new Set([...(question.attachmentIds || []), file.id])] } : {}) };
+            if (inbox?.data.subject) draft.subject = inbox.data.subject;
+            if (inbox?.data.grade) draft.grade = inbox.data.grade;
+            if (inbox?.data.teachingRange) draft.teachingRange = inbox.data.teachingRange;
+            questions.push(resource ? {
+              ...draft, ...resource.defaults,
+              knowledgePoints: [...new Set([...(draft.knowledgePoints || []), ...(resource.defaults.knowledgePoints || [])])],
+              attachmentIds: [...new Set([...(draft.attachmentIds || []), ...resource.answerIds])],
+            } : draft);
+          }
+          if (file) ids.push(file.id);
+        } catch (error) {
+          notices.push(name + "：" + errorMessage(error));
+          if (file) pending.files.push(file); else pending.text = inputs.text;
+        }
       }
-      for (const [index, attachment] of attachments.entries()) {
-        setStatus(
-          `正在识别 ${index + 1} / ${attachments.length}：${attachment.name}`,
-        );
-        const response = await request<{
-          questions: QuestionData[];
-          warnings?: string[];
-        }>("questions.recognize", {
-          attachmentId: attachment.id,
-          providerId:
-            (isTextDocument(attachment) ? textProviderId : visionProviderId) ||
-            undefined,
-        });
-        notices.push(...(response.warnings || []));
-        all.push(
-          ...response.questions.map((question) => ({
-            ...question,
-            attachmentIds: [
-              ...new Set([...(question.attachmentIds || []), attachment.id]),
-            ],
-          })),
-        );
-      }
-      return all;
+      return { questions, notices, ids, pending };
     });
     setStatus("");
-    setWarnings(notices);
-    if (result || all.length) {
-      setDrafts((result || all).map(question => resource ? {
-        ...question, ...resource.defaults,
-        knowledgePoints: [...new Set([...(question.knowledgePoints || []), ...(resource.defaults.knowledgePoints || [])])],
-        attachmentIds: [...new Set([...(question.attachmentIds || []), ...resource.answerIds])],
-      } : question));
-      setActive(0);
-      if (result && !result.length)
-        app.toast("没有识别到完整题目，请检查原图或尝试手动录题。");
-    }
+    if (!result) return;
+    setRemaining(result.pending.files.length || result.pending.text ? result.pending : undefined);
+    setWarnings(result.notices);
+    setRecognizedIds(previous => [...new Set([...(retry ? previous : []), ...result.ids])]);
+    setDrafts(previous => retry ? [...previous, ...result.questions] : result.questions);
+    if (!retry) setActive(0);
   };
   const save = async () => {
     const result = await op.run(async () => {
@@ -635,11 +628,14 @@ export function QuestionRecognition({ onClose, inbox, resource }: { onClose: () 
       )
         throw new Error("请为每道题补全题干和参考答案后再保存。");
       if (resource) return resource.saveReviewed(drafts);
+      const remainingPhotos = (inbox?.data.attachmentIds || []).filter(id => !recognizedIds.includes(id));
       return request("entity.batch", {
         operations: [...drafts.map((data) => ({
           method: "entity.put",
           params: { kind: "question", data: { ...data, source: data.source === "photo-inbox" ? "照片识别" : data.source, reviewed: true } },
-        })), ...(inbox ? [{ method: "entity.delete", params: { id: inbox.id, expectedRevision: inbox.revision } }] : [])],
+        })), ...(inbox ? [remainingPhotos.length
+          ? { method: "entity.put", params: { id: inbox.id, expectedRevision: inbox.revision, kind: "question", data: { ...inbox.data, attachmentIds: remainingPhotos } } }
+          : { method: "entity.delete", params: { id: inbox.id, expectedRevision: inbox.revision } }] : [])],
       });
     }, `已保存 ${drafts.length} 道校对后的题目`);
     if (result) {
@@ -687,7 +683,7 @@ export function QuestionRecognition({ onClose, inbox, resource }: { onClose: () 
     >
       <InlineError error={sourceError} />
       {!!resource?.answerIds.length && <details className="mb"><summary>查看随卷参考答案（{resource.answerIds.length} 份）</summary>{resource.answerIds.map(id => <AttachmentView key={id} id={id} />)}</details>}
-      {inbox && <div className="info-box mb"><Info /><span>这是已保存的待识别照片，可以继续识别或关闭后稍后处理。校对并保存后，会移出待识别状态。</span></div>}
+      {inbox && <div className="info-box mb"><Info /><span>这是已保存的待识别照片，可以继续识别或关闭后稍后处理。全部原件识别并保存后，会移出待识别状态。</span></div>}
       {warnings.length > 0 && (
         <div className="info-box warning mb">
           <Info />
@@ -698,6 +694,10 @@ export function QuestionRecognition({ onClose, inbox, resource }: { onClose: () 
           </div>
         </div>
       )}
+      {!!drafts.length && remaining && <div className="notice mb">
+        <p>还有 {remaining.files.length + Number(!!remaining.text)} 份材料待识别。{inbox ? "保存已校对题目后，剩余原件会继续保留在待识别照片中。" : "重试会保留已识别的题目和人工修改。"}</p>
+        <Button small onClick={() => void recognize(true)}>重试剩余材料</Button>
+      </div>}
       {drafts.length ? (
         <>
           <div className="selection-toolbar">

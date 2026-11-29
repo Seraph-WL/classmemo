@@ -1,6 +1,7 @@
 // Each production Electron scenario owns its native process, workspace and teardown.
 // A rejected import exits nonzero and prevents subsequent scenarios from running.
 await import('./e2e-workstation.mjs');
+await import('./e2e-grading-key.mjs');
 await import('./e2e-classroom.mjs');
 await import('./e2e-courseware.mjs');
 

@@ -14,6 +14,7 @@ export type PickedQuestion = {
   key: string;
   id: () => Promise<string>;
   data: QuestionData;
+  prepare?: () => Promise<QuestionData>;
   points: number;
   year?: number;
 };
@@ -139,6 +140,11 @@ export async function putPicks(rows: PickedQuestion[], title?: string) {
       };
     }),
   );
+  for (const entry of entries) {
+    if ((!entry.previous || entry.previous.deletedAt) && entry.row.prepare) {
+      entry.question = { ...await entry.row.prepare(), reviewed: true };
+    }
+  }
   const operations: { method: string; params: Record<string, unknown> }[] =
     entries
       .filter((e) => !e.previous || e.previous.deletedAt)

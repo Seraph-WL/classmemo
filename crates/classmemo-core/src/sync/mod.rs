@@ -3,7 +3,7 @@ mod transport;
 
 use crate::{
     attachments::{self, Attachment},
-    entities, now, private_permissions, set_meta, validation, Entity, Store, SyncChange,
+    entities, meta, now, private_permissions, set_meta, validation, Entity, Store, SyncChange,
 };
 use anyhow::{bail, Result};
 use codec::Codec;
@@ -12,6 +12,7 @@ use serde_json::{json, Value};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
+    io::Write,
     path::Path,
 };
 use transport::Remote;
@@ -150,8 +151,37 @@ fn validate_config(c: &Value) -> Result<()> {
     }
     Ok(())
 }
+const SECRET_FIELDS: [&str; 4] = ["password", "accessKeyId", "secretAccessKey", "passphrase"];
+
+fn endpoint(config: &Value) -> String {
+    config["endpoint"].as_str().and_then(|url| url::Url::parse(url).ok())
+        .map(|url| url.as_str().trim_end_matches('/').to_owned()).unwrap_or_default()
+}
+
+fn namespace(config: &Value) -> String {
+    use sha2::{Digest, Sha256};
+    let account = if config["backend"] == "webdav" { &config["username"] } else { &config["bucket"] };
+    let identity = json!([config["backend"], endpoint(config), account.as_str().unwrap_or(""),
+        config["prefix"].as_str().unwrap_or("").trim_matches('/')]);
+    hex::encode(Sha256::digest(identity.to_string().as_bytes()))
+}
+
+fn manifest() -> Value {
+    json!({"protocol":"classmemo-sync","schemaVersion":1,"format":"immutable-changes"})
+}
+
+fn require_empty_namespace(remote: &Remote) -> Result<()> {
+    for prefix in ["changes/", "attachments/", "blobs/"] {
+        if !remote.list(prefix)?.is_empty() {
+            bail!("此同步位置已有数据但缺少清单。请恢复原清单，或使用新的空前缀。");
+        }
+    }
+    Ok(())
+}
+
 fn redact(c: &Value) -> Value {
     let mut out = c.clone();
+    out.as_object_mut().unwrap().remove("targetSecrets");
     for key in ["password", "secretAccessKey", "accessKeyId", "passphrase"] {
         out.as_object_mut().unwrap().remove(key);
     }
@@ -168,18 +198,15 @@ impl Store {
         let config = self
             .sync_config
             .lock()
-            .map_err(|_| anyhow::anyhow!("Sync settings lock unavailable"))?
-            .clone();
+            .map_err(|_| anyhow::anyhow!("Sync settings lock unavailable"))?;
         let runtime = self
             .sync_runtime
             .lock()
             .map_err(|_| anyhow::anyhow!("Sync status lock unavailable"))?;
-        let (status, error, last) = (
-            runtime.status,
-            runtime.error.clone(),
-            runtime.last_synced_at.clone(),
-        );
-        drop(runtime);
+        self.status_for(&config, &runtime)
+    }
+
+    fn status_for(&self, config: &Value, runtime: &Runtime) -> Result<Value> {
         let c = self.connection()?;
         let changes: i64 =
             c.query_row("SELECT COUNT(*) FROM changes WHERE uploaded=0", [], |r| {
@@ -195,11 +222,11 @@ impl Store {
             0
         };
         let conflicts: i64 = c.query_row("SELECT COUNT(*) FROM conflicts", [], |r| r.get(0))?;
-        let mut result = json!({"enabled":config["enabled"],"status":status,"deviceId":self.device_id,"pending":changes+attachments,"conflicts":conflicts,"config":redact(&config)});
-        if let Some(last) = last {
+        let mut result = json!({"enabled":config["enabled"],"status":runtime.status,"deviceId":self.device_id,"pending":changes+attachments,"conflicts":conflicts,"config":redact(config)});
+        if let Some(last) = &runtime.last_synced_at {
             result["lastSyncedAt"] = json!(last);
         }
-        if let Some(error) = error {
+        if let Some(error) = &runtime.error {
             result["error"] = json!(error);
         }
         Ok(result)
@@ -212,12 +239,9 @@ impl Store {
         let incoming = p["config"]
             .as_object()
             .ok_or_else(|| anyhow::anyhow!("Invalid params: config must be an object"))?;
-        let mut current = self
-            .sync_config
-            .lock()
-            .map_err(|_| anyhow::anyhow!("Sync settings lock unavailable"))?;
-        let previous = current.clone();
-        let mut updated = current.clone();
+        let previous = self.sync_config.lock()
+            .map_err(|_| anyhow::anyhow!("Sync settings lock unavailable"))?.clone();
+        let mut updated = previous.clone();
         for key in [
             "enabled",
             "backend",
@@ -246,34 +270,85 @@ impl Store {
         if incoming.get("clearPassphrase") == Some(&json!(true)) {
             updated.as_object_mut().unwrap().remove("passphrase");
         }
-        validate_config(&updated)?;
-        preserve_damaged_config(self.data_dir())?;
-        let temp = self
-            .data_dir()
-            .join("private")
-            .join(format!("sync-{}.tmp", Uuid::new_v4()));
-        fs::write(&temp, serde_json::to_vec(&updated)?)?;
-        private_permissions(&temp, false)?;
-        // Publish one complete file; a crash cannot leave half-written secrets.
-        fs::rename(&temp, self.data_dir().join("private").join("sync.json"))?;
-        let remote_changed = ["backend", "endpoint", "bucket", "prefix"]
-            .iter()
-            .any(|key| previous[*key] != updated[*key]);
+        let old_key = namespace(&previous);
+        let new_key = namespace(&updated);
+        let remote_changed = old_key != new_key;
+        let mut history = previous["targetSecrets"].as_object().cloned().unwrap_or_default();
+        if !endpoint(&previous).is_empty() {
+            let saved: serde_json::Map<_,_> = SECRET_FIELDS.iter().filter_map(|&field|
+                previous.get(field).map(|value| (field.to_string(), value.clone()))).collect();
+            history.insert(old_key, Value::Object(saved));
+        }
+        let remembered = history.get(&new_key);
+        let account_changed = endpoint(&updated) != endpoint(&previous) || previous["backend"] != updated["backend"] ||
+            (updated["backend"] == "webdav" && previous["username"] != updated["username"]);
         if remote_changed {
-            let c = self.connection()?;
-            c.execute_batch("UPDATE changes SET uploaded=0; UPDATE attachments SET uploaded=0;")?;
+            for field in SECRET_FIELDS {
+                let clear_flag = if field == "passphrase" { "clearPassphrase" } else { "clearCredentials" };
+                if incoming.get(field).is_some_and(|value| !value.is_null()) || incoming.get(clear_flag) == Some(&json!(true)) { continue; }
+                if let Some(saved) = remembered {
+                    updated.as_object_mut().unwrap().remove(field);
+                    if let Some(value) = saved.get(field) { updated[field] = value.clone(); }
+                } else if account_changed && field != "passphrase" {
+                    updated.as_object_mut().unwrap().remove(field);
+                }
+            }
         }
-        *current = updated;
-        drop(current);
-        {
-            let mut runtime = self
-                .sync_runtime
-                .lock()
-                .map_err(|_| anyhow::anyhow!("Sync status lock unavailable"))?;
-            runtime.error = None;
-            runtime.status = "idle";
+        validate_config(&updated)?;
+        let passphrase = updated["passphrase"].as_str().unwrap_or("");
+        let explicitly_forgot = updated["enabled"] == false && (incoming.get("clearPassphrase") == Some(&json!(true)) || incoming.get("passphrase") == Some(&json!("")));
+        if !explicitly_forgot && remembered.is_some_and(|old| old["passphrase"].as_str().unwrap_or("") != passphrase) {
+            let remote = Remote::new(&updated)?;
+            if let Some(bytes) = remote.get("manifest.json", 8 * 1024 * 1024)? {
+                let verified = Codec::new(passphrase).decode("manifest.json", &bytes).ok()
+                    .and_then(|plain| serde_json::from_slice::<Value>(&plain).ok());
+                if verified != Some(manifest()) {
+                    bail!("新口令无法读取现有同步数据。原设置已保留。更换口令请使用新的空前缀。");
+                }
+            } else {
+                let was_synced = !remote_changed && meta(&*self.connection()?, "last_synced_at")?.is_some();
+                if was_synced { bail!("此同步位置的清单缺失。原设置已保留。"); }
+                require_empty_namespace(&remote)?;
+            }
         }
-        self.sync_status()
+        // The active target is already held in this private file's top-level fields.
+        history.remove(&new_key);
+        updated["targetSecrets"] = Value::Object(history);
+        preserve_damaged_config(self.data_dir())?;
+        let private_dir = self.data_dir().join("private");
+        let mut staged = tempfile::NamedTempFile::new_in(&private_dir)?;
+        serde_json::to_writer(&mut staged, &updated)?;
+        staged.flush()?;
+        staged.as_file().sync_all()?;
+
+        let mut active = self.sync_config.lock()
+            .map_err(|_| anyhow::anyhow!("Sync settings lock unavailable"))?;
+        let mut runtime = self.sync_runtime.lock()
+            .map_err(|_| anyhow::anyhow!("Sync status lock unavailable"))?;
+        if remote_changed { self.prepare_destination(&new_key)?; }
+        let saved_runtime = Runtime {
+            status: "idle",
+            error: None,
+            last_synced_at: if remote_changed { None } else { runtime.last_synced_at.clone() },
+        };
+        let status = self.status_for(&updated, &saved_runtime)?;
+        // Publication makes the destination eligible for automatic uploads, including after
+        // restart. Finish all fallible database work first. If publication itself fails,
+        // sync_once will prepare the still-active destination before any network operation.
+        staged.persist(private_dir.join("sync.json"))?;
+        *active = updated;
+        *runtime = saved_runtime;
+        Ok(status)
+    }
+
+    fn prepare_destination(&self, key: &str) -> Result<bool> {
+        let mut c = self.connection()?;
+        if meta(&c, "sync_delivery_namespace")?.as_deref() == Some(key) { return Ok(false); }
+        let tx = c.transaction()?;
+        tx.execute_batch("UPDATE changes SET uploaded=0; UPDATE attachments SET uploaded=0; DELETE FROM meta WHERE key='last_synced_at';")?;
+        set_meta(&tx, "sync_delivery_namespace", key)?;
+        tx.commit()?;
+        Ok(true)
     }
     pub(crate) fn sync_conflicts(&self) -> Result<Value> {
         let c = self.connection()?;
@@ -325,7 +400,7 @@ impl Store {
             chosen.deleted_at.clone()
         };
         if deleted.is_none() {
-            validation::references(&tx, &chosen.kind, &data)?;
+            validation::references(&tx, &chosen.kind, &data, Some(chosen))?;
         }
         let mut revision_parent = local.clone();
         revision_parent.revision = local.revision.max(remote.revision);
@@ -390,11 +465,13 @@ impl Store {
     }
     fn sync_once(&self, config: &Value) -> Result<()> {
         validate_config(config)?;
+        if self.prepare_destination(&namespace(config))? {
+            self.sync_runtime.lock().map_err(|_| anyhow::anyhow!("Sync status lock unavailable"))?.last_synced_at = None;
+        }
         let remote = Remote::new(config)?;
         let codec = Codec::new(config["passphrase"].as_str().unwrap_or(""));
         remote.ensure_layout()?;
-        let manifest =
-            json!({"protocol":"classmemo-sync","schemaVersion":1,"format":"immutable-changes"});
+        let manifest = manifest();
         put_verified(
             &remote,
             &codec,
@@ -539,6 +616,7 @@ fn put_verified(
     if let Some(existing) = remote.get(key, max)? {
         return compare(&existing);
     }
+    if key == "manifest.json" { require_empty_namespace(remote)?; }
     let encoded = codec.encode(key, plain)?;
     if !remote.put(key, encoded)? {
         let existing = remote

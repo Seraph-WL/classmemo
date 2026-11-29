@@ -11,3 +11,4 @@ export * from './shortcuts';
 export * from './observation-tags';
 export * from './asr-hotwords';
 export * from './organize-templates';
+export * from './taxonomy';

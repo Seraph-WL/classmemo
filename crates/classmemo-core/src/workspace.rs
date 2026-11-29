@@ -88,6 +88,7 @@ pub fn confirm(c: &Connection, device: &str, p: &Value) -> Result<Value> {
         events.push(event);
     }
     let mut data = original.data.clone();
+    data.as_object_mut().unwrap().remove("observationDraft");
     data["status"] = json!("confirmed");
     data["studentIds"] = json!(students);
     let record = entities::put(
@@ -233,7 +234,7 @@ impl Store {
             c.backup(DatabaseName::Main, &database, None)?;
             private_permissions(&database, false)?;
             let copy = Connection::open(&database)?;
-            copy.execute_batch("PRAGMA secure_delete=ON; DELETE FROM meta WHERE key IN ('device_id','last_synced_at'); UPDATE changes SET uploaded=0; UPDATE attachments SET uploaded=0; VACUUM;")?;
+            copy.execute_batch("PRAGMA secure_delete=ON; DELETE FROM meta WHERE key IN ('device_id','last_synced_at','sync_delivery_namespace'); UPDATE changes SET uploaded=0; UPDATE attachments SET uploaded=0; VACUUM;")?;
             drop(copy);
             let attachment_dir = dest.join("attachments");
             fs::create_dir(&attachment_dir)?;

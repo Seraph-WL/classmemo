@@ -25,6 +25,29 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     ui.act[key] = fn;
     restore.push(() => { delete ui.act[key]; });
   }
+  hook(ui, 'modal', original => options => {
+    if (!options.cls?.split(' ').includes('cm-modal')) return original(options);
+    const opener = document.activeElement as HTMLElement | null;
+    const result = original({ ...options, onClose() {
+      options.onClose?.();
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    } });
+    const dialog = document.querySelector<HTMLElement>('#modalHost .cm-modal');
+    if (dialog) {
+      dialog.tabIndex = -1;
+      dialog.setAttribute('aria-label', String(options.title));
+      dialog.focus({ preventScroll: true });
+      dialog.addEventListener('keydown', event => {
+        if (event.key !== 'Tab') return;
+        const controls = Array.from(dialog.querySelectorAll<HTMLElement>('button:enabled,input:enabled,textarea:enabled,select:enabled,a[href],summary'))
+          .filter(el => el.getClientRects().length > 0);
+        const first = controls[0], last = controls.at(-1), active = document.activeElement;
+        if (event.shiftKey && (active === first || active === dialog)) { event.preventDefault(); last?.focus(); }
+        else if (!event.shiftKey && active === last) { event.preventDefault(); first?.focus(); }
+      });
+    }
+    return result;
+  });
   function status() {
     const label = open ? '正在展示 · ' + (selected ? labels[selected.kind] : '课堂展示') : '展示窗口已关闭';
     const tool = document.querySelector<HTMLButtonElement>('[data-act="cm-classroom"]');

@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
+import { createCanvas } from '@napi-rs/canvas';
 import { sanitizeClassroomSnapshot, splitMath } from '@classmemo/shared';
 import { createCourseware } from './courseware';
 import { exercisePage } from '../src/resources/courseware';
 
 describe('courseware', () => {
+  it('embeds a classroom photo as JPEG in the PowerPoint archive', async () => {
+    const photo = createCanvas(48, 32).toDataURL('image/jpeg');
+    const zip = await JSZip.loadAsync(await createCourseware({
+      title: '观察', slides: [{ title: '教室', body: '观察照片。', notes: '', figureIds: ['photo'] }],
+    }, async () => photo));
+    const media = Object.values(zip.files).find(entry => !entry.dir && entry.name.startsWith('ppt/media/'));
+    expect(Array.from((await media!.async('uint8array')).slice(0, 3))).toEqual([255, 216, 255]);
+  });
   it('exports a real editable PowerPoint equation and keeps the answer in presenter notes', async () => {
     const page = exercisePage(
       {

@@ -24,6 +24,7 @@ export interface DesktopBridge {
   readQuestionBank?(id: string): Promise<string>;
   previewResourcePage?(id: string, page: number): Promise<{ page: number; total: number; image: string }>;
   readExamDataset?(id: string): Promise<string>;
+  taxonomy?(subject: import('./taxonomy').TaxonomySubject, action: import('./taxonomy').TaxonomyAction, expectedVersion?: string): Promise<import('./taxonomy').TaxonomyResult>;
   openPublisherBook?(url: string): Promise<void>;
   downloadOfficialPaper?(id: string): Promise<Attachment>;
   saveAttachmentCopy?(id: string): Promise<{ cancelled: boolean }>;

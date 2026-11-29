@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { taxonomySubjects, type TaxonomySubject, type TaxonomyTopic } from "@classmemo/shared";
+import { TaxonomyExplorer } from "./TaxonomyExplorer";
 import { bridge } from "../api";
 import { useOperation } from "../hooks";
 import {
@@ -25,6 +27,7 @@ export function QuestionStudio({
   library,
   download,
   onSaved,
+  onTopic,
 }: {
   selection: ResourceSelection;
   library: Extension<LibraryResource>[];
@@ -32,6 +35,7 @@ export function QuestionStudio({
     item: (typeof papers)[number],
   ) => Promise<Extension<LibraryResource>>;
   onSaved: () => void;
+  onTopic: (topic: TaxonomyTopic) => void;
 }) {
   const [all, setAll] = useState(false),
     [selected, setSelected] = useState(""),
@@ -57,6 +61,8 @@ export function QuestionStudio({
     .sort((a, b) =>
       Object.keys(b.years).at(-1)!.localeCompare(Object.keys(a.years).at(-1)!),
     );
+  const subjectKeys = Object.keys(taxonomySubjects) as TaxonomySubject[];
+  const graphSubjects = subjectKeys.filter(key => all || taxonomySubjects[key] === subject);
   const options = [
     ...packs.map((p) => ({
       id: p.id,
@@ -83,14 +89,17 @@ export function QuestionStudio({
         p.indices.length +
         " 题／题组）",
     })),
+    ...graphSubjects.map(key => ({ id: "taxonomy-" + key, label: taxonomySubjects[key] + " · 知识点与诊断练习" })),
   ];
   const id = options.some((p) => p.id === selected) ? selected : options[0]?.id;
   const pack = packs.find((p) => p.id === id),
     dataset = datasetList.find((p) => p.id === id);
+  const graph = graphSubjects.find(key => id === "taxonomy-" + key);
   const rows = pack ? practiceRows(pack) : sets[id] || [];
+  const selectedYear = dataset && Object.hasOwn(dataset.years, year) ? year : "";
   const results = rows.filter(
     (r) =>
-      (!year || String(r.year) === year) &&
+      (!selectedYear || String(r.year) === selectedYear) &&
       (!query.trim() ||
         (r.data.stem + " " + r.data.source)
           .toLowerCase()
@@ -138,7 +147,7 @@ export function QuestionStudio({
     .slice()
     .sort((a, b) => b.source.localeCompare(a.source));
   async function readSet(item: (typeof datasets)[number]) {
-    setSource(item.id);
+    if (id !== item.id) setSource(item.id);
     if (sets[item.id]) return;
     const read = bridge().readExamDataset;
     if (!read) throw Error("当前版本未连接题集读取服务。");
@@ -181,7 +190,10 @@ export function QuestionStudio({
           浏览全部学段与科目
         </label>
       </div>
-      {!!official.length && (
+      {graph ? <TaxonomyExplorer key={graph} subject={graph} selection={selection} basket={basket} choose={choose} onTopic={onTopic} /> :
+        graphSubjects.length > 0 && <Button small onClick={() => setSource("taxonomy-" + (graphSubjects.find(k => taxonomySubjects[k] === subject) || graphSubjects[0]))}>
+          浏览知识点与诊断练习</Button>}
+      {!graph && !!official.length && (
         <div className="resource-card">
           <h3>
             {stage === "高中"
@@ -212,7 +224,7 @@ export function QuestionStudio({
           </div>
         </div>
       )}
-      {stage === "高中" && !dataset && datasetList[0] && (
+      {stage === "高中" && !graph && !dataset && datasetList[0] && (
         <div className="button-group">
           <Button
             small
@@ -242,6 +254,24 @@ export function QuestionStudio({
           )}
         </div>
       )}
+      {dataset && (
+        <Field label="真题年份">
+          <select
+            value={selectedYear}
+            onChange={(e) => {
+              setYear(e.target.value);
+              setPage(0);
+            }}
+          >
+            <option value="">所有年份</option>
+            {Object.keys(dataset.years)
+              .reverse()
+              .map((y) => (
+                <option key={y}>{y}</option>
+              ))}
+          </select>
+        </Field>
+      )}
       {!!rows.length && (
         <>
           <div className="form-grid">
@@ -255,24 +285,6 @@ export function QuestionStudio({
                 }}
               />
             </Field>
-            {dataset && (
-              <Field label="真题年份">
-                <select
-                  value={year}
-                  onChange={(e) => {
-                    setYear(e.target.value);
-                    setPage(0);
-                  }}
-                >
-                  <option value="">所有年份</option>
-                  {Object.keys(dataset.years)
-                    .reverse()
-                    .map((y) => (
-                      <option key={y}>{y}</option>
-                    ))}
-                </select>
-              </Field>
-            )}
           </div>
           {results.slice(current * 3, current * 3 + 3).map((r, i) => (
             <QuestionCard

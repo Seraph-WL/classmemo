@@ -184,14 +184,14 @@ function Editor({ initial }: { initial: Initial }) {
         description={[lesson.subject, lesson.chapter, lesson.date].filter(Boolean).join(' · ')}
         actions={
           <>
-            <Button icon={FileDown} disabled={op.busy} onClick={() => setExportOpen(true)}>导出课件</Button>
+            <Button icon={FileDown} disabled={op.busy} onClick={() => { op.clearError(); setExportOpen(true); }}>导出课件</Button>
             <Button tone="primary" icon={Save} busy={op.busy} onClick={() => void save()}>
               保存课件
             </Button>
           </>
         }
       />
-      {exportOpen && <Dialog title="导出课件" narrow busy={op.busy} onClose={() => setExportOpen(false)}
+      {exportOpen && <Dialog title="导出课件" narrow busy={op.busy} onClose={() => { op.clearError(); setExportOpen(false); }}
         footer={<Button tone="primary" icon={FileDown} busy={op.busy} onClick={() => void op.run(async () => {
           const exportFile = bridge().exportCourseware;
           if (!exportFile) throw Error('当前版本无法导出课件。');

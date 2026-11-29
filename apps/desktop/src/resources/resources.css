@@ -158,3 +158,11 @@
   gap: 12px;
   margin: 18px 0;
 }
+.teaching-resources .taxonomy-explorer { margin-block: 14px; }
+.teaching-resources .taxonomy-explorer h4 { margin: 18px 0 6px; }
+.teaching-resources .taxonomy-explorer details { margin: 14px 0; }
+.teaching-resources .taxonomy-explorer .question-card { margin-block: 12px; }
+.teaching-resources .taxonomy-explorer .button-group, .teaching-resources .taxonomy-figures { display: flex; gap: 8px; flex-wrap: wrap; }
+.teaching-resources .taxonomy-figures figure { margin: 8px; }
+.teaching-resources .taxonomy-figures img { display: block; max-width: min(340px, 100%); max-height: 230px; background: white; }
+.teaching-resources .taxonomy-figures figcaption { font-size: 12px; }

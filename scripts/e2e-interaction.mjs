@@ -38,6 +38,8 @@ try {
   await page.waitForFunction(()=>!document.querySelector('.classmemo-startup'));
   await page.locator('#welcome').evaluate(async el=>{await Promise.allSettled(el.getAnimations().map(a=>a.finished));});
   const centres = {stage: await geometry(page.locator('#wStage'), '学段')};
+  assert.equal(await page.title(), 'ClassMemo');
+  assert.equal(await page.locator('#welcome h1').innerText(), 'ClassMemo');
   assert.equal(await page.locator('#welcome .sign').count(),0);
   await frame('02-onboarding');
   await page.locator('#wName').fill('验收老师');

@@ -40,6 +40,7 @@ function stringList(value: unknown, limit: number): string[] {
   return value;
 }
 export class ModelService {
+  private speechGeneration = 0;
   private readonly providers: Providers;
   private readonly tasks = new Map<string, Task>();
   private readonly controllers = new Map<string, AbortController>();
@@ -351,6 +352,7 @@ export class ModelService {
         );
       }
       case "tts.stop": {
+        this.speechGeneration++;
         const saves: Promise<void>[] = [];
         for (const task of this.tasks.values()) {
           if (
@@ -376,6 +378,7 @@ export class ModelService {
         const content = text(p.text, "朗读内容");
         if (content.length > 10000)
           throw new Error("请将朗读内容缩短至10000字以内");
+        const generation = ++this.speechGeneration;
         let profile;
         if (p.providerId)
           profile = await this.providers.select("tts", p.providerId);
@@ -386,6 +389,7 @@ export class ModelService {
           if (configured.length) profile = await this.providers.select("tts");
         }
         if (!profile || profile.protocol === "system-tts") {
+          if (generation !== this.speechGeneration) return { playing:false };
           await this.native.audio.speak(content, p.voice ?? profile?.voice);
           return { playing: true };
         }
@@ -432,9 +436,9 @@ export class ModelService {
             );
           }
           if (signal.aborted) throw new Error("任务已取消");
-          await this.native.audio.play(
-            this.native.files.blobUri(attachment.sha256),
-          );
+          if (generation === this.speechGeneration) {
+            await this.native.audio.play(this.native.files.blobUri(attachment.sha256));
+          }
           return { attachmentId: attachment.id };
         });
         return { taskId: task.id };

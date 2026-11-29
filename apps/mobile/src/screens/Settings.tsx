@@ -251,7 +251,7 @@ function ProvidersSheet() {
                       app.request<{ taskId?: string; playing?: boolean }>(
                         "tts.speak",
                         {
-                          text: "你好，欢迎使用 ClassMemo 教师工作台。",
+                          text: "你好，欢迎使用 ClassMemo。",
                           providerId: profile.id,
                         },
                       ),
@@ -334,7 +334,8 @@ function ProviderEditor({ original }: { original?: ProviderProfile }) {
       protocol === "system-tts"
         ? ["tts"]
         : protocol === "sherpa-onnx"
-          ? ["asr"]
+          ? (profile.capabilities.some(c=>c === "asr" || c === "tts")
+              ? profile.capabilities.filter(c=>c === "asr" || c === "tts") : ["asr"])
           : protocol === "anthropic"
             ? profile.capabilities.some(
                 (item) => item === "text" || item === "vision",

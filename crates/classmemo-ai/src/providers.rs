@@ -13,6 +13,8 @@ use std::{
 pub struct Profile {
     #[serde(default)]
     pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    credential_ref: Option<String>,
     pub name: String,
     pub location: String,
     pub protocol: String,
@@ -89,20 +91,25 @@ impl Registry {
     pub fn open(root: &Path) -> Result<Self> {
         let directory = root.join("private");
         secure_dir(&directory)?;
-        Ok(Self {
+        let mut registry = Self {
             profiles: read_json(&directory.join("ai-providers.json"))?,
             credentials: read_json(&directory.join("ai-credentials.json"))?,
             directory,
-        })
+        };
+        registry.prune_credentials();
+        Ok(registry)
     }
 
     pub fn list(&self) -> Value {
         Value::Array(self.profiles.values().map(|p| self.public(p)).collect())
     }
 
+    fn secret_ref(profile: &Profile) -> &str { profile.credential_ref.as_deref().unwrap_or(&profile.id) }
+
     fn public(&self, profile: &Profile) -> Value {
         let mut value = serde_json::to_value(profile).unwrap_or(Value::Null);
-        value["hasCredential"] = json!(self.credentials.contains_key(&profile.id));
+        value.as_object_mut().unwrap().remove("credentialRef");
+        value["hasCredential"] = json!(self.credentials.contains_key(Self::secret_ref(profile)));
         value
     }
 
@@ -113,43 +120,54 @@ impl Registry {
             profile.id = uuid::Uuid::new_v4().to_string();
         }
         validate(&profile)?;
+        // A profile points to a version of its credential. Staging a replacement
+        // never modifies the credential used by the currently committed profile.
+        profile.credential_ref = match self.profiles.get(&profile.id) {
+            Some(old) => old.credential_ref.clone(),
+            None => Some(uuid::Uuid::new_v4().to_string()),
+        };
         let mut credentials = self.credentials.clone();
         if params.get("clearCredential").and_then(Value::as_bool) == Some(true) {
-            credentials.remove(&profile.id);
+            profile.credential_ref = Some(uuid::Uuid::new_v4().to_string());
         }
-        if let Some(key) = params.get("apiKey").and_then(Value::as_str) {
-            if !key.trim().is_empty() {
-                if key.len() > 8192 || key.contains(['\r', '\n']) {
-                    bail!("凭据格式无效");
-                }
-                credentials.insert(profile.id.clone(), key.trim().to_string());
-            }
+        if let Some(key) = params.get("apiKey").and_then(Value::as_str).map(str::trim).filter(|key| !key.is_empty()) {
+            if key.len() > 8192 || key.contains(['\r','\n']) { bail!("凭据格式无效"); }
+            let handle = uuid::Uuid::new_v4().to_string();
+            credentials.insert(handle.clone(),key.to_string());
+            profile.credential_ref = Some(handle);
         }
         let mut profiles = self.profiles.clone();
         for other in profiles.values_mut() {
             other.defaults.retain(|c| !profile.defaults.contains(c));
         }
         profiles.insert(profile.id.clone(), profile.clone());
-        // Separate private files never enter the Store change feed or attachment store.
         atomic_private_json(&self.directory.join("ai-credentials.json"), &credentials)?;
-        atomic_private_json(&self.directory.join("ai-providers.json"), &profiles)?;
-        self.credentials = credentials;
+        if let Err(error) = atomic_private_json(&self.directory.join("ai-providers.json"), &profiles) {
+            let _ = atomic_private_json(&self.directory.join("ai-credentials.json"), &self.credentials);
+            return Err(error);
+        }
         self.profiles = profiles;
+        self.credentials = credentials;
+        self.prune_credentials();
         Ok(self.public(&profile))
     }
 
-    pub fn delete(&mut self, id: &str) -> Result<Value> {
-        if !self.profiles.contains_key(id) {
-            bail!("模型配置不存在");
+    fn prune_credentials(&mut self) {
+        let mut active = self.credentials.clone();
+        let refs: std::collections::BTreeSet<&str> = self.profiles.values().map(Self::secret_ref).collect();
+        active.retain(|handle, _| refs.contains(handle.as_str()));
+        if active.len() != self.credentials.len() && atomic_private_json(&self.directory.join("ai-credentials.json"), &active).is_ok() {
+            self.credentials = active;
         }
+    }
+
+    pub fn delete(&mut self, id: &str) -> Result<Value> {
+        if !self.profiles.contains_key(id) { bail!("模型配置不存在"); }
         let mut profiles = self.profiles.clone();
-        let mut credentials = self.credentials.clone();
         profiles.remove(id);
-        credentials.remove(id);
         atomic_private_json(&self.directory.join("ai-providers.json"), &profiles)?;
-        atomic_private_json(&self.directory.join("ai-credentials.json"), &credentials)?;
         self.profiles = profiles;
-        self.credentials = credentials;
+        self.prune_credentials();
         Ok(json!({"deleted":true}))
     }
 
@@ -160,7 +178,7 @@ impl Registry {
             .ok_or_else(|| anyhow!("模型配置不存在"))?
             .clone();
         Ok(SelectedProvider {
-            credential: self.credentials.get(id).cloned(),
+            credential: self.credentials.get(Self::secret_ref(&profile)).cloned(),
             profile,
         })
     }

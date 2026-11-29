@@ -240,6 +240,21 @@ where
     )
 }
 
+pub fn same_audio(left: &Path, right: &Path) -> Result<bool> {
+    use std::io::Read;
+    let mut a = std::io::BufReader::new(std::fs::File::open(left)?);
+    let mut b = std::io::BufReader::new(std::fs::File::open(right)?);
+    let len = a.get_ref().metadata()?.len();
+    if len != b.get_ref().metadata()?.len() { return Ok(false); }
+    let (mut x, mut y) = ([0; 8192], [0; 8192]);
+    loop {
+        let n = a.read(&mut x)?;
+        if n == 0 { return Ok(true); }
+        b.read_exact(&mut y[..n])?;
+        if x[..n] != y[..n] { return Ok(false); }
+    }
+}
+
 /// Recording files are 16-bit PCM with a canonical 44-byte header. Recover bytes
 /// written since the last header checkpoint after a worker or machine crash.
 pub fn recover_header(path: &Path) -> Result<()> {

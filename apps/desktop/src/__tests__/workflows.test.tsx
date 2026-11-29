@@ -192,7 +192,7 @@ class WorkspaceFixture {
         const saved = await this.bridge.request<Entity>("entity.put", {
           kind: "record",
           id: record.id,
-          data: { ...record.data, status: "confirmed" },
+          data: Object.fromEntries(Object.entries({ ...record.data, status: "confirmed" }).filter(([key]) => key !== "observationDraft")),
         });
         result = { events, todos, record: saved };
       } else if (method === "sync.status")
@@ -344,6 +344,39 @@ describe("teacher workbench workflows", () => {
     );
   });
 
+  it("can associate a record with a class beyond the first SQLite page", async () => {
+    fixture.entities = Array.from({length: 505}, (_, i) => ({
+      id: "class-" + i, kind:"class", data:{name:"验收班" + i}, revision:1, updatedAt:"2026-11-29T00:00:00Z",
+    }));
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav("课堂记录"));
+    await user.click(await screen.findByRole("button", {name:"新建文字记录"}));
+    const select = screen.getByLabelText("关联班级");
+    expect(within(select).getByRole("option", {name:"验收班504"})).toBeTruthy();
+    await user.selectOptions(select, "class-504");
+    await user.type(screen.getByLabelText("记录内容"), "已关联期末班级");
+    await user.click(screen.getByRole("button",{ name:"保存记录" }));
+    await waitFor(() => expect(fixture.entities.find(item => item.kind === "record")?.data.classId).toBe("class-504"));
+  });
+  it("keeps shared students and excludes the previous class when reassigning observation drafts", async () => {
+    const save = (id: string, kind: Entity["kind"], data: Record<string, unknown>) => fixture.bridge.request("entity.put", { id, kind, data });
+    await save("a", "class", { name: "原班" }); await save("b", "class", { name: "新班" });
+    await save("s1", "student", { name: "原班同学", classIds: ["a"] }); await save("s2", "student", { name: "兼课同学", classIds: ["a","b"] });
+    await save("r", "record", { title: "集体观察", text: "共同发言", classId: "a", studentIds: ["s1","s2"], source: "text", status: "draft",
+      observationDraft: { observations: [{ studentId:"s1", summary:"主动发言" }, { studentId:"s2", summary:"补充" }] } });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav("课堂记录"));
+    await user.click(await screen.findByRole("button", { name: "打开记录：集体观察" }));
+    await user.selectOptions(screen.getByLabelText("关联班级"), "b");
+    await user.click(screen.getByRole("button", { name: "保存记录" }));
+    await waitFor(() => expect(fixture.entities.find(e => e.id === "r")?.data).toMatchObject({
+      classId: "b", studentIds: ["s2"], observationDraft:{ observations: [{ summary:"主动发言" }, { studentId:"s2", summary:"补充" }] },
+    }));
+    const saved = fixture.entities.find(e => e.id === "r")?.data as unknown as { observationDraft:{ observations: {studentId?:string}[] } };
+    expect(saved.observationDraft.observations[0].studentId).toBeUndefined();
+  });
   it("retries partial audio in the same record after saving teacher edits", async () => {
     const record = await fixture.bridge.request<Entity>("entity.put", {
       kind: "record", data: { title: "部分录音", text: "已转写部分", transcript: "已转写部分", source: "import", status: "pending", attachmentId: "audio-original" },
@@ -406,6 +439,14 @@ describe("teacher workbench workflows", () => {
     expect((topics.getByLabelText("补充标签 1") as HTMLInputElement).value).toBe("原有标签");
     await user.clear(summary);
     await user.type(summary, "主动说明解题过程，表达更有条理");
+    await user.click(screen.getByRole("button", { name: "AI 整理" }));
+    const replace = await screen.findByRole("dialog", { name: "重新整理观察草稿？" });
+    await user.click(within(replace).getByRole("button", { name: "继续编辑" }));
+    await user.click(screen.getByRole("button", { name: "保存记录" }));
+    await waitFor(() => expect(screen.queryByLabelText("观察内容 1")).toBeNull());
+    expect(fixture.entities.filter(item => item.kind === "event" || item.kind === "todo")).toHaveLength(0);
+    await user.click(await screen.findByRole("button", { name: "打开记录：观察记录" }));
+    expect(await screen.findByLabelText("观察内容 1")).toHaveProperty("value", "主动说明解题过程，表达更有条理");
     await user.click(screen.getByRole("button", { name: "确认归档" }));
     await waitFor(() =>
       expect(
@@ -466,6 +507,39 @@ describe("teacher workbench workflows", () => {
         }[]
       )[0],
     ).toMatchObject({ points: 5, question: { answer: "96" } });
+  });
+
+  it("retries only failed photo sources and retains unprocessed originals when saving a partial review", async () => {
+    const inbox = await fixture.bridge.request<Entity>("entity.put", { kind: "question", data: { stem: "待识别", type: "short", answer: "", subject: "数学", reviewed: false, source: "photo-inbox", attachmentIds: ["first", "second", "third"] } });
+    const files = ["first", "second", "third"].map(id => ({ id, name: id + ".png", mimeType: "image/png", size: 2, sha256: "fixture", createdAt: "" }));
+    const base = fixture.bridge.request;
+    const ids: string[] = [];
+    vi.spyOn(fixture.bridge, "request").mockImplementation(async (method, params) => {
+      if (method === "attachments.list") return files.filter(file => (params?.ids as string[])?.includes(file.id));
+      if (method === "questions.recognize") {
+        const id = String(params?.attachmentId);
+        ids.push(id);
+        if (id === "third" || (id === "second" && ids.filter(key => key === id).length === 1)) throw Error("识别暂时不可用");
+        return { questions: [{ stem: id + " 题干", type: "short", answer: "示例" }] };
+      }
+      return base(method, params);
+    });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(nav("习题库"));
+    await user.click(await screen.findByRole("button", { name: "继续识别照片" }));
+    await screen.findByText("third.png");
+    await user.click(screen.getByRole("button", { name: "开始识别" }));
+    const first = await screen.findByDisplayValue("first 题干");
+    await user.type(first, "已校正");
+    await user.click(screen.getByRole("button", { name: "重试剩余材料" }));
+    await screen.findByRole("button", { name: "第 2 题" });
+    expect(first).toHaveProperty("value", "first 题干已校正");
+    expect(ids).toEqual(["first", "second", "third", "second", "third"]);
+    await user.click(screen.getByRole("button", { name: "保存已校对题目" }));
+    await waitFor(() => expect(fixture.entities.find(e => e.id === inbox.id)?.data.attachmentIds).toEqual(["third"]));
+    expect(fixture.entities.filter(e => e.data.reviewed)).toHaveLength(2);
+    expect(fixture.entities.find(e => e.data.stem === "first 题干已校正")?.data.subject).toBe("数学");
   });
 
   it("keeps pending photos out of paper selection and reopens their saved source", async () => {

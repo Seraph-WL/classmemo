@@ -74,6 +74,16 @@ export async function openNativeServices(): Promise<NativeServices> {
     return value;
   };
   let player: AudioPlayer | null = null;
+  let playback: Promise<void> = Promise.resolve();
+  const replacePlayback = (start?: () => void) => {
+    const next = playback.catch(() => {}).then(async () => {
+      await Speech.stop();
+      if (player) { player.pause(); player.remove(); player = null; }
+      start?.();
+    });
+    playback = next;
+    return next;
+  };
   return {
     database,
     files: {
@@ -127,22 +137,14 @@ export async function openNativeServices(): Promise<NativeServices> {
         ),
     },
     audio: {
-      speak: async (text, voice) => {
+      speak: (text,voice) => replacePlayback(() => {
         Speech.speak(text, { language: "zh-CN", ...(voice ? { voice } : {}) });
-      },
-      stop: async () => {
-        await Speech.stop();
-        if (player) {
-          player.pause();
-          player.remove();
-          player = null;
-        }
-      },
-      play: async (uri) => {
-        if (player) player.remove();
-        player = createAudioPlayer({ uri });
+      }),
+      stop: () => replacePlayback(),
+      play: uri => replacePlayback(() => {
+        player = createAudioPlayer({uri});
         player.play();
-      },
+      }),
     },
     fetch: nativeFetch as typeof globalThis.fetch,
   };

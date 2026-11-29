@@ -1,0 +1,62 @@
+{
+  "version": "v2026.11.27",
+  "commit": "4ca185498dbd5101214439252d503610daa69a6d",
+  "files": {
+    "LICENSE": {
+      "blob": "fe463e0f7888bbf8b82e42d55f5743508ddafb7e",
+      "bytes": 19347
+    },
+    "data/dependencies.json": {
+      "blob": "3b72dffe80272a3642499af2aa7f6eaabfddfe17",
+      "bytes": 1383919
+    },
+    "data/questions/biology.json": {
+      "blob": "87620b557230aa91fa73479efd83b3f07003cd97",
+      "bytes": 583410
+    },
+    "data/questions/chemistry.json": {
+      "blob": "04c4388cfb82ad026ebb2055844a6cd7fa3cf96e",
+      "bytes": 1008865
+    },
+    "data/questions/chinese.json": {
+      "blob": "bd14e56eea266c710b14e2a5f5c526f0499197b4",
+      "bytes": 1646417
+    },
+    "data/questions/english.json": {
+      "blob": "8c9f943fe2db097fd085e4d67ccae7c6c7712cb2",
+      "bytes": 1310931
+    },
+    "data/questions/geography.json": {
+      "blob": "066f39f45552b49f20975281a7cd4ebc21b87494",
+      "bytes": 520429
+    },
+    "data/questions/history.json": {
+      "blob": "9a1eaa02f1893f6b52b0d15ce1a4554bc654deac",
+      "bytes": 626547
+    },
+    "data/questions/math.json": {
+      "blob": "696778fb283c2b72cda5160ba28cb4299fee003c",
+      "bytes": 1417032
+    },
+    "data/questions/morality.json": {
+      "blob": "f15dcce746643876f0dbcf5d4378518e87790d3b",
+      "bytes": 818528
+    },
+    "data/questions/physics.json": {
+      "blob": "11a1204d396b034725e1c0a135856b88f308e23b",
+      "bytes": 1196755
+    },
+    "data/questions/politics.json": {
+      "blob": "da4699b20d33f5b90250927d78136bc80ae3d50a",
+      "bytes": 427421
+    },
+    "data/questions/science.json": {
+      "blob": "7949ca2402379f6619534b89fe1c3e0f80cca454",
+      "bytes": 495799
+    },
+    "data/topics.json": {
+      "blob": "11ea18a0da29d409f225a34a95e105f85649cc57",
+      "bytes": 4174639
+    }
+  }
+}

@@ -10,6 +10,19 @@ function fixture(extra = '') {
   workers.push(worker); return worker;
 }
 describe('real child-process RPC', () => {
+  it('rejects an oversized UTF-8 request before queuing it and keeps the worker available', async () => {
+    const worker = fixture();
+    await expect(worker.request('silent', { text: '文'.repeat(3 * 1024 * 1024) })).rejects.toThrow(/内容过大/);
+    expect(worker.hasPendingRequests).toBe(false);
+    expect(await worker.request('echo', { alive: true })).toEqual({ alive: true });
+  });
+  it('stops a healthy worker without reporting an unexpected outage', async () => {
+    const worker = fixture(), events: string[] = [];
+    worker.onEvent(event => events.push(event.type));
+    await worker.request('echo', {});
+    await worker.stop();
+    expect(events).toEqual(['worker.ready']);
+  });
   it('reassembles fragmented lines and correlates requests', async () => {
     const worker = fixture();
     expect(await worker.request('echo', { text: '下课后跟进小明' })).toEqual({ text: '下课后跟进小明' });

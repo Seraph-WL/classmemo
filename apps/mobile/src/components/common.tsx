@@ -528,7 +528,7 @@ function ChoiceSheet({
           />
         }
         renderItem={({ item }) => (
-          <Pressable onPress={() => onSelect(item.id)} style={ui.item}>
+          <Pressable accessibilityRole="button" accessibilityState={{selected:item.id === selected}} onPress={() => onSelect(item.id)} style={ui.item}>
             <Text style={[ui.text, ui.grow]}>{item.label}</Text>
             {item.id === selected && <Check size={17} color={colors.blue} />}
           </Pressable>
@@ -615,7 +615,7 @@ export function StudentSelect({
   return (
     <View>
       <Text style={ui.label}>{label}</Text>
-      <Pressable
+      <Pressable accessibilityRole="button" accessibilityLabel={`${label}：${selected.data?.data.name || "待确认 / 不关联"}`}
         style={[ui.input, ui.row, ui.between]}
         onPress={() =>
           app.open(

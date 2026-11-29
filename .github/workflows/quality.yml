@@ -98,6 +98,9 @@ jobs:
         working-directory: apps/mobile
         run: npm test
 
+      - name: Test mobile template editing and save interactions
+        run: npm exec -- vitest run --config apps/mobile/tests/vitest.config.mjs
+
       - name: Export Android and iOS JavaScript bundles
         working-directory: apps/mobile
         env:

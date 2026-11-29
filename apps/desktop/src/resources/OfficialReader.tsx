@@ -76,21 +76,19 @@ export function OfficialReader({
   const [answerMode, setAnswerMode] = useState(false),
     [answerPage, setAnswerPage] = useState(section.answerStart);
   const op = useOperation();
+  async function readPage(pageNumber: number) {
+    const read = bridge().previewResourcePage;
+    if (!read) throw Error("PDF 阅读服务不可用。");
+    return read(id, pageNumber);
+  }
   const scan = useResource(
     "official-crop:" + id + ":" + page,
-    async () => {
-      const read = bridge().previewResourcePage;
-      if (!read) throw Error("PDF 阅读服务不可用。");
-      return read(id, page);
-    },
+    () => readPage(page),
     { refreshOnWorkspaceChange: false },
   );
   const solution = useResource(
     "official-answers:" + id + ":" + answerMode + ":" + answerPage,
-    () =>
-      answerMode
-        ? bridge().previewResourcePage!(id, answerPage)
-        : Promise.resolve(undefined),
+    async () => answerMode ? readPage(answerPage) : undefined,
     { refreshOnWorkspaceChange: false },
   );
   const indexed = crops.filter(

@@ -1,4 +1,5 @@
 import type { Upstream } from './runtime';
+import { installGradingKey } from './grading-key';
 
 type Counts = { n: number; wrong: number };
 export function frequency({ n, wrong }: Counts) {
@@ -65,7 +66,7 @@ export function decorateWrongQuestions(u: Upstream, main: HTMLElement) {
   });
 }
 export function installAssessmentTools(u: Upstream) {
-  const undo: (() => void)[] = [];
+  const undo: (() => void)[] = [installGradingKey(u)];
   function wrap(
     target: Upstream | undefined,
     name: string,

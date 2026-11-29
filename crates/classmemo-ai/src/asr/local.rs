@@ -1305,7 +1305,7 @@ fn build_online_hotwords_buf(
     let is_cjkchar_only = modeling_unit == "cjkchar";
     let is_bpe = modeling_unit.contains("bpe");
 
-    let valid_tokens: Option<HashSet<String>> = if is_cjkchar_only {
+    let valid_tokens: Option<HashSet<String>> = if modeling_unit.contains("cjkchar") {
         let tokens_path = model_dir.join("tokens.txt");
         tokens_path
             .exists()
@@ -1323,6 +1323,12 @@ fn build_online_hotwords_buf(
     };
 
     if is_bpe {
+        if let Some(tokens) = valid_tokens.as_ref() {
+            // CJK characters are emitted as individual tokens even for a mixed
+            // CJK/BPE model. Latin words are left to its subword tokenizer.
+            filtered.retain(|entry| parse_hotword_entry(entry).0.chars()
+                .filter(|c| is_cjk_char(*c)).all(|c| tokens.contains(&c.to_string())));
+        }
         let bpe_path = model_dir.join("bpe.vocab");
         let bpe_chars = bpe_char_set(&bpe_path);
         if !bpe_chars.is_empty() {
@@ -2055,6 +2061,15 @@ mod tests {
         let s = &cfg.model_config.sense_voice;
         assert!(!s.use_itn);
         assert_eq!(s.language.as_deref(), Some("zh"));
+    }
+
+    #[test]
+    fn mixed_bpe_only_passes_cjk_hotwords_with_known_character_tokens() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("tokens.txt"), "<blk> 0\n张 1\n浩 2\n").unwrap();
+        let words = vec!["张浩|8".into(), "张龘".into(), "Alice".into()];
+        let buf = String::from_utf8(build_online_hotwords_buf(&words,"cjkchar+bpe",dir.path()).unwrap()).unwrap();
+        assert!(buf.contains("张 浩 :8")); assert!(buf.contains("ALICE")); assert!(!buf.contains('龘'));
     }
 
     #[test]

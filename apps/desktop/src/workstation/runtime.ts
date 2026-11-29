@@ -446,8 +446,6 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     if (docked) document.body.append(docked);
     shell.apply(this, arguments);
     if (docked) document.getElementById("app")?.append(docked);
-    const brandName = document.querySelector("#app .side .brand-name");
-    if (brandName) brandName.textContent = "ClassMemo";
     const nav = document.querySelector("#app .side > .nav");
     if (nav) {
       const additions = [
@@ -672,7 +670,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       const credit = target.querySelector(".dev-info");
       const signature = target.querySelector(".sign");
       const panel = document.createElement("section"); panel.className = "panel set-sec classmemo-about";
-      const heading = document.createElement("h2"); heading.textContent = "ClassMemo 教师工作台";
+      const heading = document.createElement("h2"); heading.textContent = "ClassMemo";
       const version = document.createElement("p"); version.textContent = "桌面版 " + desktopVersion;
       const description = document.createElement("p");
       description.textContent = "本版本由 SeraphWei 基于赛博老爸的「教师班主任工作台」独立开发，为非官方非商业衍生版。ClassMemo 整合了课堂记录、学科资源、模型与语音、独立投屏和加密同步。";
@@ -690,7 +688,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     try {
       const snapshot = await repository.exportState(upstream.S);
       const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-      upstream.downloadFile(`教师班主任工作台备份-${stamp}.json`, JSON.stringify(snapshot, null, 1), "application/json");
+      upstream.downloadFile(`ClassMemo-备份-${stamp}.json`, JSON.stringify(snapshot, null, 1), "application/json");
       upstream.S.settings.lastBackup = Date.now(); upstream.save(true);
       upstream.UI.toast("备份已导出，包含当前内容与题目图片");
       if (upstream.UI.page === "settings") upstream.renderSetBody();

@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { StringDecoder } from 'node:string_decoder';
 import type { AppEvent } from '@classmemo/shared';
 
+const MAX_FRAME_BYTES = 8 * 1024 * 1024;
+
 interface Options { command: string; args?: string[]; dataDir: string; env?: NodeJS.ProcessEnv; timeoutMs?: number; }
 interface Pending { resolve(value: unknown): void; reject(reason: Error): void; timer: ReturnType<typeof setTimeout>; }
 
@@ -25,7 +27,7 @@ export class WorkerClient {
     this.child = undefined;
     for (const item of this.pending.values()) { clearTimeout(item.timer); item.reject(error); }
     this.pending.clear();
-    this.emit({ type: 'worker.unavailable', message: error.message });
+    if (!this.stopped) this.emit({ type: 'worker.unavailable', message: error.message });
   }
   async start(): Promise<void> {
     if (this.stopped) throw new Error('应用服务已经关闭。');
@@ -38,12 +40,17 @@ export class WorkerClient {
     this.child = child;
     const decoder = new StringDecoder('utf8');
     let buffer = '';
+    let bufferedBytes = 0;
     child.stdout.on('data', (chunk: Buffer) => {
-      buffer += decoder.write(chunk);
-      if (Buffer.byteLength(buffer) > 8 * 1024 * 1024) { this.fail(new Error('原生服务协议响应过大。'), child); child.kill(); return; }
-      let end: number;
-      while ((end = buffer.indexOf('\n')) >= 0) {
-        const line = buffer.slice(0, end).trim(); buffer = buffer.slice(end + 1);
+      const parts = decoder.write(chunk).split('\n');
+      for (const [index, part] of parts.entries()) {
+        bufferedBytes += Buffer.byteLength(part);
+        if (bufferedBytes > MAX_FRAME_BYTES) { this.fail(new Error('原生服务协议响应过大。'), child); child.kill(); return; }
+        buffer += part;
+        if (index === parts.length - 1) break;
+        const line = buffer.trim();
+        buffer = '';
+        bufferedBytes = 0;
         if (!line) continue;
         try {
           const message = JSON.parse(line);
@@ -66,6 +73,12 @@ export class WorkerClient {
     });
     // Drain diagnostics to avoid pipe backpressure; credentials or raw model output never enter renderer logs.
     child.stderr.on('data', () => {});
+    const onReadError = () => {
+      this.fail(new Error('无法读取原生服务的响应，请重试。'), child);
+      child.kill();
+    };
+    child.stdout.on('error', onReadError);
+    child.stderr.on('error', onReadError);
     child.stdin.on('error', () => this.fail(new Error('无法写入原生服务。'), child));
     child.on('exit', () => this.fail(new Error('原生服务已退出，已保存的数据不受影响，请重试。'), child));
     this.starting = new Promise<void>((resolve, reject) => {
@@ -80,11 +93,12 @@ export class WorkerClient {
     if (!child) throw new Error('原生服务尚未就绪。');
     if (this.pending.size >= 128) throw new Error('正在处理的任务较多，请稍后重试。');
     const id = randomUUID();
-    const line = JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n';
+    const frame = JSON.stringify({ jsonrpc: '2.0', id, method, params });
+    if (Buffer.byteLength(frame) > MAX_FRAME_BYTES) throw new Error('请求内容过大，请拆分操作或通过附件导入。');
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => { this.pending.delete(id); reject(new Error('操作超时。原始数据已保留，可稍后查看任务状态。')); }, timeoutMs);
       this.pending.set(id, { resolve: value => resolve(value as T), reject, timer });
-      child.stdin.write(line, error => { if (error) { clearTimeout(timer); this.pending.delete(id); reject(new Error('无法连接原生服务。')); } });
+      child.stdin.write(frame + '\n', error => { if (error) { clearTimeout(timer); this.pending.delete(id); reject(new Error('无法连接原生服务。')); } });
     });
   }
   async stop(): Promise<void> {

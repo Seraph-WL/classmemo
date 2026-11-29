@@ -621,6 +621,28 @@ async fn restart_recovers_unfinalized_capture_without_losing_manual_text() {
 }
 
 #[tokio::test]
+async fn restarting_with_a_deleted_record_and_an_already_linked_capture_keeps_ai_available() {
+    let (dir, store, ai) = setup();
+    let folder=dir.path().join("recordings");
+    let create = |id:&str| store.dispatch("entity.put",json!({"id":id,"kind":"record","data":{"text":"保留手写备注","source":"recording","status":"draft"}})).unwrap();
+    create("deleted-capture"); create("already-linked"); create("recover-this");
+    let deleted = folder.join("deleted-capture.capture.wav");
+    let linked = folder.join("already-linked.capture.wav");
+    let recover = folder.join("recover-this.capture.wav");
+    for path in [&deleted,&linked,&recover] { wav(path); }
+    store.dispatch("entity.delete",json!({"id":"deleted-capture","expectedRevision":1})).unwrap();
+    let attachment = store.import_attachment(&linked).unwrap();
+    store.dispatch("entity.put",json!({"id":"already-linked","kind":"record","expectedRevision":1,"data":{"text":"保留手写备注","source":"recording","status":"pending","attachmentId":attachment["id"]}})).unwrap();
+    drop(ai);
+    let restarted = AiService::new(store.clone(), Arc::new(|_| {})).unwrap();
+    restarted.dispatch("tasks.list",json!({})).await.unwrap();
+    assert!(deleted.exists()); assert!(!linked.exists()); assert!(!recover.exists());
+    let row=store.dispatch("entity.get",json!({"id":"already-linked"})).unwrap();
+    assert_eq!(row["revision"],2); assert_eq!(row["data"]["attachmentId"],attachment["id"]);
+    assert_eq!(store.dispatch("attachments.list",json!({})).unwrap().as_array().unwrap().len(),2);
+}
+
+#[tokio::test]
 async fn anthropic_summary_uses_only_actual_student_sources() {
     let (_dir, store, ai) = setup();
     let student = store
@@ -764,4 +786,33 @@ async fn gpt_transcribe_uses_the_current_multipart_language_field() {
     let raw = String::from_utf8_lossy(&captured.lock().unwrap()).into_owned();
     assert!(raw.contains("name=\"languages[]\""));
     assert!(!raw.contains("name=\"language\""));
+}
+
+#[tokio::test]
+async fn a_failed_profile_publish_cannot_replace_an_existing_credential() {
+    let (dir, store, ai) = setup();
+    save_provider(&ai, "http://127.0.0.1:42/v1", "text", "openai-compatible").await;
+    let cached = ai.dispatch("providers.list",json!({})).await.unwrap();
+    let root=dir.path().join("private");
+    let profiles=root.join("ai-providers.json");
+    let original=root.join("original-copy");
+    let keys=root.join("ai-credentials.json");
+    let old=std::fs::read(&keys).unwrap();
+    std::fs::rename(&profiles,&original).unwrap();
+    std::fs::create_dir(&profiles).unwrap();
+    assert!(ai.dispatch("providers.save",json!({"profile":cached[0],"apiKey":"replacement-key"})).await.is_err());
+    assert_eq!(std::fs::read(&keys).unwrap(),old);
+    std::fs::remove_dir(profiles.as_path()).unwrap();
+    std::fs::rename(original,profiles).unwrap();
+    let reopened=AiService::new(store,Arc::new(|_|{})).unwrap();
+    assert_eq!(cached,reopened.dispatch("providers.list",json!({})).await.unwrap());
+    assert!(cached[0].get("credentialRef").is_none());
+}
+
+#[cfg(not(feature="native-audio"))]
+#[tokio::test]
+async fn an_unavailable_microphone_leaves_no_visible_empty_record() {
+    let (_dir,store,ai)=setup();
+    assert!(ai.dispatch("audio.start",json!({})).await.is_err());
+    assert_eq!(store.dispatch("entity.list",json!({"kind":"record"})).unwrap()["total"],0);
 }

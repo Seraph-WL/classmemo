@@ -246,7 +246,7 @@ export class Repository {
         `Revision conflict: 当前版本${e?.revision ?? 0}，请重新加载后保存。`,
       );
   }
-  private async references(kind: string, data: Data, db: SqlConnection) {
+  private async references(kind: string, data: Data, db: SqlConnection, previous?: Entity | null) {
     const check = async (id: string, target: string) => {
       const entity = await this.get(id, db);
       if (!entity || entity.deletedAt || entity.kind !== target)
@@ -261,12 +261,15 @@ export class Repository {
       assessmentId: "assessment",
     }))
       if (data[key]) await check(data[key], target);
+    const originalStudents = new Set(previous?.kind === "record" ? previous.data.studentIds as string[] : []);
     for (const [key, target] of Object.entries({
       classIds: "class",
       studentIds: "student",
       wrongQuestionIds: "question",
     }))
-      for (const id of data[key] ?? []) await check(id, target);
+      for (const id of data[key] ?? []) {
+        if (key !== "studentIds" || !originalStudents.has(id)) await check(id, target);
+      }
     if (kind === "paper")
       for (const item of data.items)
         if (!item.question) await check(item.questionId, "question");
@@ -390,7 +393,7 @@ export class Repository {
       this.expected(p, old);
       if (old && (old.kind !== kind || old.deletedAt))
         throw new Error("不能更改实体类型；已删除实体须先恢复。");
-      await this.references(kind, data, db);
+      await this.references(kind, data, db, old);
       return this.change(kind, id, data, old, db);
     }
     const old = await this.get(text(p.id, "id"), db);
@@ -512,6 +515,7 @@ export class Repository {
             );
           }
         }
+        const { observationDraft: _draft, ...recordData } = record.data;
         const confirmed = await this.mutate(
           "entity.put",
           {
@@ -519,7 +523,7 @@ export class Repository {
             kind: "record",
             expectedRevision: record.revision,
             data: {
-              ...record.data,
+              ...recordData,
               status: "confirmed",
               studentIds: [...students],
             },
@@ -765,7 +769,7 @@ export class Repository {
       const chosen = p.choice === "local" ? local : conflict.remote;
       const data = validateData(local.kind, p.data ?? chosen.data);
       const deletedAt = p.data ? undefined : (chosen.deletedAt ?? undefined);
-      if (!deletedAt) await this.references(local.kind, data, db);
+      if (!deletedAt) await this.references(local.kind, data, db, chosen);
       const entity = await this.change(
         local.kind,
         local.id,
@@ -780,9 +784,9 @@ export class Repository {
       return entity;
     });
   }
-  async stored<T>(table: "providers" | "tasks"): Promise<T[]> {
+  async stored<T>(table: "providers" | "tasks", db: SqlConnection = this.database): Promise<T[]> {
     return (
-      await this.database.all<{ payload: string }>(
+      await db.all<{ payload: string }>(
         `SELECT payload FROM ${table} ORDER BY rowid DESC`,
       )
     ).map((r) => JSON.parse(r.payload));
@@ -790,9 +794,10 @@ export class Repository {
   async saveStored<T extends { id: string }>(
     table: "providers" | "tasks",
     value: T,
+    db: SqlConnection = this.database,
   ): Promise<void> {
     validateId(value.id);
-    await this.database.run(
+    await db.run(
       `INSERT INTO ${table}(id,payload) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload`,
       value.id,
       JSON.stringify(value),

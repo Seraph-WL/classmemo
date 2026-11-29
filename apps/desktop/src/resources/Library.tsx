@@ -1,3 +1,4 @@
+import { matchesResourceText } from "./textbook-model";
 import { BankImport } from "./BankImport";
 import { useState } from "react";
 import type {
@@ -285,6 +286,29 @@ function ImportResource({
   );
   const [data, setData] = useState(original);
   const [added, setAdded] = useState<Attachment[]>([]);
+  const originalFiles = useResource(
+    "resource-edit-files:" + (row?.id || "new"),
+    () => original.attachmentIds.length
+      ? request<Attachment[]>("attachments.list", { ids: original.attachmentIds })
+      : Promise.resolve<Attachment[]>([]),
+    { refreshOnWorkspaceChange: false },
+  );
+  const names = new Map(
+    [...(originalFiles.data || []), ...added].map((file) => [file.id, file.name]),
+  );
+  function removeFile(id: string) {
+    setData((old) => ({
+      ...old,
+      attachmentIds: old.attachmentIds.filter((value) => value !== id),
+      answerIds: old.answerIds.filter((value) => value !== id),
+    }));
+  }
+  function markAnswer(id: string, answer: boolean) {
+    setData((old) => ({
+      ...old,
+      answerIds: answer ? [...new Set([...old.answerIds, id])] : old.answerIds.filter((value) => value !== id),
+    }));
+  }
   const op = useOperation();
   const close = useGuardedClose(
     JSON.stringify(original) !== JSON.stringify(data),
@@ -360,9 +384,24 @@ function ImportResource({
         已选 {data.attachmentIds.length} 份原件，其中独立答案{" "}
         {data.answerIds.length} 份。保存后可离线阅读 PDF 或另存原件。
       </p>
-      {added.map((f, i) => (
-        <div key={f.id + i}>{f.name}</div>
+      {data.attachmentIds.map((id, i) => (
+        <div className="resource-row" key={id}>
+          <span>{names.get(id) || "原件 " + (i + 1)}</span>
+          <div className="button-group">
+            {type === "exam" && (
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={data.answerIds.includes(id)}
+                  onChange={(e) => markAnswer(id, e.target.checked)}
+                /> 独立答案
+              </label>
+            )}
+            <Button small tone="ghost" onClick={() => removeFile(id)}>移除原件</Button>
+          </div>
+        </div>
       ))}
+      <InlineError error={originalFiles.error} retry={originalFiles.reload} />
       <div className="form-grid mt">
         <Field label="资料名称">
           <input
@@ -458,7 +497,7 @@ export function Library({
         (r.stage === selection.stage &&
           (r.subject === selection.subject ||
             r.syllabus.split("、").includes(selection.subject)))) &&
-      [
+      matchesResourceText(query, [
         r.title,
         r.chapter,
         r.source,
@@ -466,9 +505,7 @@ export function Library({
         r.edition,
         String(r.year || ""),
         ...r.knowledgePoints,
-      ]
-        .join(" ")
-        .includes(query.trim()),
+      ]),
   );
   const recognize = async (row: Row, pageImage?: Attachment, page?: number) => {
     const r = row.data.value;

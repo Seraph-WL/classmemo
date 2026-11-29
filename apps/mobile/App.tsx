@@ -77,6 +77,9 @@ function Workbench() {
       <View
         style={{ flex: 1, width: "100%", maxWidth: 860, alignSelf: "center" }}
       >
+        <View style={{flex:1}}
+          accessibilityElementsHidden={!!(app.sheets.length || app.confirmation)}
+          importantForAccessibility={app.sheets.length || app.confirmation ? "no-hide-descendants" : "auto"}>
         <View style={ui.header}>
           <View style={ui.row}>
             <View style={ui.brandMark}>
@@ -257,14 +260,15 @@ function Workbench() {
             </Pressable>
           ))}
         </View>
+        </View>
         {app.sheets.map((sheet, index) => (
           <MotionSurface enabled={motion} transitionKey={String(sheet.id)}
             key={sheet.id}
             style={[ui.overlay, { zIndex: 10 + index }]}
-            pointerEvents={index === app.sheets.length - 1 ? "auto" : "none"}
-            accessibilityElementsHidden={index !== app.sheets.length - 1}
+            pointerEvents={!app.confirmation && index === app.sheets.length - 1 ? "auto" : "none"}
+            accessibilityElementsHidden={!!app.confirmation || index !== app.sheets.length - 1}
             importantForAccessibility={
-              index === app.sheets.length - 1 ? "auto" : "no-hide-descendants"
+              !app.confirmation && index === app.sheets.length - 1 ? "auto" : "no-hide-descendants"
             }
           >
             {sheet.content}

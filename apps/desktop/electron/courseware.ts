@@ -121,7 +121,8 @@ export async function createCourseware(
       const w = image.width * scale,
         h = image.height * scale;
       slide.addImage({
-        data: canvas.toDataURL('image/png'),
+        // Keep photos compressed while stripping camera metadata from shared slides.
+        data: /^data:image\/jpeg;/i.test(data) ? canvas.toDataURL('image/jpeg', 0.92) : canvas.toDataURL('image/png'),
         w,
         h,
         x: 8 + (i % cols) * cellWidth + (cellWidth - w) / 2,
