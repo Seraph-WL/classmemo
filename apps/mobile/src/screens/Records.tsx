@@ -1,5 +1,5 @@
-import { assistantSvg } from "@classmemo/shared";
-import { useEffect, useState } from "react";
+import { assistantSvg, observationTopics, toggleObservationTag } from "@classmemo/shared";
+import { useEffect, useRef, useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import { SvgXml } from "react-native-svg";
 import * as DocumentPicker from "expo-document-picker";
@@ -21,6 +21,7 @@ import type {
   Attachment,
   Entity,
   ObservationDraft,
+  EventData,
   OrganizeResult,
   RecordData,
   Task,
@@ -64,6 +65,8 @@ export function RecordsScreen() {
   const app = useMobile();
   const [query, setQuery] = useState("");
   const search = useDebounced(query);
+  const [tag, setTag] = useState("");
+  const observationTag = useDebounced(tag.trim());
   const [page, setPage] = useState(0);
   const [status, setStatus] = useState<
     "all" | "draft" | "pending" | "confirmed"
@@ -71,11 +74,11 @@ export function RecordsScreen() {
   const records = useEntities<RecordData>("record", {
     classId: app.classId || undefined,
     query: search || undefined,
-    filters: status === "all" ? undefined : { status },
+    filters: { ...(status !== "all" && { status }), ...(observationTag && { observationTag }) },
     limit: 25,
     offset: page * 25,
   });
-  useEffect(() => setPage(0), [search, status, app.classId]);
+  useEffect(() => setPage(0), [search, status, app.classId, observationTag]);
   useEffect(() => {
     if (!app.route.id) return;
     let alive = true;
@@ -129,6 +132,7 @@ export function RecordsScreen() {
             onChange={setQuery}
             placeholder="搜索记录标题或内容"
           />
+          <Input label="观察标签" placeholder="全部标签" value={tag} onChangeText={setTag} />
           <Tabs
             value={status}
             onChange={setStatus}
@@ -188,8 +192,8 @@ export function RecordsScreen() {
           <Card>
             <Empty
               icon={FilePenLine}
-              title="给今天的课堂留下一笔"
-              description="一段文字或录音，都可以成为了解学生的起点。没有配置模型，也能先保存原文。"
+              title={query || observationTag ? "没有找到相关记录" : "给今天的课堂留下一笔"}
+              description={query || observationTag ? "可以清除观察标签、减少关键词或切换关联班级。" : "一段文字或录音，都可以成为了解学生的起点。没有配置模型，也能先保存原文。"}
             />
           </Card>
         )
@@ -459,6 +463,7 @@ export function RecordEditor({ original }: { original?: Entity<RecordData> }) {
         </>
       )}
       <ErrorNotice error={op.error} />
+      {entity && <ArchivedObservations recordId={entity.id} />}
       {data.status === "confirmed" ? (
         <InfoBox>这条记录已确认归档，相关观察保留在学生档案中。</InfoBox>
       ) : (
@@ -530,6 +535,25 @@ export function RecordEditor({ original }: { original?: Entity<RecordData> }) {
   );
 }
 
+function ArchivedObservations({ recordId }: { recordId: string }) {
+  const [page, setPage] = useState(0);
+  const events = useEntities<EventData>("event", { filters: { recordId }, limit: 20, offset: page * 20 });
+  if (!events.error && !events.data?.total) return null;
+  return (
+    <Card>
+      <Text style={ui.label}>已归档观察</Text>
+      <ErrorNotice error={events.error} retry={events.reload} />
+      {events.data?.items.map(event => (
+        <View key={event.id}>
+          <Text style={ui.text}>{event.data.summary}</Text>
+          {!!event.data.tags?.length && <Text style={ui.small}>{event.data.tags.join(" · ")}</Text>}
+        </View>
+      ))}
+      <Pagination page={page} onChange={setPage} size={20} total={events.data?.total || 0} />
+    </Card>
+  );
+}
+
 function ObservationEditor({
   item,
   index,
@@ -543,7 +567,15 @@ function ObservationEditor({
   onChange: (item: ObservationDraft) => void;
   onRemove: () => void;
 }) {
-  const [tagText, setTagText] = useState(item.tags?.join("、") || "");
+  const extras = (item.tags || []).filter(tag => !observationTopics.includes(tag)).join("、");
+  const [tagText, setTagText] = useState(extras);
+  const lastEmitted = useRef(extras);
+  useEffect(() => {
+    if (lastEmitted.current !== extras) {
+      lastEmitted.current = extras;
+      setTagText(extras);
+    }
+  }, [extras]);
   return (
     <Card>
       <View style={[ui.row, ui.between]}>
@@ -570,20 +602,29 @@ function ObservationEditor({
         value={item.summary}
         onChangeText={(summary) => onChange({ ...item, summary })}
       />
+      <Text style={ui.label}>观察标签</Text>
+      <View style={[ui.row, ui.wrap]}>
+        {observationTopics.map(tag => {
+          const checked = !!item.tags?.includes(tag);
+          return (
+            <Pressable key={tag} accessibilityRole="checkbox" accessibilityState={{ checked }}
+              onPress={() => onChange({ ...item, tags: toggleObservationTag(item.tags || [], tag) })}
+              style={{ paddingHorizontal: 11, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: checked ? colors.blue : colors.line, backgroundColor: checked ? colors.blue : "#fff" }}>
+              <Text style={{ color: checked ? "#fff" : colors.text }}>{tag}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
       <Input
-        label="标签"
+        label="补充标签"
         value={tagText}
         onChangeText={(text) => {
           setTagText(text);
-          onChange({
-            ...item,
-            tags: text
-              .split(/[、，,]/)
-              .map((t) => t.trim())
-              .filter(Boolean),
-          });
+          const extras = text.split(/[、，,]/).map(t => t.trim()).filter(Boolean);
+          lastEmitted.current = extras.filter(tag => !observationTopics.includes(tag)).join("、");
+          onChange({ ...item, tags: [...new Set([...(item.tags || []).filter(tag => observationTopics.includes(tag)), ...extras])] });
         }}
-        placeholder="表达、协作、习惯"
+        placeholder="其他自定义标签，用顿号分隔"
       />
       <Input
         label="后续跟进"

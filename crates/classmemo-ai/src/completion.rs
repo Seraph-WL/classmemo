@@ -253,10 +253,14 @@ pub(crate) async fn complete(
             .clamp(256, 16384)
     });
     let (route, body) = match provider.profile.protocol.as_str() {
-        "openai-compatible" => (
-            "chat/completions",
-            json!({"model":model,"messages":request.messages,"temperature":temperature,"max_tokens":max_tokens}),
-        ),
+        "openai-compatible" => {
+            let token_field = if provider.profile.options.get("useMaxCompletionTokens").and_then(Value::as_bool) == Some(true) {
+                "max_completion_tokens"
+            } else {
+                "max_tokens"
+            };
+            ("chat/completions", json!({"model":model,"messages":request.messages,"temperature":temperature,(token_field):max_tokens}))
+        }
         "ollama" => {
             let messages = request
                 .messages
@@ -299,5 +303,5 @@ pub(crate) async fn complete(
         }
         _ => bail!("此协议不支持文本或视觉任务"),
     };
-    transport::completion_text(client, provider, route, &body).await
+    transport::completion_text(client, provider, route, body).await
 }

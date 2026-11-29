@@ -519,19 +519,7 @@ export function SpeakButton({
   );
 }
 
-export function EntitySearchDialog({ onClose }: { onClose: () => void }) {
-  const [query, setQuery] = useState("");
-  const search = useDebounced(query);
-  const { data, loading, error } = useResource<{
-    items: Entity[];
-    total: number;
-  }>(`global-search:${search}`, () =>
-    search.trim()
-      ? request("entity.list", { query: search, limit: 30 })
-      : Promise.resolve({ items: [], total: 0 }),
-  );
-  const { navigate } = useApp();
-  const pages: Record<
+const searchPages: Record<
     string,
     | "students"
     | "records"
@@ -552,6 +540,19 @@ export function EntitySearchDialog({ onClose }: { onClose: () => void }) {
     score: "assessments",
     todo: "todos",
   };
+
+export function EntitySearchDialog({ onClose }: { onClose: () => void }) {
+  const [query, setQuery] = useState("");
+  const search = useDebounced(query);
+  const { data, loading, error } = useResource<{
+    items: Entity[];
+    total: number;
+  }>(`global-search:${search}`, () =>
+    search.trim()
+      ? request("entity.list", { query: search, kinds: Object.keys(searchPages), limit: 30 })
+      : Promise.resolve({ items: [], total: 0 }),
+  );
+  const { navigate } = useApp();
   return (
     <Dialog
       title="搜索工作空间"
@@ -576,9 +577,9 @@ export function EntitySearchDialog({ onClose }: { onClose: () => void }) {
               onClick={() => {
                 onClose();
                 void navigate({
-                  page: pages[item.kind] || "records",
+                  page: item.kind === "event" && !item.data.studentId ? "records" : searchPages[item.kind],
                   id: item.kind === "class" ? undefined
-                    : item.kind === "event" ? String(item.data.studentId || "")
+                    : item.kind === "event" ? String(item.data.studentId || item.data.recordId || "")
                     : item.kind === "score" ? String(item.data.assessmentId || "")
                     : item.id,
                   classId: item.kind === "class" ? item.id : undefined,

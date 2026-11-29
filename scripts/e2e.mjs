@@ -5,3 +5,7 @@ await import('./e2e-classroom.mjs');
 await import('./e2e-courseware.mjs');
 
 await import('./e2e-homework.mjs');
+
+await import('./e2e-selects.mjs');
+await import('./e2e-observation-tags.mjs');
+await import('./e2e-hotwords.mjs');

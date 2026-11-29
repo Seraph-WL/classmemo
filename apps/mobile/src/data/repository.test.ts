@@ -336,3 +336,28 @@ test("reviewed question filtering is applied before pagination and preserves opt
     db.close();
   }
 });
+
+test("observation themes match complete tags on the same student's archived evidence", async () => {
+  const db = database(":memory:");
+  try {
+    const repo = await Repository.open(db, randomUUID);
+    const put = (kind: string, data: object) => repo.request("entity.put", { kind, data });
+    const a = await put("student", { name: "甲", classIds: [] });
+    const b = await put("student", { name: "乙", classIds: [] });
+    const r = await put("record", { source: "text", text: "原始记录", status: "draft" });
+    const saved = await repo.request("records.confirm", { recordId: r.id, observations: [
+      { studentId: a.id, summary: "分享答案", tags: ["课堂参与", "老标签"] },
+      { studentId: b.id, summary: "提交作业", tags: ["作业"] },
+      { summary: "全班交作业", tags: ["作业"] },
+    ] });
+    const records = (studentId: string, observationTag: string) => repo.request("entity.list", { kind: "record", studentId, filters: { observationTag } });
+    assert.equal((await records(a.id, "老标签")).total, 1);
+    assert.equal((await records(a.id, "标签")).total, 0);
+    assert.equal((await records(a.id, "作业")).total, 0);
+    const page = await repo.request("entity.list", { kind: "event", filters: { recordId: r.id, observationTag: "作业" }, offset: 1, limit: 1 });
+    assert.equal(page.total, 2);
+    assert.equal(page.items.length, 1);
+    await repo.request("entity.delete", { id: saved.events[1].id });
+    assert.equal((await records(b.id, "作业")).total, 0);
+  } finally { db.close(); }
+});

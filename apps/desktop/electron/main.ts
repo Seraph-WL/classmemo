@@ -10,12 +10,14 @@ import { enrollmentPath, openHomeworkTerminal, terminalIPC } from './homework-te
 import { ClassroomWindow } from './classroom-window';
 import { WorkerClient } from './worker-client';
 import { autoUpdater } from 'electron-updater';
+import { registerShortcuts } from './shortcuts';
 import { DesktopUpdates, restartBlocker } from './desktop-update';
 import type { SyncStatus, Task } from '@classmemo/shared';
 import { assertExternalUrl, assertRendererRequest, isAttachmentId, isTrustedSender } from './security';
 import { saveCourseware } from './courseware';
 import { validateDeck } from '@classmemo/shared';
 import { createPaperHtml } from './paper';
+import { readExamDataset, openPublisherBook } from './resource-reading';
 import { downloadOfficialPaper, exportResourceFile } from './resource-files';
 import { recognizeDocument, previewResourcePdf } from './documents';
 import { decodeImageDataUrl, guardedPrintDocument, MAX_IMAGE_BYTES } from './workstation-native';
@@ -83,7 +85,7 @@ function nativeWorkerPath() {
 function bootWindow() {
   const preload = join(__dirname, '../preload/index.cjs');
   window = new BrowserWindow({
-    width: 1440, height: 940, minWidth: 1024, minHeight: 700, show: false,
+    width: 1440, height: 940, minWidth: 720, minHeight: 560, show: false,
     title: 'ClassMemo · 教师工作台', backgroundColor: '#f5f5f4', autoHideMenuBar: true,
     icon: join(__dirname, '../../resources/icon.png'),
     webPreferences: { preload, contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false },
@@ -292,13 +294,17 @@ async function ready() {
     return readFile(path, 'utf8');
   });
   ipcMain.handle('classmemo:preview-resource-page', (event, id, page) => { trusted(event); return previewResourcePdf(worker, id, page); });
+  ipcMain.handle('classmemo:read-exam-dataset', (event, id) => { trusted(event); return readExamDataset(id); });
+  ipcMain.handle('classmemo:open-publisher-book', (event, address) => { trusted(event); return openPublisherBook(window!, address); });
   ipcMain.handle('classmemo:download-official-paper', (event, id) => { trusted(event); return downloadOfficialPaper(worker, id); });
   ipcMain.handle('classmemo:save-attachment-copy', (event, id) => { trusted(event); return exportResourceFile(worker, window!, id); });
-  ipcMain.handle('classmemo:export-courseware', async (event, data) => {
+  ipcMain.handle('classmemo:export-courseware', async (event, data, format: unknown = 'pptx') => {
     trusted(event); validateDeck(data);
-    const selected = await dialog.showSaveDialog(window!, { title: '导出可编辑课件', defaultPath: (data.title.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_') || '课件') + '.pptx', filters: [{ name: 'PowerPoint 课件', extensions: ['pptx'] }] });
+    if (format !== 'pptx' && format !== 'pdf' && format !== 'html') throw Error('课件导出格式无效。');
+    const name = { pptx: 'PowerPoint 教师课件', pdf: 'PDF 学生课件', html: 'HTML 离线课件' }[format];
+    const selected = await dialog.showSaveDialog(window!, { title: '导出' + name, defaultPath: (data.title.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_') || '课件') + '.' + format, filters: [{ name, extensions: [format] }] });
     if (selected.canceled || !selected.filePath) return { cancelled: true };
-    await saveCourseware(selected.filePath, data, readAttachmentDataUrl);
+    await saveCourseware(selected.filePath, data, readAttachmentDataUrl, format);
     return { cancelled: false, path: selected.filePath };
   });
   ipcMain.handle('classmemo:export-paper', async (event, paperId, format, answers) => {
@@ -338,8 +344,12 @@ async function ready() {
     tray.setContextMenu(Menu.buildFromTemplate([{ label: '打开工作台', click: showWindow }, { label: '语音速记', click: () => { showWindow(); send({ type: 'navigate', page: 'records', action: 'record' }); } }, { type: 'separator' }, { label: '退出 ClassMemo', click: () => app.quit() }]));
     tray.on('click', showWindow);
   } catch { tray = undefined; }
-  globalShortcut.register('CommandOrControl+Shift+M', () => { showWindow(); send({ type: 'navigate', page: 'records' }); });
-  globalShortcut.register('CommandOrControl+Shift+Space', () => { showWindow(); send({ type: 'record-toggle' }); });
+  const shortcuts = registerShortcuts(globalShortcut, join(app.getPath('userData'), 'shortcuts.json'), {
+    records: () => { showWindow(); send({ type: 'navigate', page: 'records' }); },
+    recording: () => { showWindow(); send({ type: 'record-toggle' }); },
+  });
+  ipcMain.handle('classmemo:get-shortcuts', event => { trusted(event); return shortcuts.state(); });
+  ipcMain.handle('classmemo:set-shortcut', (event, action, key) => { trusted(event); return shortcuts.set(action, key); });
   app.on('activate', () => { if (window) showWindow(); else bootWindow(); });
   void worker.start().catch(error => send({ type: 'worker.unavailable', message: error.message }));
   scheduleSync(5_000);

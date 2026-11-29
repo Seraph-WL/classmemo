@@ -10,11 +10,11 @@ import {
   Save,
   Trash2,
 } from 'lucide-react';
-import { validateDeck, type CoursewareSlide } from '@classmemo/shared';
+import { validateDeck, type CoursewareFormat, type CoursewareSlide } from '@classmemo/shared';
 import { bridge, errorMessage, putEntity } from '../api';
 import { useApp } from '../app-context';
 import { ClassSelect, MathText } from '../components/controls';
-import { Button, Field, IconButton, InlineError, Loading, PageHeader, Panel } from '../components/ui';
+import { Button, Dialog, Field, IconButton, InlineError, Loading, PageHeader, Panel } from '../components/ui';
 import { useDirty, useOperation } from '../hooks';
 import { openDeck, emptyPage } from '../resources/courseware';
 import { projectSlide } from '../workstation/slide-projector';
@@ -43,10 +43,7 @@ export function CoursewarePage() {
   }, [app.route.id, app.route.material, retry]);
   if (error)
     return (
-      <>
-        <InlineError error={error} retry={() => setRetry((i) => i + 1)} />
-        <Button onClick={() => void app.navigate({ page: 'resources' })}>返回科目资源</Button>
-      </>
+      <InlineError error={error} retry={() => setRetry((i) => i + 1)} />
     );
   return loaded ? <Editor initial={loaded} /> : <Loading />;
 }
@@ -59,6 +56,8 @@ function Editor({ initial }: { initial: Initial }) {
   const [index, setIndex] = useState(0);
   const [live, setLive] = useState(false);
   const [suggestion, setSuggestion] = useState('');
+  const [exportOpen, setExportOpen] = useState(false);
+  const [format, setFormat] = useState<CoursewareFormat>('pptx');
   const abort = useRef<AbortController | null>(null);
   const mounted = useRef(true);
   const ownsScreen = useRef(false);
@@ -185,29 +184,35 @@ function Editor({ initial }: { initial: Initial }) {
         description={[lesson.subject, lesson.chapter, lesson.date].filter(Boolean).join(' · ')}
         actions={
           <>
-            <Button onClick={() => void app.navigate({ page: 'resources' })}>科目资源</Button>
-            <Button
-              icon={FileDown}
-              busy={op.busy}
-              onClick={() =>
-                void op.run(async () => {
-                  const exportFile = bridge().exportCourseware;
-                  if (!exportFile) throw Error('当前版本无法导出课件。');
-                  validateDeck(lesson);
-                  const result = await exportFile({ title: lesson.title, slides: lesson.slides });
-                  if (!result.cancelled) app.toast('可编辑课件已导出');
-                })
-              }
-            >
-              导出 PPTX
-            </Button>
+            <Button icon={FileDown} disabled={op.busy} onClick={() => setExportOpen(true)}>导出课件</Button>
             <Button tone="primary" icon={Save} busy={op.busy} onClick={() => void save()}>
               保存课件
             </Button>
           </>
         }
       />
-      <InlineError error={op.error} />
+      {exportOpen && <Dialog title="导出课件" narrow busy={op.busy} onClose={() => setExportOpen(false)}
+        footer={<Button tone="primary" icon={FileDown} busy={op.busy} onClick={() => void op.run(async () => {
+          const exportFile = bridge().exportCourseware;
+          if (!exportFile) throw Error('当前版本无法导出课件。');
+          validateDeck(lesson);
+          const result = await exportFile({ title: lesson.title, slides: lesson.slides }, format);
+          if (!result.cancelled) {
+            setExportOpen(false);
+            app.toast(format === 'pptx' ? '可编辑课件已导出' : format.toUpperCase() + ' 学生课件已导出');
+          }
+        })}>导出 {format.toUpperCase()}</Button>}>
+        <Field label="文件格式" hint={format === 'pptx' ? '可在 PowerPoint 中编辑，演示者备注包含教师讲解与答案。'
+          : format === 'html' ? '供学生离线浏览，公式和题图保存在同一个网页文件中。' : '供学生阅读或打印，仅含课堂展示内容。'}>
+          <select value={format} disabled={op.busy} onChange={e => setFormat(e.target.value as CoursewareFormat)}>
+            <option value="pptx">PowerPoint · 教师版</option>
+            <option value="pdf">PDF · 学生版</option>
+            <option value="html">单文件 HTML · 学生版</option>
+          </select>
+        </Field>
+        <InlineError error={op.error} />
+      </Dialog>}
+      {!exportOpen && <InlineError error={op.error} />}
       <fieldset disabled={op.busy} className="deck-fields">
         <div className="form-grid mb">
           <Field label="课件名称">

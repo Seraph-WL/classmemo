@@ -1,3 +1,4 @@
+import originalLessons from "./original-lessons.json";
 import type { QuestionData } from "@classmemo/shared";
 import type { Stage, TeachingRange } from "./model";
 
@@ -297,6 +298,17 @@ export const practicePacks: PracticePack[] = [
         "用午间值减去各自早晨值，避免用绝对温度替代变化幅度。",
       ],
     ],
+  ),
+  ...originalLessons.map((row) =>
+    pack(
+      row.id,
+      row.stage as Stage,
+      row.grade,
+      row.subject,
+      row.title,
+      row.points,
+      row.exercises as Exercise[],
+    ),
   ),
 ];
 

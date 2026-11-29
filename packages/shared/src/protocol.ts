@@ -16,19 +16,24 @@ export type RpcMethod = typeof RPC_METHODS[number];
 export interface RpcRequest { jsonrpc: '2.0'; id: string; method: RpcMethod; params: Record<string, unknown>; }
 export interface RpcError { code: number; message: string; data?: unknown; }
 export type RpcResponse = { jsonrpc: '2.0'; id: string; result: unknown } | { jsonrpc: '2.0'; id: string | null; error: RpcError };
+export type CoursewareFormat = 'pptx' | 'pdf' | 'html';
 export interface DesktopBridge {
   request<T = unknown>(method: RpcMethod, params?: Record<string, unknown>): Promise<T>;
   subscribe(listener: (event: AppEvent) => void): () => void;
   pickFiles(kind: 'audio' | 'image' | 'document' | 'question-bank' | 'pdf' | 'legacy'): Promise<Attachment[]>;
   readQuestionBank?(id: string): Promise<string>;
   previewResourcePage?(id: string, page: number): Promise<{ page: number; total: number; image: string }>;
+  readExamDataset?(id: string): Promise<string>;
+  openPublisherBook?(url: string): Promise<void>;
   downloadOfficialPaper?(id: string): Promise<Attachment>;
   saveAttachmentCopy?(id: string): Promise<{ cancelled: boolean }>;
   importImage(dataUrl: string, name?: string): Promise<Attachment>;
   readAttachmentDataUrl(id: string): Promise<string>;
   printDocument(input: { html: string; title?: string; format?: 'pdf' | 'print' }): Promise<{ cancelled: boolean; path?: string }>;
+  getShortcuts?(): Promise<import('./shortcuts').ShortcutState>;
+  setShortcut?(action: import('./shortcuts').ShortcutAction, key: string): Promise<import('./shortcuts').ShortcutState>;
   updateDesktop?(action: import('./courseware').UpdateAction): Promise<import('./courseware').DesktopUpdate>;
-  exportCourseware?(document: import('./courseware').CoursewareDocument): Promise<{ cancelled: boolean; path?: string }>;
+  exportCourseware?(document: import('./courseware').CoursewareDocument, format?: CoursewareFormat): Promise<{ cancelled: boolean; path?: string }>;
   exportPaper(paperId: string, format: 'pdf' | 'print', answers?: boolean): Promise<{ cancelled: boolean; path?: string }>;
   homeworkGrantStatus?(scope: HomeworkScope): Promise<{listening: boolean; grants: number}>;
   homeworkGrant?(action: 'issue' | 'revoke', scope: HomeworkScope): Promise<{cancelled: boolean}>;

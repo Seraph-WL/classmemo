@@ -277,7 +277,7 @@ async fn text_organizing_uses_real_request_and_never_confirms_ambiguous_students
             .unwrap();
     }
     let record = store.dispatch("entity.put",json!({"kind":"record","data":{"text":"李明今天主动帮助同学","source":"text","status":"pending"}})).unwrap();
-    let response = json!({"choices":[{"message":{"content":"{\"observations\":[{\"candidateName\":\"李明\",\"studentId\":\"invented\",\"summary\":\"主动帮助同学\"}],\"summary\":\"课堂观察\"}"}}]});
+    let response = json!({"choices":[{"message":{"content":"{\"observations\":[{\"candidateName\":\"李明\",\"studentId\":\"invented\",\"summary\":\"主动帮助同学\",\"tags\":[\"同伴关系\",\"随机词\",\"同伴关系\"]}],\"summary\":\"课堂观察\"}"}}]});
     let (url, request) = server(
         response.to_string().into_bytes(),
         "application/json",
@@ -294,9 +294,11 @@ async fn text_organizing_uses_real_request_and_never_confirms_ambiguous_students
             || result["observations"][0]["studentId"].is_null()
     );
     assert_eq!(result["observations"][0]["candidateName"], "李明");
+    assert_eq!(result["observations"][0]["tags"], json!(["同伴关系"]));
     let raw = String::from_utf8(request.lock().unwrap().clone()).unwrap();
     assert!(raw.starts_with("POST /v1/chat/completions "));
     assert!(raw.contains("李明今天主动帮助同学"));
+    assert!(raw.contains("家长沟通、出勤、其他"));
     assert_eq!(
         store
             .dispatch("entity.get", json!({"id":record["id"]}))
@@ -317,7 +319,15 @@ async fn imported_audio_uses_multipart_and_preserves_original_attachment() {
     let audio = dir.path().join("input.wav");
     wav(&audio);
     let attachment = store.import_attachment(&audio).unwrap();
-    store.dispatch("entity.put", json!({"id":"audio-student","kind":"student","data":{"name":"当前学生","classIds":[]}})).unwrap();
+    store.dispatch("entity.put", json!({"id":"audio-class","kind":"class","data":{"name":"当前班级"}})).unwrap();
+    store.dispatch("entity.put", json!({"id":"audio-student","kind":"student","data":{"name":"当前学生","classIds":["audio-class"]}})).unwrap();
+    store.dispatch("entity.put", json!({"id":"another-student","kind":"student","data":{"name":"其他班级学生","classIds":[]}})).unwrap();
+    let groups = json!([{"id":"g","name":"物理","enabled":true,"words":["动量守恒","当前学生"]},{"id":"disabled","name":"历史","enabled":false,"words":["甲骨文"]}]);
+    store.dispatch("entity.put", json!({"kind":"workstation","id":"asr-hotword-groups-v1","data":{"namespace":"teacher-workbench-v3","collection":"__asrHotwords","key":"groups","value":groups}})).unwrap();
+    drop(ai);
+    drop(store);
+    let store = Arc::new(Store::open(dir.path()).unwrap());
+    let ai = AiService::new(store.clone(), Arc::new(|_| {})).unwrap();
     let (url, request) = server(
         r#"{"text":"今天大家认真听课。"}"#.as_bytes().to_vec(),
         "application/json",
@@ -326,7 +336,7 @@ async fn imported_audio_uses_multipart_and_preserves_original_attachment() {
     .await;
     save_provider(&ai, &format!("{url}/v1"), "asr", "openai-compatible").await;
     let task = ai
-        .dispatch("audio.import", json!({"attachmentId":attachment["id"],"studentIds":["audio-student"]}))
+        .dispatch("audio.import", json!({"attachmentId":attachment["id"],"classId":"audio-class","studentIds":["audio-student"]}))
         .await
         .unwrap();
     let task = terminal(&ai, task["id"].as_str().unwrap()).await;
@@ -343,6 +353,11 @@ async fn imported_audio_uses_multipart_and_preserves_original_attachment() {
     assert!(raw.contains("multipart/form-data"));
     assert!(raw.contains("name=\"file\""));
     assert!(raw.contains("test-model"));
+    assert!(raw.contains("name=\"prompt\""));
+    assert!(raw.contains("当前学生、动量守恒"));
+    assert_eq!(raw.matches("当前学生").count(), 1);
+    assert!(!raw.contains("甲骨文"));
+    assert!(!raw.contains("其他班级学生"));
     assert!(store
         .resolve_attachment(attachment["id"].as_str().unwrap())
         .unwrap()
@@ -680,4 +695,42 @@ async fn assessment_review_validates_paper_points_and_never_saves_a_score() {
     let raw = String::from_utf8(request.lock().unwrap().clone()).unwrap();
     assert!(raw.contains("data:image/png;base64,"));
     assert!(raw.contains("1+1=?"));
+}
+
+#[tokio::test]
+async fn cloud_profile_can_use_model_sampling_and_completion_token_limits() {
+    let (_dir, _store, ai) = setup();
+    let response = json!({"choices":[{"message":{"content":"课堂建议"}}]});
+    let (url, captured) = server(response.to_string().into_bytes(), "application/json", Duration::ZERO).await;
+    ai.dispatch("providers.save", json!({"profile":{
+        "id":"classroom","name":"OpenAI","protocol":"openai-compatible","location":"cloud",
+        "baseUrl":url,"model":"gpt-5.4-mini","capabilities":["text","vision"],"enabled":true,
+        "options":{"useModelTemperature":true,"useMaxCompletionTokens":true}
+    },"apiKey":"test-secret"})).await.unwrap();
+    let task = ai.dispatch("ai.complete", json!({"providerId":"classroom","capability":"text",
+        "messages":[{"role":"user","content":"课程重点"}],"temperature":0.1})).await.unwrap();
+    assert_eq!(terminal(&ai, task["id"].as_str().unwrap()).await["status"], "completed");
+    let (_, body) = request_json(&captured);
+    assert!(body.get("temperature").is_none());
+    assert_eq!(body["model"], "gpt-5.4-mini");
+    assert_eq!(body["max_completion_tokens"], 4096);
+    assert!(body.get("max_tokens").is_none());
+}
+
+#[tokio::test]
+async fn gpt_transcribe_uses_the_current_multipart_language_field() {
+    let (dir, store, ai) = setup();
+    let audio = dir.path().join("speech.wav");
+    wav(&audio);
+    let attachment = store.import_attachment(&audio).unwrap();
+    let (url, captured) = server(br#"{"text":"received"}"#.to_vec(), "application/json", Duration::ZERO).await;
+    ai.dispatch("providers.save", json!({"profile":{
+        "id":"speech","name":"OpenAI","protocol":"openai-compatible","location":"cloud",
+        "baseUrl":url,"model":"gpt-transcribe","capabilities":["asr"],"enabled":true,"language":"zh"
+    },"apiKey":"test-secret"})).await.unwrap();
+    let task = ai.dispatch("audio.import", json!({"providerId":"speech","attachmentId":attachment["id"]})).await.unwrap();
+    assert_eq!(terminal(&ai, task["id"].as_str().unwrap()).await["status"], "completed");
+    let raw = String::from_utf8_lossy(&captured.lock().unwrap()).into_owned();
+    assert!(raw.contains("name=\"languages[]\""));
+    assert!(!raw.contains("name=\"language\""));
 }

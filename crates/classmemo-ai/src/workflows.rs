@@ -37,7 +37,9 @@ impl AiService {
             .map(|s| json!({"name":s["data"]["name"],"aliases":s["data"]["aliases"]}))
             .collect();
         let provider = self.select("text", optional(&params, "providerId"))?;
-        let instruction=format!("{RULES}\n将课堂原文拆为客观观察。返回 {{\"summary\":\"概述\",\"observations\":[{{\"candidateName\":\"原文人名或空字符串\",\"summary\":\"简短事实\",\"tags\":[\"标签\"],\"sentiment\":\"positive|neutral|negative\",\"severity\":\"low|mid|high\",\"todos\":[\"明确提及的跟进任务\"]}}]}}。不要创建学生 ID，不确定姓名保留原字；没有明确行动计划时 todos 为空。不得将性格或心理诊断当作事实。");
+        let topics: Vec<&str> = serde_json::from_str(include_str!("../../../packages/shared/src/observation-tags.json"))?;
+        let choices = topics.join("、");
+        let instruction=format!("{RULES}\n主题标签仅从「{choices}」中选择，可多选，没有依据时留空。将课堂原文拆为客观观察。返回 {{\"summary\":\"概述\",\"observations\":[{{\"candidateName\":\"原文人名或空字符串\",\"summary\":\"简短事实\",\"tags\":[\"标签\"],\"sentiment\":\"positive|neutral|negative\",\"severity\":\"low|mid|high\",\"todos\":[\"明确提及的跟进任务\"]}}]}}。不要创建学生 ID，不确定姓名保留原字；没有明确行动计划时 todos 为空。不得将性格或心理诊断当作事实。");
         let result = transport::complete(
             &self.inner.client,
             &provider,
@@ -60,7 +62,9 @@ impl AiService {
                 bail!("观察摘要过长，请重试");
             }
             let candidate = optional(observation, "candidateName").unwrap_or("").trim();
-            let mut draft = json!({"summary":summary,"candidateName":candidate,"tags":string_array(&observation["tags"],20)?,"todos":string_array(&observation["todos"],20)?});
+            let proposed = string_array(&observation["tags"], 20)?;
+            let tags: Vec<_> = topics.iter().filter(|topic| proposed.iter().any(|tag| tag == **topic)).collect();
+            let mut draft = json!({"summary":summary,"candidateName":candidate,"tags":tags,"todos":string_array(&observation["todos"],20)?});
             if text.contains(candidate) {
                 if let Some(id) = names::match_student(candidate, &students) {
                     draft["studentId"] = json!(id);

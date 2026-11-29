@@ -3,6 +3,7 @@ import { mountWorkstation, type WorkstationRuntime } from "./workstation/runtime
 import { createToolsController, mountTools } from "./workstation/tools";
 import "./workstation/integration.css";
 import "./workstation/classroom.css";
+import "./select";
 
 function loadUpstream() {
   return new Promise<void>((resolve, reject) => {
@@ -23,7 +24,7 @@ async function start() {
   await loadUpstream();
   const controller = createToolsController();
   let runtime: WorkstationRuntime | undefined;
-  mountTools(controller, async (page, classId) => { await runtime?.returnTo(page, classId); }, id => runtime?.gradedQuestions(id) ?? {});
+  mountTools(controller, async (page, classId, section) => { await runtime?.returnTo(page, classId, section); }, id => runtime?.gradedQuestions(id) ?? {});
   runtime = await mountWorkstation(native, (request) => {
     void (runtime?.flush() || Promise.resolve()).then(() => controller.open(request)).catch((error) => {
       // The persistent sidebar retry remains available. Avoid opening an editor

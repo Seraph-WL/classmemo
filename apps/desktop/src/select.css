@@ -1,0 +1,158 @@
+/* This sheet is loaded in each renderer and inside the teaching tools' ShadowRoot.
+   Keep the actual select, option, labels, keyboard navigation and change events. */
+select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) {
+  --select-accent: #24625e;
+  --select-line: #c7d1cc;
+  --select-surface: #fcfdfb;
+  --select-ink: #253330;
+  --select-chevron: #53675f;
+  --select-choice: #e5efea;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: 28px;
+  padding-inline: 11px 33px;
+  border: 1px solid var(--select-line);
+  border-radius: 8px;
+  color: var(--select-ink);
+  background-color: var(--select-surface);
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 41%, var(--select-chevron) 42% 63%, transparent 64%),
+    linear-gradient(-45deg, transparent 41%, var(--select-chevron) 42% 63%, transparent 64%);
+  background-repeat: no-repeat;
+  background-position: right 16px center, right 11px center;
+  background-size: 5px 6px;
+  font-family: inherit;
+  text-align: start;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 120ms, background-color 120ms;
+}
+
+select:not([multiple]):is(:not([size]), [size="0"], [size="1"]):enabled:hover {
+  border-color: #89a298;
+  background-color: white;
+}
+
+select:not([multiple]):is(:not([size]), [size="0"], [size="1"]):focus-visible {
+  border-color: var(--select-accent);
+  outline: 2px solid var(--select-accent);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+select:not([multiple]):is(:not([size]), [size="0"], [size="1"]):disabled {
+  --select-chevron: #87958d;
+  border-color: #d9dfda;
+  background-color: #f2f4f1;
+  color: #647169;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+/* Pinned upstream context chips set appearance and padding inline. */
+select.ctx-chip {
+  padding-inline-end: 33px !important;
+  border: 1px solid var(--select-line) !important;
+}
+select.ctx-chip:focus-visible {
+  outline: 2px solid var(--select-accent) !important;
+  outline-offset: 2px;
+}
+select.ctx-chip.on {
+  --select-surface: #e6f0ea;
+  --select-ink: #204e40;
+  --select-line: #9db8aa;
+}
+
+@supports (appearance: base-select) and selector(::picker(select)) {
+  select:not([multiple]):is(:not([size]), [size="0"], [size="1"]),
+  select:not([multiple]):is(:not([size]), [size="0"], [size="1"])::picker(select) {
+    appearance: base-select;
+  }
+  select.ctx-chip {
+    appearance: base-select !important;
+  }
+  select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) {
+    position: relative;
+    background-image: none;
+    align-content: center;
+  }
+  select:not([multiple]):is(:not([size]), [size="0"], [size="1"]):open {
+    border-color: var(--select-accent);
+    background-color: white;
+    box-shadow: 0 0 0 2px #24625e20;
+  }
+  select:not([multiple])::picker-icon {
+    position: absolute;
+    inset-inline-end: 13px;
+    inset-block-start: 50%;
+    width: 7px;
+    height: 7px;
+    box-sizing: border-box;
+    content: "";
+    border: solid var(--select-chevron);
+    border-width: 0 1.6px 1.6px 0;
+    transform: translateY(-70%) rotate(45deg);
+  }
+  select:not([multiple]):open::picker-icon {
+    transform: translateY(-30%) rotate(225deg);
+  }
+  select:not([multiple])::picker(select) {
+    box-sizing: border-box;
+    inline-size: max-content;
+    min-inline-size: anchor-size(self-inline);
+    max-inline-size: min(32rem, calc(100dvw - 16px));
+    max-block-size: min(20rem, 56dvh);
+    margin-block: 4px;
+    padding: 4px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    border: 1px solid var(--select-line);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--select-ink);
+    box-shadow: 0 8px 24px #163a301e, 0 2px 6px #163a3012;
+    font: inherit;
+    text-align: start;
+  }
+  select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) option {
+    position: relative;
+    min-block-size: 32px;
+    box-sizing: border-box;
+    align-items: center;
+    padding: 6px 30px 6px 10px;
+    border-radius: 6px;
+    color: var(--select-ink);
+    line-height: 1.45;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) option:enabled:hover { background: #f1f5f1; }
+  select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) option:checked { color: #194c40; background: var(--select-choice); font-weight: 600; }
+  select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) option:focus-visible { outline: 2px solid var(--select-accent); outline-offset: -2px; }
+  select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) option:disabled { color: #78827c; cursor: not-allowed; }
+  select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) option::checkmark {
+    position: absolute;
+    inset-inline-end: 11px;
+    color: var(--select-accent);
+    font-weight: 700;
+  }
+}
+
+@media (forced-colors: active) {
+  select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) {
+    --select-line: ButtonBorder;
+    --select-chevron: ButtonText;
+    --select-accent: Highlight;
+    --select-ink: FieldText;
+  }
+  select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) option:checked { color: HighlightText; background: Highlight; }
+}
+@media (prefers-reduced-motion: reduce) {
+  select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) { transition: none; }
+}

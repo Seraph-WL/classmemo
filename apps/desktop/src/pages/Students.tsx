@@ -1,3 +1,4 @@
+import { ObservationTagFilter } from "../components/ObservationTags";
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
@@ -730,8 +731,12 @@ export function StudentProfile({
   } | null>(null);
   const [source, setSource] = useState<Entity | null>(null);
   const op = useOperation();
+  const [tag, setTag] = useState("");
+  const observationTag = useDebounced(tag.trim());
+  useEffect(() => setPage(0), [observationTag]);
   const events = useEntities<EventData>("event", {
     studentId: id,
+    filters: observationTag ? { observationTag } : undefined,
     limit: 20,
     offset: tab === "events" ? page * 20 : 0,
   });
@@ -823,7 +828,7 @@ export function StudentProfile({
           </div>
           <div className="metadata-grid">
             <div className="metadata-item">
-              <span>成长观察</span>
+              <span>{observationTag ? "标签匹配观察" : "成长观察"}</span>
               <strong>{events.data?.total ?? "—"}</strong>
             </div>
             <div className="metadata-item">
@@ -946,13 +951,14 @@ export function StudentProfile({
           <div className="mt">
             {tab === "events" ? (
               <>
+                <ObservationTagFilter value={tag} onChange={setTag} />
                 <InlineError error={events.error} />
                 {!events.data?.items.length ? (
                   <EmptyState
                     compact
                     icon={BookOpen}
-                    title="还没有已确认的观察"
-                    description="在课堂记录中整理并确认后，相关材料会出现在这里。"
+                    title={observationTag ? "没有匹配标签的观察" : "还没有已确认的观察"}
+                    description={observationTag ? "清除标签可查看全部成长观察。" : "在课堂记录中整理并确认后，相关材料会出现在这里。"}
                   />
                 ) : (
                   <div className="timeline">
@@ -967,7 +973,7 @@ export function StudentProfile({
                             )}
                           </span>
                           {event.data.tags?.map((tag) => (
-                            <Badge key={tag}>{tag}</Badge>
+                            <button type="button" className="timeline-tag" key={tag} aria-label={`按标签筛选：${tag}`} onClick={() => setTag(tag)}>{tag}</button>
                           ))}
                           {event.data.recordId && (
                             <TextLink

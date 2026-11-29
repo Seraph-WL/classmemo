@@ -442,13 +442,16 @@ export function StudentProfile({ id }: { id: string }) {
   );
   const [tab, setTab] = useState<"event" | "todo" | "score">("event");
   const [page, setPage] = useState(0);
+  const [tag, setTag] = useState("");
+  const observationTag = useDebounced(tag.trim());
   const items = useEntities<Record<string, unknown>>(tab, {
     studentId: id,
+    filters: tab === "event" && observationTag ? { observationTag } : undefined,
     limit: 20,
     offset: page * 20,
   });
   const op = useOperation();
-  useEffect(() => setPage(0), [tab]);
+  useEffect(() => setPage(0), [tab, observationTag]);
   const viewSource = async (sourceId: string) => {
     const source = await op.run(() =>
       app.request<Entity>("entity.get", { id: sourceId }),
@@ -564,6 +567,7 @@ export function StudentProfile({ id }: { id: string }) {
                 { id: "score", label: "成绩与错题" },
               ]}
             />
+            {tab === "event" && <Input label="观察标签" value={tag} onChangeText={setTag} placeholder="全部标签" />}
             <ErrorNotice error={op.error || items.error || student.error} />
           </View>
         }
@@ -575,6 +579,12 @@ export function StudentProfile({ id }: { id: string }) {
                 <Text style={ui.small}>
                   {formatDate(String(item.data.occurredAt || item.updatedAt))}
                 </Text>
+                {Array.isArray(item.data.tags) && <View style={[ui.row, ui.wrap]}>
+                  {item.data.tags.filter((t): t is string => typeof t === "string").map(tag =>
+                    <Pressable key={tag} accessibilityRole="button" accessibilityLabel={`按标签筛选：${tag}`} onPress={() => setTag(tag)}>
+                      <Badge tone="green">{tag}</Badge>
+                    </Pressable>)}
+                </View>}
                 {typeof item.data.recordId === "string" && (
                   <Button
                     small

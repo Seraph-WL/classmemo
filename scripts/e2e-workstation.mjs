@@ -67,6 +67,8 @@ try {
   assert(visible, 'the real BrowserWindow must be shown before UI capture');
   await page.evaluate(() => new Promise(resolveFrame => requestAnimationFrame(() => requestAnimationFrame(resolveFrame))));
   const api = (method, params = {}) => page.evaluate(({ method, params }) => window.classmemo.request(method, params), { method, params });
+  const go = name => page.locator('#app .nav a[data-page="' + name + '"]').click();
+  const primary = label => page.locator('#app .side').getByRole('link', { name: label, exact: true });
   const flush = () => page.evaluate(() => window.classmemoWorkbench.flush());
   await page.locator('#welcome').waitFor();
   assert.equal(await page.evaluate(() => window.Welcome.mode), 'blank', 'new workspace defaults to real classes, not demo');
@@ -92,6 +94,7 @@ try {
   assert.equal(await recordingSetup.locator('select').first().inputValue(), selected.classId);
   await recordingSetup.getByRole('button', { name: '取消' }).click();
   await page.getByRole('button', { name: '返回工作台', exact: true }).click();
+  assert.equal(await page.locator('#fsBtn, .side-foot .sign, .side-foot .classmemo-origin').count(), 0);
   const beforeView = await page.evaluate(() => window.S.settings.view);
   await page.locator('[data-act="view-flip"]').click();
   await flush();
@@ -147,7 +150,7 @@ try {
   await completeRailTask.click();
   await page.getByRole('tab', { name: '已完成', exact: true }).click();
   await page.getByRole('button', { name: '重新打开：' + railText, exact: true }).waitFor();
-  await page.getByRole('button', { name: '返回工作台', exact: true }).click();
+  await go('class');
   const railCheck = rail.locator('.todo').filter({ hasText: railText }).getByRole('checkbox');
   await railCheck.click({ trial: true });
   assert.equal(await railCheck.isChecked(), true);
@@ -159,7 +162,7 @@ try {
   assert(!savedTasks.items[0].data.classId);
   await rail.getByRole('button', { name: '查看全部待办' }).click();
   await completeRailTask.waitFor();
-  await page.getByRole('button', { name: '返回工作台', exact: true }).click();
+  await go('class');
   for (const destination of ['timetable', 'progress', 'homework', 'scores', 'analysis', 'qbank', 'qpaper', 'qmark', 'qwrong', 'students', 'ai', 'settings', 'class']) {
     await page.locator(`#app .nav a[data-page="${destination}"]`).click();
     await page.waitForFunction(destination => window.UI.page === destination && document.getElementById('main').innerHTML.length > 100, destination);
@@ -176,16 +179,20 @@ try {
   await screenshot('workstation-ai-assistant.png');
   await page.locator('#app .nav [data-act="cm-records"]').click();
   await page.getByRole('heading', { name: '课堂记录', exact: true }).waitFor();
-  assert.equal(await page.locator('#app').evaluate(node => node.inert), true, 'tool dialog isolates underlying classroom input');
+  assert.equal(await page.locator('#main').evaluate(node => node.inert), true);
+  assert.equal(await page.locator('#app .side').evaluate(node => !!node.closest('[inert]')), false);
+  assert.equal(await page.getByRole('dialog').count(), 0, 'records is a page in the workstation');
+  assert.equal(await page.locator('#app > #classmemo-tools').count(), 1, 'records occupies the main grid cell in the original shell');
   assert.equal(await page.locator('#classmemo-tools').evaluate(node => node.shadowRoot !== null), true);
   // The ShadowRoot tools must pick up the same palette as the live classroom.
   const ink = await page.locator('#app').evaluate(node => getComputedStyle(node).color);
   assert.equal(await page.getByRole('button', { name: '新建文字记录', exact: true }).evaluate(node => getComputedStyle(node).backgroundColor), ink);
   assert.equal(await page.locator('.classmemo-tools-content h1').evaluate(node => getComputedStyle(node).color), ink);
   const destinations = [['待办与跟进', '待办与跟进'], ['今日工作台', '今日工作台'], ['课堂记录', '课堂记录']];
-  assert.equal(await page.locator('.classmemo-tools-nav button').count(), destinations.length);
+  assert.equal(await page.locator('.classmemo-tools-nav').count(), 0);
+  assert(await page.locator('#app .side a[data-act="cm-today"] svg path').count());
   for (const [label, heading] of destinations) {
-    await page.locator('.classmemo-tools-nav').getByRole('button', { name: label, exact: true }).click();
+    await primary(label).click();
     await page.getByRole('heading', { name: heading, exact: true }).waitFor();
   }
   console.log('E2E: supplementary navigation has no second classroom, roster, gradebook or paper builder');
@@ -209,7 +216,7 @@ try {
   await page.getByRole('button', { name: '关闭', exact: true }).click();
   console.log('E2E: teacher confirmation preserved raw text and linked student events/todos');
   await screenshot('workstation-records-tools.png');
-  await page.locator('.classmemo-tools-nav').getByRole('button', { name: '待办与跟进', exact: true }).click();
+  await primary('待办与跟进').click();
   await todoClassFilter.selectOption(selected.classId);
   await page.getByRole('button', { name: '完成：下次课跟进应用题思路', exact: true }).click();
   await page.getByRole('tab', { name: '已完成', exact: true }).click();
@@ -217,7 +224,7 @@ try {
   assert.equal((await api('entity.list', { kind: 'todo', query: '下次课跟进' })).items[0].data.done, true);
   await screenshot('workstation-todos-tools.png');
 
-  // At the minimum supported window width, navigation scrolls horizontally.
+  // At compact widths the same sidebar becomes a labelled icon rail.
   const originalBounds = await application.evaluate(({ BrowserWindow }) => {
     const win = BrowserWindow.getAllWindows()[0];
     const bounds = win.getBounds();
@@ -225,13 +232,38 @@ try {
     return bounds;
   });
   await page.waitForFunction(() => window.innerWidth <= 1024);
-  await page.locator('.classmemo-tools-nav').getByRole('button', { name: '今日工作台', exact: true }).click();
+  await primary('今日工作台').click();
   await page.getByRole('heading', { name: '今日工作台', exact: true }).waitFor();
-  assert(await page.locator('.classmemo-tools-nav').evaluate(nav => {
-    const current = nav.querySelector('[aria-current="page"]').getBoundingClientRect();
-    const bounds = nav.getBoundingClientRect();
-    return getComputedStyle(nav).flexDirection === 'row' && current.left >= bounds.left && current.right <= bounds.right + 1;
-  }));
+  for (const width of [1024, 810, 720]) {
+    await application.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0].setSize(w, 700), width);
+    await page.waitForFunction(w => innerWidth === w, width);
+    assert(await page.locator('.classmemo-tools-content').evaluate(content => {
+      const sidebar = document.querySelector('#app .side').getBoundingClientRect();
+      return Math.abs(content.getBoundingClientRect().left - sidebar.right) < 2 && content.scrollWidth <= content.clientWidth + 1;
+    }), 'the main pane fits beside the shared sidebar at ' + width);
+  }
+  await page.locator('.toast-stack .toast').last().waitFor({state:'hidden'});
+  await screenshot('workstation-today-narrow.png');
+  await go('class');
+  await page.locator('#classmemo-tools[data-open="false"]').waitFor({state:'attached'});
+  await page.waitForFunction(() => !document.getElementById('app').hasAttribute('data-workspace-page'));
+  for (const width of [720, 880, 1024, 1200]) {
+    await application.evaluate(({BrowserWindow}, width) => BrowserWindow.getAllWindows()[0].setSize(width, 700), width);
+    await page.waitForFunction(w => innerWidth === w, width);
+    assert(await page.locator('.class-page .top-tools').evaluate(node => {
+      const tools = node.getBoundingClientRect(), classes = document.querySelector('#clsBar').getBoundingClientRect();
+      return tools.right <= innerWidth && (classes.right <= tools.left + 1 || classes.bottom <= tools.top + 1);
+    }), 'class switcher and teaching controls should fit without overlapping at ' + width);
+  }
+  await page.locator('#app .side [data-act="cm-search"]').click();
+  const workspaceSearch = page.getByRole('dialog', {name:'搜索工作空间'});
+  await workspaceSearch.waitFor();
+  await workspaceSearch.getByRole('searchbox', {name:'搜索工作空间'}).fill(fixtureStudentName);
+  await workspaceSearch.getByRole('button').filter({hasText:fixtureStudentName}).first().waitFor();
+  assert.equal(await workspaceSearch.getByText('工作台扩展', {exact:true}).count(), 0);
+  await page.keyboard.press('Escape');
+  await workspaceSearch.waitFor({state:'hidden'});
+  await primary('今日工作台').click();
   await application.evaluate(({ BrowserWindow }, bounds) => BrowserWindow.getAllWindows()[0].setBounds(bounds), originalBounds);
 
   await page.getByRole('button', {name:'进入教室', exact:true}).click();
@@ -242,16 +274,30 @@ try {
   await page.getByRole('button', { name: '按日备课', exact: true }).click();
   await page.getByRole('heading', { name: '按日备课', exact: true }).waitFor();
   await page.getByRole('button', { name: '返回工作台', exact: true }).click();
-  const go = name => page.locator('#app .nav a[data-page="' + name + '"]').click();
   await go('scores');
   const exam = await page.evaluate(() => window.examById(window.Sc.exam).name);
   await page.getByRole('button', { name: '成绩评语与错题' }).click();
   await page.getByRole('dialog', { name: exam, exact: true }).getByRole('button', { name: '关闭', exact: true }).click();
   await go('settings');
   await page.locator('[data-act="set-sec"][data-s="data"]').click();
-  await page.getByRole('button', { name: '桌面数据备份与回收站' }).click();
+  assert.equal(await page.getByRole('dialog').count(), 0);
   await page.getByText('回收站', {exact: true}).last().waitFor();
-  await page.getByRole('button', { name: '返回工作台', exact: true }).click();
+  await page.locator('[data-act="set-sec"][data-s="shortcuts"]').click();
+  await page.getByRole('button', { name: '修改打开课堂记录快捷键' }).waitFor();
+  await page.getByRole('button', { name: '修改打开课堂记录快捷键' }).click();
+  await page.keyboard.press('Alt+Shift+F8');
+  await page.waitForFunction(async () => (await window.classmemo.getShortcuts()).records.accelerator === 'Alt+Shift+F8');
+  await page.getByRole('button', { name: '恢复默认' }).first().click();
+  await page.locator('[data-act="set-sec"][data-s="sync"]').click();
+  const endpoint = page.getByLabel('远端地址', {exact:true});
+  await endpoint.fill('https://example.test/classroom');
+  await go('class');
+  const leaveSettings = page.getByRole('dialog', {name:'还有未保存的设置'});
+  await leaveSettings.getByRole('button', {name:'继续编辑'}).click();
+  assert.equal(await endpoint.inputValue(), 'https://example.test/classroom');
+  await page.locator('[data-act="set-sec"][data-s="about"]').click();
+  await leaveSettings.getByRole('button', {name:'放弃修改并离开'}).click();
+  await page.getByText('Developed by @赛博老爸', {exact:true}).waitFor();
 
   const draft = await api('entity.put', {kind:'question', data:{stem:'待校对算术题', type:'short', answer:'5', reviewed:false}});
   await go('qbank');

@@ -290,7 +290,7 @@
   },
   {
     "id": "hk-p1-2",
-    "title": "小一中国语文（非华语学生适用）· 第2单元",
+    "title": "小一中国语文（非华语学生适用）· 第二课：我有一双手",
     "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
     "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P1_Ch2_SB.pdf",
     "kind": "学生用书",
@@ -307,7 +307,7 @@
   },
   {
     "id": "hk-p1-3",
-    "title": "小一中国语文（非华语学生适用）· 第3单元",
+    "title": "小一中国语文（非华语学生适用）· 第三课：我爱大自然",
     "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
     "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P1_Ch3_SB.pdf",
     "kind": "学生用书",
@@ -338,5 +338,906 @@
     "publisher": "香港教育局",
     "bytes": 891504,
     "sha256": "00e59c733a0ba739ac553db744ba814106c42c3843beeaeb2584b39ebe378a9e"
+  },
+  {
+    "id": "hk-p1-1",
+    "title": "小一中国语文（非华语学生适用）· 第一课：我的学校",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P1_Ch1_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "一年级",
+    "publisher": "香港教育局",
+    "bytes": 1973239,
+    "sha256": "45068cce803ed821294243215deed97208c704744b417fbd95f45b6e25b88e2f"
+  },
+  {
+    "id": "hk-p1-4",
+    "title": "小一中国语文（非华语学生适用）· 第四课：小牛在哪里？",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P1_Ch4_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "一年级",
+    "publisher": "香港教育局",
+    "bytes": 2157531,
+    "sha256": "a27d87863ad14690196ff364b187af18fb4e0709808527741de50b80e9e9ab10"
+  },
+  {
+    "id": "hk-p1-5",
+    "title": "小一中国语文（非华语学生适用）· 第五课：春天来了",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P1_Ch5_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "一年级",
+    "publisher": "香港教育局",
+    "bytes": 1676485,
+    "sha256": "8eafc865a9b27f8569a95a0760efdc72171e71380dc078614c334e17c6fb7ae9"
+  },
+  {
+    "id": "hk-p1-6",
+    "title": "小一中国语文（非华语学生适用）· 第六课：可爱的动物",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P1_Ch6_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "一年级",
+    "publisher": "香港教育局",
+    "bytes": 1982296,
+    "sha256": "fb6201e396bb0487ab2caf49cf1480f0560719af171bfdbdebf43e57cf85869d"
+  },
+  {
+    "id": "hk-p1-7",
+    "title": "小一中国语文（非华语学生适用）· 第七课：我的家",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P1_Ch7_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "一年级",
+    "publisher": "香港教育局",
+    "bytes": 2309667,
+    "sha256": "03468dfd52c5d3894c197cdd6e557709f0508435da3df2de68d4debe3e2a3f7d"
+  },
+  {
+    "id": "hk-p1-8",
+    "title": "小一中国语文（非华语学生适用）· 第八课：看时间",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P1_Ch8_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "一年级",
+    "publisher": "香港教育局",
+    "bytes": 2359345,
+    "sha256": "dac359be3135f8a4ee740e64633015fe99de3f760c89ea93b93d7ca498a62e17"
+  },
+  {
+    "id": "hk-p1-9",
+    "title": "小一中国语文（非华语学生适用）· 第九课：我们一起上学去",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P1_Ch9_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "一年级",
+    "publisher": "香港教育局",
+    "bytes": 2193071,
+    "sha256": "9214d492b17bd033296174dec01544b1e0465a4291d686e4cf258c0d7f5939f0"
+  },
+  {
+    "id": "hk-p2-1",
+    "title": "小二中国语文（非华语学生适用）· 第一课：快乐的一天",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P2_Ch1_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "二年级",
+    "publisher": "香港教育局",
+    "bytes": 2277594,
+    "sha256": "932db009b0f3ef4327106cf34dd16ee72d6899378c3e73e125f217d68343e1ab"
+  },
+  {
+    "id": "hk-p2-2",
+    "title": "小二中国语文（非华语学生适用）· 第二课：我喜欢的食物",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P2_Ch2_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "二年级",
+    "publisher": "香港教育局",
+    "bytes": 2054443,
+    "sha256": "bf8ec5bddd0efbcf38e40e17b0bbc6834e46ed4c8bcf2c38b846f61392c46bd7"
+  },
+  {
+    "id": "hk-p2-3",
+    "title": "小二中国语文（非华语学生适用）· 第三课：买东西",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P2_Ch3_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "二年级",
+    "publisher": "香港教育局",
+    "bytes": 2734343,
+    "sha256": "3eab3f50f3b900c083294614a9e56c09845afaad68cf7c80959b92f4d1513b08"
+  },
+  {
+    "id": "hk-p2-4",
+    "title": "小二中国语文（非华语学生适用）· 第四课：我坐校车上学",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P2_Ch4_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "二年级",
+    "publisher": "香港教育局",
+    "bytes": 2606813,
+    "sha256": "adb2d1dddf373c76fba0c9f7092a8a320596831d8b77c55919a936496d032759"
+  },
+  {
+    "id": "hk-p2-5",
+    "title": "小二中国语文（非华语学生适用）· 第五课：我们迷路了",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P2_Ch5_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "二年级",
+    "publisher": "香港教育局",
+    "bytes": 2590601,
+    "sha256": "2b5ef86fe8d0c67765a8c6ace0e625d83b293a443778f3d21f6d4b2b4d2249fb"
+  },
+  {
+    "id": "hk-p2-6",
+    "title": "小二中国语文（非华语学生适用）· 第六课：漂亮的衣服",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P2_Ch6_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "二年级",
+    "publisher": "香港教育局",
+    "bytes": 3189043,
+    "sha256": "e1780d265b5edccf253a0345a899f8419b773d2d925136ef6914abc760111f35"
+  },
+  {
+    "id": "hk-p2-7",
+    "title": "小二中国语文（非华语学生适用）· 第七课：美丽的彩虹",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P2_Ch7_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "二年级",
+    "publisher": "香港教育局",
+    "bytes": 2594413,
+    "sha256": "70e77b0a6224af3898802b562bdd4796c47b686fa56a7601b4574a753ec2aa87"
+  },
+  {
+    "id": "hk-p2-8",
+    "title": "小二中国语文（非华语学生适用）· 第八课：我生病了",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P2_Ch8_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "二年级",
+    "publisher": "香港教育局",
+    "bytes": 2859605,
+    "sha256": "03f2f753de11b9f3242c3e08f1aa34a53e92d0ea74af809b07f7d006a7be19bd"
+  },
+  {
+    "id": "hk-p2-9",
+    "title": "小二中国语文（非华语学生适用）· 第九课：想念你",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P2_Ch9_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "二年级",
+    "publisher": "香港教育局",
+    "bytes": 2003888,
+    "sha256": "03252afb2d201e591257cd901698a4badaa4592e157ba393ece7efda349f7a4d"
+  },
+  {
+    "id": "hk-p2-10",
+    "title": "小二中国语文（非华语学生适用）· 第十课：做个好学生",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P2_Ch10_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "二年级",
+    "publisher": "香港教育局",
+    "bytes": 2520877,
+    "sha256": "0eec73236cc34e0c998b93668e66fc5c0dfbc7f60f3e075e16ebe4502234f662"
+  },
+  {
+    "id": "hk-p3-1",
+    "title": "小三中国语文（非华语学生适用）· 第一课：生日会",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P3_Ch1_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "三年级",
+    "publisher": "香港教育局",
+    "bytes": 2930693,
+    "sha256": "4c6f8f65ef81894840396a902c1a9e73f290b87b099141f3d659ce3c8704e2f5"
+  },
+  {
+    "id": "hk-p3-2",
+    "title": "小三中国语文（非华语学生适用）· 第二课：爸爸爱我，我爱爸爸",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P3_Ch2_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "三年级",
+    "publisher": "香港教育局",
+    "bytes": 2789360,
+    "sha256": "277cd51ed7528f6e532c144160a59b8ccbca6395eff761ba5d4f6ecb29a7f227"
+  },
+  {
+    "id": "hk-p3-3",
+    "title": "小三中国语文（非华语学生适用）· 第三课：节日",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P3_Ch3_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "三年级",
+    "publisher": "香港教育局",
+    "bytes": 2563701,
+    "sha256": "e20056177629c14468175d236859ed1ba5a7c4a161f90b678aa68f56390461ef"
+  },
+  {
+    "id": "hk-p3-4",
+    "title": "小三中国语文（非华语学生适用）· 第四课：运动会",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P3_Ch4_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "三年级",
+    "publisher": "香港教育局",
+    "bytes": 2106141,
+    "sha256": "1d214a87f8c4e6d59f870eef8b7bbe6f750cb662f43cf48762f599b5727db7d2"
+  },
+  {
+    "id": "hk-p3-5",
+    "title": "小三中国语文（非华语学生适用）· 第五课：看电影",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P3_Ch5_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "三年级",
+    "publisher": "香港教育局",
+    "bytes": 2651878,
+    "sha256": "d9c92b078c1123b97c2dfedf192b8c6f089fd64d49ea53779e9d7571ba4ba3ba"
+  },
+  {
+    "id": "hk-p3-6",
+    "title": "小三中国语文（非华语学生适用）· 第六课：四季",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P3_Ch6_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "三年级",
+    "publisher": "香港教育局",
+    "bytes": 2039138,
+    "sha256": "ba0f5660884a4c752bce2427fc8407a83ca006b6aacd2db9f5da6403c590e367"
+  },
+  {
+    "id": "hk-p3-7",
+    "title": "小三中国语文（非华语学生适用）· 第七课：台风来了",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P3_Ch7_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "三年级",
+    "publisher": "香港教育局",
+    "bytes": 3016432,
+    "sha256": "dbf9bbf0fc953f72ff4ef150f5f3e0535086a34f7e75b19422ea48d1bb380637"
+  },
+  {
+    "id": "hk-p3-8",
+    "title": "小三中国语文（非华语学生适用）· 第八课：我的学校生活",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P3_Ch8_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "三年级",
+    "publisher": "香港教育局",
+    "bytes": 2348002,
+    "sha256": "3ef67c147e06a3d4f4afdb963274d30b27e9ede3e788904abe8c41a4a282d989"
+  },
+  {
+    "id": "hk-p3-9",
+    "title": "小三中国语文（非华语学生适用）· 第九课：美丽的公园",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P3_Ch9_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "三年级",
+    "publisher": "香港教育局",
+    "bytes": 3635136,
+    "sha256": "5d34f6747f9876a141cb77067dd5dd26c932ee7aabec1da10e932824e66c01b2"
+  },
+  {
+    "id": "hk-p3-10",
+    "title": "小三中国语文（非华语学生适用）· 第十课：充满特色的地方",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P3_Ch10_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "三年级",
+    "publisher": "香港教育局",
+    "bytes": 2332242,
+    "sha256": "fc571b96ea47b4597d61a6a304287e8a7b28d47da5d8878226bb74c906798ddf"
+  },
+  {
+    "id": "hk-p4-1",
+    "title": "小四中国语文（非华语学生适用）· 第一课：我爱动脑筋",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P4_Ch1_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "四年级",
+    "publisher": "香港教育局",
+    "bytes": 1904919,
+    "sha256": "09b3fdf6208c7c8a5d3c7c6913ad4f175fcec66472ff7669e207f9a82167bc89"
+  },
+  {
+    "id": "hk-p4-2",
+    "title": "小四中国语文（非华语学生适用）· 第二课：电的用途",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P4_Ch2_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "四年级",
+    "publisher": "香港教育局",
+    "bytes": 1658177,
+    "sha256": "83b5f325b99a388af8f67b68dcca62c8b1ec7911a14611f714cb4f19a26f1c5d"
+  },
+  {
+    "id": "hk-p4-3",
+    "title": "小四中国语文（非华语学生适用）· 第三课：愉快的参观日",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P4_Ch3_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "四年级",
+    "publisher": "香港教育局",
+    "bytes": 1386024,
+    "sha256": "4da33e7e662f85e04c67ac6aeac751a8da95695353e57143df6766f98aba0d99"
+  },
+  {
+    "id": "hk-p4-4",
+    "title": "小四中国语文（非华语学生适用）· 第四课：有趣的地名",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P4_Ch4_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "四年级",
+    "publisher": "香港教育局",
+    "bytes": 1459710,
+    "sha256": "b5c018094d2c14670d123cc5acc67b8071ffe9e5a955687e728574ce4dcde9cf"
+  },
+  {
+    "id": "hk-p4-5",
+    "title": "小四中国语文（非华语学生适用）· 第五课：伟大的科学家",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P4_Ch5_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "四年级",
+    "publisher": "香港教育局",
+    "bytes": 1417820,
+    "sha256": "5e98197b8050c122b0962f912b0f22fac62ed73b5e8a3e5213a381273f807f82"
+  },
+  {
+    "id": "hk-p4-6",
+    "title": "小四中国语文（非华语学生适用）· 第六课：重要的发明",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P4_Ch6_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "四年级",
+    "publisher": "香港教育局",
+    "bytes": 1668488,
+    "sha256": "3c13df6f6b2dacca527135d244a529e3b7c00703ba28b9a002e239b50bd7ce15"
+  },
+  {
+    "id": "hk-p4-7",
+    "title": "小四中国语文（非华语学生适用）· 第七课：不一样的树",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P4_Ch7_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "四年级",
+    "publisher": "香港教育局",
+    "bytes": 1573686,
+    "sha256": "437e86867dbf62b4440dd7c2c2a26396221706236146c7e1ff390316aa72bcdc"
+  },
+  {
+    "id": "hk-p4-8",
+    "title": "小四中国语文（非华语学生适用）· 第八课：游郊野公园",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P4_Ch8_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "四年级",
+    "publisher": "香港教育局",
+    "bytes": 1814189,
+    "sha256": "8eb55d9deb980b08ab1f8abc1d8329d8a47ec873086792d9514430122d42f90d"
+  },
+  {
+    "id": "hk-p4-9",
+    "title": "小四中国语文（非华语学生适用）· 第九课：九色鹿",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P4_Ch9_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "四年级",
+    "publisher": "香港教育局",
+    "bytes": 1798749,
+    "sha256": "11c9270145725ba5d9f78900f2725dac8aa07104b960d02d33c33e8b13925dd6"
+  },
+  {
+    "id": "hk-p4-10",
+    "title": "小四中国语文（非华语学生适用）· 第十课：消失的小蜜蜂",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P4_Ch10_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "四年级",
+    "publisher": "香港教育局",
+    "bytes": 1474252,
+    "sha256": "5dddd446e2d41d89dfeb83230cd7fbc4cf2cdf033c23c702bc96c228acf8e1c8"
+  },
+  {
+    "id": "hk-p5-1",
+    "title": "小五中国语文（非华语学生适用）· 第一课：奇妙的童话世界",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P5_Ch1_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "五年级",
+    "publisher": "香港教育局",
+    "bytes": 1274140,
+    "sha256": "afd863d73bdeaab4955d5dad93b9bc98ae58ca289ded303a9f4b00db3f53dd4e"
+  },
+  {
+    "id": "hk-p5-2",
+    "title": "小五中国语文（非华语学生适用）· 第二课：城市的风景",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P5_Ch2_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "五年级",
+    "publisher": "香港教育局",
+    "bytes": 1905425,
+    "sha256": "a4728709a71983dd405e12d1e6e7264713237a66953f61912dbe8192bd8c51c7"
+  },
+  {
+    "id": "hk-p5-3",
+    "title": "小五中国语文（非华语学生适用）· 第三课：我设计的服装",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P5_Ch3_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "五年级",
+    "publisher": "香港教育局",
+    "bytes": 1717241,
+    "sha256": "5454fdb550c59f5e7f7599900c7f23b77196ba30c6403486146e47b9334a0e38"
+  },
+  {
+    "id": "hk-p5-4",
+    "title": "小五中国语文（非华语学生适用）· 第四课：美味的糖果",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P5_Ch4_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "五年级",
+    "publisher": "香港教育局",
+    "bytes": 1304986,
+    "sha256": "4ce656bb77a509ad92f3bf093f2e3e190de50ba0ce9d5c8cf2ca4877b9423e4b"
+  },
+  {
+    "id": "hk-p5-5",
+    "title": "小五中国语文（非华语学生适用）· 第五课：我爱学习新事物",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P5_Ch5_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "五年级",
+    "publisher": "香港教育局",
+    "bytes": 1201084,
+    "sha256": "476be898c98e042297af4b747814dfaf66b53c4a54018ccb7357a855482f0c83"
+  },
+  {
+    "id": "hk-p5-6",
+    "title": "小五中国语文（非华语学生适用）· 第六课：节日的传说",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P5_Ch6_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "五年级",
+    "publisher": "香港教育局",
+    "bytes": 1679068,
+    "sha256": "5fefdcdfc8ca9a69bcffdc539a0f3b3d3f307174344ff078fa1dbd98a801032d"
+  },
+  {
+    "id": "hk-p5-7",
+    "title": "小五中国语文（非华语学生适用）· 第七课：难忘的回忆",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P5_Ch7_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "五年级",
+    "publisher": "香港教育局",
+    "bytes": 1302612,
+    "sha256": "eb2e87530eb6aaee3b5e89277ee4e6e688689dea37f16ebc1ecb4880849ae3de"
+  },
+  {
+    "id": "hk-p5-8",
+    "title": "小五中国语文（非华语学生适用）· 第八课：做个有爱心的人",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P5_Ch8_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "五年级",
+    "publisher": "香港教育局",
+    "bytes": 1324375,
+    "sha256": "43524c037e2c57560006a090253be7aa54164486e599c089aa13346a59f89403"
+  },
+  {
+    "id": "hk-p6-1",
+    "title": "小六中国语文（非华语学生适用）· 第一课：暑期活动",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P6_Ch1_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "六年级",
+    "publisher": "香港教育局",
+    "bytes": 1822619,
+    "sha256": "44ee9515e3de63d0245622ad1263119a36a81524ced2d74cdfda847d217b520f"
+  },
+  {
+    "id": "hk-p6-2",
+    "title": "小六中国语文（非华语学生适用）· 第二课：学生大使",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P6_Ch2_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "六年级",
+    "publisher": "香港教育局",
+    "bytes": 3771393,
+    "sha256": "decc14ebd1a52963fc83427640a14390ac609413fd7e63bf03a6ef6843d73427"
+  },
+  {
+    "id": "hk-p6-3",
+    "title": "小六中国语文（非华语学生适用）· 第三课：我的志愿",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P6_Ch3_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "六年级",
+    "publisher": "香港教育局",
+    "bytes": 1965273,
+    "sha256": "3c365a193642d57a5dd4b1632ca317df2d8bfdd9321d8458749edf88bcc36e5d"
+  },
+  {
+    "id": "hk-p6-4",
+    "title": "小六中国语文（非华语学生适用）· 第四课：班际壁报比赛",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P6_Ch4_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "六年级",
+    "publisher": "香港教育局",
+    "bytes": 1321529,
+    "sha256": "aec1cf15bfbf667c30bb208915933e75559a9bba549881842ae8173c73040f8f"
+  },
+  {
+    "id": "hk-p6-5",
+    "title": "小六中国语文（非华语学生适用）· 第五课：建立好习惯",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P6_Ch5_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "六年级",
+    "publisher": "香港教育局",
+    "bytes": 1377381,
+    "sha256": "34ca167e6685be47f9f83ea91ff4131a5666ea8f6237707c5fc96a8da50e1451"
+  },
+  {
+    "id": "hk-p6-7",
+    "title": "小六中国语文（非华语学生适用）· 第七课：努力与收获",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P6_Ch7_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "六年级",
+    "publisher": "香港教育局",
+    "bytes": 2638561,
+    "sha256": "5af14293d86f0bb2b354e895e33aabe5d1cf20d00a7271480f4d5595a013753a"
+  },
+  {
+    "id": "hk-p6-8",
+    "title": "小六中国语文（非华语学生适用）· 第八课：勇往直前",
+    "sourceUrl": "https://www.edb.gov.hk/sc/curriculum-development/kla/chi-edu/second-lang/pri_package_student.html",
+    "pdfUrl": "https://www.edb.gov.hk/attachment/tc/curriculum-development/kla/chi-edu/second-lang/pri_package_student/P6_Ch8_SB.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "小学"
+    ],
+    "subjects": [
+      "语文"
+    ],
+    "grade": "六年级",
+    "publisher": "香港教育局",
+    "bytes": 2276329,
+    "sha256": "8bde9c070b5876cfe11517c886dbb426f4eba3a8cac9edf4bc64b39cd98968d4"
+  },
+  {
+    "id": "hoksi-dse-math-2026",
+    "title": "香港中学文凭试数学必修部分 · 全书（繁体）",
+    "sourceUrl": "https://books.hoksi-edu.com/zh-hk/dse-math-compulsory/downloads.html",
+    "pdfUrl": "https://books.hoksi-edu.com/zh-hk/dse-math-compulsory/dse-math-compulsory-zh-hk-2026.1.0.pdf",
+    "kind": "学生用书",
+    "stages": [
+      "高中"
+    ],
+    "subjects": [
+      "数学"
+    ],
+    "grade": "",
+    "publisher": "学斯教育 · 香港课程",
+    "bytes": 303277,
+    "sha256": "f93a26139d8f4f3823fb6f6ef3dfa9e100721c06e1f18c78fd6292264867f02f"
   }
 ]

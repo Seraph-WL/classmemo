@@ -26,8 +26,24 @@ function parseDocument(path: string, extension: string, temporary: string, previ
   });
 }
 
+type PagePreview = NonNullable<ParsedDocument['preview']>;
+const previews = new WeakMap<WorkerClient, Map<string, Promise<PagePreview>>>();
 export async function previewResourcePdf(worker: WorkerClient, id: unknown, page: unknown) {
   if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(id) || typeof page !== 'number' || !Number.isSafeInteger(page) || page < 1) throw new Error('文档页码或编号无效。');
+  let pending = previews.get(worker);
+  if (!pending) {
+    pending = new Map();
+    previews.set(worker, pending);
+  }
+  const key = id + '/' + page;
+  const previous = pending.get(key);
+  if (previous) return previous;
+  const task = renderResourcePage(worker, id, page).finally(() => pending.delete(key));
+  pending.set(key, task);
+  return task;
+}
+
+async function renderResourcePage(worker: WorkerClient, id: string, page: number): Promise<PagePreview> {
   const [file] = await worker.request<Attachment[]>('attachments.list', { ids: [id] });
   if (file?.mimeType !== 'application/pdf') throw new Error('本机未找到 PDF 原件。');
   const path = await worker.request<string>('internal.attachmentPath', { id });

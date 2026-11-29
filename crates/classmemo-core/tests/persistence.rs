@@ -151,6 +151,30 @@ fn confirmation_is_atomic_preserves_raw_text_and_is_repeat_safe() {
 }
 
 #[test]
+fn observation_tag_filter_matches_the_same_student_excludes_deleted_and_paginates() {
+    let d = tempfile::tempdir().unwrap();
+    let s = Store::open(d.path()).unwrap();
+    let a = call(&s, "entity.put", json!({"kind":"student","data":{"name":"甲","classIds":[]}}));
+    let b = call(&s, "entity.put", json!({"kind":"student","data":{"name":"乙","classIds":[]}}));
+    let r = call(&s, "entity.put", json!({"kind":"record","data":{"text":"课堂记录","source":"text","status":"draft"}}));
+    let observations = json!([
+        {"summary":"同桌交流","studentId":a["id"],"tags":["同伴关系","原有标签"]},
+        {"summary":"回答提问","studentId":b["id"],"tags":["课堂参与"]},
+        {"summary":"小组讨论","tags":["课堂参与"]}
+    ]);
+    let confirmed = call(&s, "records.confirm", json!({"recordId":r["id"],"observations":observations}));
+    let list = |kind: &str, student: &Value, tag: &str| call(&s,"entity.list",json!({"kind":kind,"studentId":student,"filters":{"observationTag":tag}}));
+    assert_eq!(list("record",&a["id"],"课堂参与")["total"], 0);
+    assert_eq!(list("record",&a["id"],"原有标签")["total"], 1);
+    let page = call(&s,"entity.list",json!({"kind":"event","filters":{"observationTag":"课堂参与","recordId":r["id"]},"limit":1,"offset":1}));
+    assert_eq!(page["total"], 2);
+    assert_eq!(page["items"].as_array().unwrap().len(), 1);
+    call(&s,"entity.delete",json!({"id":confirmed["events"][1]["id"]}));
+    assert_eq!(list("record",&b["id"],"课堂参与")["total"], 0);
+    assert_eq!(list("record",&Value::Null,"课堂参与")["total"], 1);
+}
+
+#[test]
 fn attachment_bytes_are_copied_hashed_and_tampering_is_rejected() {
     let d = tempfile::tempdir().unwrap();
     let source = tempfile::tempdir().unwrap();

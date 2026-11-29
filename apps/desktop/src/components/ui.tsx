@@ -1,4 +1,6 @@
 import {
+  cloneElement,
+  isValidElement,
   useEffect,
   useId,
   useRef,
@@ -186,11 +188,14 @@ export function Field({
   className?: string;
   htmlFor?: string;
 }) {
+  const labelId = useId();
+  const select = isValidElement<{ "aria-label"?: string; "aria-labelledby"?: string }>(children)
+    && children.type === "select" && !children.props["aria-label"] && !children.props["aria-labelledby"];
   return (
     <div className={`field ${className}`}>
       <label className="field-control" htmlFor={htmlFor}>
-        <span className="field-label">{label}</span>
-        {children}
+        <span className="field-label" id={labelId}>{label}</span>
+        {select ? cloneElement(children, { "aria-labelledby": labelId }) : children}
       </label>
       {hint && <span className="field-hint">{hint}</span>}
     </div>

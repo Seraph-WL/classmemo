@@ -3,8 +3,13 @@ import type { EntityKind, ListParams, ListResult } from "@classmemo/shared";
 import { useApp } from "./app-context";
 import { errorMessage, request } from "./api";
 
-export function useResource<T>(key: string, load: () => Promise<T>) {
+export function useResource<T>(
+  key: string,
+  load: () => Promise<T>,
+  { refreshOnWorkspaceChange = true } = {},
+) {
   const { revision } = useApp();
+  const workspaceRevision = refreshOnWorkspaceChange ? revision : 0;
   const loader = useRef(load);
   loader.current = load;
   const [data, setData] = useState<T>();
@@ -39,7 +44,7 @@ export function useResource<T>(key: string, load: () => Promise<T>) {
     return () => {
       live = false;
     };
-  }, [key, revision, reloadKey]);
+  }, [key, workspaceRevision, reloadKey]);
   return {
     data,
     loading,

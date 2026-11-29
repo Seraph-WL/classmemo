@@ -50,3 +50,22 @@
 .teaching-resources .resource-card .button-group {
   flex-wrap: wrap;
 }
+
+.teaching-resources .resource-reading-page {
+  max-width: 1080px;
+  margin: 0 auto;
+}
+.teaching-resources .resource-reading-page h1 {
+  margin: 0;
+  font-size: clamp(22px, 2vw, 32px);
+}
+.teaching-resources .resource-reading-page > .row {
+  margin-bottom: 18px;
+}
+.teaching-resources .resource-reading-page img {
+  display: block;
+  max-width: 860px;
+  margin: 18px auto;
+  background: white;
+  border: 1px solid var(--line);
+}

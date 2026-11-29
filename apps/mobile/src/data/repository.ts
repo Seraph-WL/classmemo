@@ -137,6 +137,12 @@ export class Repository {
       where.push("kind=?");
       params.push(p.kind);
     }
+    if (p.kinds !== undefined) {
+      if (!Array.isArray(p.kinds) || !p.kinds.length || p.kinds.length > KINDS.length ||
+          p.kinds.some(kind => !KINDS.includes(kind))) throw new Error("未知实体类型");
+      where.push("kind IN (" + p.kinds.map(() => "?").join(",") + ")");
+      params.push(...p.kinds);
+    }
     for (const [key, relation] of [
       ["classId", "class"],
       ["studentId", "student"],
@@ -174,6 +180,17 @@ export class Repository {
           throw new Error(`${key}筛选必须是布尔值`);
         where.push(`json_extract(data,'$.${key}')=?`);
         params.push(Number(value));
+      } else if (key === "observationTag") {
+        const tag = text(value, "observationTag");
+        if (p.kind === "event") {
+          where.push("EXISTS (SELECT 1 FROM json_each(entities.data,'$.tags') tag WHERE tag.value=?)");
+          params.push(tag);
+        } else if (p.kind === "record") {
+          const student = p.studentId ? " AND json_extract(e.data,'$.studentId')=?" : "";
+          where.push("id IN (SELECT json_extract(e.data,'$.recordId') FROM entities e, json_each(e.data,'$.tags') tag WHERE e.kind='event' AND e.deleted_at IS NULL AND tag.value=?" + student + ")");
+          params.push(tag);
+          if (p.studentId) params.push(p.studentId);
+        } else throw new Error("只有课堂记录和观察支持主题标签筛选");
       } else if (key === "homeworkId") {
         where.push("kind='workstation' AND json_extract(data,'$.collection')='__hwStatus' AND json_extract(data,'$.value.aid')=?");
         params.push(text(value, "homeworkId"));
@@ -189,10 +206,10 @@ export class Repository {
           `json_extract(data,'$.date')${key === "dateFrom" ? ">=" : key === "dateTo" ? "<=" : "="}?`,
         );
         params.push(value);
-      } else if (key === "assessmentId" || key === "paperId") {
+      } else if (key === "assessmentId" || key === "paperId" || key === "recordId") {
         validateId(value);
         where.push(
-          `id IN (SELECT entity_id FROM entity_links WHERE relation='${key === "paperId" ? "paper" : "assessment"}' AND target_id=?)`,
+          `id IN (SELECT entity_id FROM entity_links WHERE relation='${key === "recordId" ? "record" : key === "paperId" ? "paper" : "assessment"}' AND target_id=?)`,
         );
         params.push(value as string);
       } else throw new Error("不支持的列表筛选字段");

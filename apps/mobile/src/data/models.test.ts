@@ -283,14 +283,26 @@ test("mobile HTTP ASR uploads the original binary and preserves teacher edits on
       "原始音频.wav",
       "audio/wav",
     );
+    const cls = await env.workspace.request<Entity>("entity.put", {kind:"class",data:{name:"当前班级"}});
+    await env.workspace.request("entity.put", {kind:"student",data:{name:"张冉",classIds:[cls.id]}});
+    const groupData = {namespace:"teacher-workbench-v3",collection:"__asrHotwords",key:"groups",value:[
+      {id:"g",name:"物理",enabled:true,words:["动量","张冉"]},
+      {id:"old",name:"历史",enabled:false,words:["古史辨"]},
+    ]};
+    const settings = await env.workspace.request<Entity>("entity.put", {kind:"workstation",id:"asr-hotword-groups-v1",data:groupData});
     const task = await env.workspace.request<Task>("audio.import", {
-      attachmentId: attachment.id,
+      attachmentId: attachment.id, classId:cls.id,
     });
     const done = await settled(env.workspace, task.id);
     assert.equal(done.status, "completed");
     assert.match(contentType, /multipart\/form-data; boundary=classmemo-/);
     assert.ok(payload.includes(original));
     assert.ok(payload.includes(Buffer.from("asr-model")));
+    assert.ok(payload.includes(Buffer.from("张冉、动量")));
+    assert.ok(!payload.includes(Buffer.from("古史辨")));
+    await env.workspace.request("entity.put", {kind:"workstation",id:settings.id,expectedRevision:settings.revision,data:{
+      ...groupData,value:groupData.value.map(group => ({...group,enabled:false})),
+    }});
     const recordId = (done.result as { recordId: string }).recordId;
     let record = await env.workspace.request<Entity>("entity.get", {
       id: recordId,
@@ -307,6 +319,8 @@ test("mobile HTTP ASR uploads the original binary and preserves teacher edits on
       recordId,
     });
     assert.equal((await settled(env.workspace, retry.id)).status, "completed");
+    assert.ok(payload.includes(Buffer.from("张冉")));
+    assert.ok(!payload.includes(Buffer.from("动量")));
     record = await env.workspace.request<Entity>("entity.get", {
       id: recordId,
     });

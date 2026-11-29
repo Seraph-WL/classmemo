@@ -5,8 +5,11 @@ import JSZip from 'jszip';
 import katex from 'katex';
 import { mml2omml } from 'mathml2omml';
 import { randomUUID } from 'node:crypto';
-import { rename, rm, writeFile } from 'node:fs/promises';
-import { splitMath, validateDeck, type CoursewareDocument } from '@classmemo/shared';
+import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { writeStudentCourseware } from './courseware-html';
+import { splitMath, validateDeck, type CoursewareFormat, type CoursewareDocument } from '@classmemo/shared';
 
 // Older viewers can show linear notation in the same editable text run.
 function linearMath(mathml: string, tex: string) {
@@ -176,11 +179,23 @@ export async function saveCourseware(
   path: string,
   deck: CoursewareDocument,
   readFigure: (id: string) => Promise<string>,
+  format: CoursewareFormat = 'pptx',
 ) {
-  const bytes = await createCourseware(deck, readFigure);
   const temporary = path + '.' + randomUUID() + '.tmp';
   try {
-    await writeFile(temporary, bytes, { flag: 'wx' });
+    if (format === 'html') {
+      await writeStudentCourseware(temporary, deck, readFigure);
+    } else if (format === 'pdf') {
+      const dir = await mkdtemp(join(tmpdir(), 'classmemo-courseware-'));
+      try {
+        const html = join(dir, 'slides.html');
+        await writeStudentCourseware(html, deck, readFigure);
+        const { renderCoursewarePdf } = await import('./courseware-pdf');
+        await writeFile(temporary, await renderCoursewarePdf(html), { flag: 'wx', mode: 0o600 });
+      } finally { await rm(dir, { recursive: true, force: true }); }
+    } else {
+      await writeFile(temporary, await createCourseware(deck, readFigure), { flag: 'wx', mode: 0o600 });
+    }
     await rename(temporary, path);
   } finally {
     await rm(temporary, { force: true });

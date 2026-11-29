@@ -110,3 +110,59 @@ it("separates licensed reading links, downloaded originals and offline original 
     expect(practiceSheet(pack)).toContain("参考答案与解析");
   }
 });
+
+it("retains individual choice types and leaves a passage with several answers together", async () => {
+  const { splitChoice } = await import("./shelf");
+  const single = splitChoice("选出一个质数。\nA. 4\tB. 6\nC. 7\tD. 8", ["C"]);
+  expect(single).toEqual({
+    stem: "选出一个质数。",
+    type: "single",
+    options: ["4", "6", "7", "8"],
+    answer: "C",
+  });
+  expect(
+    splitChoice("Select even numbers. A．2 B．3 C．4 D．5", ["AC"]),
+  ).toMatchObject({ type: "multiple", answer: "AC" });
+  const passage =
+    "Read the passage.\n1. Why? A. w B. x C. y D. z\n2. When? A. a B. b C. c D. d";
+  expect(splitChoice(passage, ["B", "D"])).toEqual({
+    type: "short",
+    stem: passage,
+    answer: "B、D",
+  });
+});
+
+it("keeps original material unique and offers source-locked dataset and exam selections", async () => {
+  const { default: sets } = await import(
+    "../../../../packages/shared/src/exam-datasets.json"
+  );
+  const { default: sections } = await import("./exam-sections.json");
+  const { default: crops } = await import("./exam-crops.json");
+  expect(new Set(practicePacks.map((p) => p.id)).size).toBe(
+    practicePacks.length,
+  );
+  expect(
+    new Set(practicePacks.flatMap((p) => p.questions.map((q) => q.stem))).size,
+  ).toBeGreaterThan(140);
+  expect(sets.reduce((n, s) => n + s.indices.length, 0)).toBeGreaterThan(2000);
+  expect(new Set(sets.map((s) => s.subject)).size).toBe(9);
+  for (const set of sets) {
+    expect(set.ref).toMatch(/^[a-f0-9]{40}$/);
+    expect(set.sha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(
+      Object.values(set.years).reduce<number>(
+        (n, count) => n + (count || 0),
+        0,
+      ),
+    ).toBe(set.indices.length);
+  }
+  for (const c of crops) {
+    const s = sections.find(
+      (s) => s.subject === c.subject && s.source === c.source,
+    )!;
+    expect(c.page).toBeGreaterThanOrEqual(s.questionStart);
+    expect(c.page).toBeLessThan(s.answerStart);
+    expect(c.top).toBeLessThan(c.bottom);
+    expect(c.answer).toMatch(/^[A-D]$/);
+  }
+});

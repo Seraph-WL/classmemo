@@ -1810,6 +1810,44 @@ mod tests {
         assert!((r.rule3_min_utterance_length - 20.0).abs() < f32::EPSILON);
     }
 
+    #[tokio::test]
+    async fn enabled_workspace_groups_and_class_names_reach_local_recognizer_configs() {
+        use serde_json::json;
+        use std::sync::Arc;
+        let tmp = tempfile::tempdir().unwrap();
+        let store = Arc::new(classmemo_core::Store::open(tmp.path().join("workspace")).unwrap());
+        for (id, kind, data) in [
+            ("class-a", "class", json!({"name":"本班"})),
+            ("student-a", "student", json!({"name":"张冉","classIds":["class-a"]})),
+            ("student-b", "student", json!({"name":"其他班学生","classIds":[]})),
+            ("asr-hotword-groups-v1", "workstation", json!({"namespace":"teacher-workbench-v3","collection":"__asrHotwords","key":"groups","value":[
+                {"id":"1","name":"物理","enabled":true,"words":["相位","张冉"]},
+                {"id":"2","name":"历史","enabled":false,"words":["甲骨文"]}
+            ]})),
+        ] {
+            store.dispatch("entity.put", json!({"id":id,"kind":kind,"data":data})).unwrap();
+        }
+        let service = crate::AiService::new(store, Arc::new(|_| {})).unwrap();
+        let words = service.transcription_hotwords(&json!({"data":{"classId":"class-a"}})).unwrap();
+        assert_eq!(words, vec!["张冉", "相位"]);
+        assert_eq!(service.transcription_hotwords(&json!({"data":{}})).unwrap(), vec!["相位","张冉"]);
+        let mut build = test_build(ModelKind::FunasrNano, tmp.path());
+        build.hotwords = words;
+        // Both builders return the actual sherpa-onnx request configuration.
+        for f in ["encoder_adaptor.int8.onnx", "llm.int8.onnx", "embedding.int8.onnx"] {
+            std::fs::write(tmp.path().join(f), []).unwrap();
+        }
+        std::fs::create_dir(tmp.path().join("Qwen3-0.6B")).unwrap();
+        let offline = assemble_offline_config(&build).unwrap();
+        assert_eq!(offline.model_config.funasr_nano.hotwords.as_deref(), Some("张冉,相位"));
+        build.kind = ModelKind::ZipformerZh;
+        let online = assemble_online_config(&build);
+        let buf = String::from_utf8(online.hotwords_buf.unwrap()).unwrap();
+        assert!(buf.contains("张 冉"));
+        assert!(buf.contains("相 位"));
+        assert!(!buf.contains("甲 骨 文"));
+    }
+
     #[test]
     fn funasr_assembled_config_carries_reference_prompt_defaults() {
         // 组装(不加载模型)需要必备文件存在:放假文件即可。

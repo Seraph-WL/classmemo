@@ -18,6 +18,9 @@ import type {
   Task,
 } from "@classmemo/shared";
 import App from "../App";
+import { AppProvider, useApp } from "../app-context";
+import { DocumentFiles } from "../resources/Library";
+import { defaultSelection, storeResource } from "../resources/model";
 
 class WorkspaceFixture {
   entities: Entity[] = [];
@@ -149,6 +152,7 @@ class WorkspaceFixture {
             {
               candidateName: "林晓",
               summary: "课堂主动分享解题思路",
+              tags: ["课堂参与", "原有标签"],
               todos: ["下周关注表达进步"],
             },
           ],
@@ -244,6 +248,41 @@ const nav = (name: string) =>
   );
 
 describe("teacher workbench workflows", () => {
+  it("keeps the open textbook page mounted when workspace data refreshes", async () => {
+    const row = await storeResource({
+      ...defaultSelection, type: "textbook", title: "课堂讲义", source: "教师导入",
+      attachmentIds: ["local-pdf"], answerIds: [], questionIds: [],
+    });
+    const attachment = { id: "local-pdf", name: "讲义.pdf", mimeType: "application/pdf" };
+    const files = vi.fn().mockResolvedValue([attachment]);
+    const baseRequest = fixture.bridge.request;
+    vi.spyOn(fixture.bridge, "request").mockImplementation((method, params) =>
+      method === "attachments.list" ? files() : baseRequest(method, params),
+    );
+    const preview = vi.fn(async (_id: string, page: number) => ({
+      page, total: 3, image: "data:image/png;base64,AA==",
+    }));
+    fixture.bridge.previewResourcePage = preview;
+    function Reader() {
+      const { refresh } = useApp();
+      return <><button onClick={refresh}>刷新工作台</button><DocumentFiles row={row} onClose={() => {}} /></>;
+    }
+    render(<AppProvider><Reader /></AppProvider>);
+    await screen.findByAltText("原件第 1 页");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "下一页" }));
+    const image = await screen.findByAltText("原件第 2 页");
+    let finishRefresh!: () => void;
+    files.mockReturnValueOnce(new Promise<typeof attachment[]>(resolve => {
+      finishRefresh = () => resolve([attachment]);
+    }));
+    await user.click(screen.getByRole("button", { name: "刷新工作台" }));
+    expect(screen.getByAltText("原件第 2 页")).toBe(image);
+    await act(async () => finishRefresh());
+    expect(screen.getByAltText("原件第 2 页")).toBe(image);
+    expect(preview).toHaveBeenCalledTimes(2);
+  });
+
   it("creates a class and a student linked to that class", async () => {
     const user = userEvent.setup();
     render(<App />);
@@ -360,6 +399,11 @@ describe("teacher workbench workflows", () => {
     );
     await user.click(screen.getByRole("button", { name: "AI 整理" }));
     const summary = await screen.findByLabelText("观察内容 1");
+    const topics = within(screen.getByRole("group", { name: "观察标签 1" }));
+    expect(topics.getByRole("button", { name: "课堂参与" }).getAttribute("aria-pressed")).toBe("true");
+    await user.click(topics.getByRole("button", { name: "课堂参与" }));
+    await user.click(topics.getByRole("button", { name: "知识掌握" }));
+    expect((topics.getByLabelText("补充标签 1") as HTMLInputElement).value).toBe("原有标签");
     await user.clear(summary);
     await user.type(summary, "主动说明解题过程，表达更有条理");
     await user.click(screen.getByRole("button", { name: "确认归档" }));
@@ -371,6 +415,10 @@ describe("teacher workbench workflows", () => {
     expect(fixture.entities.find((e) => e.kind === "event")?.data.summary).toBe(
       "主动说明解题过程，表达更有条理",
     );
+    expect(fixture.entities.find(e => e.kind === "event")?.data.tags).toEqual(["原有标签", "知识掌握"]);
+    const archived = within(await screen.findByRole("region", { name: "已归档观察" }));
+    expect(archived.getByText("原有标签")).toBeTruthy();
+    expect(archived.getByText("知识掌握")).toBeTruthy();
     expect(fixture.entities.find((e) => e.kind === "todo")?.data.content).toBe(
       "下周关注表达进步",
     );

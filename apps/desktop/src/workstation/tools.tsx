@@ -1,9 +1,10 @@
-import { Component, useEffect, useRef, useState, type ReactNode } from "react";
+import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { ArrowLeft, CheckSquare, ClipboardCheck, Clock, FilePenLine, Search, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { AppProvider, useApp, type Page, type Route } from "../app-context";
 import { EntitySearchDialog, TaskDialog } from "../components/controls";
-import { Button, Dialog, IconButton, InlineError, Loading } from "../components/ui";
+import { Button, Dialog, InlineError, Loading } from "../components/ui";
 import { TodayPage } from "../pages/Today";
 import { StudentProfile } from "../pages/Students";
 import { request } from "../api";
@@ -17,9 +18,10 @@ import { CoursewarePage } from "../pages/Courseware";
 import { LessonsPage } from "../pages/Lessons";
 import { AssessmentDetail } from "../pages/Assessments";
 import { TodosPage } from "../pages/Todos";
-import { SettingsPage } from "../pages/Settings";
+import { SettingsSection, type DesktopSection } from "../pages/Settings";
 import panelStyles from "./tools.css?inline";
 import styles from "../styles.css?inline";
+import selectStyles from "../select.css?inline";
 import mathStyles from "katex/dist/katex.min.css?inline";
 import type { MainPage, ToolRequest, WorkstationRuntime } from "./runtime";
 
@@ -40,14 +42,35 @@ export function createToolsController(): ToolsController {
   };
 }
 
-const destinations: { page: Page; title: string; icon: LucideIcon }[] = [
-  { page: "records", icon: FilePenLine, title: "课堂记录" },
-  { page: "todos", icon: CheckSquare, title: "待办与跟进" },
-  { page: "today", icon: Clock, title: "今日工作台" },
-];
+type ReturnTo = WorkstationRuntime["returnTo"];
+const sidebarDestinations: Partial<Record<Page, string>> = {
+  today: "cm-today", todos: "cm-todos", records: "cm-records", resources: "cm-resources", courseware: "cm-resources",
+  questions: "qbank", lessons: "timetable", settings: "settings",
+};
 
-type ReturnTo = (page?: MainPage, classId?: string) => Promise<void>;
+function useSettingsSlot() {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const find = () => {
+      const next = document.querySelector<HTMLElement>("#setBody [data-desktop-settings]");
+      if (next && !next.shadowRoot) {
+        const shadow = next.attachShadow({ mode: "open" });
+        const css = document.createElement("style");
+        css.textContent = styles + panelStyles + selectStyles;
+        shadow.append(css);
+        next.addEventListener("keydown", event => event.stopPropagation());
+      }
+      setSlot(current => current === next ? current : next);
+    };
+    find();
+    const observer = new MutationObserver(find);
+    observer.observe(document.getElementById("app")!, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
+  return slot;
+}
 function mainDestination(route: Route): MainPage | undefined {
+  if (route.page === "settings") return "settings";
   if (route.page === "classroom") return "class";
   if (route.page === "students" && !route.id) return "students";
   if (route.page === "papers" && !route.id) return "qpaper";
@@ -69,45 +92,59 @@ function Tools({ controller, host, onClose, gradedQuestions }: { gradedQuestions
   const app = useApp();
   const [phase, setPhase] = useState<"open" | "returning" | "closed">("closed");
   const open = phase === "open";
-  const isolateClassroom = phase !== "closed";
+  const settingsSlot = useSettingsSlot();
+  const behindTools = phase !== "closed";
+  const focused = !!app.route.id && ["students", "assessments", "papers"].includes(app.route.page);
   const [search, setSearch] = useState(false);
   const [tasks, setTasks] = useState(false);
   const [requestId, setRequestId] = useState(0);
-  const [studentName, setStudentName] = useState("");
+  const replaying = useRef(false);
+  const replay = useRef<(() => void) | null>(null);
   const section = useRef<HTMLElement>(null);
   const priorFocus = useRef<HTMLElement | null>(null);
   const route = useRef(app.route);
-  const target = useRef<{ page: MainPage; classId?: string } | undefined>(undefined);
+  const target = useRef<{ page: MainPage; classId?: string; section?: string } | undefined>(undefined);
   const lastAction = useRef(0);
-  const close = async () => {
-    if (app.hasUnsavedChanges() && !(await app.confirm({ title: "返回工作台前保存修改？", message: "当前工具还有未保存的内容。继续编辑可以保留，放弃后将无法恢复。", confirmLabel: "放弃修改并返回", danger: true }))) return;
+  const externalRequests = useRef(new WeakSet<Route>());
+  const [routeHistory, setRouteHistory] = useState<Route[]>([]);
+  const back = async () => {
+    const previous = routeHistory.at(-1);
+    if (previous) await app.navigate(previous);
+    else await close();
+  };
+  const close = async (after?: () => void) => {
+    if (app.hasUnsavedChanges() && !(await app.confirm({ title: "放弃未保存的修改？", message: "离开当前页面会放弃本次修改。", confirmLabel: "放弃修改并返回", danger: true }))) return;
+    replay.current = after || null;
     target.current = undefined;
     setPhase("returning"); setSearch(false); setTasks(false);
   };
   const closeRef = useRef(close); closeRef.current = close;
   useEffect(() => controller.subscribe((request) => {
+    externalRequests.current.add(request);
     const action = ++lastAction.current;
     void app.navigate(request).then((accepted) => {
       if (!accepted || action !== lastAction.current) return;
       priorFocus.current = document.activeElement as HTMLElement | null;
-      app.refresh(); setStudentName(request.studentName || ""); setRequestId((id) => id + 1);
+      app.refresh(); setRequestId((id) => id + 1);
     });
   }), [controller, app.navigate, app.refresh]);
   useEffect(() => {
     if (route.current === app.route) return;
+    const previous = route.current;
     route.current = app.route;
     const page = mainDestination(app.route);
-    target.current = page ? { page, classId: app.selectedClassId || undefined } : undefined;
+    if (!open || page || externalRequests.current.has(app.route)) setRouteHistory([]);
+    else setRouteHistory(history => history.at(-1) === app.route ? history.slice(0, -1) : [...history, previous]);
+    target.current = page ? { page, classId: app.selectedClassId || undefined, section: page === "settings" ? (app.route.action === "providers" ? "ai" : app.route.action || "ai") : undefined } : undefined;
     setPhase(page ? "returning" : "open");
-  }, [app.route, app.selectedClassId]);
+  }, [app.route, app.selectedClassId, open]);
   useEffect(() => {
     host.dataset.open = String(open);
     if (phase !== "returning") return;
-    // The editor has unmounted, but the classroom remains inert while its
-    // SQLite projection and expected revisions catch up with tool edits.
+    // Synchronize native data before making the underlying page interactive again.
     let active = true;
-    void onClose(target.current?.page, target.current?.classId).then(() => {
-      if (active) setPhase("closed");
+    void onClose(target.current?.page, target.current?.classId, target.current?.section).then(() => {
+      if (active) { setPhase("closed"); const next = replay.current; replay.current = null; next?.(); }
     }).catch((error) => {
       if (active) {
         app.toast(String(error), "error");
@@ -116,94 +153,107 @@ function Tools({ controller, host, onClose, gradedQuestions }: { gradedQuestions
     });
     return () => { active = false; };
   }, [phase, open, host, onClose, app.toast]);
-  useEffect(() => {
-    const behind = ["app", "drawerHost", "modalHost"].map((id) => document.getElementById(id));
-    const previous = behind.map((element) => element?.inert || false);
-    if (!isolateClassroom) return;
-    behind.forEach((element) => { if (element) element.inert = true; });
+  useLayoutEffect(() => {
+    const shell = document.getElementById("app");
+    if (!behindTools || !shell) return;
+    if (!focused) {
+      shell.dataset.workspacePage = app.route.page;
+      if (open) shell.append(host);
+    }
+    const behind = (focused ? ["app", "drawerHost", "modalHost"] : ["main", "rail", "drawerHost", "modalHost"])
+      .map(id => document.getElementById(id)).filter((el): el is HTMLElement => !!el);
+    const prior = behind.map(el => el.inert);
+    behind.forEach(el => { el.inert = true; });
+    const active = sidebarDestinations[app.route.page];
+    const links = Array.from(shell.querySelectorAll<HTMLElement>(".nav a"));
+    const selected = links.filter(link => link.classList.contains("on"));
+    if (!focused) links.forEach(link => {
+      const chosen = !!active && (link.dataset.act === active || link.dataset.page === active);
+      link.classList.toggle("on", chosen);
+      if (chosen) link.setAttribute("aria-current", "page");
+    });
+    section.current?.focus({ preventScroll: true });
     return () => {
-      behind.forEach((element, index) => { if (element) element.inert = previous[index]; });
-      priorFocus.current?.focus();
+      if (host.parentElement === shell) document.body.append(host);
+      delete shell.dataset.workspacePage;
+      behind.forEach((el, i) => { el.inert = prior[i]; });
+      links.forEach(link => { link.removeAttribute("aria-current"); link.classList.toggle("on", selected.includes(link)); });
+      if (priorFocus.current?.isConnected) priorFocus.current.focus({ preventScroll: true });
     };
-  }, [isolateClassroom]);
+  }, [app.route, focused, behindTools, open, host]);
   useEffect(() => {
-    if (open) section.current?.focus();
-  }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const shadow = host.shadowRoot!;
-    const handle = (event: Event) => {
-      const key = event as KeyboardEvent;
-      if (shadow.querySelector(".modal-backdrop")) return;
-      if ((key.ctrlKey || key.metaKey) && key.key.toLowerCase() === "k") { key.preventDefault(); setSearch(true); }
-      if (shadow.querySelectorAll('[role="dialog"]').length > 1) return;
-      if (key.key === "Escape") { key.preventDefault(); void closeRef.current(); }
-      if (key.key === "Tab") {
-        const items = Array.from(section.current?.querySelectorAll<HTMLElement>('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[tabindex="0"]') || []);
-        const active = shadow.activeElement;
-        if (key.shiftKey && (active === items[0] || active === section.current)) { key.preventDefault(); items.at(-1)?.focus(); }
-        else if (!key.shiftKey && active === items.at(-1)) { key.preventDefault(); items[0]?.focus(); }
+    const sidebarClick = (event: MouseEvent) => {
+      const el = (event.target as HTMLElement).closest<HTMLElement>("#app .side [data-act], #app .set-nav [data-act]");
+      if (!el || replaying.current) return;
+      const action = el.dataset.act!;
+      if (action === "cm-search" || action === "cm-tasks") {
+        event.preventDefault(); event.stopPropagation();
+        if (action === "cm-search") setSearch(true); else setTasks(true);
+        return;
+      }
+      // The expandable group changes only the sidebar. React destinations already use the draft guard.
+      if ((action.startsWith("cm-") && action !== "cm-live") || action === "nav-grp" || el.classList.contains("nav-gh")) return;
+      const replayClick = () => {
+        // Upstream replaces its DOM when the database projection is refreshed.
+        const selector = Array.from(el.attributes).filter(attr => attr.name.startsWith("data-"))
+          .map(attr => "[" + attr.name + '="' + CSS.escape(attr.value) + '"]').join("");
+        const fresh = document.querySelector<HTMLElement>("#app .side " + selector + ", #app .set-nav " + selector);
+        replaying.current = true;
+        try { if (fresh) fresh.click(); else (window as unknown as { UI: { act: Record<string, (item: HTMLElement) => void> } }).UI.act[action]?.(el); } finally { replaying.current = false; }
+      };
+      if (phase === "returning") { event.preventDefault(); event.stopPropagation(); replay.current = replayClick; return; }
+      if (open && !focused) {
+        event.preventDefault(); event.stopPropagation();
+        void closeRef.current(replayClick);
+      } else if (settingsSlot && app.hasUnsavedChanges()) {
+        event.preventDefault(); event.stopPropagation();
+        void app.confirm({ title: "还有未保存的设置", message: "离开会放弃本次修改。", confirmLabel: "放弃修改并离开", danger: true })
+          .then(ok => { if (ok) replayClick(); });
       }
     };
-    // Upstream has document-level keyboard shortcuts. Let shadow dialogs handle
-    // keys first, then prevent them from also changing the classroom underneath.
+    const shortcut = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "k" || event.altKey || event.shiftKey) return;
+      if (document.querySelector("#welcome, #modalHost .modal") || host.shadowRoot?.querySelector('[role="dialog"]') || settingsSlot?.shadowRoot?.querySelector('[role="dialog"]')) return;
+      event.preventDefault(); setSearch(true);
+    };
     const stop = (event: Event) => event.stopPropagation();
-    shadow.addEventListener("keydown", handle);
     host.addEventListener("keydown", stop);
-    return () => { shadow.removeEventListener("keydown", handle); host.removeEventListener("keydown", stop); };
-  }, [host, open]);
-  const selectedClass = app.classes.find((item) => item.id === app.selectedClassId)?.data.name;
+    document.addEventListener("keydown", shortcut, true);
+    document.addEventListener("click", sidebarClick, true);
+    return () => {
+      host.removeEventListener("keydown", stop);
+      document.removeEventListener("keydown", shortcut, true);
+      document.removeEventListener("click", sidebarClick, true);
+    };
+  }, [app.confirm, app.hasUnsavedChanges, focused, host, open, phase, settingsSlot]);
   const page = app.route.page === "today" ? <TodayPage integrated />
-    : app.route.page === "students" && app.route.id ? <StudentProfile id={app.route.id} onClose={() => void close()} />
+    : app.route.page === "students" && app.route.id ? <StudentProfile id={app.route.id} onClose={() => void back()} />
     : app.route.page === "records" ? <RecordsPage />
     : app.route.page === "questions" ? <QuestionsPage reviewOnly />
     : (app.route.page === "papers" || app.route.page === "assessments") && app.route.id
-      ? <SelectedDocument gradedQuestions={gradedQuestions} page={app.route.page} id={app.route.id} onClose={() => void close()} />
+      ? <SelectedDocument gradedQuestions={gradedQuestions} page={app.route.page} id={app.route.id} onClose={() => void back()} />
     : app.route.page === "resources" ? <ResourcesPage onCourseware={material => void app.navigate({page:"courseware",material})}/>
     : app.route.page === "courseware" ? <CoursewarePage/>
     : app.route.page === "lessons" ? <LessonsPage />
     : app.route.page === "todos" ? <TodosPage />
-    : app.route.page === "settings" ? <SettingsPage /> : null;
-  const focused = !!app.route.id && ["students", "assessments", "papers"].includes(app.route.page);
-  const showNav = destinations.some(item => item.page === app.route.page);
-  const sectionName = app.route.page === "resources" ? "科目资源" : app.route.page === "courseware" ? "备课" : app.route.page === "questions" ? "题库"
-    : app.route.page === "lessons" ? "课程" : app.route.page === "settings" ? "工作台设置" : "ClassMemo 教学工具";
+    : null;
+  const parent = routeHistory.at(-1);
+  const pageNames: Partial<Record<Page, string>> = { resources: "科目资源", lessons: "按日备课", today: "今日工作台", todos: "待办与跟进", records: "课堂记录", courseware: "课件" };
+  const backLabel = parent ? "返回" + (pageNames[parent.page] || "上一页") : "返回工作台";
+  const contextual = !!parent || ["questions", "lessons", "courseware"].includes(app.route.page) || !!app.route.action || !!app.route.studentId;
   return <>
-    {open && focused ? <div key={app.route.page + app.route.id}>{page}</div> : open ? <div className="classmemo-tools-backdrop">
-      <section className={`classmemo-tools-panel${showNav ? "" : " contextual"}`} role="dialog" aria-modal="true" aria-label="ClassMemo 补充工具" ref={section} tabIndex={-1}>
-        <header className="classmemo-tools-header">
-          <Button icon={ArrowLeft} small onClick={() => void close()}>返回工作台</Button>
-          <div className="grow"><strong>{sectionName}</strong>{["records", "lessons", "today"].includes(app.route.page) && <span>{selectedClass || "全部班级"}{app.route.studentId ? ` · ${studentName || "当前学生"}` : ""}</span>}</div>
-          <IconButton icon={Search} label="搜索工作空间" onClick={() => setSearch(true)} />
-          <IconButton icon={ClipboardCheck} label="查看处理任务" onClick={() => setTasks(true)} />
-          <IconButton icon={X} label="关闭补充工具" onClick={() => void close()} />
-        </header>
-        {showNav && <nav className="classmemo-tools-nav" aria-label="补充工具导航">
-          {destinations.map(({ page, title, icon: Icon }) => (
-            <button
-              type="button"
-              key={page}
-              aria-current={app.route.page === page ? "page" : undefined}
-              onClick={() => void app.navigate({
-                page,
-                classId: app.selectedClassId,
-                studentId: page === "records" ? app.route.studentId : undefined,
-              })}
-            >
-              <Icon size={17} aria-hidden="true" />
-              {title}
-            </button>
-          ))}
-        </nav>}
-        <main className="classmemo-tools-content">
-          <InlineError error={app.connectionError} retry={app.refresh} />
-          <RecordingBar />
-          <div key={`${app.route.page}:${requestId}:${app.route.action || ""}`}>{page}</div>
-        </main>
-      </section>
-    </div> : phase === "returning" ? (
-      <div className="classmemo-tools-backdrop" role="status">正在更新工作台…</div>
-    ) : <div className="classmemo-floating-recording"><RecordingBar /></div>}
+    {settingsSlot?.shadowRoot && phase === "closed" && createPortal(
+      <SettingsSection key={settingsSlot.dataset.desktopSettings} section={settingsSlot.dataset.desktopSettings as DesktopSection} />,
+      settingsSlot.shadowRoot
+    )}
+    {open && focused ? <div key={app.route.page + app.route.id}>{page}</div> : open ? (
+      <main className="classmemo-tools-content" ref={section} tabIndex={-1} aria-label="工作区">
+        {contextual && <Button icon={ArrowLeft} className="cm-context-back" small onClick={() => void back()}>{backLabel}</Button>}
+        <InlineError error={app.connectionError} retry={app.refresh} />
+        <RecordingBar />
+        <div key={`${app.route.page}:${requestId}:${app.route.action || ""}`}>{page}</div>
+      </main>
+    ) : phase === "returning" ? null : <div className="classmemo-floating-recording"><RecordingBar /></div>}
     {search && <EntitySearchDialog onClose={() => setSearch(false)} />}
     {tasks && <TaskDialog onClose={() => setTasks(false)} />}
   </>;
@@ -212,7 +262,7 @@ function Tools({ controller, host, onClose, gradedQuestions }: { gradedQuestions
 class ToolsErrorBoundary extends Component<{ children: ReactNode }, { message: string }> {
   state = { message: "" };
   static getDerivedStateFromError(error: Error) { return { message: error.message }; }
-  render() { return this.state.message ? <div className="classmemo-tool-error" role="alert"><strong>补充工具暂时无法显示</strong><p>{this.state.message}</p><Button onClick={() => this.setState({ message: "" })}>重新打开工具</Button></div> : this.props.children; }
+  render() { return this.state.message ? <div className="classmemo-tool-error" role="alert"><strong>当前页面暂时无法显示</strong><p>{this.state.message}</p><Button onClick={() => this.setState({ message: "" })}>重新打开页面</Button></div> : this.props.children; }
 }
 
 export function mountTools(controller: ToolsController, onClose: ReturnTo, gradedQuestions: GradedQuestions) {
@@ -220,8 +270,8 @@ export function mountTools(controller: ToolsController, onClose: ReturnTo, grade
   document.body.append(host);
   const shadow = host.attachShadow({ mode: "open" });
   const style = document.createElement("style");
-  style.textContent = styles + mathStyles + panelStyles;
-  const container = document.createElement("div"); shadow.append(style, container);
+  style.textContent = styles + mathStyles + panelStyles + selectStyles;
+  const container = document.createElement("div"); container.className = "cm-tools-root"; shadow.append(style, container);
   const root = createRoot(container);
   root.render(<ToolsErrorBoundary><AppProvider initialRoute={{ page: "records" }}><Tools gradedQuestions={gradedQuestions} controller={controller} host={host} onClose={onClose} /></AppProvider></ToolsErrorBoundary>);
   return () => { root.unmount(); host.remove(); };

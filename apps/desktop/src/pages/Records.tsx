@@ -18,6 +18,7 @@ import {
 import type {
   Entity,
   ObservationDraft,
+  EventData,
   OrganizeResult,
   RecordData,
   Task,
@@ -44,7 +45,6 @@ import {
   ProviderSelect,
   SpeakButton,
   StudentSelect,
-  TagInput,
   TaskCard,
 } from "../components/controls";
 import {
@@ -63,10 +63,14 @@ import {
   Tabs,
 } from "../components/ui";
 
+import { ObservationTagFilter, ObservationTagPicker } from "../components/ObservationTags";
+
 export function RecordsPage() {
   const app = useApp();
   const [query, setQuery] = useState(app.route.query || "");
   const search = useDebounced(query);
+  const [tag, setTag] = useState("");
+  const observationTag = useDebounced(tag.trim());
   const [page, setPage] = useState(0);
   const [filter, setFilter] = useState<
     "all" | "draft" | "pending" | "confirmed"
@@ -81,13 +85,13 @@ export function RecordsPage() {
     classId: app.selectedClassId || undefined,
     studentId: app.route.studentId || undefined,
     query: search || undefined,
-    filters: filter === "all" ? undefined : { status: filter },
+    filters: { ...(filter !== "all" && { status: filter }), ...(observationTag && { observationTag }) },
     limit: 30,
     offset: page * 30,
   });
   useEffect(() => {
     setPage(0);
-  }, [search, app.selectedClassId, app.route.studentId, filter]);
+  }, [search, app.selectedClassId, app.route.studentId, filter, observationTag]);
   useEffect(() => {
     if (app.route.action === "new") setEditor("new");
     if (app.route.action === "record") setRecordingSetup(true);
@@ -137,7 +141,7 @@ export function RecordsPage() {
     <>
       <PageHeader
         title="课堂记录"
-        description="先记下来，再慢慢整理。每条观察，都能回到当时的原始记录。"
+        description={app.classes.find(item => item.id === app.selectedClassId)?.data.name || "全部班级"}
         actions={
           <>
             <Button icon={Upload} onClick={() => setAudioImport(true)}>
@@ -163,6 +167,7 @@ export function RecordsPage() {
           value={filter}
           onChange={setFilter}
         />
+        <ObservationTagFilter value={tag} onChange={setTag} />
         <SearchField
           label="搜索记录"
           placeholder="搜索标题或记录内容"
@@ -243,15 +248,15 @@ export function RecordsPage() {
           <EmptyState
             icon={FilePenLine}
             title={
-              query
+              query || observationTag
                 ? "没有找到相关记录"
                 : filter === "confirmed"
                   ? "还没有已归档记录"
                   : "给今天的课堂，留下一笔"
             }
             description={
-              query
-                ? "试着减少关键词，或切换关联班级。"
+              query || observationTag
+                ? "可以清除观察标签、减少关键词或切换关联班级。"
                 : "文字和原始录音会先保存在本地。整理结果由你校对确认，再进入学生档案。"
             }
             action={
@@ -543,11 +548,13 @@ export function RecordEditor({
         </>
       )}
       <InlineError error={op.error} />
+      {entity && <ArchivedObservations recordId={entity.id} />}
       {data.status === "confirmed" ? (
-        <div className="info-box mt">
-          <Check />
-          这条记录已经确认归档。关联观察可在学生档案中查看；修改原文不会自动改写已归档的观察。
-        </div>
+        <>
+          <div className="info-box mt">
+            <Check />这条记录已经确认归档。修改原文后，已归档的观察仍保留确认时的内容。
+          </div>
+        </>
       ) : (
         <>
           <div className="split-fields mt">
@@ -655,15 +662,8 @@ export function RecordEditor({
                         }
                       />
                     </Field>
-                    <Field label={`标签 ${index + 1}`}>
-                      <TagInput
-                        value={observation.tags}
-                        onChange={(value) =>
-                          updateObservation(index, { tags: value })
-                        }
-                        placeholder="表达、协作、习惯"
-                      />
-                    </Field>
+                    <ObservationTagPicker number={index + 1} value={observation.tags}
+                      onChange={value => updateObservation(index, { tags: value })} />
                     <Field label={`关注程度 ${index + 1}`}>
                       <select
                         value={observation.severity || "low"}
@@ -715,6 +715,28 @@ export function RecordEditor({
         </>
       )}
     </Dialog>
+  );
+}
+
+function ArchivedObservations({ recordId }: { recordId: string }) {
+  const [page, setPage] = useState(0);
+  const events = useEntities<EventData>("event", { filters: { recordId }, limit: 20, offset: page * 20 });
+  if (!events.error && !events.data?.total) return null;
+  return (
+    <section className="mt" aria-label="已归档观察">
+      <h3>已归档观察</h3>
+      <InlineError error={events.error} retry={events.reload} />
+      {events.data?.items.map(event => (
+        <article className="timeline-item mt-sm" key={event.id}>
+          <p className="timeline-content">{event.data.summary}</p>
+          <div className="timeline-meta">
+            {event.data.candidateName && <span>{event.data.candidateName}</span>}
+            {event.data.tags?.map(tag => <Badge key={tag}>{tag}</Badge>)}
+          </div>
+        </article>
+      ))}
+      <Pagination page={page} onChange={setPage} total={events.data?.total || 0} pageSize={20} />
+    </section>
   );
 }
 

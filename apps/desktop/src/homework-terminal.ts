@@ -10,6 +10,7 @@ import {
 import { rosterControls } from './workstation/homework-roster';
 import './workstation/homework.css';
 import './homework-terminal.css';
+import './select.css';
 
 interface Cache {
   snapshot: HomeworkSnapshot;

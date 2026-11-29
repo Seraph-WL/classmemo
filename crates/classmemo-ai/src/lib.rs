@@ -1,6 +1,7 @@
 mod asr;
 mod capture;
 mod completion;
+mod hotwords;
 mod media;
 mod models;
 mod names;
@@ -412,11 +413,7 @@ impl AiService {
         let provider = self.select("asr", provider_id)?;
         let path = self.inner.store.resolve_attachment(attachment_id)?;
         let record = self.entity(record_id, "record")?;
-        let students = self.entities("student", optional(&record["data"], "classId"), None)?;
-        let hotwords: Vec<String> = students
-            .iter()
-            .filter_map(|s| s["data"]["name"].as_str().map(str::to_string))
-            .collect();
+        let hotwords = self.transcription_hotwords(&record)?;
         let mut source = media::AudioSource::open(&path, &control.cancel).await?;
         let duration = source.duration;
         let mut transcript = String::new();

@@ -158,6 +158,9 @@ try {
   assert.equal(await page.evaluate(id => window.S.points.some(p => p.id === id), viaProfile.pointId), false);
   await page.locator('#drawerHost .dr-tools [data-act="drawer-close"]').click();
   await page.locator('.top-tools [data-act="pick"]').click();
+  // Updating the shared database must preserve the selected student and their feedback action.
+  await api('entity.put', { kind: 'todo', data: { content: '后台新增的待办', done: false } });
+  await page.evaluate(() => window.classmemoWorkbench.refresh());
   await page.getByRole('button', { name: '记录回答表现' }).click();
   assert.equal(await panel.locator('[name="reason"]').inputValue(), '回答问题'); await close();
   assert.equal(await page.evaluate(() => window.S.points.length), initial.points);

@@ -2758,3 +2758,61 @@ input[type="checkbox"] {
     flex-basis: 120px;
   }
 }
+
+.observation-tag-picker {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.observation-tag-picker legend,
+.observation-tag-filter label {
+  color: var(--text, #263b32);
+  font-size: 13px;
+  font-weight: 600;
+}
+.observation-tag-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+.observation-tag-options button,
+button.timeline-tag {
+  padding: 4px 10px;
+  border: 1px solid #c7d6cd;
+  border-radius: 100px;
+  background: #fff;
+  color: #335647;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.observation-tag-options button[aria-pressed="true"],
+button.timeline-tag {
+  border-color: #a5c2ae;
+  background: #e6f1e9;
+  color: #22533b;
+}
+.observation-tag-options button[aria-pressed="true"]::before {
+  content: "✓" / "";
+  margin-inline-end: 4px;
+}
+.observation-tag-options button:focus-visible,
+button.timeline-tag:focus-visible {
+  outline: 2px solid #24625e;
+  outline-offset: 2px;
+}
+.observation-tag-filter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 6px;
+  max-width: 100%;
+}
+.observation-tag-filter input {
+  min-width: 0;
+  width: 10.5em;
+  max-width: 100%;
+}

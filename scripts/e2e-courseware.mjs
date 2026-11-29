@@ -1,9 +1,11 @@
 import { launchDesktop, closeDesktop } from './fixtures/desktop-session.mjs';
-import { mkdtemp, readFile, rm, mkdir } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, rm, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
 import JSZip from 'jszip';
+import { createCanvas } from '@napi-rs/canvas';
+import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const workspace = await mkdtemp(join(tmpdir(), 'classmemo-courseware-'));
@@ -35,6 +37,19 @@ try {
   await page.getByText('已加入本地资料库', { exact: true }).waitFor();
   await page.getByRole('tab', { name: '本地资料', exact: true }).click();
   await page.getByRole('button', { name: '用于当前备课' }).click();
+  const diagram = createCanvas(240, 125), pen = diagram.getContext('2d');
+  pen.fillStyle = '#eff6ef'; pen.fillRect(0, 0, 240, 125);
+  pen.strokeStyle = '#315e50'; pen.lineWidth = 3;
+  pen.beginPath(); pen.moveTo(24, 99); pen.lineTo(100, 20); pen.lineTo(215, 99); pen.closePath(); pen.stroke();
+  await page.evaluate(async dataUrl => {
+    const bridge = window.classmemo;
+    const resources = await bridge.request('entity.list', {kind:'workstation', limit:500});
+    const pack = resources.items.find(item => item.data?.value?.title === '用方程解释数量关系');
+    const question = await bridge.request('entity.get', {id:pack.data.value.questionIds[0]});
+    const image = await bridge.importImage(dataUrl, '课堂示意图');
+    await bridge.request('entity.put', {kind:'question', id:question.id, expectedRevision:question.revision,
+      data:{...question.data, figureAttachmentIds:[image.id]}});
+  }, diagram.toDataURL('image/png'));
   await page.getByRole('button', { name: '制作课件', exact: true }).click();
   await page.getByRole('navigation', { name: '幻灯片列表' }).waitFor();
   assert.equal(await page.locator('.deck-pages button').count(), 5);
@@ -54,17 +69,46 @@ try {
   await page.getByRole('button', { name: '展示下一页' }).click();
   await viewer.getByRole('heading', { name: '课堂练习 2' }).waitFor();
   await page.getByRole('button', { name: '结束展示' }).click();
-  const path = join(workspace, 'lesson.pptx');
-  await application.evaluate(({ dialog }, filePath) => {
-    dialog.showSaveDialog = async () => ({ filePath, canceled: false });
-  }, path);
-  await page.getByRole('button', { name: '导出 PPTX' }).click();
-  await page.getByText('可编辑课件已导出', { exact: true }).waitFor();
-  const zip = await JSZip.loadAsync(await readFile(path));
+  const exportLesson = async (format, toast) => {
+    const path = join(workspace, 'lesson.' + format);
+    await application.evaluate(({dialog}, filePath) => {
+      dialog.showSaveDialog = async () => ({filePath, canceled:false});
+    }, path);
+    await page.getByRole('button', {name:'导出课件', exact:true}).click();
+    await page.getByLabel('文件格式').selectOption(format);
+    await page.getByRole('button', {name:'导出 ' + format.toUpperCase(), exact:true}).click();
+    await page.getByText(toast, {exact:true}).waitFor();
+    return path;
+  };
+  const zip = await JSZip.loadAsync(await readFile(await exportLesson('pptx', '可编辑课件已导出')));
   assert((await zip.file('ppt/slides/slide2.xml').async('string')).includes('<m:f>'));
   assert((await zip.file('ppt/notesSlides/notesSlide2.xml').async('string')).includes('52 张'));
+  assert(Object.keys(zip.files).some(path => path.startsWith('ppt/media/') && !zip.files[path].dir));
+  const html = await readFile(await exportLesson('html', 'HTML 学生课件已导出'), 'utf8');
+  assert(html.includes('data:font/woff2;base64,') && html.includes('data:image/png;base64,') && html.includes('<mfrac>'));
+  assert(!/52 张|参考答案/.test(html));
+  const pdf = await getDocument({data:new Uint8Array(await readFile(await exportLesson('pdf', 'PDF 学生课件已导出')))}).promise;
+  try {
+    assert.equal(pdf.numPages, 5);
+    const text = [];
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const rendered = await pdf.getPage(n);
+      text.push((await rendered.getTextContent()).items.map(t => t.str || '').join(''));
+      if (n === 2) {
+        assert((await rendered.getOperatorList()).fnArray.some(op => op === OPS.paintImageXObject || op === OPS.paintInlineImageXObject));
+        const viewport = rendered.getViewport({scale:1});
+        const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
+        await rendered.render({canvasContext:canvas.getContext('2d'), viewport}).promise;
+        await writeFile(join(evidence, 'courseware-pdf-page.png'), canvas.toBuffer('image/png'));
+      }
+    }
+    assert(text[1].includes('并说明理由') && text[1].includes('x'));
+    assert(!/52 张|参考答案/.test(text.join('')));
+  } finally { await pdf.destroy(); }
   await page.screenshot({ path: join(evidence, 'courseware-editor.png'), animations: 'disabled' });
-  await page.getByRole('button', { name: '返回工作台' }).click();
+  await page.getByRole('button', { name: '返回科目资源', exact:true }).click();
+  await page.getByRole('heading', { name: '学科资源中心' }).waitFor();
+  await page.locator('#app .nav a[data-page="class"]').click();
   await page.locator('#classmemo-tools[data-open=false]').waitFor({ state: 'attached' });
   await page.reload();
   await page.locator('#stage .scene-svg').waitFor();
@@ -80,7 +124,7 @@ try {
   assert.match(await page.getByLabel('学生可见正文').inputValue(), /frac/);
   assert.equal(errors.length, 0, errors.join('\n'));
   console.log(
-    'E2E: subject pack → editable lesson → isolated formula projection → native PPTX with teacher notes → reopened SQLite lesson',
+    'E2E: subject pack → editable lesson → isolated formula projection → PPTX with teacher notes + offline student PDF/HTML with math and figures → reopened SQLite lesson',
   );
 } catch (error) {
   console.error(

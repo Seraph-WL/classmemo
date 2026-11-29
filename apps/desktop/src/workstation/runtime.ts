@@ -1,3 +1,5 @@
+import { version as desktopVersion } from "../../package.json";
+import licenseText from "../../../../LICENSE?raw";
 import type { DesktopBridge, ProviderProfile, Task, WorkbenchState } from "@classmemo/shared";
 import { errorMessage } from "../api";
 import type { Route } from "../app-context";
@@ -239,10 +241,10 @@ export function createPrintProxy(bridge: DesktopBridge, onError: (message: strin
   };
 }
 
-export type MainPage = "class" | "students" | "qpaper" | "scores" | "timetable";
+export type MainPage = "class" | "students" | "qpaper" | "scores" | "timetable" | "settings" | "qbank";
 export interface WorkstationRuntime {
   gradedQuestions: (assessmentId: string) => Record<string, string[]>;
-  returnTo: (page?: MainPage, classId?: string) => Promise<void>;
+  returnTo: (page?: MainPage, classId?: string, section?: string) => Promise<void>;
   flush: () => Promise<void>;
   context: () => { classId?: string; studentId?: string; className?: string; studentName?: string };
   refresh: () => Promise<void>;
@@ -274,6 +276,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     const label = status.phase === "error" ? `保存失败：${status.error}。修改仍保留在当前窗口。`
       : status.dirty ? "正在保存到本地…" : externalPending ? "有新数据，结束当前编辑后更新" : "已保存到本地";
     statusNode.replaceChildren();
+    statusNode.title = label;
     statusNode.dataset.state = status.phase;
     statusNode.dataset.external = String(externalPending);
     const text = document.createElement("span"); text.textContent = label; statusNode.append(text);
@@ -400,28 +403,55 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   };
   const shell = upstream.UI.shell;
   upstream.UI.shell = function () {
+    const docked = document.querySelector<HTMLElement>("#app > #classmemo-tools");
+    if (docked) document.body.append(docked);
     shell.apply(this, arguments);
+    if (docked) document.getElementById("app")?.append(docked);
     const brandName = document.querySelector("#app .side .brand-name");
     if (brandName) brandName.textContent = "ClassMemo";
     const nav = document.querySelector("#app .side > .nav");
     if (nav) {
       const additions = [
-        ["cm-records", "课堂记录", upstream.ICON?.doc || ""],
-        ["cm-resources", "科目资源", upstream.ICON?.book || ""],
-        ["cm-todos", "待办与跟进", upstream.ICON?.clip || ""],
-        ["cm-today", "今日工作台", upstream.ICON?.grid || ""],
+        ["cm-today", "今日工作台", "class", '<path d="M3 17h18M6 20h12M7 14a5 5 0 1 1 10 0M12 2v3M3 10l3 1m15-1-3 1M5 5l2 2m12-2-2 2"/>'],
+        ["cm-records", "课堂记录", "timetable", '<path d="M12 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M16 4l4 4m-8 5-2 1 1-4 7-7a2 2 0 0 1 3 3l-7 7z"/>'],
+        ["cm-todos", "待办与跟进", "scores", '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="m7 12 3 3 7-7"/>'],
+        ["cm-resources", "科目资源", "students", '<path d="M3 4v16h4V4zm7 0v16h4V4zm6 2 4-1 3 14-4 1z"/>'],
       ];
-      for (const [action, label, icon] of additions) {
+      for (const [action, label, before, drawing] of additions) {
         const link = document.createElement("a"); link.href = "#"; link.dataset.act = action;
-        link.innerHTML = `<span class="ico">${icon}</span><span class="t"></span>`;
-        link.querySelector(".t")!.textContent = label; nav.append(link);
+        link.innerHTML = `<span class="ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${drawing}</svg></span><span class="t"></span>`;
+        link.querySelector(".t")!.textContent = label;
+        nav.insertBefore(link, nav.querySelector(`[data-page="${before}"]`));
       }
     }
     const foot = document.querySelector("#app .side-foot");
-    if (foot) {
-      const origin = document.createElement("div"); origin.className = "classmemo-origin";
-      origin.textContent = "ClassMemo · 非官方增强版 · 非商业使用"; foot.append(origin, statusNode);
+    foot?.querySelector(".sign")?.remove();
+    if (foot && nav) {
+      const scroll = document.createElement("div"); scroll.className = "cm-side-scroll";
+      nav.before(scroll);
+      for (const element of [nav, document.querySelector(".side > .nav-label"), document.getElementById("recentChats")]) {
+        if (element) scroll.append(element);
+      }
+      const demo = foot.querySelector(".side-demo");
+      const switchDemo = demo?.querySelector("button");
+      if (switchDemo) { switchDemo.textContent = "示例班级 · 开始录入"; demo?.replaceChildren(switchDemo); }
+      const search = document.querySelector("#app .side .search");
+      if (search) {
+        const key = document.createElement("button"); key.type = "button"; key.className = "cm-search-key";
+        key.dataset.act = "cm-search"; key.setAttribute("aria-label", "搜索工作空间"); key.title = "搜索工作空间";
+        key.textContent = bridge.platform === "darwin" ? "⌘K" : "Ctrl K";
+        search.append(key);
+      }
+      const tasks = document.createElement("button"); tasks.className = "cm-utility";
+      tasks.type = "button"; tasks.dataset.act = "cm-tasks"; tasks.title = "后台任务"; tasks.setAttribute("aria-label", tasks.title);
+      tasks.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 1.5 1.5L7 4m3 2h11M3 13l1.5 1.5L7 11m3 2h11M4 20h2m4 0h11"/></svg>';
+      foot.querySelector("nav")?.append(tasks);
     }
+    document.getElementById("fsBtn")?.remove();
+    document.querySelectorAll<HTMLElement>("#app .side .nav a, #app .nav-gh, #app .side .me").forEach(link => {
+      const label = link.querySelector(".t, .me-name")?.textContent;
+      if (label) { link.title = label; link.setAttribute("aria-label", label); }
+    });
     renderStatus();
   };
   upstream.UI.act["cm-records"] = () => open("records");
@@ -442,8 +472,6 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     record.textContent = "录音";
     toolbar.prepend(record);
   };
-  upstream.UI.act["cm-models"] = () => open("settings", "providers");
-  upstream.UI.act["cm-sync"] = () => open("settings", "sync");
   upstream.UI.act["cm-todos"] = () => open("todos");
   // The rail keeps its quick entry and checkboxes. Its full list opens the
   // same manager as the sidebar, including personal tasks without a class.
@@ -507,7 +535,6 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   };
   upstream.UI.act["cm-resources"] = () => open("resources");
   upstream.UI.act["cm-courseware"] = () => open("courseware");
-  upstream.UI.act["cm-update"] = () => open("settings", "update");
   upstream.UI.act["cm-lessons"] = () => open("lessons");
   upstream.UI.act["cm-export"] = () => {
     const paper = upstream.curPaper(false);
@@ -559,28 +586,37 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       addTool(actions, "cm-student", "观察与跟进");
     }
   };
+  const settingsMenu: string[][] = upstream.SET_SECS;
+  if (settingsMenu) {
+    const aiItem = settingsMenu.find(([id]) => id === "ai");
+    if (aiItem) aiItem[1] = "模型与语音";
+    settingsMenu.splice(settingsMenu.findIndex(([id]) => id === "data"), 0, ["sync", "多设备同步"], ["shortcuts", "快捷键"]);
+    settingsMenu.splice(settingsMenu.findIndex(([id]) => id === "about"), 0, ["update", "桌面更新"]);
+  }
   const renderSettings = upstream.renderSetBody;
   upstream.renderSetBody = () => {
-    if (upstream.SetP.sec === "ai") {
-      const target = document.getElementById("setBody"); if (!target) return;
-      target.innerHTML = '<div class="panel set-sec"><div class="panel-title">模型与语音</div><div class="panel-sub">AI 助手、题目识别与语音记录使用统一模型中心。模型密钥由桌面应用保管，不写入教学数据或备份。</div><div class="classmemo-model-status"></div><div class="classmemo-settings-actions"><button class="btn btn-dark" data-act="cm-models">打开模型中心</button><button class="btn btn-light" data-act="cm-sync">多设备同步</button></div><label class="chk" style="margin-top:18px"><input type="checkbox" data-chg="ai-mask">发送前隐去学生姓名</label><div class="field" style="margin-top:14px"><label>创造性（temperature）</label><input class="inp" type="number" data-inp="set" data-path="ai.temp" min="0" max="1.5" step="0.1"></div></div>';
-      target.querySelector(".classmemo-model-status")!.textContent = upstream.AIC.label();
-      target.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked = upstream.S.settings.ai.mask !== false;
-      target.querySelector<HTMLInputElement>('input[type="number"]')!.value = String(upstream.S.settings.ai.temp ?? 0.7);
-      return;
-    }
     renderSettings();
     const target = document.getElementById("setBody");
-    if (upstream.SetP.sec === "view") target?.querySelector('input[data-chg="set-anim"]')?.closest(".set-sec")?.remove();
-    if (upstream.SetP.sec === "data" && target) {
-      const tip = target.querySelector(".upgrade-tip");
-      if (tip) {
-        const full = document.createElement("section"); full.className = "panel set-sec";
-        const title = document.createElement("div"); title.className = "panel-title"; title.textContent = "桌面工作空间";
-        const description = document.createElement("div"); description.className = "panel-sub";
-        description.textContent = "完整备份包含教学数据库、课堂录音、照片和文档附件。";
-        full.append(title, description); addTool(full, "cm-data", "桌面数据备份与回收站"); tip.replaceWith(full);
+    if (!target) return;
+    const sec = upstream.SetP.sec;
+    const description = document.querySelector("#main .page-head .page-desc");
+    if (description) description.textContent = "";
+    if (["ai", "sync", "data", "update", "shortcuts"].includes(sec)) {
+      const slot = document.createElement("div");
+      slot.dataset.desktopSettings = sec === "ai" ? "providers" : sec;
+      if (sec === "data") target.prepend(slot); else target.replaceChildren(slot);
+      if (sec === "ai") {
+        const preferences = document.createElement("details");
+        preferences.className = "panel set-sec cm-ai-preferences";
+        preferences.innerHTML = '<summary>助手隐私与生成偏好</summary><label class="chk"><input type="checkbox" data-chg="ai-mask">发送前隐去学生姓名</label><label class="field">创造性（temperature）<input class="inp" type="number" data-inp="set" data-path="ai.temp" min="0" max="1.5" step="0.1"></label>';
+        preferences.querySelector<HTMLInputElement>('[type="checkbox"]')!.checked = upstream.S.settings.ai.mask !== false;
+        preferences.querySelector<HTMLInputElement>('[type="number"]')!.value = String(upstream.S.settings.ai.temp ?? 0.7);
+        target.append(preferences);
       }
+    }
+    if (sec === "view") target.querySelector('input[data-chg="set-anim"]')?.closest(".set-sec")?.remove();
+    if (sec === "data") {
+      target.querySelector(".upgrade-tip")?.remove();
       const exportButton = target.querySelector<HTMLElement>('[data-act="backup"]');
       const portable = exportButton?.closest(".panel");
       if (exportButton && portable) {
@@ -592,11 +628,22 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
         if (restore) for (const child of restore.childNodes) if (child.nodeType === Node.TEXT_NODE) child.textContent = "从工作台 JSON 恢复";
       }
     }
-    if (upstream.SetP.sec === "about" && target) {
-      addTool(target, "cm-update", "检查桌面更新");
-      const paragraph = document.createElement("p"); paragraph.className = "classmemo-about";
-      paragraph.textContent = "此版本由 ClassMemo 独立整合，是基于 @赛博老爸「教师班主任工作台」的非官方、非商业增强版本。原作者的界面与教学功能保留，新增本地数据库、原生记录、统一模型和加密同步。来源与修改记录见随附 THIRD_PARTY_NOTICES.md。";
-      target.append(paragraph);
+    if (sec === "about") {
+      const credit = target.querySelector(".dev-info");
+      const signature = target.querySelector(".sign");
+      const panel = document.createElement("section"); panel.className = "panel set-sec classmemo-about";
+      const heading = document.createElement("h2"); heading.textContent = "ClassMemo 教师工作台";
+      const version = document.createElement("p"); version.textContent = "桌面版 " + desktopVersion;
+      const description = document.createElement("p");
+      description.textContent = "本版本由 SeraphWei 基于赛博老爸的「教师班主任工作台」独立开发，为非官方非商业衍生版。ClassMemo 整合了课堂记录、学科资源、模型与语音、独立投屏和加密同步。";
+      const license = document.createElement("details");
+      const summary = document.createElement("summary"); summary.textContent = "查看完整许可";
+      const terms = document.createElement("pre"); terms.textContent = licenseText;
+      license.append(summary, terms);
+      panel.append(heading, version, description, license);
+      if (credit) panel.append(credit);
+      if (signature) panel.append(signature);
+      target.replaceChildren(panel);
     }
   };
   async function backupState() {
@@ -619,7 +666,8 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     const focus = document.activeElement;
     return !disposed && !queue.status.dirty && !hasWorkspaceDirty(bridge) &&
       !focus?.matches("input,textarea,select,[contenteditable=true]") &&
-      !document.querySelector("#modalHost .modal, #drawerHost .drawer, #welcome") &&
+      !document.querySelector("[data-desktop-settings]")?.shadowRoot?.querySelector('[role="dialog"]') &&
+      !document.querySelector("#modalHost .modal, #drawerHost .drawer, #welcome, #stage.picking") &&
       !document.querySelector("#classmemo-tools[data-open=true]") &&
       !upstream.Cls?.down && !upstream.QM?.run && !upstream.AI?.busy;
   };
@@ -706,7 +754,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   if (welcome) {
     const info = welcome.querySelector(".muted");
     if (info?.textContent?.includes("浏览器")) info.textContent = "教学数据保存在本机数据库，模型与多设备同步可在进入后配置。";
-    const origin = document.createElement("div"); origin.className = "classmemo-origin"; origin.textContent = "ClassMemo · 非官方非商业增强版"; welcome.append(origin);
+
   }
   renderStatus();
   async function refresh() {
@@ -729,7 +777,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       }
       return byStudent;
     },
-    returnTo: async (page, classId) => {
+    returnTo: async (page, classId, section) => {
       // Refresh read-only student drawers before restoring the selected tab.
       cleanDrafts();
       if (upstream.UI.drawerSid && !drafts.size && !document.querySelector("#modalHost .modal")) {
@@ -743,7 +791,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
           upstream.S.settings.cur = cid; upstream.save(); upstream.UI.shell();
         }
         if (page === "students" && cid) upstream.Stu.q = "";
-        upstream.UI.go(page, page === "students" && cid ? { sec: cid } : undefined);
+        upstream.UI.go(page, section ? { sec: section } : page === "students" && cid ? { sec: cid } : undefined);
       } else if (studentDrawer && upstream.stuById?.(studentDrawer.sid)) {
         upstream.openStudent(studentDrawer.sid, studentDrawer.tab);
       }

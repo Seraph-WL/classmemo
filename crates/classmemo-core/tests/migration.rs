@@ -25,7 +25,7 @@ fn read_only_legacy_import_preserves_relationships_and_is_idempotent() {
         INSERT INTO student_classes VALUES(3,1,'2026-01-01'),(3,2,'2026-01-01');
         INSERT INTO aliases VALUES(4,3,'小浩','nickname');
         INSERT INTO raw_records VALUES(5,1,'voice','完全保留的原始文字',NULL,'local','pending','2026-02-01');
-        INSERT INTO events VALUES(6,5,3,NULL,'观察','["作业"]','mid','positive','2026-02-01');
+        INSERT INTO events VALUES(6,5,3,NULL,'观察','["作业","历史自定义"]','mid','positive','2026-02-01');
         INSERT INTO todos VALUES(7,3,6,'跟进事项','2026-03-01',0,'2026-02-01');
         INSERT INTO candidates VALUES(8,'待确认学生',1,'pending',NULL,5);
         "#).unwrap();
@@ -52,6 +52,15 @@ fn read_only_legacy_import_preserves_relationships_and_is_idempotent() {
     )["items"][0]
         .clone();
     assert_eq!(ev["data"]["recordId"], record["id"]);
+    assert_eq!(ev["data"]["tags"], json!(["作业", "历史自定义"]));
+    for tag in ["作业", "历史自定义"] {
+        let filtered = call(&s, "entity.list", json!({"kind":"event","studentId":st["id"],"filters":{"recordId":record["id"],"observationTag":tag}}));
+        assert_eq!(filtered["total"], 1);
+        assert_eq!(filtered["items"][0]["id"], ev["id"]);
+        let records = call(&s, "entity.list", json!({"kind":"record","studentId":st["id"],"filters":{"observationTag":tag}}));
+        assert_eq!(records["items"][0]["id"], record["id"]);
+    }
+    assert_eq!(call(&s, "entity.list", json!({"kind":"record","filters":{"observationTag":"自定义"}}))["total"], 0);
     let todo = call(&s, "entity.list", json!({"kind":"todo"}))["items"][0].clone();
     assert_eq!(todo["data"]["eventId"], ev["id"]);
     let moved = legacy.path().join("copied.sqlite");

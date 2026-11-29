@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { copyFile, mkdtemp, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { Readable, Transform } from "node:stream";
@@ -11,19 +11,39 @@ import { isAttachmentId } from "./security";
 import type { WorkerClient } from "./worker-client";
 import officialPapers from "../../../packages/shared/src/official-papers.json";
 
+import highMath from "../../../packages/shared/src/high-math-papers.json";
 import curriculumFiles from "../../../packages/shared/src/curriculum-downloads.json";
 
 export async function downloadOfficialPaper(worker: WorkerClient, id: unknown) {
-  const paper = [...officialPapers, ...curriculumFiles].find(
+  const paper = [...officialPapers, ...curriculumFiles, ...highMath].find(
     (entry) => entry.id === id,
   );
   if (!paper) throw new Error("此资料不在官方来源目录中。");
+  const attachments = await worker.request<Attachment[]>(
+    "attachments.list",
+    {},
+  );
+  const local = attachments.find(
+    (file) => file.sha256 === paper.sha256 && file.size === paper.bytes,
+  );
+  if (local) {
+    const path = await worker
+      .request<string>("internal.attachmentPath", { id: local.id })
+      .catch(() => "");
+    if (path && (await stat(path).catch(() => null))?.size === paper.bytes)
+      return local;
+  }
+  const timer = new AbortController();
+  let idle = setTimeout(() => timer.abort(), 90_000);
   const folder = await mkdtemp(join(tmpdir(), "classmemo-resource-"));
   try {
     const response = await net.fetch(paper.pdfUrl, {
       redirect: "error",
       credentials: "omit",
-      signal: AbortSignal.timeout(240_000),
+      ...(new URL(paper.pdfUrl).hostname === "api.github.com"
+        ? { headers: { Accept: "application/vnd.github.raw+json" } }
+        : {}),
+      signal: timer.signal,
     });
     if (!response.ok || !response.body)
       throw new Error("发布方暂时无法提供文件，可打开来源页查看。");
@@ -32,6 +52,8 @@ export async function downloadOfficialPaper(worker: WorkerClient, id: unknown) {
     const hash = createHash("sha256");
     const check = new Transform({
       transform(chunk: Buffer, _encoding, done) {
+        clearTimeout(idle);
+        idle = setTimeout(() => timer.abort(), 90_000);
         size += chunk.length;
         if (size > paper.bytes)
           return done(new Error("发布文件大小已变化，请前往来源页重新核对。"));
@@ -48,6 +70,7 @@ export async function downloadOfficialPaper(worker: WorkerClient, id: unknown) {
       throw new Error("发布文件校验失败，请前往来源页重新核对。");
     return await worker.request<Attachment>("attachments.import", { path });
   } finally {
+    clearTimeout(idle);
     await rm(folder, { recursive: true, force: true });
   }
 }

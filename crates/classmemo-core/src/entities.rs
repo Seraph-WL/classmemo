@@ -48,6 +48,22 @@ pub fn list(c: &Connection, p: &Value) -> Result<Value> {
         conditions.push("kind=?".into());
         values.push(kind.to_string().into());
     }
+    if let Some(kinds) = p.get("kinds") {
+        let kinds = kinds
+            .as_array()
+            .ok_or_else(|| anyhow::anyhow!("Invalid params: expected kinds array"))?;
+        if kinds.is_empty() || kinds.len() > crate::ENTITY_KINDS.len() {
+            bail!("Invalid params: invalid number of entity kinds");
+        }
+        for kind in kinds {
+            let kind = kind
+                .as_str()
+                .filter(|k| crate::ENTITY_KINDS.contains(k))
+                .ok_or_else(|| anyhow::anyhow!("Invalid params: unsupported entity kind"))?;
+            values.push(kind.to_string().into());
+        }
+        conditions.push(format!("kind IN ({})", vec!["?"; kinds.len()].join(",")));
+    }
     for (key, relation) in [("classId", "class"), ("studentId", "student")] {
         if let Some(value) = p.get(key).filter(|v| !v.is_null()) {
             let value = value
@@ -111,9 +127,32 @@ pub fn list(c: &Connection, p: &Value) -> Result<Value> {
                         SqlValue::Integer(i64::from(flag)),
                     )
                 }
+                "observationTag" => {
+                    let tag = value
+                        .as_str()
+                        .filter(|s| !s.trim().is_empty())
+                        .ok_or_else(|| {
+                            anyhow::anyhow!("Invalid params: observationTag must be text")
+                        })?;
+                    let sql = match p["kind"].as_str() {
+                        Some("event") => "EXISTS (SELECT 1 FROM json_each(entities.data,'$.tags') tag WHERE tag.value=?)".to_owned(),
+                        Some("record") => {
+                            let student_condition = if let Some(student) = p["studentId"].as_str() {
+                                values.push(student.to_string().into());
+                                "AND json_extract(e.data,'$.studentId')=?"
+                            } else {
+                                ""
+                            };
+                            format!("id IN (SELECT json_extract(e.data,'$.recordId') FROM entities e, json_each(e.data,'$.tags') tag WHERE e.kind='event' AND e.deleted_at IS NULL {student_condition} AND tag.value=?)")
+                        }
+                        _ => bail!("Invalid params: observationTag requires event or record kind"),
+                    };
+                    (sql, SqlValue::Text(tag.into()))
+                }
                 "homeworkId" => {
-                    let id = value.as_str().filter(|s| !s.is_empty())
-                        .ok_or_else(|| anyhow::anyhow!("Invalid params: homeworkId must be text"))?;
+                    let id = value.as_str().filter(|s| !s.is_empty()).ok_or_else(|| {
+                        anyhow::anyhow!("Invalid params: homeworkId must be text")
+                    })?;
                     ("kind='workstation' AND json_extract(data,'$.collection')='__hwStatus' AND json_extract(data,'$.value.aid')=?".into(), SqlValue::Text(id.into()))
                 }
                 "collection" | "subject" | "status" => {
@@ -153,7 +192,7 @@ pub fn list(c: &Connection, p: &Value) -> Result<Value> {
                         SqlValue::Text(date.into()),
                     )
                 }
-                "assessmentId" | "paperId" => {
+                "assessmentId" | "paperId" | "recordId" => {
                     if value.is_null() {
                         continue;
                     }
@@ -161,10 +200,10 @@ pub fn list(c: &Connection, p: &Value) -> Result<Value> {
                         anyhow::anyhow!("Invalid params: {field} filter must be an identifier")
                     })?;
                     validation::id(id)?;
-                    let relation = if field == "assessmentId" {
-                        "assessment"
-                    } else {
-                        "paper"
+                    let relation = match field.as_str() {
+                        "recordId" => "record",
+                        "assessmentId" => "assessment",
+                        _ => "paper",
                     };
                     (format!("id IN (SELECT entity_id FROM entity_links WHERE relation='{relation}' AND target_id=?)"),SqlValue::Text(id.into()))
                 }
@@ -361,11 +400,15 @@ pub fn batch(c: &Connection, device: &str, p: &Value) -> Result<Value> {
         bail!("Invalid params: batch exceeds 7 MiB");
     }
     if let Some(guards) = p.get("preconditions") {
-        let guards = guards.as_array().filter(|v| v.len() <= crate::MAX_ENTITY_BATCH_OPERATIONS)
+        let guards = guards
+            .as_array()
+            .filter(|v| v.len() <= crate::MAX_ENTITY_BATCH_OPERATIONS)
             .ok_or_else(|| anyhow::anyhow!("Invalid params: invalid batch preconditions"))?;
         for guard in guards {
             let current = get(c, validation::required_str(guard, "id")?)?;
-            if guard.get("changeId").and_then(Value::as_str) != current.as_ref().map(|e| e.change_id.as_str()) {
+            if guard.get("changeId").and_then(Value::as_str)
+                != current.as_ref().map(|e| e.change_id.as_str())
+            {
                 bail!("Revision conflict: a prerequisite changed");
             }
         }

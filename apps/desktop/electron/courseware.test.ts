@@ -69,3 +69,33 @@ describe('courseware', () => {
     }
   });
 });
+
+describe('student handouts', () => {
+  it('embeds math fonts and figures offline, escapes slide text and omits teacher-only fields', async () => {
+    const { mkdtemp, readFile, rm } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { saveCourseware } = await import('./courseware');
+    const dir = await mkdtemp(join(tmpdir(), 'cm-offline-slides-'));
+    const image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==';
+    const slide = { title: '比较 $a$ 与 $b$', body: '化简 $$\\frac{x}{2}$$\n<script>evil()</script>', figureIds: ['figure-1'], notes: 'private answer 123' };
+    const deck = { title: '代数课', slides: [slide, { ...slide, figureIds: [] }] };
+    try {
+      const path = join(dir, 'handout.html');
+      await saveCourseware(path, deck, async () => image, 'html');
+      const contents = await readFile(path, 'utf8');
+      const document = new DOMParser().parseFromString(contents, 'text/html');
+      expect(document.querySelectorAll('article')).toHaveLength(2);
+      expect(document.querySelector('.katex-display math mfrac')).not.toBeNull();
+      expect(document.querySelector('a')?.getAttribute('href')).toBe('#slide-2');
+      expect(document.querySelector('img')?.getAttribute('src')).toBe(image);
+      expect(document.querySelector('script')).toBeNull();
+      expect(document.querySelector('.copy')?.textContent).toContain('<script>evil()</script>');
+      expect(contents).not.toContain('private answer');
+      expect(contents).toContain('data:font/woff2;base64,');
+      expect(contents).not.toMatch(/url\((?!data:)/);
+      await expect(saveCourseware(path, deck, async () => 'https://example.com/image.svg', 'html')).rejects.toThrow();
+      expect(await readFile(path, 'utf8')).toBe(contents);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+});

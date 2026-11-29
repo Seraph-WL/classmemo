@@ -360,6 +360,7 @@ export class Providers {
     attachment: Attachment,
     bytes: Uint8Array,
     signal?: AbortSignal,
+    hotwords: string[] = [],
   ): Promise<string> {
     if (profile.protocol !== "openai-compatible")
       throw new Error(
@@ -368,6 +369,7 @@ export class Providers {
     const boundary = `classmemo-${this.native.crypto.uuid()}`;
     const fields: Record<string, string> = {
       model: text(profile.model, "ASR模型名称"),
+      ...(hotwords.length ? { prompt: hotwords.join("、") } : {}),
       ...(profile.language ? { language: profile.language } : {}),
     };
     const chunks: Uint8Array[] = [];

@@ -208,22 +208,32 @@ export async function installPractice(pack: {
 }) {
   const source = "ClassMemo 原创练习 · " + pack.title;
   const questions = await Promise.all(
-    pack.questions.map(async (question, i) => ({
-      method: "entity.put",
-      params: {
-        kind: "question",
-        id: await workstationId("practice-question", pack.id, String(i)),
-        expectedRevision: 0,
-        data: {
-          ...question,
-          subject: pack.range.subject,
-          grade: pack.range.grade,
-          source,
-          teachingRange: pack.range,
-          reviewed: true,
+    pack.questions.map(async (question, i) => {
+      const id = await workstationId("practice-question", pack.id, String(i));
+      const existing = await request<Entity<QuestionData> | null>(
+        "entity.get",
+        { id },
+      );
+      return {
+        existing,
+        op: {
+          method: "entity.put",
+          params: {
+            kind: "question",
+            id,
+            expectedRevision: existing?.revision || 0,
+            data: {
+              ...question,
+              subject: pack.range.subject,
+              grade: pack.range.grade,
+              source,
+              teachingRange: pack.range,
+              reviewed: true,
+            },
+          },
         },
-      },
-    })),
+      };
+    }),
   );
   const value: LibraryResource = {
     ...pack.range,
@@ -232,11 +242,18 @@ export async function installPractice(pack: {
     source,
     attachmentIds: [],
     answerIds: [],
-    questionIds: questions.map((q) => q.params.id),
+    questionIds: questions.map((q) => q.op.params.id),
     packId: pack.id,
   };
   const resource = await extensionWrite(libraryCollection, pack.id, value, 0);
-  return request("entity.batch", { operations: [...questions, resource] });
+  return request("entity.batch", {
+    operations: [
+      ...questions
+        .filter((q) => !q.existing || q.existing.deletedAt)
+        .map((q) => q.op),
+      resource,
+    ],
+  });
 }
 
 export async function loadTeacher() {

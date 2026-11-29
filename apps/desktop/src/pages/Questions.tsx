@@ -262,6 +262,7 @@ export function QuestionCard({
       <h3>
         <MathText text={question.stem} />
       </h3>
+      {question.figureAttachmentIds?.map(id => <img key={id} src={bridge().attachmentUrl(id)} alt="试题附图" style={{maxWidth:"100%",height:"auto"}} />)}
       {question.options?.length ? (
         <div className="question-options">
           {question.options.map((option, optionIndex) => (

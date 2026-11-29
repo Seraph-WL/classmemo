@@ -1,3 +1,4 @@
+import { observationTopics, activeHotwords, hotwordEntityId, workspaceHotwords } from "@classmemo/shared";
 import type { Repository } from "../data/repository";
 import type { NativeServices } from "../data/contracts";
 import type {
@@ -196,6 +197,13 @@ export class ModelService {
     }
     throw new Error("此次资料过多，请缩小班级或日期范围");
   }
+  private async transcriptionHotwords(record: Entity): Promise<string[]> {
+    const students = record.data.classId
+      ? await this.all({ kind: "student", classId: record.data.classId })
+      : await Promise.all((Array.isArray(record.data.studentIds) ? record.data.studentIds : []).map(id => this.repo.get(id)));
+    const names = students.flatMap(s => s?.kind === "student" && !s.deletedAt && typeof s.data.name === "string" ? [s.data.name] : []);
+    return activeHotwords(workspaceHotwords(await this.repo.get(hotwordEntityId)), names);
+  }
   private async requiredRecord(id: string): Promise<Entity> {
     const record = await this.repo.get(id);
     if (!record || record.kind !== "record" || record.deletedAt)
@@ -318,6 +326,7 @@ export class ModelService {
                 source.attachment,
                 source.bytes,
                 signal,
+                await this.transcriptionHotwords(record),
               );
             if (signal.aborted) throw new Error("任务已取消");
             text(transcript, "转写内容");
@@ -453,7 +462,7 @@ export class ModelService {
     const result = object(
       await this.providers.json(
         profile,
-        '你是教师记录整理助手。只使用给出的原文，不能编造学生行为。返回{observations:[{candidateName?,summary,tags:[],severity:"low|mid|high",sentiment:"positive|neutral|negative",todos:[]}],summary?}。candidateName仅使用原文确实出现的人名或别名，不生成学生ID。同名或别名歧义由教师确认。此输出是待教师确认的草稿。',
+        `主题标签仅从「${observationTopics.join("、")}」中选择，可多选，没有依据时留空。你是教师记录整理助手。只使用给出的原文，不能编造学生行为。返回{observations:[{candidateName?,summary,tags:[],severity:"low|mid|high",sentiment:"positive|neutral|negative",todos:[]}],summary?}。candidateName仅使用原文确实出现的人名或别名，不生成学生ID。同名或别名歧义由教师确认。此输出是待教师确认的草稿。`,
         {
           recordId: record.id,
           text: raw,
@@ -472,9 +481,10 @@ export class ModelService {
         const summary = text(draft.summary, "观察摘要");
         if (new TextEncoder().encode(summary).length > 8000)
           throw new Error("观察摘要过长，请分段处理原文");
+        const proposedTags = stringList(draft.tags, 20);
         const observation: ObservationDraft = {
           summary,
-          tags: stringList(draft.tags, 20),
+          tags: observationTopics.filter(tag => proposedTags.includes(tag)),
           severity: ["low", "mid", "high"].includes(draft.severity)
             ? draft.severity
             : "mid",

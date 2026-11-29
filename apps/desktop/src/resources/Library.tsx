@@ -78,7 +78,7 @@ function PackReader({ row, onClose }: { row: Row; onClose: () => void }) {
   );
 }
 
-function PdfReader({
+export function PdfReader({
   id,
   onExtract,
 }: {
@@ -88,11 +88,16 @@ function PdfReader({
   const [page, setPage] = useState(1);
   const extract = useOperation();
   const [jump, setJump] = useState("");
-  const result = useResource("resource-pdf:" + id + ":" + page, async () => {
-    if (!bridge().previewResourcePage)
-      throw new Error("当前版本未连接 PDF 阅读服务。");
-    return bridge().previewResourcePage!(id, page);
-  });
+  const result = useResource(
+    "resource-pdf:" + id + ":" + page,
+    async () => {
+      const read = bridge().previewResourcePage;
+      if (!read) throw new Error("当前版本未连接 PDF 阅读服务。");
+      return read(id, page);
+    },
+    { refreshOnWorkspaceChange: false },
+  );
+  const currentPage = result.data?.page === page ? result.data : undefined;
   return (
     <>
       <div className="button-group">
@@ -140,20 +145,20 @@ function PdfReader({
       {result.loading ? (
         <Loading label="正在读取本地原件…" />
       ) : (
-        result.data && (
+        currentPage && (
           <img
             style={{ width: "100%" }}
             alt={"原件第 " + page + " 页"}
-            src={result.data.image}
+            src={currentPage.image}
           />
         )
       )}
-      {onExtract && result.data && !result.loading && (
+      {onExtract && currentPage && !result.loading && (
         <Button
           small
           busy={extract.busy}
           onClick={() =>
-            void extract.run(() => onExtract(result.data!.image, page))
+            void extract.run(() => onExtract(currentPage.image, page))
           }
         >
           识别本页习题
@@ -167,14 +172,18 @@ function PdfReader({
   );
 }
 
-function DocumentFiles({
+export type LocalReader = {
+  row: Row;
+  onExtract?: (file: Attachment, page: number) => Promise<void>;
+};
+export function DocumentFiles({
   row,
   onClose,
   onExtract,
 }: {
   row: Row;
   onClose: () => void;
-  onExtract: (file: Attachment, page: number) => Promise<void>;
+  onExtract?: (file: Attachment, page: number) => Promise<void>;
 }) {
   const op = useOperation();
   const files = useResource("resource-files:" + row.id, () =>
@@ -185,12 +194,14 @@ function DocumentFiles({
   const [active, setActive] = useState(row.data.value.attachmentIds[0]);
   const file = files.data?.find((f) => f.id === active);
   return (
-    <Dialog
-      title={row.data.value.title}
-      subtitle={row.data.value.source}
-      wide
-      onClose={onClose}
-    >
+    <section className="resource-reading-page" aria-label="本机原件阅读">
+      <div className="row between">
+        <div>
+          <h1>{row.data.value.title}</h1>
+          <p className="subtle">{row.data.value.source} · 本机原件</p>
+        </div>
+        <Button onClick={onClose}>返回资料</Button>
+      </div>
       <Field label="原件">
         <select value={active} onChange={(e) => setActive(e.target.value)}>
           {files.data?.map((f) => (
@@ -201,7 +212,7 @@ function DocumentFiles({
           ))}
         </select>
       </Field>
-      {files.loading ? (
+      {files.loading && !file ? (
         <Loading />
       ) : file ? (
         <>
@@ -224,7 +235,7 @@ function DocumentFiles({
               key={file.id}
               id={file.id}
               onExtract={
-                row.data.value.answerIds.includes(file.id)
+                !onExtract || row.data.value.answerIds.includes(file.id)
                   ? undefined
                   : async (image, page) => {
                       const scan = await bridge().importImage(
@@ -243,7 +254,7 @@ function DocumentFiles({
         <p>原件未同步到本机。</p>
       )}
       <InlineError error={op.error || files.error} />
-    </Dialog>
+    </section>
   );
 }
 
@@ -425,18 +436,19 @@ export function Library({
   library,
   onSaved,
   onSelect,
+  onRead,
 }: {
   selection: ResourceSelection;
   library: Row[];
   onSaved: () => void;
   onSelect: (patch: ResourceSelection) => void;
+  onRead: (view: LocalReader) => void;
 }) {
   const app = useApp();
   const op = useOperation();
   const [pack, setPack] = useState<Row>();
   const [bank, setBank] = useState(false);
   const [edit, setEdit] = useState<{ row?: Row; type: ResourceType }>();
-  const [read, setRead] = useState<Row>();
   const [intake, setIntake] = useState<ResourceIntake>();
   const [query, setQuery] = useState("");
   const [mine, setMine] = useState(true);
@@ -470,7 +482,6 @@ export function Library({
       return;
     }
     const range = teachingRange({ ...r, questionIds: [], resourceIds: [] });
-    setRead(undefined);
     setIntake({
       files,
       answerIds: r.answerIds,
@@ -606,7 +617,16 @@ export function Library({
             )}
             <div className="button-group">
               {r.attachmentIds.length > 0 && (
-                <Button small icon={BookOpen} onClick={() => setRead(row)}>
+                <Button
+                  small
+                  icon={BookOpen}
+                  onClick={() =>
+                    onRead({
+                      row,
+                      onExtract: (scan, page) => recognize(row, scan, page),
+                    })
+                  }
+                >
                   阅读原件
                 </Button>
               )}
@@ -672,13 +692,6 @@ export function Library({
             setBank(false);
             onSaved();
           }}
-        />
-      )}
-      {read && (
-        <DocumentFiles
-          row={read}
-          onExtract={(scan, page) => recognize(read, scan, page)}
-          onClose={() => setRead(undefined)}
         />
       )}
       {pack && <PackReader row={pack} onClose={() => setPack(undefined)} />}

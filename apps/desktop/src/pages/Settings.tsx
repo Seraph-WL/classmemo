@@ -1,3 +1,5 @@
+import { HotwordSettings } from "./HotwordSettings";
+import { ShortcutSettings } from "./ShortcutSettings";
 import { DesktopUpdateSettings } from "./DesktopUpdateSettings";
 import { useEffect, useState } from "react";
 import {
@@ -53,6 +55,7 @@ import {
   useResource,
 } from "../hooks";
 import { SpeakButton, TaskCard } from "../components/controls";
+import { presetProfile, protocolCapabilities, providerPresets } from "./provider-presets";
 import { LegacyImportReport } from "../components/LegacyImportReport";
 import {
   Badge,
@@ -78,6 +81,17 @@ const protocolNames: Record<ProviderProtocol, string> = {
   "system-tts": "系统语音朗读",
 };
 const capabilities: Capability[] = ["asr", "tts", "text", "vision"];
+
+export type DesktopSection = "providers" | "sync" | "data" | "update" | "shortcuts";
+export function SettingsSection({ section }: { section: DesktopSection }) {
+  switch (section) {
+    case "providers": return <><ProviderSettings /><HotwordSettings /></>;
+    case "sync": return <SyncSettings />;
+    case "data": return <DataSettings />;
+    case "update": return <DesktopUpdateSettings />;
+    case "shortcuts": return <ShortcutSettings />;
+  }
+}
 
 export function SettingsPage() {
   const app = useApp();
@@ -115,15 +129,7 @@ export function SettingsPage() {
           onChange={(next) => void changeTab(next)}
         />
       </div>
-      {tab === "providers" ? (
-        <ProviderSettings />
-      ) : tab === "sync" ? (
-        <SyncSettings />
-      ) : tab === "update" ? (
-        <DesktopUpdateSettings />
-      ) : (
-        <DataSettings />
-      )}
+      <SettingsSection section={tab} />
     </>
   );
 }
@@ -132,6 +138,7 @@ function ProviderSettings() {
   const app = useApp();
   const [editor, setEditor] = useState<ProviderProfile | "new" | null>(null);
   const [preset, setPreset] = useState<ProviderProfile | null>(null);
+  const [suggested, setSuggested] = useState("");
   const [filter, setFilter] = useState<"all" | "local" | "cloud">("all");
   const [testResult, setTestResult] = useState<{
     id: string;
@@ -255,6 +262,19 @@ function ProviderSettings() {
           value={filter}
           onChange={setFilter}
         />
+        {filter === "cloud" && (
+          <select aria-label="从云端预设添加服务" value="" onChange={event => {
+            setSuggested(event.target.value);
+            setEditor("new");
+          }}>
+            <option value="">选择云端服务商…</option>
+            {providerPresets.filter(item => item.protocol !== "ollama").map(item => (
+              <option key={item.id} value={item.id}>
+                {item.name} · {item.capabilities.map(cap => capabilityLabels[cap]).join("、")}
+              </option>
+            ))}
+          </select>
+        )}
         <Button tone="primary" icon={Plus} onClick={() => setEditor("new")}>
           添加模型服务
         </Button>
@@ -347,7 +367,7 @@ function ProviderSettings() {
           <EmptyState
             icon={CloudCog}
             title="选择适合你的模型服务"
-            description="语音转写、语音朗读、文本理解和视觉识别可以独立配置，也可以为同一能力保存多个服务。"
+            description={filter === "local" ? "添加 Ollama 服务，或从本地语音模型目录选择已安装的引擎。" : "添加服务时可以选择 DeepSeek、千问、豆包、Kimi、OpenAI 等预设，或填写自定义接口。"}
             action={
               <Button
                 tone="primary"
@@ -360,7 +380,7 @@ function ProviderSettings() {
           />
         </Panel>
       )}
-      <div className="mt">
+      {filter !== "cloud" && <div className="mt">
         <Panel
           title="本地语音模型"
           action={
@@ -445,14 +465,16 @@ function ProviderSettings() {
               ))}
           </div>
         </Panel>
-      </div>
+      </div>}
       {(editor || preset) && (
         <ProviderEditor
           original={editor && editor !== "new" ? editor : undefined}
           preset={preset || undefined}
+          suggested={suggested}
           onClose={() => {
             setEditor(null);
             setPreset(null);
+            setSuggested("");
           }}
         />
       )}
@@ -463,10 +485,12 @@ function ProviderSettings() {
 function ProviderEditor({
   original,
   preset,
+  suggested,
   onClose,
 }: {
   original?: ProviderProfile;
   preset?: ProviderProfile;
+  suggested: string;
   onClose: () => void;
 }) {
   const app = useApp();
@@ -485,11 +509,21 @@ function ProviderEditor({
         language: "zh",
       },
   );
-  const [profile, setProfile] = useState(initial);
+  const [templateId, setTemplateId] = useState(suggested);
+  const template = providerPresets.find(p => p.id === templateId);
+  const [profile, setProfile] = useState(() => template ? presetProfile(template, initial.id) : initial);
+  const matchingPreset = providerPresets.find(p => p.model && p.model === profile.model &&
+    p.baseUrl === profile.baseUrl && (p.protocol || "openai-compatible") === profile.protocol);
+  const selectableCapabilities = matchingPreset
+    ? [...new Set([...matchingPreset.capabilities, ...profile.capabilities])]
+    : template?.id === "ark" && profile.baseUrl === template.baseUrl
+      ? capabilities.filter(cap => cap === "text" || cap === "vision")
+      : protocolCapabilities[profile.protocol];
+  const modelDocs = (matchingPreset || template)?.docs;
   const [apiKey, setApiKey] = useState("");
   const [clearCredential, setClearCredential] = useState(false);
   const [options, setOptions] = useState(
-    initial.options ? JSON.stringify(initial.options, null, 2) : "",
+    profile.options ? JSON.stringify(profile.options, null, 2) : "",
   );
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [models, setModels] = useState<string[]>([]);
@@ -503,14 +537,10 @@ function ProviderEditor({
   const close = useGuardedClose(dirty, onClose);
   const native = ["sherpa-onnx", "system-tts"].includes(profile.protocol);
   const setProtocol = (protocol: ProviderProtocol) => {
-    const caps: Capability[] =
-      protocol === "sherpa-onnx"
-        ? ["asr"]
-        : protocol === "system-tts"
-          ? ["tts"]
-          : protocol === "anthropic"
-            ? ["text", "vision"]
-            : profile.capabilities;
+    const compatible = protocolCapabilities[protocol];
+    const selected = profile.capabilities.filter(cap => compatible.includes(cap));
+    const caps = selected.length ? selected : [compatible[0]];
+    setTemplateId("");
     setProfile({
       ...profile,
       protocol,
@@ -525,8 +555,20 @@ function ProviderEditor({
           : profile.baseUrl,
     });
   };
+  const applyTemplate = (id: string) => {
+    const next = providerPresets.find(p => p.id === id);
+    const draft = next ? presetProfile(next, initial.id) : initial;
+    setTemplateId(id);
+    setProfile(draft);
+    setOptions(draft.options ? JSON.stringify(draft.options, null, 2) : "");
+    setModels([]);
+    setApiKey("");
+    setClearCredential(false);
+  };
   const save = async () => {
     const result = await op.run(async () => {
+      if (template && !profile.model?.trim()) throw new Error("请填写服务商提供的模型 ID 或推理接入点 ID。");
+      if (template && profile.location === "cloud" && !apiKey.trim()) throw new Error("请填写此服务的 API 密钥。");
       if (!profile.name.trim()) throw new Error("请为服务起一个名称。");
       if (!profile.capabilities.length) throw new Error("请至少选择一项能力。");
       if (!native && !profile.baseUrl?.trim())
@@ -586,6 +628,16 @@ function ProviderEditor({
       }
     >
       <div className="form-grid">
+        {!original && !preset && (
+          <Field label="服务商预设" className="full" hint={template?.hint || "预设会填入服务地址、模型和对应能力。"}>
+            <select value={templateId} onChange={e => applyTemplate(e.target.value)}>
+              <option value="">自定义服务</option>
+              {providerPresets.map(p => <option key={p.id} value={p.id}>
+                {p.name} · {p.capabilities.map(c => capabilityLabels[c]).join("、")}
+              </option>)}
+            </select>
+          </Field>
+        )}
         <Field label="服务名称" className="full">
           <input
             aria-label="服务名称"
@@ -622,9 +674,12 @@ function ProviderEditor({
           </select>
         </Field>
         <div className="field full">
-          <span className="field-label">支持的能力</span>
-          <div className="pills">
-            {capabilities.map((capability) => (
+          <div className="toolbar">
+            <span className="field-label">支持的能力</span>
+            {modelDocs && <Button small tone="ghost" onClick={() => void op.run(() => bridge().openExternal(modelDocs))}>官方模型说明</Button>}
+          </div>
+          <div className="pills" role="group" aria-label="支持的能力">
+            {selectableCapabilities.map((capability) => (
               <label className="checkbox-label pill" key={capability}>
                 <input
                   type="checkbox"
@@ -751,7 +806,9 @@ function ProviderEditor({
             hint={
               original?.hasCredential
                 ? "已有密钥。留空保留原密钥，输入新密钥将替换。"
-                : "使用自己的服务账户；本机无鉴权服务可以留空。"
+                : template && profile.location === "cloud"
+                  ? "请填写" + template.name + "对应账户的 API Key，密钥仅保存在本机。"
+                  : "使用自己的服务账户；本机无鉴权服务可以留空。"
             }
           >
             <input
@@ -825,7 +882,9 @@ function ProviderEditor({
       {showAdvanced && (
         <Field
           label="附加参数 JSON"
-          hint="按服务商要求填写，例如豆包 appId、resourceId 或其他协议选项。"
+          hint={profile.protocol === "doubao"
+            ? "resourceId 为已开通的语音资源 ID。旧版双凭据模式请设置 authMode 为 legacy，并在 API 密钥栏填写含 appId 和 accessToken 的 JSON。"
+            : "例如 maxTokens 控制输出长度，useModelTemperature 设为 true 可沿用模型的采样温度。"}
         >
           <textarea
             className="mt-sm"

@@ -1,0 +1,4 @@
+[
+  {"id":"seed-subject","name":"学科词汇","enabled":true,"words":["自然拼读","绘本","开麦","连麦","跟读","打卡"]},
+  {"id":"seed-classroom","name":"课堂用语","enabled":true,"words":["老师","家长群","学习报告"]}
+]

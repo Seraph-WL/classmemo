@@ -116,15 +116,21 @@ pub async fn complete(
         }
         _ => bail!("此协议不支持文本或视觉任务"),
     };
-    parse_structured(&completion_text(client, provider, route, &body).await?)
+    parse_structured(&completion_text(client, provider, route, body).await?)
 }
 
 pub(crate) async fn completion_text(
     client: &reqwest::Client,
     provider: &SelectedProvider,
     route: &str,
-    body: &Value,
+    mut body: Value,
 ) -> Result<String> {
+    // Some compatible endpoints require the model's own sampling parameters.
+    if provider.profile.options.get("useModelTemperature").and_then(Value::as_bool) == Some(true) {
+        if let Some(fields) = body.as_object_mut() {
+            fields.remove("temperature");
+        }
+    }
     let response = provider
         .authorize(client.post(provider.endpoint(route)?))
         .json(&body)
@@ -200,18 +206,11 @@ pub async fn transcribe(
         .as_deref()
         .filter(|l| !l.is_empty() && *l != "auto")
     {
-        form = form.text("language", language.to_string());
+        let field = if provider.model()? == "gpt-transcribe" { "languages[]" } else { "language" };
+        form = form.text(field, language.to_string());
     }
     if !hotwords.is_empty() {
-        form = form.text(
-            "prompt",
-            hotwords
-                .iter()
-                .take(100)
-                .cloned()
-                .collect::<Vec<_>>()
-                .join("、"),
-        );
+        form = form.text("prompt", hotwords.join("、"));
     }
     let response = provider
         .authorize(client.post(provider.endpoint("audio/transcriptions")?))
