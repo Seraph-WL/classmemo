@@ -1,0 +1,515 @@
+文件,字节,SHA-256,最近核对轮次,核对方式,行范围或图像尺寸,批次 / 段与尾部回执,回执 UTC 时间
+.github/workflows/quality.yml,3235,e68b5ae26745e0e3027a01600654af7b27f6b47ae78a6672534b4e8fde55f177,增量1,gemini-4-hydrogen,1–116,batch-001/S0001=Td173a2c,2026-11-29T18:23:21.638Z
+.github/workflows/release.yml,4528,373afcf45b3f9a05e14fa47065c7a3f997fc2ff29dd37bf72c9eef096b777f5a,基线,gemini-4-hydrogen,1–132,batch-001/S0002=T02bd052,2026-11-29T18:07:07.787Z
+.gitignore,581,e477971582b1b843297716594bfb6c2a3f0038f955aaf384962bec8f3a4796e6,基线,gemini-4-hydrogen,1–40,batch-001/S0003=Tf104449,2026-11-29T18:07:07.787Z
+.vscode/extensions.json,53,fbdfa49bdc52d5fca91f83896f904e607668717cedfe56e89313b657cd63349a,增量1,gemini-4-hydrogen,1–3,batch-001/S0002=T1d1b3a7,2026-11-29T18:23:21.638Z
+Cargo.lock,80235,f52e1dea688c09663ad711686580a3c583d6c3a0a38995b42cd0e50a42d2004b,基线,gemini-4-hydrogen,1–2482 | 2483–3214,batch-003/S0005=T16c9c5d | batch-003/S0006=Te7778ea,2026-11-29T18:11:34.091Z
+Cargo.toml,712,0d941dcb0a741a1b6ff496cd2fc566c3f9125ca54fd314ba383d28bcef317f11,基线,gemini-4-hydrogen,1–26,batch-001/S0007=T6537f35,2026-11-29T18:07:07.787Z
+LICENSE,4548,6666901133b83b6b1fa729fcbdc927e9158cbaf383c249b42760058df89f430a,基线,gemini-4-hydrogen,1–80,batch-001/S0008=Td126607,2026-11-29T18:07:07.787Z
+LICENSES/ClassMemo-MIT.txt,1066,f406f195fde12fc7417b2a37a2a00ab29f30e87c77ebe9b8925bb38c531a1ac3,基线,gemini-4-hydrogen,1–21,batch-001/S0009=T4dad82f,2026-11-29T18:07:07.787Z
+README.md,15813,a87b3c2f19be2aacd3728f6a759508d6e7d573a7d2118595d5033c4d75771288,增量2,gemini-4-hydrogen,1–178,batch-001/S0001=T28159f8,2026-11-29T18:28:12.009Z
+THIRD_PARTY_LICENSES.md,7433,e917287923e2d44d08b5934b909cf10144ab323a9a4668407b62035448bbb01e,增量2,gemini-4-hydrogen,1–112,batch-001/S0002=Ta0ac012,2026-11-29T18:28:12.009Z
+THIRD_PARTY_LICENSES.txt,440,3c9f791029c5755186da5a13f901d2f2dc2ca6bc7354da307833264ae7478874,基线,gemini-4-hydrogen,1–6,batch-001/S0012=T0d3c9d8,2026-11-29T18:07:07.787Z
+THIRD_PARTY_NOTICES.md,1300,7fcc776705921df9e069aa9d3f488e66ae4b325fea2d9223d4f80c829c2e7505,基线,gemini-4-hydrogen,1–11,batch-012/S0013=T9b9e233,2026-11-29T18:12:08.066Z
+apps/desktop/classroom.html,625,5a6fac171e6e67951b105135fd4ca293e42cc8e694e5ea0185fd4e0464f87075,基线,gemini-4-hydrogen,1–13,batch-001/S0014=T2e3dbef,2026-11-29T18:07:07.787Z
+apps/desktop/electron-builder.yml,1149,aafa5618931a0fd657007e5b0a5bb8eb0ca8c84081f6734cd1e2e511df4a85f3,基线,gemini-4-hydrogen,1–49,batch-001/S0015=T7574eea,2026-11-29T18:07:07.787Z
+apps/desktop/electron.vite.config.ts,1605,5952c859f2e7e298e651e00e49f029d397ff157aae2d8cd27b71b785f04504f8,基线,gemini-4-hydrogen,1–23,batch-001/S0016=T54710a4,2026-11-29T18:07:07.787Z
+apps/desktop/electron/classroom-preload.ts,617,15cfc1c719ecf7c8b6fac0caa984b68df9e5034fa1b4cb884ac762a277eabb93,基线,gemini-4-hydrogen,1–12,batch-015/S0017=T823bcc6,2026-11-29T18:06:57.123Z
+apps/desktop/electron/classroom-window.test.ts,5230,cb6960943d909146f0975bd8b9675d5df5ebfe4eaebc44a2b5d04d70afe74f42,基线,gemini-4-hydrogen,1–114,batch-015/S0018=Tb32d51f,2026-11-29T18:06:57.123Z
+apps/desktop/electron/classroom-window.ts,4514,c7eaa63bf7e6e944f32d1d53ae8a577f13e52da8e88476b9c4f2a33e609bc7cc,基线,gemini-4-hydrogen,1–115,batch-015/S0019=T4ddb1ef,2026-11-29T18:06:57.123Z
+apps/desktop/electron/courseware-html.ts,5731,8d86a6ce384ca48afde18f81528e6de2040379c01ef7debedf04dc2d4a8a2575,基线,gemini-4-hydrogen,1–93,batch-015/S0020=T9571393,2026-11-29T18:06:57.123Z
+apps/desktop/electron/courseware-pdf.ts,783,78a2ce0e6c0edef945a0414281b6da13792f4d007cf7dfa49299852bd8417da0,基线,gemini-4-hydrogen,1–15,batch-015/S0021=Tb47fedf,2026-11-29T18:06:57.123Z
+apps/desktop/electron/courseware.test.ts,4974,916013d3c8efc48d2ca78ce3a35daf49f64b56559776a909a44bd74fa69e8bf2,增量1,gemini-4-hydrogen,1–110,batch-003/S0005=Tcf49253,2026-11-29T18:26:07.443Z
+apps/desktop/electron/courseware.ts,7652,60e6a4c1f5f3d9bfe2dc299deba483961c368bd87963fd8050df252670f00191,增量1,gemini-4-hydrogen,1–204,batch-003/S0006=T01039c8,2026-11-29T18:26:07.443Z
+apps/desktop/electron/desktop-update.test.ts,5131,7db9a117e66dcc97fb4b455d3b7fb2d477a4abd774bac53ae8e8ca868917c382,基线,gemini-4-hydrogen,1–83,batch-015/S0024=T546d651,2026-11-29T18:06:57.123Z
+apps/desktop/electron/desktop-update.ts,6347,48874151ea497398591c6f6c04fc79715ec02d08c9a4dc89afb042fb26565769,基线,gemini-4-hydrogen,1–128,batch-015/S0025=T0af8b29,2026-11-29T18:06:57.123Z
+apps/desktop/electron/document-worker.ts,3251,e48f6c7767ac23a9103117218e8c7daefffa1c539dfcd6a9c25337cb80279277,基线,gemini-4-hydrogen,1–54,batch-015/S0026=Tf66c831,2026-11-29T18:06:57.123Z
+apps/desktop/electron/documents.ts,5857,456be33b5d55fad23cd6baa8937ed672884a3e8b2e51cff476a65435ecfff81f,基线,gemini-4-hydrogen,1–96,batch-015/S0027=Tc4f06ba,2026-11-29T18:06:57.123Z
+apps/desktop/electron/fn-hold.test.ts,1720,b4a294f790a99b9e124ffedae115348a554ffcb504e9215e03063eb963c997c1,基线,gemini-4-hydrogen,1–32,batch-015/S0028=T50df48c,2026-11-29T18:06:57.123Z
+apps/desktop/electron/fn-hold.ts,5277,198dfb804a77c408dc52f818a0386a1fb70cf682d7c7ab7c8ac68063aca60366,基线,gemini-4-hydrogen,1–122,batch-015/S0029=T5b57187,2026-11-29T18:06:57.123Z
+apps/desktop/electron/homework-host.ts,6375,e0c374b1d4ee9cca159eeb1d3e3f26594a8c952652ba63656e3cfbbe1369a7b6,增量1,gemini-4-hydrogen,1–181,batch-003/S0007=Te0da1f6,2026-11-29T18:26:07.443Z
+apps/desktop/electron/homework-preload.ts,242,76f8089865ea50a0e2757ea9067b10dcfa89e6884dc04a3991c0e84e903c345d,基线,gemini-4-hydrogen,1–5,batch-015/S0031=T1454392,2026-11-29T18:06:57.123Z
+apps/desktop/electron/homework-service.test.ts,4668,595f2f90fdd18cbdd610ebf7bac41a86aa74a8932ea26d21d5ad981a9f1840b6,基线,gemini-4-hydrogen,1–95,batch-015/S0032=Tfaff38f,2026-11-29T18:06:57.123Z
+apps/desktop/electron/homework-service.ts,4328,0adf92574f55451e5684120a16ac361c2e00377a2dd8c0da00aa4ea0a534b790,基线,gemini-4-hydrogen,1–120,batch-016/S0033=Te7aaa4d,2026-11-29T18:07:09.767Z
+apps/desktop/electron/homework-terminal.ts,6058,3f60b34166c2f0a9d54646550dcfff47adab4ab65aedb35a120988a6814b6d78,增量1,gemini-4-hydrogen,1–157,batch-003/S0008=Td4e8ee6,2026-11-29T18:26:07.443Z
+apps/desktop/electron/homework-wire.ts,1086,0607ae7b55318e9e999a7e869be71f19689db4a1d7377e0d335d007194dcfe2c,基线,gemini-4-hydrogen,1–19,batch-016/S0035=T611a7bb,2026-11-29T18:07:09.767Z
+apps/desktop/electron/main.ts,29644,dd7b5ec659f5f237764bfe5f9399e09ba90a1897da5fc4f17e8045239294186d,增量4,gemini-4-hydrogen,1–446,batch-001/S0001=T2b96a7c,2026-11-29T18:36:15.883Z
+apps/desktop/electron/paper.test.ts,3177,099d05e6da8904065b24cfe38ff66dcf7ab2d3043a30a08e44c6695cb4f3d663,增量1,gemini-4-hydrogen,1–43,batch-003/S0010=Tdca1b2b,2026-11-29T18:26:07.443Z
+apps/desktop/electron/paper.ts,4744,eb203fa746a7d4b4f1244695001c00e727a3399f44f87639515afefb37c13c34,增量1,gemini-4-hydrogen,1–37,batch-003/S0011=T971bb91,2026-11-29T18:26:07.443Z
+apps/desktop/electron/preload.ts,3398,7ab018da1c36e19d0f1e24a748cc6f9ed8585c3f63678f6db0e19e490fe8c339,增量1,gemini-4-hydrogen,1–46,batch-003/S0012=Tc431ac5,2026-11-29T18:26:07.443Z
+apps/desktop/electron/publisher-catalog.ts,1777,1acf4dc7dc20509aa3a92b9f776ef964845476bec897bb3ae5e6aebca7acb60d,基线,gemini-4-hydrogen,1–51,batch-016/S0040=T80e5dff,2026-11-29T18:07:09.767Z
+apps/desktop/electron/resource-files.ts,4476,c54b7ff67656c0188c4d20b7a7d92c9052ee472f46546df9f513805ee78abc82,基线,gemini-4-hydrogen,1–111,batch-016/S0041=Tb7ccbab,2026-11-29T18:07:09.767Z
+apps/desktop/electron/resource-flight.ts,402,bb6600a8066a3d1616381c84e806b5fc1653249d298b3950c9abf22cf6093450,基线,gemini-4-hydrogen,1–12,batch-016/S0042=T7314471,2026-11-29T18:07:09.767Z
+apps/desktop/electron/resource-reading.test.ts,4172,b49bf2e0c159942a8716d3418eaac6526b13333f62e27af2c4b3c4e4a757c4fd,基线,gemini-4-hydrogen,1–94,batch-016/S0043=T5545a52,2026-11-29T18:07:09.767Z
+apps/desktop/electron/resource-reading.ts,7610,06510fd0a84aa61b034fb454e93dcb4409ca227d5dc7d9354e4059869acb733c,基线,gemini-4-hydrogen,1–221,batch-016/S0044=T0b18301,2026-11-29T18:07:09.767Z
+apps/desktop/electron/security.test.ts,2014,c3b0f6e7dfc4d7d6c2e7856cd4fb312058145830a6128c3f6b793c614f52646d,基线,gemini-4-hydrogen,1–30,batch-016/S0045=Tb0e7f82,2026-11-29T18:07:09.767Z
+apps/desktop/electron/security.ts,1752,656319db50db655b73193df497e787226096e4de061698feb05bcae1e9caa48c,基线,gemini-4-hydrogen,1–26,batch-016/S0046=T93267e7,2026-11-29T18:07:09.767Z
+apps/desktop/electron/shortcuts.test.ts,1797,db811ff83c39ad42932e50c0a22eb4abd52f9bc4de39161f5d16bebd8e1f0cbc,基线,gemini-4-hydrogen,1–36,batch-016/S0047=T91c79b2,2026-11-29T18:07:09.767Z
+apps/desktop/electron/shortcuts.ts,2290,8f218d941a0b3717d3f57bd2d0304631218a9ff59b7cddfdce056b809e768edf,基线,gemini-4-hydrogen,1–46,batch-016/S0048=T0ee6029,2026-11-29T18:07:09.767Z
+apps/desktop/electron/taxonomy-adapter.ts,4973,2dd0e55349c5d4c1c948b6ad800ec245e88d44ffab779d6217b3263b0f4ed887,增量1,gemini-4-hydrogen,1–85,batch-003/S0013=Tf2d0be4,2026-11-29T18:26:07.443Z
+apps/desktop/electron/taxonomy-release.json,1813,630f99bbd1f15fd66f2ec7d2713ef69fa9d277bd4b9c6c65683e3b9c06282575,增量1,gemini-4-hydrogen,1–62,batch-003/S0014=T5eacacd,2026-11-29T18:26:07.443Z
+apps/desktop/electron/taxonomy-store.test.ts,4498,0e4dfa175819aa860c014b7b3dd79cde4d5dd2f387fa7ff352b0a201a6a3b479,增量1,gemini-4-hydrogen,1–75,batch-003/S0015=T64ec68c,2026-11-29T18:26:07.443Z
+apps/desktop/electron/taxonomy-store.ts,7943,e4c1e399e1ac21076ac93eba17fca256a6f8f58a5d4acd41ba2d9712df578f13,增量2,gemini-4-hydrogen,1–156,batch-002/S0003=Te94874d,2026-11-29T18:27:22.858Z
+apps/desktop/electron/worker-client.test.ts,2740,ccd05bf62d9c55c57eec4fc4f518e3223fbde1fb39b23eb758ca5bb9fbd5176d,增量1,gemini-4-hydrogen,1–45,batch-004/S0017=T3809ac1,2026-11-29T18:22:57.290Z
+apps/desktop/electron/worker-client.ts,6207,af1e0a7b7fd0a4a39dd3859c447a36cd42eb3d47e9c8035e3fac6c79f2204af3,增量1,gemini-4-hydrogen,1–116,batch-004/S0018=T2433393,2026-11-29T18:22:57.290Z
+apps/desktop/electron/workstation-native.test.ts,2104,b0856a9d74213a3d271a787897a2e572733bed0092083872d0faa1404eeb28cb,基线,gemini-4-hydrogen,1–31,batch-017/S0051=T5d4a964,2026-11-29T18:07:05.837Z
+apps/desktop/electron/workstation-native.ts,3225,f30113750b18083a52078cc69eae0964f949cb802295b7365001d71b55fe1fc2,基线,gemini-4-hydrogen,1–37,batch-017/S0052=T6be3e3a,2026-11-29T18:07:05.837Z
+apps/desktop/homework.html,828,388102b5cff0ebc39e0dadaa921154814fac1b622c9a6589b6e0fa25d30999f9,基线,gemini-4-hydrogen,1–27,batch-001/S0053=Tdac38b8,2026-11-29T18:07:07.787Z
+apps/desktop/index.html,1728,5cb9ffea8c58633a357f3490c242720218374bb6b8f2929700abe416bd8cdad0,增量1,gemini-4-hydrogen,1–21,batch-001/S0019=Tcffe810,2026-11-29T18:23:21.638Z
+apps/desktop/package.json,1361,e8b576eeaf2195b1c829e5e88358c23a874258b10ab82c7ac6bda366128acc5b,增量1,gemini-4-hydrogen,1–44,batch-001/S0020=T52eae10,2026-11-29T18:23:21.638Z
+apps/desktop/resources/icon.icns,100283,47611cfe4924c098c9a933df743f723a942f4370d3738739aa22f760d5434cd0,基线,本机图像解码,1024 × 1024，10 帧,,
+apps/desktop/resources/icon.ico,8370,dd3872baf6a373739894786667c4a54d0644e5a2e7027b541b98c8a3b6f24173,基线,本机图像解码,256 × 256，1 帧,,
+apps/desktop/resources/icon.png,40570,b584916c4f37d4b2e7de08ddbcc9882c239075ff8fc5f12e307e9d19674236e8,基线,本机图像解码,1024 × 1024，1 帧,,
+apps/desktop/resources/tray.png,1031,d350c5d492f3be3689afa2ff8a76efe4262ee6db28a0cbd86ff7b06b9ab41888,基线,本机图像解码,40 × 40，1 帧,,
+apps/desktop/src/App.tsx,11697,7b7fa39028bc7e9d75f182949efdc3ba2ff0c3d1081ca09f66c5f975b2882193,基线,gemini-4-hydrogen,1–357,batch-018/S0056=T916cb1a,2026-11-29T18:07:06.966Z
+apps/desktop/src/__tests__/workflows.test.tsx,31210,b5262d60b127e95760d7c806849809ccf03855816bd8f6a2e5a9d2333cdeb9e8,增量4,gemini-4-hydrogen,1–672,batch-002/S0002=T4d16b1c,2026-11-29T18:36:17.234Z
+apps/desktop/src/__tests__/workstation-mapping.test.ts,28772,5b8d4d370e9c079f1ced09dba3758d54b38bef3d7909011b458a122f47ee5fea,基线,gemini-4-hydrogen,1–444,batch-018/S0058=T2fe48e9,2026-11-29T18:07:06.966Z
+apps/desktop/src/api.ts,3212,0d2f080a717ba64dfed6eab27a26402d08ac0ff6fb0afb69c18a4de66d639a18,基线,gemini-4-hydrogen,1–120,batch-018/S0059=T2506982,2026-11-29T18:07:06.966Z
+apps/desktop/src/app-context.tsx,13686,e6852ba6c84f7b918c7ca1be2f126ccee6db9094717ac5676dfebf19ad91b590,增量1,gemini-4-hydrogen,1–415,batch-005/S0022=Tb1852ca,2026-11-29T18:22:52.569Z
+apps/desktop/src/classroom-main.ts,554,d05e139a780e54f71573087e0e7169444bc542024c1cb54ae17d6932ae26f9fc,基线,gemini-4-hydrogen,1–12,batch-018/S0061=T9f5647a,2026-11-29T18:07:06.966Z
+apps/desktop/src/components/LegacyImportReport.tsx,1600,0386e34cfea48268eeac0a397244ad2d2b68ddb7566b4171ea70158fb5d27833,基线,gemini-4-hydrogen,1–22,batch-018/S0062=T59e2130,2026-11-29T18:07:06.966Z
+apps/desktop/src/components/ObservationTags.tsx,1646,05af8c47a3a585dc2392aa3d21ed26a7bc2dae5c014f3c77e38e6c2772123199,基线,gemini-4-hydrogen,1–46,batch-018/S0063=Tfbf9aba,2026-11-29T18:07:06.966Z
+apps/desktop/src/components/controls.tsx,17672,baf420f4497a1a49a17ac4f82df4251dfcd593e8d7c8972e2e0b8c8fbbde01ee,基线,gemini-4-hydrogen,1–625,batch-019/S0064=T5e46373,2026-11-29T18:07:11.643Z
+apps/desktop/src/components/ui.tsx,10373,c9f2fb7ce3d89b5acbbc1646fad5c51454f7e861616d31a60621605a22906c19,增量1,gemini-4-hydrogen,1–447,batch-005/S0023=T6cd8f0c,2026-11-29T18:22:52.569Z
+apps/desktop/src/homework-terminal.css,3147,2b042bc64bbe4dd4ea649e2aea2269ad000d9f2e6b5cc6f26d50a2c28cf3af0e,基线,gemini-4-hydrogen,1–62,batch-019/S0066=Tdf409c2,2026-11-29T18:07:11.643Z
+apps/desktop/src/homework-terminal.ts,7454,1f7656d931e60c76436856f28f55b8facf08c8efddbf31c46606a80d32e81ba2,增量1,gemini-4-hydrogen,1–184,batch-005/S0024=Tef00a8f,2026-11-29T18:22:52.569Z
+apps/desktop/src/hooks.ts,3872,6f7be8828b5283b4e233bbde34876d2ba4fdb68cde7a01c9b8f549b63545360a,基线,gemini-4-hydrogen,1–137,batch-019/S0068=Te2dfbd6,2026-11-29T18:07:11.643Z
+apps/desktop/src/main.tsx,2471,d7bd6f38d6bdde6c68d4b90365cd6384eea38f3b19df65de06569125dd7f002b,基线,gemini-4-hydrogen,1–47,batch-019/S0069=T46a8c51,2026-11-29T18:07:11.643Z
+apps/desktop/src/pages/Assessments.tsx,26522,2ef16eed9e4cc8f9267ec0292d82fd7ec3b563337d254ef769db5189d2ab0d1e,基线,gemini-4-hydrogen,1–838,batch-019/S0070=T85e015f,2026-11-29T18:07:11.643Z
+apps/desktop/src/pages/Classroom.tsx,19917,8773824e7fb72a902acae70d33d2d6976a0ea194d6e30a487203d6cb9fd1821c,基线,gemini-4-hydrogen,1–632,batch-020/S0071=T80882ec,2026-11-29T18:07:16.311Z
+apps/desktop/src/pages/Courseware.tsx,14855,c4ae02954adfca97c897257e6d283ca8838f88c1a5e02071268e89b0bb2ed455,增量1,gemini-4-hydrogen,1–397,batch-005/S0025=T1599c34,2026-11-29T18:22:52.569Z
+apps/desktop/src/pages/DesktopUpdateSettings.test.tsx,1964,cad284442ed7cdaf0540870afc818860880fe44156f06e41c9cc8f2d3f0ac5fb,基线,gemini-4-hydrogen,1–35,batch-020/S0073=T5cb48b2,2026-11-29T18:07:16.311Z
+apps/desktop/src/pages/DesktopUpdateSettings.tsx,3572,914ab3ad9e037d2c99062e55494792c35aeef4b06e30e2c6fd99795a3b81418b,基线,gemini-4-hydrogen,1–61,batch-020/S0074=T8f2bc25,2026-11-29T18:07:16.311Z
+apps/desktop/src/pages/FnHoldSettings.tsx,2593,1eeeb2a5e69cb8d582e67c4071cc8eff8576f2dc90027ded8671b2695b764218,基线,gemini-4-hydrogen,1–43,batch-020/S0075=Tce3b733,2026-11-29T18:07:16.311Z
+apps/desktop/src/pages/HotwordSettings.test.ts,1513,c317e57216bf70d7500f8beead956e2c608a3100e7f0ddf11ba14b696e620d10,基线,gemini-4-hydrogen,1–19,batch-020/S0076=T518a3c1,2026-11-29T18:07:16.311Z
+apps/desktop/src/pages/HotwordSettings.tsx,7926,758d960da7f8b94a4df14525570e6ec97378d097f6d7048539c84bcad7909935,基线,gemini-4-hydrogen,1–130,batch-020/S0077=Tcde9ef6,2026-11-29T18:07:16.311Z
+apps/desktop/src/pages/Lessons.tsx,16044,06920f2ad5799e5ee2ab12b42f5cf58e2cacda23bd161f74b001162f12448bf8,基线,gemini-4-hydrogen,1–493,batch-020/S0078=Tb07f853,2026-11-29T18:07:16.311Z
+apps/desktop/src/pages/OrganizeTemplateSettings.test.ts,2044,6ac15c7899cdd59950c880ced8cfc23d34fc3eb8f73e636a27530cdbade865fe,基线,gemini-4-hydrogen,1–27,batch-020/S0079=T3d86211,2026-11-29T18:07:16.311Z
+apps/desktop/src/pages/OrganizeTemplateSettings.tsx,5692,d85fd6f18b1708526f58f70a5a27c21dc2ee1b4248ad8951277f2b11e3a814bd,基线,gemini-4-hydrogen,1–74,batch-020/S0080=Tfb4f063,2026-11-29T18:07:16.311Z
+apps/desktop/src/pages/Papers.tsx,21143,38d118d9c598e2019d6c33de904a3b598b4373c706a591b4a216187ad0b989cf,基线,gemini-4-hydrogen,1–698,batch-021/S0081=T9d822a1,2026-11-29T18:07:17.519Z
+apps/desktop/src/pages/Questions.tsx,29159,e863321e9055c486be675e4ad450aeb927d07b261338f514a9bd90bd376f169c,增量1,gemini-4-hydrogen,1–805,batch-006/S0026=Teee69fe,2026-11-29T18:22:55.307Z
+apps/desktop/src/pages/Records.test.ts,1079,8c0f6f606dcaf96dc861a36beaf3133101c9323e7506156f16a5dffd6ddb4813,增量1,gemini-4-hydrogen,1–14,batch-006/S0027=Tf4ac3cf,2026-11-29T18:22:55.307Z
+apps/desktop/src/pages/Records.tsx,34123,3e6596cdcc67205a6647fa21e9ddeba1273ed9211c28204a38152eff7722fdf9,增量4,gemini-4-hydrogen,1–939,batch-002/S0003=Tf215f4d,2026-11-29T18:36:17.234Z
+apps/desktop/src/pages/Resources.tsx,13478,3fc5972791fa72d8dc213540ddad7f765b598f2b0ac72c1a400c10390a190c51,增量1,gemini-4-hydrogen,1–403,batch-006/S0029=T73e35fc,2026-11-29T18:22:55.307Z
+apps/desktop/src/pages/Settings.tsx,57449,5a4308ad32a736bf8a01f5e2b961baf5e50b46c746b4b29eef584a85b9325f36,增量1,gemini-4-hydrogen,1–1695,batch-007/S0030=Tff27596,2026-11-29T18:22:53.940Z
+apps/desktop/src/pages/ShortcutSettings.tsx,3527,69f8a926efd3797ef94672694b2352bb231ab8011120b6a526215347de6c5296,基线,gemini-4-hydrogen,1–56,batch-022/S0086=Teef09a9,2026-11-29T18:07:14.405Z
+apps/desktop/src/pages/Students.tsx,37876,99f97b3111332e8803155770fb55a67701915852015b1276a96dc37c741029e3,增量1,gemini-4-hydrogen,1–1143,batch-008/S0031=T2382f20,2026-11-29T18:25:57.128Z
+apps/desktop/src/pages/Today.tsx,15386,a87ab1449ff50903937f5935bb205d57c99d49ec24bbad086fefaf6be7faa879,基线,gemini-4-hydrogen,1–445,batch-023/S0088=Te6a0375,2026-11-29T18:07:18.372Z
+apps/desktop/src/pages/Todos.tsx,10298,d729fd16fb9e7b453eba396013e9b95342afb0503801f6fcbed0a736daa0c61f,基线,gemini-4-hydrogen,1–347,batch-023/S0089=Tf496d6e,2026-11-29T18:07:18.372Z
+apps/desktop/src/pages/provider-presets.test.tsx,4608,e75d27781b4be65af9fc238ff179f34c5c9b9f8e671ffde2fb794a40cd9f3705,基线,gemini-4-hydrogen,1–70,batch-023/S0090=Td1f8f64,2026-11-29T18:07:18.372Z
+apps/desktop/src/pages/provider-presets.ts,6128,b27fc0b4bab80bc465762b6d18bc259928bb5e2030cdf887c4e81ae0e7970c3c,基线,gemini-4-hydrogen,1–134,batch-023/S0091=T38afc2c,2026-11-29T18:07:18.372Z
+apps/desktop/src/resources/BankImport.tsx,3981,e3b5d4cf0362eed52b694502b822f08e5735f97a713f5d3cdfbd192ea9d0ba81,基线,gemini-4-hydrogen,1–123,batch-025/S0092=T4576b42,2026-11-29T18:15:11.474Z
+apps/desktop/src/resources/Catalog.tsx,12542,dfdb999f3d251b8ddceaefda565398fd7e5cd2889d6775eea130f4b4a7ebf890,增量2,gemini-4-hydrogen,1–401,batch-003/S0004=T82b96ec,2026-11-29T18:27:35.158Z
+apps/desktop/src/resources/Library.tsx,22426,9c977f1c25561816fe49e99c4e924d59b960ba0246ef6751173ea2b79ea06c1c,增量2,gemini-4-hydrogen,1–746,batch-003/S0005=Td165b7f,2026-11-29T18:27:35.158Z
+apps/desktop/src/resources/OfficialReader.tsx,12598,2c70fa3215b6e8bcf3be79de8b6080d91cf4dd6b8aa46afd941b0d32e79facb7,增量1,gemini-4-hydrogen,1–424,batch-009/S0034=Tdbeca2c,2026-11-29T18:26:23.429Z
+apps/desktop/src/resources/QuestionStudio.tsx,12128,99185ce112131f9981ca934281f3199e97e450be4840fc6db5e860e373a59227,增量2,gemini-4-hydrogen,1–374,batch-003/S0006=Ta8fc78f,2026-11-29T18:27:35.158Z
+apps/desktop/src/resources/RangeLinks.tsx,8692,a5e062933407e0719a0d68ec7aac625c0167f18932bf43a5ef1ade402293a36f,增量2,gemini-4-hydrogen,1–280,batch-003/S0007=Tac97c0c,2026-11-29T18:27:35.158Z
+apps/desktop/src/resources/RangeSummary.tsx,747,401bf1213322420594547dc183066c080ad58e6dd58bc2dfdb1e56d435f097a2,基线,gemini-4-hydrogen,1–23,batch-025/S0098=T7bcc23d,2026-11-29T18:15:11.474Z
+apps/desktop/src/resources/TaxonomyExplorer.tsx,8959,bb2b24972d0db61abe0f4ba9a5b07798f895e0caca1445970e544eb60d06a584,增量2,gemini-4-hydrogen,1–140,batch-003/S0008=T3816ec1,2026-11-29T18:27:35.158Z
+apps/desktop/src/resources/TextbookShelf.tsx,12345,cdbffe79cf15556614f509a9c49713e585183b6f637a805c9c9798bccba27fa2,增量1,gemini-4-hydrogen,1–412,batch-010/S0038=Tc4493e0,2026-11-29T18:23:12.475Z
+apps/desktop/src/resources/checked-publisher-books.json,544,02999b97b05b3564c445deafd3e1e11f86c33a4446676b495607b302f811d199,基线,gemini-4-hydrogen,1–20,batch-025/S0100=Ta75d493,2026-11-29T18:15:11.474Z
+apps/desktop/src/resources/courseware.ts,4259,b210c6b792017a88e8aa57749397b34c3ad32be028b708bf54669b68c6167620,基线,gemini-4-hydrogen,1–98,batch-025/S0101=T244c1b3,2026-11-29T18:15:11.474Z
+apps/desktop/src/resources/exam-crops.json,33390,b31a8da6c2208c5902c6855e5f90bc96edf2df072cffc6419455d6914e46be1d,基线,gemini-4-hydrogen,1–1,batch-026/S0102=T0765023,2026-11-29T18:07:20.496Z
+apps/desktop/src/resources/exam-index.json,117546,6afe702724dc92b9c30f98e4393b13758f8d6b3ceba55220578ffc5028065f67,基线,gemini-4-hydrogen,1–234 | 235–467,batch-027/S0103=T2c233d2 | batch-028/S0104=Tf1cf305,2026-11-29T18:07:25.813Z
+apps/desktop/src/resources/exam-sections.json,5455,953b5bd6f155f4268831f174f1b379199523657f43befd11dade4e5140d4dd09,基线,gemini-4-hydrogen,1–51,batch-028/S0105=Teb8ac17,2026-11-29T18:07:25.092Z
+apps/desktop/src/resources/high-math-crops.json,4201,9aa5563d081d06c5cb5e3b6ed689d983031ab14c88b522ae0e41225fe4262f96,基线,gemini-4-hydrogen,1–182,batch-028/S0106=T3685e08,2026-11-29T18:07:25.092Z
+apps/desktop/src/resources/model.ts,6889,1887f92d19d1186f8dd37ce874d49c76a65d29a190b0f388171c9956a35b555d,基线,gemini-4-hydrogen,1–276,batch-028/S0107=T1cdc964,2026-11-29T18:07:25.092Z
+apps/desktop/src/resources/original-lessons.json,39716,f20eb1aa7e7b1656557e0cac26aabc5a179aa23f9e35c750cddfddfd78704443,基线,gemini-4-hydrogen,1–907,batch-029/S0108=T91a850d,2026-11-29T18:07:36.154Z
+apps/desktop/src/resources/paper-sources.ts,1040,8749d8e43658f07c444e225074ad32a2c29c45ca6f4386f09e9b88e58c6da350,基线,gemini-4-hydrogen,1–38,batch-029/S0109=T67a5eeb,2026-11-29T18:07:36.154Z
+apps/desktop/src/resources/practice.ts,11886,4fdb40fcdde2407308cd128cd141dd808ec140144ecab9128b336814469a4c01,基线,gemini-4-hydrogen,1–353,batch-029/S0110=Tbcf7c36,2026-11-29T18:07:36.154Z
+apps/desktop/src/resources/question-bank.ts,4473,e15f417067fcccf009e89e6106d14f3c89c1ef09851ecd28f5d58fa6c33df44e,基线,gemini-4-hydrogen,1–139,batch-029/S0111=Tbccb67f,2026-11-29T18:07:36.154Z
+apps/desktop/src/resources/resource-ui.test.tsx,11127,f71c3b7f063c7effebdc6e101712446f11ff53fba96a00683d284c2d8a8749df,增量2,gemini-4-hydrogen,1–175,batch-003/S0009=Tbf3576d,2026-11-29T18:27:35.158Z
+apps/desktop/src/resources/resources.css,4251,efb1e8be1335000bb5c61002f5c12d61a91a4a7ddcd30e7a1aecc59d29fcf590,增量1,gemini-4-hydrogen,1–168,batch-010/S0039=T91ae6b1,2026-11-29T18:23:12.475Z
+apps/desktop/src/resources/resources.test.ts,8643,abeb29980ee299e35d870f06e49bd4697841cef9384010199710bd7da873829c,基线,gemini-4-hydrogen,1–229,batch-029/S0113=T40e6322,2026-11-29T18:07:36.154Z
+apps/desktop/src/resources/shelf.ts,5504,30061bfa40482073a42771446b279ff6f8af2a6374e23a90d4a370843a4bb5e3,增量1,gemini-4-hydrogen,1–186,batch-010/S0040=T667400c,2026-11-29T18:23:12.475Z
+apps/desktop/src/resources/taxonomy-figures.ts,4706,3f83ed979732a66dd8cf9ab52df785ce4d117c391fcf13bdaa82cd1e4a189098,增量1,gemini-4-hydrogen,1–79,batch-010/S0041=Tb62bcf0,2026-11-29T18:23:12.475Z
+apps/desktop/src/resources/taxonomy-picks.ts,1619,3144b90c91dbb3d68b5bab980c4bf6e986ef650f96e921f1d3ce555f41db3033,增量1,gemini-4-hydrogen,1–23,batch-010/S0042=T4626bb1,2026-11-29T18:23:12.475Z
+apps/desktop/src/resources/taxonomy.test.ts,1751,1ca07a4775a8689bd680bdf6f144c6ce09cec38457762ef81b177099ae294900,增量1,gemini-4-hydrogen,1–24,batch-010/S0043=Te4d2e70,2026-11-29T18:23:12.475Z
+apps/desktop/src/resources/textbook-model.ts,4870,919ac8bd0e3acc64e218e6314799f3e2315d9c37f4d01c869a32a169516f4638,增量1,gemini-4-hydrogen,1–153,batch-010/S0044=Tab0d50a,2026-11-29T18:23:12.475Z
+apps/desktop/src/resources/textbooks.json,53774,3c6deeafdfc3fbc17bb088e021c33e6fe1b6343aa8ef47c80c93b6d1305fb3c0,基线,gemini-4-hydrogen,1–285,batch-030/S0116=T23112b3,2026-11-29T18:07:31.179Z
+apps/desktop/src/select.css,6312,fa6621ce0a84aa4ec98a3a099078df28e418cf6bcf0de20444f9870eb7260fba,基线,gemini-4-hydrogen,1–175,batch-023/S0117=Tae27c33,2026-11-29T18:07:18.372Z
+apps/desktop/src/select.ts,460,3795ae5a59bc78fc681ed79b268ae78d62e578910991908ded2b026f41686d76,基线,gemini-4-hydrogen,1–11,batch-023/S0118=T00db3e9,2026-11-29T18:07:18.372Z
+apps/desktop/src/styles.css,49150,2b8cc76ff90583955b07bf53a5c026d32e24633928dfa26bc03b6730674956bf,基线,gemini-4-hydrogen,1–2818,batch-024/S0119=Te9207b6,2026-11-29T18:07:22.718Z
+apps/desktop/src/workstation/assessment-tools.ts,4977,71e20e91667964c8362cdd94e01996acc335555985b570a0d8b58c4b39b0bc25,增量2,gemini-4-hydrogen,1–130,batch-004/S0010=T986d608,2026-11-29T18:27:19.610Z
+apps/desktop/src/workstation/brand.ts,2705,06ed770f0b518593001cc49f77eff2404597d34f7000f1fa91d9f12004b6dd93,基线,gemini-4-hydrogen,1–38,batch-031/S0121=T7393f5d,2026-11-29T18:07:38.177Z
+apps/desktop/src/workstation/classroom-dialogs.ts,11231,971090613a7e7bba7c276993cc922395f20e91f0bc95828611573fccea6ee3e9,基线,gemini-4-hydrogen,1–172,batch-031/S0122=Ta983b2e,2026-11-29T18:07:38.177Z
+apps/desktop/src/workstation/classroom-model.test.ts,5229,eb8d8c034abdfed4f9c1f6dea970f7f5d507e2690c8247ed55ed37adeac302dc,基线,gemini-4-hydrogen,1–80,batch-031/S0123=T6b4dc74,2026-11-29T18:07:38.177Z
+apps/desktop/src/workstation/classroom-model.ts,6284,5e4f702c1c6a95c8522ab59f21dbc530415009357729c2c865bf1e0b3e0eec6e,基线,gemini-4-hydrogen,1–111,batch-031/S0124=Td56fdfd,2026-11-29T18:07:38.177Z
+apps/desktop/src/workstation/classroom.css,3865,037d9fd09b31e4b0b81b82d29a866f1ef1cd185d8f90ca9314a6ccdb00e5183b,基线,gemini-4-hydrogen,1–48,batch-031/S0125=T80b84a4,2026-11-29T18:07:38.177Z
+apps/desktop/src/workstation/classroom.ts,14033,500e8743576fc3a08f957b42bebb357ef0dc6da58163c5c5fc43b5077232881d,增量1,gemini-4-hydrogen,1–225,batch-011/S0045=Tba5ac71,2026-11-29T18:23:11.782Z
+apps/desktop/src/workstation/dialog.test.tsx,2009,b8da0572e98ec3b0ea24760dcbb3998fc26f8b4192943207110b543700f569ee,增量1,gemini-4-hydrogen,1–37,batch-011/S0046=T2ecf7b8,2026-11-29T18:23:11.782Z
+apps/desktop/src/workstation/dirty.ts,757,ba32c39d815a96cf3c0dfaf03f57ed476702517a03c5ab45da1e43638e3ce585,基线,gemini-4-hydrogen,1–15,batch-031/S0128=Tcf24faa,2026-11-29T18:07:38.177Z
+apps/desktop/src/workstation/grading-key.test.ts,2571,dccf37dc3413bfa817a9782c5e0c8005036cdcda693fe1895c79e49b84315f2f,增量3,gemini-4-hydrogen,1–58,batch-001/S0001=T5261f7b,2026-11-29T18:31:51.443Z
+apps/desktop/src/workstation/grading-key.ts,5660,9e4a57629fbf2aa85644fd80bb2c68012695f56e8fe5abd6998b8f9b8461a407,增量3,gemini-4-hydrogen,1–126,batch-001/S0002=Te154e87,2026-11-29T18:31:51.443Z
+apps/desktop/src/workstation/homework-roster.test.ts,6321,0481d004328715f6a7957aec9d2cd62d3357a266c3a45e0568287551ca43733d,基线,gemini-4-hydrogen,1–140,batch-031/S0129=Tf904b59,2026-11-29T18:07:38.177Z
+apps/desktop/src/workstation/homework-roster.ts,9234,2eab01028b727c4076853845d9f399491b28b20191ce0b990cb9e6ee1a0361b5,基线,gemini-4-hydrogen,1–193,batch-031/S0130=Tfbb005f,2026-11-29T18:07:38.177Z
+apps/desktop/src/workstation/homework.css,1838,730562aa7f1806b1be47eb2726b1301cc0b0d2078537654520df14237da55f49,基线,gemini-4-hydrogen,1–101,batch-031/S0131=Td410caa,2026-11-29T18:07:38.177Z
+apps/desktop/src/workstation/homework.ts,5344,eb2efff0bcf5472e0538cd42ae9a39320bcbd152a169c37f2373d12f5472a8e8,基线,gemini-4-hydrogen,1–136,batch-031/S0132=T4045a92,2026-11-29T18:07:38.177Z
+apps/desktop/src/workstation/integration.css,5790,dac42e21fb488476febba3678a8472902c8794173292fceb951ae0c726efbfb7,基线,gemini-4-hydrogen,1–88,batch-031/S0133=T0ceb3e1,2026-11-29T18:07:38.177Z
+apps/desktop/src/workstation/interaction.css,6516,372e57b10aab4b0eeba00b121e31ab5c7e85aae195a937916a74d4365c253eae,基线,gemini-4-hydrogen,1–105,batch-031/S0134=T17c01b7,2026-11-29T18:07:38.177Z
+apps/desktop/src/workstation/interaction.ts,3505,996ef413f8a58db82efa4f23d1bdad48c3e31286834353f928d2174613487f36,基线,gemini-4-hydrogen,1–85,batch-032/S0135=T3120dee,2026-11-29T18:07:32.233Z
+apps/desktop/src/workstation/mount.test.ts,7486,0eb0b16ecdebb47b9be18a5a56e00deb89e1f2fbd1bc94bd32f608846fdd1057,基线,gemini-4-hydrogen,1–121,batch-032/S0136=T10548cf,2026-11-29T18:07:32.233Z
+apps/desktop/src/workstation/presentation.css,8429,1cdeedb4147ea1bb50cbe24ea819c30dab887bda3b01a6a32a9bb9f473114747,基线,gemini-4-hydrogen,1–198,batch-032/S0137=Tc56ce95,2026-11-29T18:07:32.233Z
+apps/desktop/src/workstation/presentation.test.ts,3050,ae2b63731c80b7169410be6f8591392762f7cd4cfba540a56ebcfc412b40a813,基线,gemini-4-hydrogen,1–60,batch-032/S0138=T7710ccd,2026-11-29T18:07:32.233Z
+apps/desktop/src/workstation/presentation.ts,13313,f14e3d710e613dbdbcc3404393544f3bfe12ca85606334e2fc26d8e8589df7ab,基线,gemini-4-hydrogen,1–249,batch-032/S0139=T0622894,2026-11-29T18:07:32.233Z
+apps/desktop/src/workstation/repository.ts,9070,6ca33982c1b3e470b8634798f31494de9f819d00537af138856b8834719ab298,基线,gemini-4-hydrogen,1–173,batch-032/S0140=T4dfd00d,2026-11-29T18:07:32.233Z
+apps/desktop/src/workstation/runtime.test.ts,7116,524555e9983078494dd6ed4c87269b768c555695c67a743b5925b00c897c84f3,基线,gemini-4-hydrogen,1–127,batch-032/S0141=T52358e9,2026-11-29T18:07:32.233Z
+apps/desktop/src/workstation/runtime.ts,47755,15b86bc9d43f9757dab7f0579bc72659aca7356015631bed8f3b37a28405ae51,增量4,gemini-4-hydrogen,1–862,batch-003/S0004=T3a99b64,2026-11-29T18:36:18.445Z
+apps/desktop/src/workstation/seating.css,1026,145482cef983a780051f2e87dcfc80ddae86b6a38e71c982a8e80507dea32740,基线,gemini-4-hydrogen,1–14,batch-033/S0143=Tbe41a3e,2026-11-29T18:07:35.573Z
+apps/desktop/src/workstation/seating.ts,15386,be8acb1bd4d8b67580e5cf7eba9ee5446ae267c9a833a31e292cbb2f13caa4bf,基线,gemini-4-hydrogen,1–274,batch-033/S0144=T5332ec6,2026-11-29T18:07:35.573Z
+apps/desktop/src/workstation/slide-projector.ts,526,097e512c304f9f4058b59af286d0ef5ac7d81680c95e953f45605b179fea65b8,基线,gemini-4-hydrogen,1–16,batch-033/S0145=T44b2b23,2026-11-29T18:07:35.573Z
+apps/desktop/src/workstation/tools.css,5215,73dd79673de1966eebdf60ac731a08a6a2373c5c45685486c00c70c61bca8b50,基线,gemini-4-hydrogen,1–111,batch-033/S0146=T0c1369e,2026-11-29T18:07:35.573Z
+apps/desktop/src/workstation/tools.tsx,17185,08b7aa20ff7c0245e647afb825d20148beac9e1b6802fd7faa078b201ea3a31a,基线,gemini-4-hydrogen,1–293,batch-033/S0147=T7b19d8d,2026-11-29T18:07:35.573Z
+apps/mobile/App.tsx,12482,7a4e46508534aeac8f502e637b88723ab10ae8fd408faef644e2f2cfba9672de,增量1,gemini-4-hydrogen,1–371,batch-001/S0048=T55409b2,2026-11-29T18:23:21.638Z
+apps/mobile/NATIVE_MODELS.md,7284,2356ec833eb52a53e6ffba0b7442f3e7763df845e939a3d0c47aeca2874cb0f5,基线,gemini-4-hydrogen,1–95,batch-012/S0149=T9fd3ca7,2026-11-29T18:12:08.066Z
+apps/mobile/app.json,1262,9db85c6e06c7be55e408c5ef9860d39d3d680a6d9a3ebb6307a97e0dd2b992eb,基线,gemini-4-hydrogen,1–41,batch-001/S0150=T9e42866,2026-11-29T18:07:07.787Z
+apps/mobile/assets/assistant.png,7474,5e18e09fbe386994806d694c31e887ccad5a4090a6478dee9e37bcaa00dcba4f,基线,本机图像解码,192 × 192，1 帧,,
+apps/mobile/assets/icon.png,32025,0d499051e3f81050758c105ca6b0234b35968f6304d04a6e0d11431883068a9b,基线,本机图像解码,1024 × 1024，1 帧,,
+apps/mobile/index.ts,99,bd5900c3419fa39727c350ce6192b2ea699a37078d2432094cc84665d5069f06,基线,gemini-4-hydrogen,1–3,batch-002/S0151=T6917bd3,2026-11-29T18:07:07.312Z
+apps/mobile/metro.config.cjs,310,7f6f9f2a4c6e2edc26e73676cde1b183d0c57fff5e7ed3161653933f0badfbe8,基线,gemini-4-hydrogen,1–6,batch-002/S0152=T99ea2e2,2026-11-29T18:07:07.312Z
+apps/mobile/package-lock.json,266784,9e22bcc57f7d6c56fe0f4c7c5d6c816ce05e08797cae44f628af2f3bd50bb5e6,基线,gemini-4-hydrogen,1–1678 | 1679–3303 | 3304–4938 | 4939–6630 | 6631–7254,batch-004/S0153=T8246ab5 | batch-005/S0154=T9606b6e | batch-006/S0155=Tf401189 | batch-007/S0156=T37fcfa3 | batch-007/S0157=Tf9ab192,2026-11-29T18:11:53.017Z
+apps/mobile/package.json,1566,73785e25924d1a450507f3a8e8ebb13322088138906949f120d0e5b42836ceb7,基线,gemini-4-hydrogen,1–51,batch-002/S0158=T5b66ea5,2026-11-29T18:07:07.312Z
+apps/mobile/src/components/common.tsx,20524,2a2a460d078b600c4831183b9194769910899fe5b57bba9bd018113975d622f7,增量1,gemini-4-hydrogen,1–815,batch-012/S0049=T3c89a76,2026-11-29T18:23:20.184Z
+apps/mobile/src/data/README.md,15711,73ca120c4270143720db1465388e81d0328b572a9e4f4313bd0ce883f6fc4703,基线,gemini-4-hydrogen,1–118,batch-034/S0160=T2c85a94,2026-11-29T18:08:22.542Z
+apps/mobile/src/data/contracts.ts,1977,7d77c8e058d3ee2ad133d3c1b6ed7151a6466aa2daee6537e70f50c4183dc63e,基线,gemini-4-hydrogen,1–66,batch-034/S0161=T61ed3fb,2026-11-29T18:08:22.542Z
+apps/mobile/src/data/index.ts,5026,111ecf4d7222fe8995de172ed4a392382e8494eb1686d6bd38114dbd19e2dc66,基线,gemini-4-hydrogen,1–157,batch-034/S0162=T83bf0e1,2026-11-29T18:08:22.542Z
+apps/mobile/src/data/models.test.ts,25996,4feac1e98e709dd9de03836fd01095ab4dfdff31029dfabfe87c8b6b6efc07fb,增量1,gemini-4-hydrogen,1–739,batch-012/S0050=Te58221e,2026-11-29T18:23:20.184Z
+apps/mobile/src/data/repository.test.ts,17529,04f92904b484980186b893e38c5dab2f241c3541425e97927964b7f3253c691f,增量1,gemini-4-hydrogen,1–397,batch-012/S0051=Teb611ed,2026-11-29T18:23:20.184Z
+apps/mobile/src/data/repository.ts,32007,76cc79c5af14f39b9a50598779f14551f2001d793158189d7b2c03472d0c3584,增量1,gemini-4-hydrogen,1–862,batch-013/S0052=T0492659,2026-11-29T18:23:31.076Z
+apps/mobile/src/data/validation.ts,8684,e9a1f723ae382f7bfdc237ecef6b40996bf7f4bf4913d5e236c5b39a0e61a9a8,基线,gemini-4-hydrogen,1–239,batch-035/S0166=Ta8e7840,2026-11-29T18:07:48.863Z
+apps/mobile/src/models/http.ts,15838,9b2814a54ca54aec00e26c9da65035524ad57c2816dfb6f1b2a0c7e6478cddfe,增量1,gemini-4-hydrogen,1–434,batch-013/S0053=Tbe696eb,2026-11-29T18:23:31.076Z
+apps/mobile/src/models/service.ts,26067,b7febf74af08c3de8868ebae4739b0272232cc97c61a34d5521edce56aa23af8,增量1,gemini-4-hydrogen,1–674,batch-013/S0054=T72efd9e,2026-11-29T18:23:31.076Z
+apps/mobile/src/native/expo.ts,5258,702956347e88f2be83af924666d4d20b9f03dbefa3bf31f058e097a0bfc2ef88,增量1,gemini-4-hydrogen,1–151,batch-013/S0055=Tf16830c,2026-11-29T18:23:31.076Z
+apps/mobile/src/native/http.ts,1178,3a40aaa7d2558f9e3ad91714a30746b3909fa47a15222376a5b7d3b75dfb92b0,基线,gemini-4-hydrogen,1–41,batch-035/S0170=T48949c1,2026-11-29T18:07:48.863Z
+apps/mobile/src/native/local-models.ts,944,722b7510bc6a39aafc9e91061b14b99171d402eb04418e04266ab28ca5f1e528,基线,gemini-4-hydrogen,1–28,batch-036/S0171=Tcdd392d,2026-11-29T18:07:45.441Z
+apps/mobile/src/native/sherpa.test.ts,7243,ea27ec3a0c78e62cc7aaeb5e93bcb86506e6d99a603ada69535630c68a9b5186,基线,gemini-4-hydrogen,1–125,batch-036/S0172=Tb00f579,2026-11-29T18:07:45.441Z
+apps/mobile/src/native/sherpa.ts,14719,66b64c25ff2f1f18f595bb5eb699c19e8a33477127db0acbfab7367c53ac6643,基线,gemini-4-hydrogen,1–311,batch-036/S0173=Td6c9535,2026-11-29T18:07:45.441Z
+apps/mobile/src/screens/Home.tsx,19569,ddf9293262b2841c35818d7b4c23f2dd9bb1e067f2792f91bc462ad0269a6c9f,增量1,gemini-4-hydrogen,1–633,batch-014/S0056=T15e3452,2026-11-29T18:23:37.370Z
+apps/mobile/src/screens/Homework.tsx,4055,f4bc04d854d58462f9f436119f859a4bee340a35733203384da7e32c428f7e3a,基线,gemini-4-hydrogen,1–105,batch-036/S0175=T9cb0a57,2026-11-29T18:07:45.441Z
+apps/mobile/src/screens/OrganizeTemplates.tsx,8435,d441df8be6b66294b3ed6cef922549354b23a3be7206b11c26b1477ada9c1e15,增量1,gemini-4-hydrogen,1–265,batch-014/S0057=T9ed9e87,2026-11-29T18:23:37.370Z
+apps/mobile/src/screens/Questions.tsx,21873,fe598bc02434fc14fd22e9a8ecb9e966a11c033382c82528c74e6227f1e37827,基线,gemini-4-hydrogen,1–732,batch-036/S0177=Td36b6d8,2026-11-29T18:07:45.441Z
+apps/mobile/src/screens/Records.tsx,30581,b91c4b3c6cf3ec821d4a8d1923c9886b29441dbb70aca6cc5b59677b4f5f5b41,增量1,gemini-4-hydrogen,1–966,batch-014/S0058=Teaa521d,2026-11-29T18:23:37.370Z
+apps/mobile/src/screens/Settings.tsx,32984,14dfeedf040db99660bc9e04adc5ee46fc5fc079925e38d159d54cc29f7aecc3,增量1,gemini-4-hydrogen,1–1013,batch-015/S0059=T39f2e7d,2026-11-29T18:26:20.725Z
+apps/mobile/src/screens/Students.tsx,24555,e95d77105f8be9a45a38127c75a8ee289b638b5dd2e30fc4c3e26f5d225c312f,基线,gemini-4-hydrogen,1–792,batch-037/S0180=Te2ce55b,2026-11-29T18:07:51.251Z
+apps/mobile/src/sync/engine.ts,18283,5c17f8c3e717fe4831af3379b78dc6375dbdd133b30883bd0d40624a95d60e86,基线,gemini-4-hydrogen,1–507,batch-038/S0181=T35ef786,2026-11-29T18:07:50.604Z
+apps/mobile/src/sync/interop.test.ts,15966,ba3236b4edd30fba39f27a2468ed9041b2a68163c03d71522219a899e4996ed5,增量1,gemini-4-hydrogen,1–383,batch-015/S0060=Tea7a098,2026-11-29T18:26:20.725Z
+apps/mobile/src/sync/transport.test.ts,4675,654bb454f753f8b362d3de93abb0a35453286bd15c1879fcbb3f3809c4c670bc,基线,gemini-4-hydrogen,1–136,batch-038/S0183=T4d52d6c,2026-11-29T18:07:50.604Z
+apps/mobile/src/sync/transport.ts,7170,29b03b1bc12a6c00ac152937656539b740de7034da33f9fcf5066dbc98858f54,基线,gemini-4-hydrogen,1–198,batch-038/S0184=T8f1abeb,2026-11-29T18:07:50.604Z
+apps/mobile/src/sync/wire.test.ts,3452,ed23d34a22593e59cbec9ccdf9cbca6f1e476bd09c5d7cbf6098c7fd374bf7b5,基线,gemini-4-hydrogen,1–105,batch-038/S0185=T33c46b6,2026-11-29T18:07:50.604Z
+apps/mobile/src/sync/wire.ts,5134,c532fe0d6eb6c11ba15e97136b2d8b0d4d153ef777ecd4955f6927d834b5f31e,基线,gemini-4-hydrogen,1–148,batch-038/S0186=Tfb0d742,2026-11-29T18:07:50.604Z
+apps/mobile/src/ui/Motion.tsx,1614,ee6266def6af4154946af21d1e631a67a14f4cb84d8ef83f810c9ffeacf43b5b,基线,gemini-4-hydrogen,1–38,batch-038/S0187=Tc568249,2026-11-29T18:07:50.604Z
+apps/mobile/src/ui/context.tsx,16670,5237536088a716b42def5fc01d1266f9fb197c22ba0eac853173b537e53e1086,基线,gemini-4-hydrogen,1–549,batch-038/S0188=T89eb85b,2026-11-29T18:07:50.604Z
+apps/mobile/src/ui/photoInbox.test.ts,4677,d2d5ecc71db3abae9f2519b80b6da6c937a7c44840c573d2aadafa5df1e2fb66,基线,gemini-4-hydrogen,1–136,batch-038/S0189=Tab3b43b,2026-11-29T18:07:50.604Z
+apps/mobile/src/ui/photoInbox.ts,2461,ee1ee477e87217249977942e2d8f09a46b40843ff37d2a484a79f6a615295004,基线,gemini-4-hydrogen,1–83,batch-038/S0190=Tb87925a,2026-11-29T18:07:50.604Z
+apps/mobile/src/ui/syncScheduler.test.ts,2986,9f33f4c9ea55261ca03e14f8b40329f0ff6abeaa469aa1018fc32473b314c873,基线,gemini-4-hydrogen,1–117,batch-038/S0191=T3ae9988,2026-11-29T18:07:50.604Z
+apps/mobile/src/ui/syncScheduler.ts,1852,e6e9db5a4f1e57cee2c56b3fe20d3f44e89c2453aca74e16ec3653be6daf2c4b,基线,gemini-4-hydrogen,1–69,batch-038/S0192=T14f6f24,2026-11-29T18:07:50.604Z
+apps/mobile/src/ui/theme.ts,7508,6735cf65c8d313b2b731125f611be631c46698fa5f9c8952877755b9023d47b5,增量1,gemini-4-hydrogen,1–302,batch-015/S0061=Tb2f8892,2026-11-29T18:26:20.725Z
+apps/mobile/src/ui/workflows.test.ts,3831,b00408b0b7ba3ad53c95046e227a7d1fca4cd7ac253723610e2661dc1aa0dbc8,基线,gemini-4-hydrogen,1–123,batch-039/S0194=T0cfd9cf,2026-11-29T18:07:50.635Z
+apps/mobile/src/ui/workflows.ts,1417,93e1b907b1d5ac6827686ffd22a0f583cdfd1fb1b52755df829522d119245b34,基线,gemini-4-hydrogen,1–56,batch-039/S0195=Tf9fabdb,2026-11-29T18:07:50.635Z
+apps/mobile/tests/organize-templates.test.jsx,6384,968616ae9fd791b37387aec3fb4902377ca9f911dfa9e550d71b1cb2a2945db3,基线,gemini-4-hydrogen,1–194,batch-002/S0196=T40f04c8,2026-11-29T18:07:07.312Z
+apps/mobile/tests/vitest.config.mjs,442,c3f66739a053c701850e79c3514fc3a52094a4f4403a33daf93157b034f186eb,基线,gemini-4-hydrogen,1–10,batch-002/S0197=Tced0ab5,2026-11-29T18:07:07.312Z
+apps/mobile/tsconfig.json,296,88e654abf3fbdb7597cd2092ef9eff906dfcaeb5094728b03bf6c7dc86c36942,基线,gemini-4-hydrogen,1–11,batch-002/S0198=Te50f191,2026-11-29T18:07:07.312Z
+assets/brand/icon.svg,414,d5f332c95d21250281ac07b7ef84bfef147a910d4b00db2b10ae58125167418a,基线,gemini-4-hydrogen,1–7,batch-002/S0199=T85188c3,2026-11-29T18:07:07.312Z
+assets/brand/tray.svg,221,c5e9ecd1dc6dacd04eae7cb2ab507d2feffcc91fc02b136a7c4cbe840635cf59,基线,gemini-4-hydrogen,1–4,batch-002/S0200=Taa97d85,2026-11-29T18:07:07.312Z
+crates/classmemo-ai/Cargo.toml,1030,a28dff9979a60db6b5965408a602d7d221611381414d5261fa9cfb9afb39b97d,基线,gemini-4-hydrogen,1–38,batch-040/S0201=T8cd2343,2026-11-29T18:07:55.351Z
+crates/classmemo-ai/NOTICE.md,2204,497a8d7bd9d01dfdee8bb754b7c3f44a559b82c75c6747abec27dd542c0fbdac,基线,gemini-4-hydrogen,1–46,batch-040/S0202=Td781492,2026-11-29T18:07:55.351Z
+crates/classmemo-ai/README.md,8381,60b373ec9467a0f08d9f2d8244090e782ce31ff7cf69b96940023b28567508e9,基线,gemini-4-hydrogen,1–80,batch-040/S0203=T2b98ded,2026-11-29T18:07:55.351Z
+crates/classmemo-ai/src/asr/doubao.rs,51808,384f29226215914e348ea82dcd6948cebd764b773cd556d63d4cbcf6c704ea82,基线,gemini-4-hydrogen,1–1254,batch-040/S0204=T5b82ab3,2026-11-29T18:07:55.351Z
+crates/classmemo-ai/src/asr/local.rs,84117,8a43462d77d0ad53b6600abad929e71e0af4d447d1d457b8e5c8e3ac7d420ae7,增量1,gemini-4-hydrogen,1–1556 | 1557–2100,batch-016/S0062=Tc4fbe3e | batch-016/S0063=T9ccd033,2026-11-29T18:23:57.510Z
+crates/classmemo-ai/src/asr/mod.rs,1347,176aef391a1dc9c1010284445d55693fde4ec2b501a0aca87ca10fb1de379272,基线,gemini-4-hydrogen,1–35,batch-041/S0207=T2d5a8c2,2026-11-29T18:07:57.727Z
+crates/classmemo-ai/src/asr/punct.rs,2535,bfd743c215f307563215f465a17c527ed913b10ea64daa9de5567a0fc6799135,基线,gemini-4-hydrogen,1–54,batch-041/S0208=Td3e0a12,2026-11-29T18:07:57.727Z
+crates/classmemo-ai/src/capture.rs,17870,605589b5444595b546ba6105979488a030a3c631898087a5d053c7793b06ab2e,增量4,gemini-4-hydrogen,1–436,batch-004/S0005=T88e61ff,2026-11-29T18:36:21.638Z
+crates/classmemo-ai/src/completion.rs,11198,faab11a201284b3dd52f75d17f16b8c215d33015d448996b6dd6934a957a23a9,基线,gemini-4-hydrogen,1–307,batch-042/S0210=Td8eb73b,2026-11-29T18:08:33.129Z
+crates/classmemo-ai/src/hotwords.rs,2158,caa025fbc3ecd485fcd4c6adeca22718bbb034c6daf3cec9a66fd8b1143f65ed,基线,gemini-4-hydrogen,1–63,batch-042/S0211=T58af5e0,2026-11-29T18:08:33.129Z
+crates/classmemo-ai/src/lib.rs,35140,b67bd66651a1a341b9f058547caa2e95157c590615389a27b433382ece0220f1,增量4,gemini-4-hydrogen,1–806,batch-004/S0006=T6da2f08,2026-11-29T18:36:21.638Z
+crates/classmemo-ai/src/media.rs,9611,29dcd879b2580d53f849d208df60415949a00856b265a3541530480b2517cb30,基线,gemini-4-hydrogen,1–256,batch-042/S0213=Tbd6c4a9,2026-11-29T18:08:33.129Z
+crates/classmemo-ai/src/models.rs,9460,a87c7c56341e4e27ed84a65f5dc1324a2afa497c636d2625182104577364b98d,基线,gemini-4-hydrogen,1–198,batch-042/S0214=T6b78e90,2026-11-29T18:08:33.129Z
+crates/classmemo-ai/src/names.rs,988,9078df854239484ed843cf74c853c7e05d7b0ff1ae30fb78d746b4405cc5db7a,基线,gemini-4-hydrogen,1–32,batch-042/S0215=Tc471c6c,2026-11-29T18:08:33.129Z
+crates/classmemo-ai/src/providers.rs,13906,962320c012338f1b4c0f263c014ccedea2f8d6ae44859b4916b4facaf32566a5,增量1,gemini-4-hydrogen,1–392,batch-017/S0066=T51a2341,2026-11-29T18:24:11.707Z
+crates/classmemo-ai/src/tasks.rs,5489,0ebf5930dd0d886afcf06a76b115e4cd8dbd4df026f57ca61f968d37bd95ad47,基线,gemini-4-hydrogen,1–165,batch-043/S0217=T245321d,2026-11-29T18:08:26.429Z
+crates/classmemo-ai/src/transport.rs,10563,aa29bdf7152c78be80937b6c474922f58df47c401fc3ae46bbb523b98dc2ca03,基线,gemini-4-hydrogen,1–290,batch-043/S0218=Td6eb7a6,2026-11-29T18:08:26.429Z
+crates/classmemo-ai/src/workflows.rs,15842,3723b6210f97b5173b710beacc0db9dc5ba378123978ea8dee68ef8dd1c18a3e,基线,gemini-4-hydrogen,1–303,batch-043/S0219=Ta3304f2,2026-11-29T18:08:26.429Z
+crates/classmemo-ai/tests/contracts.rs,40563,8c39f99449170b5ad07af2f2edffc3a624c49ab38fa2eca0cc7f246aba54512f,增量1,gemini-4-hydrogen,1–818,batch-018/S0067=T04b6b64,2026-11-29T18:24:00.663Z
+crates/classmemo-ai/tests/native_acceptance.rs,3012,62b057ef8f5d2bee8ea2f1f9b69f2a6b08e56ae96da5fe7a3c399a3cba1121e9,基线,gemini-4-hydrogen,1–74,batch-043/S0221=T4745df6,2026-11-29T18:08:26.429Z
+crates/classmemo-core/Cargo.toml,637,c8f4678f4df1d70edcadad9eaba51e63b6aab717de88041b78ad26f08fd640a1,增量3,gemini-4-hydrogen,1–28,batch-002/S0003=T74a0b10,2026-11-29T18:31:59.393Z
+crates/classmemo-core/README.md,16653,6f279d4275f5ba43689e5306eac455a58472c2c65264a695841f2062e2709160,基线,gemini-4-hydrogen,1–313,batch-044/S0223=T43cab4f,2026-11-29T18:08:00.894Z
+crates/classmemo-core/src/attachments.rs,7490,40c5fa616b9d5cffe893a3f74ad9dbd904ce1cf488e266a6ae2faa4bfc621bff,基线,gemini-4-hydrogen,1–233,batch-044/S0224=T3636300,2026-11-29T18:08:00.894Z
+crates/classmemo-core/src/entities.rs,18374,bd60b8ee9a88f769ff7f81883d5784468ae5186ac1a8eee8a4a4a2200c666703,增量1,gemini-4-hydrogen,1–438,batch-019/S0068=T45fac3d,2026-11-29T18:24:10.713Z
+crates/classmemo-core/src/lib.rs,9420,fdd08f400265e5bb28e9326eb60470f5c52008c32274b03e2e5aec84e9c0a8ce,基线,gemini-4-hydrogen,1–252,batch-044/S0226=T7c49dbb,2026-11-29T18:08:00.894Z
+crates/classmemo-core/src/migration.rs,14931,fa83f77e96e01de03023636fde65f025075379ebad071de3bf16146900b68620,基线,gemini-4-hydrogen,1–310,batch-044/S0227=T3db7aed,2026-11-29T18:08:00.894Z
+crates/classmemo-core/src/schema.sql,2375,ed7d7fa81b4a228a4e0f9638577c65ccc5d978817711eeb28dcd8cc0f418a4cc,基线,gemini-4-hydrogen,1–23,batch-044/S0228=Tdec7e00,2026-11-29T18:08:00.894Z
+crates/classmemo-core/src/sync/codec.rs,6813,1a1ffb8c4e5d71963bd6b2e95a2600922e462cd4ea7c58f0bbdffa5763b3949b,基线,gemini-4-hydrogen,1–174,batch-044/S0229=Tdc04323,2026-11-29T18:08:00.894Z
+crates/classmemo-core/src/sync/mod.rs,32016,8288bebdd438bc49553efe04dd042c8dafb90b19238db5beefc4cea405f17925,增量3,gemini-4-hydrogen,1–811,batch-002/S0004=Tbe1ef40,2026-11-29T18:31:59.393Z
+crates/classmemo-core/src/sync/transport.rs,13126,008de89382308ccd3031a253f24a2b56cecf73ab275c19321981cb1aab0ec572,基线,gemini-4-hydrogen,1–333,batch-045/S0231=Ta0f7f77,2026-11-29T18:08:04.283Z
+crates/classmemo-core/src/validation.rs,14225,2fcd479f8fcf8f015c117d041d539176d3d94bd858cff89f4d68d51545c6f4bb,增量1,gemini-4-hydrogen,1–428,batch-019/S0070=T3db5a80,2026-11-29T18:24:10.713Z
+crates/classmemo-core/src/workspace.rs,12104,7358307462e934d52f60366e4d0e5c70113a93f4b3aa57396881c4a83b0b7279,增量1,gemini-4-hydrogen,1–271,batch-019/S0071=Tf70965d,2026-11-29T18:24:10.713Z
+crates/classmemo-core/tests/config_recovery.rs,3333,dc185f8bf274308efc61b814485c122719ab9751821d366c7314ab23f9c877b0,基线,gemini-4-hydrogen,1–95,batch-045/S0234=Td7a975e,2026-11-29T18:08:04.283Z
+crates/classmemo-core/tests/migration.rs,5971,5ada463287dc0e059f6a9244221ccb656ca3697a337a3eb4790bceddce48846a,基线,gemini-4-hydrogen,1–111,batch-045/S0235=Td6489ae,2026-11-29T18:08:04.283Z
+crates/classmemo-core/tests/persistence.rs,12732,bc29446fea3287d4041e6cfee4ed396d0f30d549e20b5765e56800e3676cb928,增量1,gemini-4-hydrogen,1–317,batch-020/S0072=Tb3faaf9,2026-11-29T18:24:29.659Z
+crates/classmemo-core/tests/sync.rs,22226,a7b67d593642de207d79d1b5d90a6c42f040194a6759fcc1090578ce326d1091,增量3,gemini-4-hydrogen,1–525,batch-002/S0005=Te9e7533,2026-11-29T18:31:59.393Z
+crates/classmemo-core/tests/workstation.rs,7630,fb088720b9b78658e98aff3c3b8473cbd517ebe480e5bc84c560854e272d2137,基线,gemini-4-hydrogen,1–198,batch-046/S0238=Tdcdbef3,2026-11-29T18:08:29.679Z
+crates/classmemo-worker/Cargo.toml,662,f49294645a1bc6763e9a377df279ac31f55a078c0ce6234d496de42aa316b258,基线,gemini-4-hydrogen,1–23,batch-047/S0239=Tdcd6c24,2026-11-29T18:08:07.854Z
+crates/classmemo-worker/src/fn_listener.rs,2382,7d33bcfeb2ab9aae2dca6d05056e4af1493116448bc11e74939a4e21c1ef9e5f,基线,gemini-4-hydrogen,1–60,batch-047/S0240=T65a5c7f,2026-11-29T18:08:07.854Z
+crates/classmemo-worker/src/main.rs,8387,43246b023382e67cbeb9c48995da4c06018e0c382e75aae5cde7de43685f18f5,基线,gemini-4-hydrogen,1–158,batch-047/S0241=T9cd70bc,2026-11-29T18:08:07.854Z
+crates/classmemo-worker/tests/rpc.rs,4082,f58123bf11b58c62504c0bf6968579abc875a03d1b6db436738cbd3f5b969596,基线,gemini-4-hydrogen,1–65,batch-047/S0242=T6e147b6,2026-11-29T18:08:07.854Z
+docs/classroom-verification.md,4999,e441059c44c23f7500a2fbf01e99927124805d0a6e792cf088b3a88a040d4031,基线,gemini-4-hydrogen,1–35,batch-012/S0243=Ta3d900a,2026-11-29T18:12:08.066Z
+docs/homework-registration.md,3251,2c9216e42a5e686c7f46a1f70b2f91b574a84cc3249f838ff3bab8ea1730a4e7,基线,gemini-4-hydrogen,1–25,batch-012/S0244=Td316156,2026-11-29T18:12:08.066Z
+docs/images/ai-assistant.png,217652,c42d53e2526525d43876d4a82cc4d69b27e6938cfb36d7fcd9b50241a9ccc799,基线,本机图像解码,2880 × 1816，1 帧,,
+docs/images/classroom-birthday.png,950162,abe0bb95d0b8659e59f415394fb84d19481961f4e4727fd416bf213e93c49ae4,基线,本机图像解码,2880 × 1816，1 帧,,
+docs/images/classroom-controls.png,970283,37196bb2e8e9378c61c5848613dbe008ee767027f5b1673cd415fc05bca0987a,基线,本机图像解码,2880 × 1816，1 帧,,
+docs/images/classroom-feedback.png,956118,133960d75860cbfddc38f24abdfda80eb583b5831c4232728a9a7d790622bc83,基线,本机图像解码,2880 × 1816，1 帧,,
+docs/images/classroom-public-card.png,147866,fa7f0dbbdb8db02d5129047d4728440e6924d7a2fc6175f3e8bd6ca16d636248,基线,本机图像解码,2560 × 1536，1 帧,,
+docs/images/classroom-public.png,242770,6e6138c563a91afb520d9f1ceda6b1a6a016352a350e5f2d81b4926e3d09d10b,基线,本机图像解码,2560 × 1536，1 帧,,
+docs/images/original-characters.png,112398,68cf903385d4e3b85fe3b1965e5a4bb269d65c31e32892b0e7070c6b52bb4456,基线,本机图像解码,1016 × 662，1 帧,,
+docs/images/original-characters.svg,59388,3aae7f5c6fd79fbc0bc6fe16ed558636b60f6cb1c257a30e2ecbfbfd17c78859,基线,gemini-4-hydrogen,1–193,batch-013/S0245=T636ed20,2026-11-29T18:11:57.195Z
+docs/images/records.png,169080,b552a9ac7f181c6fc8c7f59dc886a79ce9747fe1d99e79d4f9d720675bd44759,基线,本机图像解码,2880 × 1816，1 帧,,
+docs/images/student-profile.png,840107,55e7039a0e0b02fe98ad921774558641dd278efd8fa376b6ac281c0f54e84eef,基线,本机图像解码,2880 × 1816，1 帧,,
+docs/images/workbench-teacher.png,1149263,83082a7a2c436ed920819d655d44eeeb53f602e506e74684eb31d87936031653,基线,本机图像解码,2880 × 1816，1 帧,,
+docs/images/workbench.png,1235496,252872e90eaf37e23a80decef515c877bde3395548e05608b7d386ccca763de1,基线,本机图像解码,2880 × 1816，1 帧,,
+docs/interaction-audit.md,6479,6983eaad15f249300bc696b4b423e5cb4da0a58af2e4a7483a01c721e6e60518,基线,gemini-4-hydrogen,1–42,batch-013/S0246=T46a0823,2026-11-29T18:11:57.195Z
+docs/migration.md,3117,363db507f7bb195fce41aad6d06854dd0e728ffae49089f56706369d3ad14796,基线,gemini-4-hydrogen,1–40,batch-013/S0247=T8aed759,2026-11-29T18:11:57.195Z
+docs/protocol.md,4858,4abb551ae76f9115a56d9e778ffcef8ff3a2cd0f78eb06249d47485f64f74249,基线,gemini-4-hydrogen,1–48,batch-013/S0248=Tefdfbbc,2026-11-29T18:11:57.195Z
+docs/superpowers/plans/2026-11-29-electron-workbench.md,7193,3fc7e257c081438a33ab213a7b1f42b778bdf933650696302928f25d6a38bcbb,基线,gemini-4-hydrogen,1–103,batch-013/S0249=Tffa6639,2026-11-29T18:11:57.195Z
+docs/superpowers/plans/2026-11-29-original-classroom.md,8844,e3324cfd058ba7a0fe8d83349f82e437fa4f1839e5f69941149c88d88b9ef71d,基线,gemini-4-hydrogen,1–71,batch-014/S0250=Td1a964c,2026-11-29T18:11:47.791Z
+docs/superpowers/plans/2026-11-29-upstream-workbench-integration.md,5990,667ec253952281bab67f6f6c50c36b4fd4018263bd628ce5041d893464573d29,基线,gemini-4-hydrogen,1–79,batch-014/S0251=Tc50e7c5,2026-11-29T18:11:47.791Z
+docs/superpowers/specs/2026-11-29-electron-workbench-design.md,7683,f42294bc698dca711c39c5e3638d23d37a297d1526cbc9d99aa52700576b040a,基线,gemini-4-hydrogen,1–58,batch-014/S0252=T36c1774,2026-11-29T18:11:47.791Z
+docs/superpowers/specs/2026-11-29-original-classroom-design.md,3464,b2aa9bfc33813187c250389019d098a96e30b5a04c9776eb8bc40b7d68ea590d,基线,gemini-4-hydrogen,1–37,batch-014/S0253=T2047c6e,2026-11-29T18:11:47.791Z
+docs/superpowers/specs/2026-11-29-upstream-workbench-integration-design.md,4492,a026919f6a6309f058e96d3648775efff75ac55261bdf878cd9495ca49d3787f,基线,gemini-4-hydrogen,1–39,batch-014/S0254=T5e53337,2026-11-29T18:11:47.791Z
+docs/verification.md,8757,bcabb537da290def37cd3ba6c8473f2753a3b54d512494d6f7f832dd25eb82df,基线,gemini-4-hydrogen,1–98,batch-014/S0255=T130582b,2026-11-29T18:11:47.791Z
+docs/workstation-integration-verification.md,6134,e91aecfbaf48cc1d5850d69b40ea06dc14d945e7d8f761660e534c5b18950686,基线,gemini-4-hydrogen,1–77,batch-014/S0256=T1d65515,2026-11-29T18:11:47.791Z
+legacy/tauri/.github/workflows/release.yml,2538,7fac180f6ad7471b7b406ea5e8cd07ae3aa7401623fdb2df4c3e2dd73b352d66,基线,gemini-4-hydrogen,1–73,batch-048/S0257=T5f848d2,2026-11-29T18:10:02.042Z
+legacy/tauri/README.md,2665,e6526be3919a26569cabaccd7b2810860623ee916ada942add0237da3727557f,基线,gemini-4-hydrogen,1–51,batch-048/S0258=T7e45930,2026-11-29T18:10:02.042Z
+legacy/tauri/THIRD_PARTY_LICENSES.md,4147,f78e81e986fe7df0b62cbd46125f1d1b42755b77f3a1099d860c30ad5466e739,基线,gemini-4-hydrogen,1–87,batch-048/S0259=T7e4ac48,2026-11-29T18:10:02.042Z
+legacy/tauri/THIRD_PARTY_LICENSES.txt,377,ef33bb7ee5b0fba14416fb16b169a55e6f44d104f269634adaa93260e715a584,基线,gemini-4-hydrogen,1–9,batch-048/S0260=Tda20ad4,2026-11-29T18:10:02.042Z
+legacy/tauri/index.html,394,ec469451cff322e134803eb4441d10dcf86a60427bbdd455c776461fbddc2167,基线,gemini-4-hydrogen,1–14,batch-048/S0261=T680147e,2026-11-29T18:10:02.042Z
+legacy/tauri/package.json,1143,e577c284e25680c59ed1b340caa445dfe9718383cd75c295c887c9d31b5b06ef,基线,gemini-4-hydrogen,1–41,batch-048/S0262=Tfc4de8a,2026-11-29T18:10:02.042Z
+legacy/tauri/pnpm-lock.yaml,90923,38adce7d8fc9ddffb882e59005fc4149a5dfa77d88ba9f3c892f2d4ca6dea8de,基线,gemini-4-hydrogen,1–1642 | 1643–2465,batch-048/S0263=T47bca22 | batch-049/S0264=Tcb5a904,2026-11-29T18:10:02.042Z
+legacy/tauri/public/tauri.svg,2599,e5d2738bbaa5543c4684001a558dc53165da9b636144827b28db1dcfacf81aa8,基线,gemini-4-hydrogen,1–6,batch-049/S0265=Tab7a53e,2026-11-29T18:08:37.292Z
+legacy/tauri/public/vite.svg,1497,4a748afd443918bb16591c834c401dae33e87861ab5dbad0811c3a3b4a9214fb,基线,gemini-4-hydrogen,1–1,batch-049/S0266=Te7c4669,2026-11-29T18:08:37.292Z
+legacy/tauri/src-tauri/.gitignore,166,88707cda7ba4226eda3ffa91d8284f1a0d12b827f06fb9bc48425cc0d4af04af,基线,gemini-4-hydrogen,1–7,batch-049/S0267=T05306e8,2026-11-29T18:08:37.292Z
+legacy/tauri/src-tauri/Cargo.lock,154734,ba52e4564360146674239d8ddb9dc1af6d76c7ccaa826f417ec9b272a5e60b32,基线,gemini-4-hydrogen,1–2517 | 2518–5134 | 5135–6394,batch-050/S0268=T81d9e75 | batch-051/S0269=Te719c23 | batch-052/S0270=T142b334,2026-11-29T18:08:45.575Z
+legacy/tauri/src-tauri/Cargo.toml,3003,61968be7fb146196dcf6aa51c0b416c93ec21d03c54a69a51cb567fa295222bf,基线,gemini-4-hydrogen,1–74,batch-052/S0271=Td7836a8,2026-11-29T18:08:45.575Z
+legacy/tauri/src-tauri/build.rs,460,d06f8501daf8feb0da7110ad5248c7240687a0c1c5e23be90409cf901e699e17,基线,gemini-4-hydrogen,1–13,batch-052/S0272=T8b01c5d,2026-11-29T18:08:45.575Z
+legacy/tauri/src-tauri/capabilities/default.json,874,23f91632f7ad0d625042d89bfbece9743804dbcd668034f07f10e15676a6c9bf,基线,gemini-4-hydrogen,1–33,batch-052/S0273=Te4b39e8,2026-11-29T18:08:45.575Z
+legacy/tauri/src-tauri/capabilities/desktop.json,181,39cc6f4cedc8d7f01473afdfec3521e11002a324d1b84c674509ac67aa62e357,基线,gemini-4-hydrogen,1–14,batch-052/S0274=T04e3c98,2026-11-29T18:08:45.575Z
+legacy/tauri/src-tauri/capabilities/main-only.json,374,92b8c8f3bfd9d5339ae7bf7e88c3e3fe90f53ebe28813ddd6a1dbc66fe08ba85,基线,gemini-4-hydrogen,1–7,batch-052/S0275=Tdf3a383,2026-11-29T18:08:45.575Z
+legacy/tauri/src-tauri/icons/128x128.png,11556,3cc0ac5eb637e88e80ff4cc1a3e434fe9210b4e8d1e36f4c3603b973b4935c95,基线,本机图像解码,128 × 128，1 帧,,
+legacy/tauri/src-tauri/icons/128x128@2x.png,30585,e2a4d09f9f350d6bd9551bd23b3e2ca427e0d46ccbf3bf6c62572ba3267ff04c,基线,本机图像解码,256 × 256，1 帧,,
+legacy/tauri/src-tauri/icons/32x32.png,1822,f9259489e57f7c724415c91c39b7a46b202ca053ce5a47caa002954333fbb078,基线,本机图像解码,32 × 32，1 帧,,
+legacy/tauri/src-tauri/icons/64x64.png,4559,496fa7a3aefa54732bc61c26a01179fe1d67e24705ca3603b6cf1a8da36c8e44,基线,本机图像解码,64 × 64，1 帧,,
+legacy/tauri/src-tauri/icons/Square107x107Logo.png,9066,567b8a4718e088875a8c85765d5da4271327b1f63df119cf5651f43f70e1d126,基线,本机图像解码,107 × 107，1 帧,,
+legacy/tauri/src-tauri/icons/Square142x142Logo.png,13694,72ded93485fad3a9e687c7100d6c165f5aafed9aa9775f0579e9bd327aa9e904,基线,本机图像解码,142 × 142，1 帧,,
+legacy/tauri/src-tauri/icons/Square150x150Logo.png,14835,21baf659ffeeb7db2a827bee601afcd4e38fc3a30b906f22767a8504dc2d0349,基线,本机图像解码,150 × 150，1 帧,,
+legacy/tauri/src-tauri/icons/Square284x284Logo.png,35677,edd5e4c3ed32c879ea0e3661ebae7789862aeac7951889a39b36103a34fddfdc,基线,本机图像解码,284 × 284，1 帧,,
+legacy/tauri/src-tauri/icons/Square30x30Logo.png,1827,6a1add0ac3f5eeff057f3e9a26f472f22c7c67696f2dc3cac0e7bbe8ae942ffe,基线,本机图像解码,30 × 30，1 帧,,
+legacy/tauri/src-tauri/icons/Square310x310Logo.png,40431,dc6ebc3220b2ff3ba67193441aaa16ce5899179b823ccd8058573f9f6bf4a93b,基线,本机图像解码,310 × 310，1 帧,,
+legacy/tauri/src-tauri/icons/Square44x44Logo.png,2827,96af4ae995958d9d00f630f5179a9f4d68f9251a4686b616be0de274685c8626,基线,本机图像解码,44 × 44，1 帧,,
+legacy/tauri/src-tauri/icons/Square71x71Logo.png,5454,5e25491c0c15f1780ba391e932aee4530aa44f8ad678fa79a3638f9716514035,基线,本机图像解码,71 × 71，1 帧,,
+legacy/tauri/src-tauri/icons/Square89x89Logo.png,7285,ace43136485f2fc01f64a3384633e3bea423e2bdb40d5fc9380eb88dd8af6197,基线,本机图像解码,89 × 89，1 帧,,
+legacy/tauri/src-tauri/icons/StoreLogo.png,3556,0e343ec9ba84191161a64372973b6478ea88f77bfb5dfd90c30562798c73d8e9,基线,本机图像解码,50 × 50，1 帧,,
+legacy/tauri/src-tauri/icons/android/mipmap-anydpi-v26/ic_launcher.xml,261,760d4b8a06bf7163dd010c33ad2cac9e4a75fa0177afaba042f83e311eef0c3e,基线,gemini-4-hydrogen,1–5,batch-052/S0276=T3e77661,2026-11-29T18:08:45.575Z
+legacy/tauri/src-tauri/icons/android/mipmap-hdpi/ic_launcher.png,3244,24608043c3f62244ec1d4fb4880308669ec43ff2ecc55b8a2eb161cd5e84b935,基线,本机图像解码,49 × 49，1 帧,,
+legacy/tauri/src-tauri/icons/android/mipmap-hdpi/ic_launcher_foreground.png,16133,9974daf0ee01bacce8db7377ae36a00dbf8b2a9c5eb3beb6fad75b400b46b07c,基线,本机图像解码,162 × 162，1 帧,,
+legacy/tauri/src-tauri/icons/android/mipmap-hdpi/ic_launcher_round.png,3401,282d65dfeb575fdadddb782fab2611b5d49f7d3ff151d053e796733ee9f74870,基线,本机图像解码,49 × 49，1 帧,,
+legacy/tauri/src-tauri/icons/android/mipmap-mdpi/ic_launcher.png,3230,ea67826b78561a18c0ae9597193a62c108050c3119e9f3612da7db35b1bddc05,基线,本机图像解码,48 × 48，1 帧,,
+legacy/tauri/src-tauri/icons/android/mipmap-mdpi/ic_launcher_foreground.png,9395,a3e2799410922ed7f8812ddd2beb9f9b84a311af52d4d0c904ed77ed887d71a2,基线,本机图像解码,108 × 108，1 帧,,
+legacy/tauri/src-tauri/icons/android/mipmap-mdpi/ic_launcher_round.png,3366,6db3f248adf456695bd86eec837e78ea2bf21ca709385f41922326cd5f1cddb4,基线,本机图像解码,48 × 48，1 帧,,
+legacy/tauri/src-tauri/icons/android/mipmap-xhdpi/ic_launcher.png,7381,7a6627b041ca4f3f431be54712d78e199ebcd1a6f4149d8ebed7b28d25773300,基线,本机图像解码,96 × 96，1 帧,,
+legacy/tauri/src-tauri/icons/android/mipmap-xhdpi/ic_launcher_foreground.png,23843,7e022dd6f219e91ec13385c9efdf89ba306a35e89ef1e4f7ab88e23e63bffbd7,基线,本机图像解码,216 × 216，1 帧,,
+legacy/tauri/src-tauri/icons/android/mipmap-xhdpi/ic_launcher_round.png,8218,4c200b278a5d7369723dac118274aa46072afbc07b456e894991513007486c48,基线,本机图像解码,96 × 96，1 帧,,
+legacy/tauri/src-tauri/icons/android/mipmap-xxhdpi/ic_launcher.png,13409,b8a87b1c83cf716001f45b137b735cfdd774875a794f92a82e9525392bd1a93c,基线,本机图像解码,144 × 144，1 帧,,
+legacy/tauri/src-tauri/icons/android/mipmap-xxhdpi/ic_launcher_foreground.png,44099,78f0d89a456dfdf90ad34e5d691b831b0b1ce33a93cdec78b17c727454df7c5f,基线,本机图像解码,324 × 324，1 帧,,
+legacy/tauri/src-tauri/icons/android/mipmap-xxhdpi/ic_launcher_round.png,14778,09f6303c07d9c9a1606ff5a49c09a4b2e207b27f7a49dbd8d64bf02a3cadf87d,基线,本机图像解码,144 × 144，1 帧,,
+legacy/tauri/src-tauri/icons/android/mipmap-xxxhdpi/ic_launcher.png,19142,9d9968c8a73ca7ca8781de672ebaba0e52c1d46723d7b9f671f5cb8173cf8742,基线,本机图像解码,192 × 192，1 帧,,
+legacy/tauri/src-tauri/icons/android/mipmap-xxxhdpi/ic_launcher_foreground.png,70393,b96f71b02ca0c1149b4580cf38fef3e6bc30bb42d3f8340dfed41ba91cbd5fed,基线,本机图像解码,432 × 432，1 帧,,
+legacy/tauri/src-tauri/icons/android/mipmap-xxxhdpi/ic_launcher_round.png,21453,b4ef2a79ef2af4430b987e515dbb5027f85cd5351947b8ed458f97a000f243ee,基线,本机图像解码,192 × 192，1 帧,,
+legacy/tauri/src-tauri/icons/android/values/ic_launcher_background.xml,115,0687336f0ccc6f7ee09c7c95110667c63b75931238df779a21af401fb864cd34,基线,gemini-4-hydrogen,1–4,batch-052/S0277=Tcdf513a,2026-11-29T18:08:45.575Z
+legacy/tauri/src-tauri/icons/icon.icns,587378,342e5ba4c7760c932f78b2a448f041b7dd2afa64ef734bd5308fd3a7aca70bd3,基线,本机图像解码,1024 × 1024，12 帧,,
+legacy/tauri/src-tauri/icons/icon.ico,43457,17264332e90be3351bd577c2f8fda0c5003490a1340a81da4e765d926e5e5db5,基线,本机图像解码,256 × 256，6 帧,,
+legacy/tauri/src-tauri/icons/icon.png,95010,a8d4ffcd362ba7a41f3d36269529409b4e96926692f9014158445b53bb1ae1a6,基线,本机图像解码,512 × 512，1 帧,,
+legacy/tauri/src-tauri/icons/ios/AppIcon-20x20@1x.png,941,4ff73b1ad2b0a5c773946324149a535f981be100a83576e89bd4cb3e4c8011c4,基线,本机图像解码,20 × 20，1 帧,,
+legacy/tauri/src-tauri/icons/ios/AppIcon-20x20@2x-1.png,2335,8135bf75562ad6dbef192822ee64b7e85992af7bbfed5ab5a193f512f15f1c72,基线,本机图像解码,40 × 40，1 帧,,
+legacy/tauri/src-tauri/icons/ios/AppIcon-20x20@2x.png,2335,8135bf75562ad6dbef192822ee64b7e85992af7bbfed5ab5a193f512f15f1c72,基线,本机图像解码,40 × 40，1 帧,,
+legacy/tauri/src-tauri/icons/ios/AppIcon-20x20@3x.png,3942,c8e10ac1898c92a71aef16fbdba017a3531a0700697069224a4c06b4802581dd,基线,本机图像解码,60 × 60，1 帧,,
+legacy/tauri/src-tauri/icons/ios/AppIcon-29x29@1x.png,1524,b689a169e5c9c3545326a7195d98f2db6278f843bc36b56d5867d4591ce56e4f,基线,本机图像解码,29 × 29，1 帧,,
+legacy/tauri/src-tauri/icons/ios/AppIcon-29x29@2x-1.png,3758,8ede69d86d23bdf17e8144b89baea88028abe39fddcd8d71c12cd530809b0480,基线,本机图像解码,58 × 58，1 帧,,
+legacy/tauri/src-tauri/icons/ios/AppIcon-29x29@2x.png,3758,8ede69d86d23bdf17e8144b89baea88028abe39fddcd8d71c12cd530809b0480,基线,本机图像解码,58 × 58，1 帧,,
+legacy/tauri/src-tauri/icons/ios/AppIcon-29x29@3x.png,6441,45ecd46752252a73043f72bddbd2ee0d22d36d67c86c86a9b53a825317206a78,基线,本机图像解码,87 × 87，1 帧,,
+legacy/tauri/src-tauri/icons/ios/AppIcon-40x40@1x.png,2335,8135bf75562ad6dbef192822ee64b7e85992af7bbfed5ab5a193f512f15f1c72,基线,本机图像解码,40 × 40，1 帧,,
+legacy/tauri/src-tauri/icons/ios/AppIcon-40x40@2x-1.png,5881,34196da53f055efa0978c25a5ddc1da6fd4108132d688df5749ef2a18711ee51,基线,本机图像解码,80 × 80，1 帧,,
+legacy/tauri/src-tauri/icons/ios/AppIcon-40x40@2x.png,5881,34196da53f055efa0978c25a5ddc1da6fd4108132d688df5749ef2a18711ee51,基线,本机图像解码,80 × 80，1 帧,,
+legacy/tauri/src-tauri/icons/ios/AppIcon-40x40@3x.png,9984,34556534abe0515035e8aaeac49b368b172d89cba836481eea9ab02962505301,基线,本机图像解码,120 × 120，1 帧,,
+legacy/tauri/src-tauri/icons/ios/AppIcon-512@2x.png,305133,7880319e9cf12b7ef92fa99b31989d2be8b2f597c2435f1f4e18f45d460c9893,基线,本机图像解码,1024 × 1024，1 帧,,
+legacy/tauri/src-tauri/icons/ios/AppIcon-60x60@2x.png,9984,34556534abe0515035e8aaeac49b368b172d89cba836481eea9ab02962505301,基线,本机图像解码,120 × 120，1 帧,,
+legacy/tauri/src-tauri/icons/ios/AppIcon-60x60@3x.png,17163,96ecce93eb78d509d4ee0f152ca65ce4cb0a73d04e56696018acae3fc7689e19,基线,本机图像解码,180 × 180，1 帧,,
+legacy/tauri/src-tauri/icons/ios/AppIcon-76x76@1x.png,5373,c3e8898f57517a58156e2108a18d2f03d3f91e9a884ae8b6cb9501d35ace3281,基线,本机图像解码,76 × 76，1 帧,,
+legacy/tauri/src-tauri/icons/ios/AppIcon-76x76@2x.png,13543,c68b938652d7365ca83a70235a6668bd122c0075e4cada88a52aed3c533e0cde,基线,本机图像解码,152 × 152，1 帧,,
+legacy/tauri/src-tauri/icons/ios/AppIcon-83.5x83.5@2x.png,15146,17e914052dbd0959c45aa79493e5b11aee9c1a3780954cc050edca0b1afabee2,基线,本机图像解码,167 × 167，1 帧,,
+legacy/tauri/src-tauri/src/asr/doubao.rs,51803,5e5c8f2890758c6522aad767e509f2471d655dc6a3add55fec979606fc46d94a,基线,gemini-4-hydrogen,1–1254,batch-053/S0278=T4ff1716,2026-11-29T18:12:30.413Z
+legacy/tauri/src-tauri/src/asr/local.rs,90154,74a9cef81cc1924820619805224be81e36fa8e8b47c8da7cc937dc0d6e4478a5,基线,gemini-4-hydrogen,1–1559 | 1560–2241,batch-054/S0279=Tf52a601 | batch-055/S0280=Tb025261,2026-11-29T18:09:04.211Z
+legacy/tauri/src-tauri/src/asr/mod.rs,1287,a1d896e62010fb51d80a2cfed3468e4209011e7d8bcccb2bb145a29bee1ca7a7,基线,gemini-4-hydrogen,1–33,batch-055/S0281=Tff8fa04,2026-11-29T18:09:04.211Z
+legacy/tauri/src-tauri/src/asr/punct.rs,4653,5f6e2a0dbda8884d5d50c3143597e57d2fe5cd31ae86fc6610a10f1eb33e4a84,基线,gemini-4-hydrogen,1–98,batch-055/S0282=Tb991b48,2026-11-29T18:09:04.211Z
+legacy/tauri/src-tauri/src/audio.rs,1972,52291ed1411f4895feb6c8778f016a6e3e17d2f46740197ef451cbd0b50cd538,基线,gemini-4-hydrogen,1–67,batch-055/S0283=T8373931,2026-11-29T18:09:04.211Z
+legacy/tauri/src-tauri/src/config.rs,71750,68b26f0660821b9f762c510069369fb856473d2b55ddd0f4035cbe4f6e629b6e,基线,gemini-4-hydrogen,1–1239 | 1240–1492,batch-056/S0284=Tf62dc98 | batch-056/S0285=T4564833,2026-11-29T18:09:30.856Z
+legacy/tauri/src-tauri/src/dashboard.rs,51417,5c654faeae7764e267294bf07732c6a39dd73ed3d22d3a229b5505dc7b23619a,基线,gemini-4-hydrogen,1–1124,batch-057/S0286=T51d677c,2026-11-29T18:09:02.823Z
+legacy/tauri/src-tauri/src/data.rs,15718,6631b0d2cc9c2c7f743780b85ccb707a5f8f4f7dc6a2804580db978a7f117e19,基线,gemini-4-hydrogen,1–360,batch-057/S0287=T16d878f,2026-11-29T18:09:02.823Z
+legacy/tauri/src-tauri/src/feedback.rs,24975,477c0ee12ed6184b19c3f92cf0e96a93e8b9579c801b5f05f30c058657fcf1e8,基线,gemini-4-hydrogen,1–558,batch-058/S0288=Tfce37a7,2026-11-29T18:09:13.328Z
+legacy/tauri/src-tauri/src/hotkey/label.rs,3680,98ffbd8f76567e66edc0d23a7505dd2e3fb7b344d1ddb2d2547ff694d9f1de75,基线,gemini-4-hydrogen,1–86,batch-058/S0289=Tde2320e,2026-11-29T18:09:13.328Z
+legacy/tauri/src-tauri/src/hotkey/listener.rs,6440,69a3bac4429206d8ded6d313c8c1f07bedf59032c41b854e9d1b98306b4fcbf8,基线,gemini-4-hydrogen,1–157,batch-058/S0290=Tcbc617c,2026-11-29T18:09:13.328Z
+legacy/tauri/src-tauri/src/hotkey/matcher.rs,21884,8fcdf95c3b51b278e062a95ec2e4f73e3f43cbef25c56093fb685b8b6230393c,基线,gemini-4-hydrogen,1–548,batch-058/S0291=T3a81a8e,2026-11-29T18:09:13.328Z
+legacy/tauri/src-tauri/src/hotkey/mod.rs,10663,07ef8a54641eb80140580e033846d4a0f9061923b888a8584fb83ce760cc6996,基线,gemini-4-hydrogen,1–297,batch-058/S0292=Tbd75094,2026-11-29T18:09:13.328Z
+legacy/tauri/src-tauri/src/hotkey/parse.rs,16466,6160a32c70ce4074b97b29c4d294b02744ed89be9bd8aa58b1f0276b17ab09c9,基线,gemini-4-hydrogen,1–483,batch-058/S0293=T88abbd3,2026-11-29T18:09:13.328Z
+legacy/tauri/src-tauri/src/hotkey/recorder.rs,28649,2a77f51d8b40e1db776103bdbd251ea00f9dba77b8833e8a42ac29c60369ec12,基线,gemini-4-hydrogen,1–816,batch-059/S0294=T6422a39,2026-11-29T18:09:12.038Z
+legacy/tauri/src-tauri/src/hotwords.rs,18951,6062b52344fb1d1397194a64e8d0f763c57cc2bc11c0f88362d42b3dc146461a,基线,gemini-4-hydrogen,1–464,batch-059/S0295=T4f8689e,2026-11-29T18:09:12.038Z
+legacy/tauri/src-tauri/src/lib.rs,88857,eea1fcb634de7a08417153d98a554b528ea7fe92524ad451b4ac665afd6870ae,基线,gemini-4-hydrogen,1–1390 | 1391–2012,batch-060/S0296=T084b267 | batch-061/S0297=T9e6cd79,2026-11-29T18:09:44.038Z
+legacy/tauri/src-tauri/src/llm.rs,32867,35cbb186115234d5e7c23a84f74195b32e9a6633caedcd4c09344865d70f62bb,基线,gemini-4-hydrogen,1–794,batch-061/S0298=Td8acde7,2026-11-29T18:09:44.038Z
+legacy/tauri/src-tauri/src/main.rs,184,a17fcbb1b19b6f7fd00d5463f3a20841e64da2dc23b3a9ac967ecc437aace445,基线,gemini-4-hydrogen,1–6,batch-061/S0299=T0aca6cb,2026-11-29T18:09:44.038Z
+legacy/tauri/src-tauri/src/matcher.rs,26463,823c3c4d2d64eec9d2abea9190c0aa151180ac72629781eac92d410f1535a1d5,基线,gemini-4-hydrogen,1–642,batch-061/S0300=Tefa423a,2026-11-29T18:09:44.038Z
+legacy/tauri/src-tauri/src/models.rs,115489,7397329d6c602584ff9302c85bc6b0ece6278edb534c1578405f167fb1a5a801,基线,gemini-4-hydrogen,1–1348 | 1349–2619,batch-062/S0301=T311e45e | batch-063/S0302=Tc890bda,2026-11-29T18:09:39.795Z
+legacy/tauri/src-tauri/src/parser.rs,28325,c6429950bc69474ed02e726bc74c0143e0a43802de0e79fd2618622462a5b185,基线,gemini-4-hydrogen,1–672,batch-063/S0303=T6b96a57,2026-11-29T18:09:37.924Z
+legacy/tauri/src-tauri/src/permissions.rs,10698,4e867457ef65cbbf36d16d43c8f71d57252e1c6743d51f7d1f2b87e55e9e4ff9,基线,gemini-4-hydrogen,1–274,batch-064/S0304=T0026d46,2026-11-29T18:09:47.111Z
+legacy/tauri/src-tauri/src/pipeline.rs,58237,728e80cc8dd880f809b0e0c059b721fa9126cdc2e795fde364158be6e34ea9ba,基线,gemini-4-hydrogen,1–1313,batch-064/S0305=T048106b,2026-11-29T18:09:47.111Z
+legacy/tauri/src-tauri/src/recorder.rs,6407,3843918aee8f6e7754ca4d8efddcc948ad3a15cdc11f5816341a6cc436b7c843,基线,gemini-4-hydrogen,1–172,batch-064/S0306=Tad70c0d,2026-11-29T18:09:47.111Z
+legacy/tauri/src-tauri/src/session.rs,25504,95b30b314b0dbaf9e83f748b7f2cfb7750620e8377ef7c782505e03fc5c6173b,基线,gemini-4-hydrogen,1–526,batch-065/S0307=T46feaf6,2026-11-29T18:09:47.938Z
+legacy/tauri/src-tauri/src/shortcuts.rs,15755,6b220d68120b16b71b32b2f98480d220bdbc2e898bc389f32bef7545d5a09003,基线,gemini-4-hydrogen,1–347,batch-065/S0308=T3f27e53,2026-11-29T18:09:47.938Z
+legacy/tauri/src-tauri/src/store/aliases.rs,1286,472d8c4f80a8ed3b868861031d3933637052caae16333baee468ab26e73e3c7c,基线,gemini-4-hydrogen,1–43,batch-065/S0309=T77b3790,2026-11-29T18:09:47.938Z
+legacy/tauri/src-tauri/src/store/classes.rs,1961,edb1c709d5d75fa5ffc11777ee87a8a7c17bf32389ecb00e890ad628f76e9e1d,基线,gemini-4-hydrogen,1–68,batch-065/S0310=Ta7d2626,2026-11-29T18:09:47.938Z
+legacy/tauri/src-tauri/src/store/migrations.rs,5499,c52206d0718d8a2f80fd349d4b1a79dfd93b44168f609eff27a5f53abcda1e28,基线,gemini-4-hydrogen,1–117,batch-065/S0311=T7476e16,2026-11-29T18:09:47.938Z
+legacy/tauri/src-tauri/src/store/mod.rs,9223,7d712d6d7b4c6139d3e0b3127e65bffcc93cb8728b034018c72469d6689bc858,基线,gemini-4-hydrogen,1–246,batch-065/S0312=T8c3c355,2026-11-29T18:09:47.938Z
+legacy/tauri/src-tauri/src/store/pinyin.rs,1456,7930f3b9b036b23e7ac902fb4cc9b40fb5f7971bcc7f8d7bca8ff4e4340e7dd6,基线,gemini-4-hydrogen,1–46,batch-065/S0313=T026298d,2026-11-29T18:09:47.938Z
+legacy/tauri/src-tauri/src/store/records.rs,27247,519f35be341ed1079e3bfe8054892be6f804ad23f7c55ed5d54c238ddb6f4ae4,基线,gemini-4-hydrogen,1–671,batch-066/S0314=Tc365e2f,2026-11-29T18:09:49.410Z
+legacy/tauri/src-tauri/src/store/students.rs,22153,5e87230570d73de6f44506d71e00fcf70d4bf3ead3452f3a97d1e7e89736a6e9,基线,gemini-4-hydrogen,1–479,batch-066/S0315=T5147976,2026-11-29T18:09:49.410Z
+legacy/tauri/src-tauri/src/students_api.rs,17232,12b2fc1f80bb6dc2634d5186e610c5cfbca89b9b3cf174a7f4e9ca411b66c9e9,基线,gemini-4-hydrogen,1–400,batch-066/S0316=T952aa27,2026-11-29T18:09:49.410Z
+legacy/tauri/src-tauri/src/tray.rs,1254,eae6037913115192819704f245b65bc17e78f7d28c43cf051601129b19b2c1fd,基线,gemini-4-hydrogen,1–29,batch-066/S0317=T3ecb9b3,2026-11-29T18:09:49.410Z
+legacy/tauri/src-tauri/tauri.conf.json,2037,5dbe0b5af63ec9d91dadb929c7a02abfadadae1edf0a3917fc178aeff8dc6c4b,基线,gemini-4-hydrogen,1–58,batch-052/S0318=T66d82c9,2026-11-29T18:08:45.575Z
+legacy/tauri/src/components/AddTodoDialog.tsx,4572,da51347d1d3ba094b4ff44199e58a473f8c539376c29e34db677114e30dfef53,基线,gemini-4-hydrogen,1–156,batch-067/S0319=T663d4d2,2026-11-29T18:09:58.270Z
+legacy/tauri/src/components/Checkbox.tsx,4466,81241cbb76f80c8bf2453fb994e192e4cfff0e5c93dcc955be31285e007cf9db,基线,gemini-4-hydrogen,1–126,batch-067/S0320=T1202e63,2026-11-29T18:09:58.270Z
+legacy/tauri/src/components/ClassContextMenu.tsx,1860,51045a809162f308792c4fce01baf001e65474cfd3990589b23ec4c1e5ed9725,基线,gemini-4-hydrogen,1–53,batch-067/S0321=T37ca64e,2026-11-29T18:09:58.270Z
+legacy/tauri/src/components/ConfirmCards.tsx,15284,3e4cc455174bafda60f83796735942fb693cc4498744ed0fe44bd7a7bc0210fb,基线,gemini-4-hydrogen,1–367,batch-067/S0322=T868a66e,2026-11-29T18:09:58.270Z
+legacy/tauri/src/components/ConfirmDialog.tsx,4786,06f9c65cf2ec45aea5a30719c58d768486bf7e928cf384d54e8cf472162ea0c0,基线,gemini-4-hydrogen,1–143,batch-067/S0323=T5a3da70,2026-11-29T18:09:58.270Z
+legacy/tauri/src/components/ContextMenu.tsx,4310,1656738fdac029239255014dee35a92f4648a3682857fa345f91c621b7505329,基线,gemini-4-hydrogen,1–107,batch-067/S0324=Tcad8d7c,2026-11-29T18:09:58.270Z
+legacy/tauri/src/components/DatePicker.tsx,17205,364b4dc8b38745b6fee95dd90d90c68ef13290d8b476074ea6e153212e19e439,基线,gemini-4-hydrogen,1–500,batch-067/S0325=T903bd52,2026-11-29T18:09:58.270Z
+legacy/tauri/src/components/EditableTodoRow.tsx,2057,56e334d88431cb4dc27b3bd23525375c85587ec6bbc67082c9e080fe38597097,基线,gemini-4-hydrogen,1–58,batch-067/S0326=T14d1cb8,2026-11-29T18:09:58.270Z
+legacy/tauri/src/components/EventEditModal.tsx,6355,bcea8645f1e6c22c5f34faf57ce31e48765341a00463c811065b65783a1e821b,基线,gemini-4-hydrogen,1–205,batch-067/S0327=T3f08f19,2026-11-29T18:09:58.270Z
+legacy/tauri/src/components/InputModal.tsx,7836,4572fd34e247117dd530109e7abf88059fe964446c14742e66544e938713f8e2,基线,gemini-4-hydrogen,1–207,batch-067/S0328=T92b0ad7,2026-11-29T18:09:58.270Z
+legacy/tauri/src/components/ManualEventModal.tsx,12958,e0297032152a3e5b2e52c8a0ad3182f22bcf36340b98dc92e335358b9f9ea3ab,基线,gemini-4-hydrogen,1–430,batch-067/S0329=T189a4aa,2026-11-29T18:09:58.270Z
+legacy/tauri/src/components/Select.tsx,9172,4b6778dcde0605034f8aa97c1497c7e041d99d5c99c8db5cd0b58b347bdd8bfd,基线,gemini-4-hydrogen,1–231,batch-068/S0330=Te9d68c3,2026-11-29T18:09:54.675Z
+legacy/tauri/src/components/StudentContextMenu.tsx,4462,7a42a1dd9b334b248ca019ba57185cecfe6696552d0136d86b9bd383aa346586,基线,gemini-4-hydrogen,1–111,batch-068/S0331=Tb99016d,2026-11-29T18:09:54.675Z
+legacy/tauri/src/components/Toast.tsx,4474,8d165907c0376e698bd93235aa3b00efe0dd6b71fd44d291ec6b1c017bbd7cc4,基线,gemini-4-hydrogen,1–138,batch-068/S0332=T37ba095,2026-11-29T18:09:54.675Z
+legacy/tauri/src/components/datePickerCore.test.ts,2576,6f8c483bbe68e986ae71320fdaa299cabe64d406071aec57a2dcc57f1a2a5e10,基线,gemini-4-hydrogen,1–72,batch-068/S0333=Ta45c42a,2026-11-29T18:09:54.675Z
+legacy/tauri/src/components/datePickerCore.ts,2685,79a05a92547e825d7ca9bb89ab39a22b2298506a63be0b24a34480021edce851,基线,gemini-4-hydrogen,1–55,batch-068/S0334=T70c5c10,2026-11-29T18:09:54.675Z
+legacy/tauri/src/lib/ballSnap.test.ts,8416,68ce4895a51dfc9ef81acd01e8549c5de68b2fa8d8c58ada1532afb00bc16ac2,基线,gemini-4-hydrogen,1–218,batch-068/S0335=T1c2449f,2026-11-29T18:09:54.675Z
+legacy/tauri/src/lib/ballSnap.ts,7775,f53760a04a1f5eb1af8380e5a0ce5c2c760a3e3d1267b6d0ac3ef3a06700fa8b,基线,gemini-4-hydrogen,1–162,batch-068/S0336=T51e3760,2026-11-29T18:09:54.675Z
+legacy/tauri/src/lib/engineCaps.ts,2654,605ee140ba48c149cb586bd8c209f642bc381e218dd1af0fe85730ca570fb1b9,基线,gemini-4-hydrogen,1–62,batch-068/S0337=T1b80489,2026-11-29T18:09:54.675Z
+legacy/tauri/src/lib/feedback.test.ts,1560,be843bdba5235b3f93b72f54b59ee83858a8eae8a6d185eb24349f55e18cbba0,基线,gemini-4-hydrogen,1–34,batch-068/S0338=Te41fd92,2026-11-29T18:09:54.675Z
+legacy/tauri/src/lib/feedback.ts,2016,cbe345bbe8a0f92216584d93d1848db3490ab011de4623275660ac744c6a2d4a,基线,gemini-4-hydrogen,1–48,batch-068/S0339=T84632a1,2026-11-29T18:09:54.675Z
+legacy/tauri/src/lib/hotwords.test.ts,4951,613b6f1a15b63699bd43a07abfe9b1f2a949310cdf0460a112c266f7f0d55e42,基线,gemini-4-hydrogen,1–107,batch-068/S0340=Te1209fe,2026-11-29T18:09:54.675Z
+legacy/tauri/src/lib/hotwords.ts,3159,06d4f6325889c6c3ce0d353a5f0b079e67af7ae2191b630122e52e4436e9c565,基线,gemini-4-hydrogen,1–68,batch-068/S0341=Td1c317c,2026-11-29T18:09:54.675Z
+legacy/tauri/src/lib/inputValidation.test.ts,615,1accd0741f1df8174e2749f9e345ea896f552c852278c0274e62d6382b9135b4,基线,gemini-4-hydrogen,1–11,batch-068/S0342=Tac2ad43,2026-11-29T18:09:54.675Z
+legacy/tauri/src/lib/inputValidation.ts,373,41035bd055b335f0e11add70e065784fa1f0c07a4008b2020d1f222e7c6de29e,基线,gemini-4-hydrogen,1–6,batch-068/S0343=T2c86f0d,2026-11-29T18:09:54.675Z
+legacy/tauri/src/lib/ipc.ts,45106,ab1ce7019d625bf71547409d8019b9938ae1380ce26b70dcca9a5080586dc646,基线,gemini-4-hydrogen,1–945,batch-069/S0344=Tc98b70a,2026-11-29T18:10:03.869Z
+legacy/tauri/src/lib/pinyinFilter.test.ts,766,079ab888f941313c65dda2555c8d52e432c9c30e2c4c93761db532c005f835cf,基线,gemini-4-hydrogen,1–15,batch-069/S0345=T20c2bda,2026-11-29T18:10:03.869Z
+legacy/tauri/src/lib/pinyinFilter.ts,547,e3e93b74c17b9baae7938189b3b053c4d9b38358b8d3207a37634d7e38b91906,基线,gemini-4-hydrogen,1–13,batch-069/S0346=Tfb279ac,2026-11-29T18:10:03.869Z
+legacy/tauri/src/lib/scrollbars.ts,7967,65d8527c2147594de3167e1774dfdfd6bd596dd9515be1dc7e4c929259f12daa,基线,gemini-4-hydrogen,1–199,batch-069/S0347=Ta5c47f0,2026-11-29T18:10:03.869Z
+legacy/tauri/src/lib/secretPrefill.test.ts,2598,5855fe6afe085cdc2563e259c94b7cbecd60d0f66a5906aafbbae3b24a3669f9,基线,gemini-4-hydrogen,1–49,batch-069/S0348=T4e33cd1,2026-11-29T18:10:03.869Z
+legacy/tauri/src/lib/secretPrefill.ts,3308,c26ccb2aa1ffc0225edc607f5e94968b81ca3e4b827c517edf228195c97b43b7,基线,gemini-4-hydrogen,1–54,batch-069/S0349=T0d98550,2026-11-29T18:10:03.869Z
+legacy/tauri/src/lib/shortcuts.test.ts,12951,07bf48d5f4688bd3dfc915d41ce1b40a2582fbb6a75dfe1e24ae0573dd31b45e,基线,gemini-4-hydrogen,1–294,batch-069/S0350=T4b8bb48,2026-11-29T18:10:03.869Z
+legacy/tauri/src/lib/shortcuts.ts,10960,7d7520e74a79cb2a158b36ba4509f7878fe29ab624715c426305dca951343646,基线,gemini-4-hydrogen,1–197,batch-069/S0351=T466cdfd,2026-11-29T18:10:03.869Z
+legacy/tauri/src/lib/sound.test.ts,11331,e14722183ddca8abd3cc917daa7ccb2bcb24db38521a3d0d5645bb1d6f3d94b8,基线,gemini-4-hydrogen,1–297,batch-070/S0352=Tcd3699f,2026-11-29T18:10:25.342Z
+legacy/tauri/src/lib/sound.ts,9081,a7c35a427446f95ff70b96700d4d33d5871e8ed957a878a6fb164d71c2454911,基线,gemini-4-hydrogen,1–203,batch-070/S0353=Te3e43d9,2026-11-29T18:10:25.342Z
+legacy/tauri/src/lib/stripVisibility.test.ts,11469,9d06a1c0c2408571225ab07f3a7c7d0be7eb3682da9d73bdcf050861302ed5b7,基线,gemini-4-hydrogen,1–263,batch-070/S0354=T934dcb0,2026-11-29T18:10:25.342Z
+legacy/tauri/src/lib/stripVisibility.ts,7637,3a8397e8ee6a885943a9fe90e768c2eb77b3b3042bcb74d54eb4c9723eb58cbd,基线,gemini-4-hydrogen,1–144,batch-070/S0355=T959ad46,2026-11-29T18:10:25.342Z
+legacy/tauri/src/lib/tail.test.ts,3032,a53f75ceb6c709865eb0e0c88db12111e13e7a73372fa7db59a90d15a5c07337,基线,gemini-4-hydrogen,1–71,batch-070/S0356=T7e3f58e,2026-11-29T18:10:25.342Z
+legacy/tauri/src/lib/tail.ts,2693,af77ad0518358441b315a87879f9d003d0367fa6cbc3b529b985be6f4112644e,基线,gemini-4-hydrogen,1–44,batch-070/S0357=T8d2d18c,2026-11-29T18:10:25.342Z
+legacy/tauri/src/lib/theme.ts,1313,5250fda1bc46cb1f0c2c1b5be87a9755571d9a04455e72e0c0551c5d7d9f6374,基线,gemini-4-hydrogen,1–29,batch-070/S0358=Tf623a49,2026-11-29T18:10:25.342Z
+legacy/tauri/src/main.tsx,1101,eda691fabc9b7d5ac3e0910a705486af34293f7076d47446b7fffeb76e390728,基线,gemini-4-hydrogen,1–28,batch-070/S0359=Tce6bec9,2026-11-29T18:10:25.342Z
+legacy/tauri/src/scrollbars.css,2855,5636983c6bbbd4c612c8ff8de08c9783d342219a1572b040420b83a1390f340e,基线,gemini-4-hydrogen,1–73,batch-070/S0360=T419038e,2026-11-29T18:10:25.342Z
+legacy/tauri/src/theme.css,1489,7bb2c0213d0c7fc1217c0ccdf5165bf1ede0bd0a6545b1843c5c94ea532ca97c,基线,gemini-4-hydrogen,1–38,batch-070/S0361=Tcd18c89,2026-11-29T18:10:25.342Z
+legacy/tauri/src/vite-env.d.ts,38,65996936fbb042915f7b74a200fcdde7e410f32a669b1ab9597cfaa4b0faddb5,基线,gemini-4-hydrogen,1–1,batch-070/S0362=T88dba39,2026-11-29T18:10:25.342Z
+legacy/tauri/src/windows/BallWindow.tsx,19928,d138da8c6004dd266470c646a985350954daa096d551c20699263c4e3eec70d8,基线,gemini-4-hydrogen,1–399,batch-070/S0363=T69e8156,2026-11-29T18:10:25.342Z
+legacy/tauri/src/windows/MainWindow.tsx,299,c6131894bcc1a1e541a02be7a7c4460b7bd5488071a7156b57806c7ede4a9eb6,基线,gemini-4-hydrogen,1–4,batch-070/S0364=T92771f2,2026-11-29T18:10:25.342Z
+legacy/tauri/src/windows/PanelWindow.tsx,21984,65048ba913a6caa5f314d5343adb8d613c21e51187ea46c28b83d73737ea9aee,基线,gemini-4-hydrogen,1–527,batch-071/S0365=T16c1fe8,2026-11-29T18:10:08.580Z
+legacy/tauri/src/windows/StripWindow.tsx,11041,f7be71f9b42f620e9046ac323316c2f11559238fbf493243f1c3509f1352454c,基线,gemini-4-hydrogen,1–222,batch-071/S0366=Tee55d9e,2026-11-29T18:10:08.580Z
+legacy/tauri/src/windows/ball.css,2501,2f23f0461bb8d4b173bb9a61f7f626d95b1c5440f0dc70f23247cd613c982d5c,基线,gemini-4-hydrogen,1–115,batch-071/S0367=T506b056,2026-11-29T18:10:08.580Z
+legacy/tauri/src/windows/main.css,55101,de25c177e039b489bef0b9c2bcad463de7b3463a392358f54e6cb05a82a96f46,基线,gemini-4-hydrogen,1–2449,batch-072/S0368=Taa67ea7,2026-11-29T18:11:35.993Z
+legacy/tauri/src/windows/main/Shell.tsx,8810,2ead0562bf783dc7fc4a63c591d79b12d5a9f1b3e87d8d1d6ce9352eeefecdd5,基线,gemini-4-hydrogen,1–248,batch-072/S0369=Ta375a39,2026-11-29T18:11:35.993Z
+legacy/tauri/src/windows/main/pages/ClassPage.tsx,16413,6f29ae4cb4987df1a462dde638f16356fa524d70ea58e54f3c17fab26cd715dd,基线,gemini-4-hydrogen,1–318,batch-072/S0370=T5505f8d,2026-11-29T18:11:35.993Z
+legacy/tauri/src/windows/main/pages/InboxPage.tsx,7919,648e9b990f6e23e45c202bc1af01f813d8e2631d9fd4dedb09c126d940cff2ef,基线,gemini-4-hydrogen,1–152,batch-073/S0371=T357ca32,2026-11-29T18:10:46.527Z
+legacy/tauri/src/windows/main/pages/SearchPage.tsx,1731,fb5f4c501557a7a129013889bb56a706107ef2c6c36243a446ea2f85b273e1c8,基线,gemini-4-hydrogen,1–43,batch-073/S0372=T162b9a7,2026-11-29T18:10:46.527Z
+legacy/tauri/src/windows/main/pages/SettingsPage.tsx,1813,49aad5383b8496feab9b52f54b77768ddd12bd711ee6fd127d390e494ff14fd0,基线,gemini-4-hydrogen,1–51,batch-073/S0373=T35c2fbc,2026-11-29T18:10:46.527Z
+legacy/tauri/src/windows/main/pages/StudentProfile.tsx,13966,736094819f00d3b30328e7599c91ab0d2eb6e695c6c4478623a425378c1a6821,基线,gemini-4-hydrogen,1–282,batch-073/S0374=T80ab2ea,2026-11-29T18:10:46.527Z
+legacy/tauri/src/windows/main/pages/StudentsPage.tsx,3436,36aaecf90877e79e7f429aee083d2bd966869c9c35d8b5f7af55eb02b9692c49,基线,gemini-4-hydrogen,1–74,batch-073/S0375=T4a98ffb,2026-11-29T18:10:46.527Z
+legacy/tauri/src/windows/main/pages/TodayPage.tsx,4056,a0b5f829af289a99d91bb6f601b8ca078dc6addaa565b0505a3951ad76efbe48,基线,gemini-4-hydrogen,1–77,batch-073/S0376=T4cf1fe1,2026-11-29T18:10:46.527Z
+legacy/tauri/src/windows/main/settings/AsrTab.tsx,72769,b7210e1df2cf029662310f362ed14a25929ec4dac716acd2b0ed38a8dfe310e3,基线,gemini-4-hydrogen,1–1518 | 1519–1824,batch-074/S0377=Ta22f7b0 | batch-074/S0378=Tae55928,2026-11-29T18:10:38.225Z
+legacy/tauri/src/windows/main/settings/DataTab.tsx,9572,ea040b3c3a80f2220dc430cf59d8944ee245bf2e6f1625f1cb65e2f2801d957f,基线,gemini-4-hydrogen,1–258,batch-074/S0379=T709c299,2026-11-29T18:10:38.225Z
+legacy/tauri/src/windows/main/settings/GeneralTab.tsx,22819,03408f09e9e5f938a6eddcc8dd1109d7902eddc584ec4c0db512c1242c52521d,基线,gemini-4-hydrogen,1–538,batch-075/S0380=Tad355c1,2026-11-29T18:12:22.050Z
+legacy/tauri/src/windows/main/settings/HotwordsTab.tsx,14510,106ca5cb888eb73af5e65baea9834d8a7fc909b4dfe61b7b475f4ee314c54ba6,基线,gemini-4-hydrogen,1–350,batch-075/S0381=T3af7fea,2026-11-29T18:12:22.050Z
+legacy/tauri/src/windows/main/settings/LlmTab.tsx,28165,0d4c022d653d859b6098ce92ffcebb3978e96e59943d1d43ca3da344cce610fc,基线,gemini-4-hydrogen,1–742,batch-075/S0382=T1b39af6,2026-11-29T18:12:22.050Z
+legacy/tauri/src/windows/main/settings/PermissionsTab.tsx,7445,02b68fb87805b7c08963a56ce0ddc6a90dff97ec014732f45169c79508ec8062,基线,gemini-4-hydrogen,1–173,batch-075/S0383=Td1c5f3b,2026-11-29T18:12:22.050Z
+legacy/tauri/src/windows/main/settings/Placeholder.tsx,412,bc976429765b417d4dba0e09e9a2dacc0abd6a3b0663cf38888a02300f833d95,基线,gemini-4-hydrogen,1–11,batch-075/S0384=Ta809057,2026-11-29T18:12:22.050Z
+legacy/tauri/src/windows/main/settings/ShortcutsTab.tsx,15789,7d03021245b4ed5d1e5f35b5d2a20990b5419fce2e9805826abc0e9033622cce,基线,gemini-4-hydrogen,1–356,batch-076/S0385=Tb022104,2026-11-29T18:10:29.642Z
+legacy/tauri/src/windows/panel.css,18747,ba759e19e1cc99fa908b66069279b6dbd31039e5b85e38ec15130ec4ea7ae857,基线,gemini-4-hydrogen,1–635,batch-076/S0386=T684c8ff,2026-11-29T18:10:29.642Z
+legacy/tauri/src/windows/strip.css,4177,796b7328cae19d37e718f597026f5483de800cf334959a1a75ed761bc37252d2,基线,gemini-4-hydrogen,1–152,batch-076/S0387=T199184e,2026-11-29T18:10:29.642Z
+legacy/tauri/tsconfig.json,605,980d6cbe977ddfb52d3ab1bdd3fba30f8c1db9371b3b14aa4557d32bb00ce54b,基线,gemini-4-hydrogen,1–25,batch-052/S0388=Tbd3cf81,2026-11-29T18:08:45.575Z
+legacy/tauri/tsconfig.node.json,213,9e2abb169ea87b7190613a1d4da57ca608463a453bd4231fa3aeee5e308370dd,基线,gemini-4-hydrogen,1–10,batch-052/S0389=T9ae95e3,2026-11-29T18:08:45.575Z
+legacy/tauri/vite.config.ts,818,984a7dc46a9ce7323a84297e755a7b93ced451917c05b0481e684fde32ed090f,基线,gemini-4-hydrogen,1–32,batch-052/S0390=Tf55a9cd,2026-11-29T18:08:45.575Z
+package-lock.json,266168,bcf3e6f8249128127bfceea8e7c4cf670eaf7cae1e13aa80c8f0c16994ecce3c,增量1,gemini-4-hydrogen,1–1852 | 1853–3623 | 3624–5308 | 5309–6979 | 6980–7648,batch-021/S0074=Td10717d | batch-022/S0075=T0f6d447 | batch-023/S0076=T586a40e | batch-024/S0077=T477c85f | batch-024/S0078=Te3e2c09,2026-11-29T18:24:32.117Z
+package.json,1444,695897241d465022eb033c8c6a754ec6d692056665a82bdd64b9004909b93977,基线,gemini-4-hydrogen,1–47,batch-002/S0396=T462d314,2026-11-29T18:07:07.312Z
+packages/shared/package.json,135,ab98428d31e7a4ec60e8f43720aabfa4d6c2ad3142c04522f6de9e18f2204abb,基线,gemini-4-hydrogen,1–7,batch-077/S0397=T306ed9a,2026-11-29T18:12:19.968Z
+packages/shared/src/asr-hotwords-defaults.json,245,b87ecade2beb0ef983c56679f6cfb4853f04e378726ffc27494bab8ccd76618a,基线,gemini-4-hydrogen,1–4,batch-077/S0398=T049feaf,2026-11-29T18:12:19.968Z
+packages/shared/src/asr-hotwords.ts,1717,a48cb01b61d1ff1b2f3ff9bb7e0e64ff2365226ac6bbdc910f8858aef55d0872,基线,gemini-4-hydrogen,1–31,batch-077/S0399=Tf656cb9,2026-11-29T18:12:19.968Z
+packages/shared/src/characters.test.ts,2377,8cfd685aef007d3ed5fab19b1fcb590472ba3f0ccd95597b969b2042334d2b9f,基线,gemini-4-hydrogen,1–48,batch-077/S0400=Tfb07f7e,2026-11-29T18:12:19.968Z
+packages/shared/src/characters.ts,12159,e62458d6153b37611dfb8bed8b9bd0c7f0a12c5d39e39200354bc1d53846e848,基线,gemini-4-hydrogen,1–212,batch-077/S0401=Tc27e413,2026-11-29T18:12:19.968Z
+packages/shared/src/classroom.test.ts,2621,f5292440d102fa810698851135fb7f5caaab56e21c14c6ec10af8927e0e65ad6,基线,gemini-4-hydrogen,1–38,batch-077/S0402=Taeb3276,2026-11-29T18:12:19.968Z
+packages/shared/src/classroom.ts,3867,b8f823646a55bff154bad82e720e16375a86fc0ac5b2f65649f1eb5b388ad013,基线,gemini-4-hydrogen,1–73,batch-077/S0403=Tc314a83,2026-11-29T18:12:19.968Z
+packages/shared/src/courseware.ts,2231,aeaffe181b78af230a1cfdd8095498dadc2b9353e53f1b82a1e6b84ead3af50e,基线,gemini-4-hydrogen,1–74,batch-077/S0404=T39f0616,2026-11-29T18:12:19.968Z
+packages/shared/src/curriculum-downloads.json,44957,d349630b373479e4d50c9a0d70f3f37e7e1fa8112fcee5f13e29349caa5468f6,基线,gemini-4-hydrogen,1–1243,batch-077/S0405=Tac7fbbf,2026-11-29T18:12:19.968Z
+packages/shared/src/domain.ts,7572,2f855ba70f25aa84fb81b2dab7964a7de56de7142125dfb5fef2f020f578d953,增量1,gemini-4-hydrogen,1–44,batch-025/S0079=T7c053b7,2026-11-29T18:24:04.448Z
+packages/shared/src/exam-datasets.json,22775,a56b6cd4a281154b87079a6efa3ed5119ebe779401c6a30dee4e5ca0f4299a1c,基线,gemini-4-hydrogen,1–1,batch-078/S0407=T53059d1,2026-11-29T18:08:21.722Z
+packages/shared/src/high-math-papers.json,6499,0b0635a037a40d478696ed9a3bfb677697647e367534638e9682df7824752b63,基线,gemini-4-hydrogen,1–119,batch-078/S0408=Tdf282fc,2026-11-29T18:08:21.722Z
+packages/shared/src/homework.ts,5769,f562934495a9a9e6332373681e88190fec8c13523c5626d3b0377d8cd247ccdc,基线,gemini-4-hydrogen,1–177,batch-078/S0409=T94bf3e1,2026-11-29T18:08:21.722Z
+packages/shared/src/index.ts,393,030a9bec6cd9089894f5fa0a569c8493963ca0ca5584787818a6a6792ca53d3d,增量1,gemini-4-hydrogen,1–14,batch-025/S0080=T7024f24,2026-11-29T18:24:04.448Z
+packages/shared/src/mainland-textbooks.json,38502,5edeceb1ae38b09c6f666763d219a8c1f1bf5e5e4a8533d4ddfc739130f8100a,基线,gemini-4-hydrogen,1–1212,batch-078/S0411=Td642065,2026-11-29T18:08:21.722Z
+packages/shared/src/observation-tags.json,150,82edb2683e18de02dbed6329aedbf867cfe2de7f96bca1f9033b389d06807b1a,基线,gemini-4-hydrogen,1–1,batch-078/S0412=Tf30f84d,2026-11-29T18:08:21.722Z
+packages/shared/src/observation-tags.ts,293,5d64524db8cc25dad92bef37cf71a59d666ec080515ce779488a27471c2e48e5,基线,gemini-4-hydrogen,1–7,batch-078/S0413=T7f16b11,2026-11-29T18:08:21.722Z
+packages/shared/src/official-papers.json,5183,ced1f3b0499c505a357bec54bb1a71ae85be7fdd5640bb4d07f7a03e65d1f9bb,基线,gemini-4-hydrogen,1–157,batch-078/S0414=Tee8c7c1,2026-11-29T18:08:21.722Z
+packages/shared/src/organize-templates-default.json,597,329ae58d898b4e1e64f732dbf55c521bf17eb8792c025d477523e2898ee2e045,基线,gemini-4-hydrogen,1–7,batch-078/S0415=Te383bda,2026-11-29T18:08:21.722Z
+packages/shared/src/organize-templates.ts,4243,fbbc1b682b327448d83c8f3bb5cdff1afca384c9fa08f35e3b67c31273f71171,基线,gemini-4-hydrogen,1–71,batch-078/S0416=T0d73f68,2026-11-29T18:08:21.722Z
+packages/shared/src/protocol.ts,4036,b76ca5c57e0937f744ae903a725292ab528254c7793716fece68c7e10c543a7b,增量1,gemini-4-hydrogen,1–57,batch-025/S0081=Ta107db8,2026-11-29T18:24:04.448Z
+packages/shared/src/seating.test.ts,2602,0245ac3a5b97f50a6b9d91aa58fce9c2e6ae2c62281db4bf464d9521be2e9193,基线,gemini-4-hydrogen,1–47,batch-079/S0418=T7092942,2026-11-29T18:10:11.764Z
+packages/shared/src/seating.ts,2304,b9c5c2d7b688a644e76e236a2fe8cacd6e6ea348635b8b207aacb7314564224d,基线,gemini-4-hydrogen,1–59,batch-079/S0419=Taeee15b,2026-11-29T18:10:11.764Z
+packages/shared/src/shortcuts.ts,737,0ea92e136d335f616658ade3696cdf11363e10335eb866488cc5e0958ce3932e,基线,gemini-4-hydrogen,1–18,batch-079/S0420=Ta4cd5a5,2026-11-29T18:10:11.764Z
+packages/shared/src/taxonomy.ts,1386,82da8b69d09a0cce22122a1abd20453cdec4072e2749c361b501df7fcdbb6cac,增量1,gemini-4-hydrogen,1–25,batch-025/S0082=T8e856ca,2026-11-29T18:24:04.448Z
+packages/shared/src/workstation-identity.ts,547,ddc77a7d4ad8fce80a500b964b91228462b69f3646f2581980b430995b17bfb6,基线,gemini-4-hydrogen,1–11,batch-079/S0421=T48dc704,2026-11-29T18:10:11.764Z
+packages/shared/src/workstation.ts,38139,715b2fac4aa53180ffd0d121cba3c1ed0546f95a4d6b289b3f35c1f07ca0f69e,基线,gemini-4-hydrogen,1–518,batch-079/S0422=T458f520,2026-11-29T18:10:11.764Z
+scripts/build-worker.mjs,1363,4385a90ad1aaeffe4d334197c14aaa8c32596a700376afa01d01471268e5e2ed,基线,gemini-4-hydrogen,1–18,batch-080/S0423=T14a4d17,2026-11-29T18:08:38.176Z
+scripts/cargo.mjs,588,e78bb4d81bfe8e5c66c60819d7a64e556ba72fa33f645eee64822d9cf46cc71d,基线,gemini-4-hydrogen,1–8,batch-080/S0424=T281733a,2026-11-29T18:08:38.176Z
+scripts/e2e-classroom.mjs,21240,126c30f62abde73f7d0772d91d60352c32f9b15a58ec20b3dc91a0b687b9d6f1,增量1,gemini-4-hydrogen,1–286,batch-026/S0083=Ta2a6218,2026-11-29T18:25:17.306Z
+scripts/e2e-courseware.mjs,8071,4c9b7c11cfa83a0a7defc595e4446ef60f0c369d79669f41c5ad928fc290259a,基线,gemini-4-hydrogen,1–140,batch-080/S0426=Ta22017f,2026-11-29T18:08:38.176Z
+scripts/e2e-fn-templates.mjs,7718,b474e6c2fd05e9c47d04fdb7e135ce62514c8359d0e3aa9c5d5a91e0464602e8,增量1,gemini-4-hydrogen,1–110,batch-026/S0084=T3701c5a,2026-11-29T18:25:17.306Z
+scripts/e2e-grading-key.mjs,7673,359e42dfb6eed0a41c5a6bad9af326ebc21f883ee2644bfb8e1827510ad87a69,增量3,gemini-4-hydrogen,1–144,batch-003/S0006=T30e3a13,2026-11-29T18:31:54.369Z
+scripts/e2e-homework.mjs,8318,a43a402e0134bfa735544eaea1f45592e8ea0b1a45f32d0c155d82538e34a978,增量1,gemini-4-hydrogen,1–164,batch-026/S0085=T2b0b79e,2026-11-29T18:25:17.306Z
+scripts/e2e-hotwords.mjs,4355,042d7ab402f90945f85b53dd37d3e4379212675d93e8beba53b829251b37b695,基线,gemini-4-hydrogen,1–72,batch-080/S0429=T68cb4be,2026-11-29T18:08:38.176Z
+scripts/e2e-interaction.mjs,8832,e5429953673129b70ad110282c5b5cbf8d8e5b015a61a86ef8549c427986c20a,增量1,gemini-4-hydrogen,1–161,batch-026/S0086=T49272e3,2026-11-29T18:25:17.306Z
+scripts/e2e-mainland-textbooks.mjs,7527,52278c482be3ea9aab24a6485e39877ca77f221bdf9b3ec43ab85a935371fb0e,基线,gemini-4-hydrogen,1–150,batch-080/S0431=Tcf613b9,2026-11-29T18:08:38.176Z
+scripts/e2e-observation-tags.mjs,5118,f700aa6df479c26436f025dc94e743953d53b664fb3302acf07f1661c5f1308d,基线,gemini-4-hydrogen,1–80,batch-080/S0432=T1bf5b12,2026-11-29T18:08:38.176Z
+scripts/e2e-presentation-terminal-ux.mjs,11801,534c77cbe35822ac7d2c9b1c80869c4c1df5389115ce1fa494bc51869bd84c34,基线,gemini-4-hydrogen,1–194,batch-080/S0433=T045f2b1,2026-11-29T18:08:38.176Z
+scripts/e2e-seating.mjs,7621,4319561463bb75df9c929fcb9edcf0e9de770f70da1b2663348224238f02326d,基线,gemini-4-hydrogen,1–135,batch-081/S0434=T09084d9,2026-11-29T18:08:32.114Z
+scripts/e2e-selects.mjs,6556,cbc6b4fcb7d5d1cbd22fe7dc5e46200a777089a2c9edcede31b4351f9ed8e88a,基线,gemini-4-hydrogen,1–116,batch-081/S0435=Tfd3b0f3,2026-11-29T18:08:32.114Z
+scripts/e2e-taxonomy.mjs,7127,c9fa45a27b122e5fb839a2902947031b89622bb597f3a9885484ee422dbabca0,增量2,gemini-4-hydrogen,1–114,batch-005/S0012=T1d45576,2026-11-29T18:27:18.991Z
+scripts/e2e-workstation-layout.mjs,3733,bceebafebfc89970d088c63dc79d7ab6cf4905c399b772a78c837a3741d286df,基线,gemini-4-hydrogen,1–74,batch-081/S0436=Tfa9973b,2026-11-29T18:08:32.114Z
+scripts/e2e-workstation.mjs,33464,a2232d6f2c408d8dc97ab7cb741e07546169ea9f9b11e52050206748b3b5a4ba,基线,gemini-4-hydrogen,1–443,batch-081/S0437=Te43a708,2026-11-29T18:08:32.114Z
+scripts/e2e.mjs,688,fb2600ec91fedc8bacf7dd488f5b25d298e8b5ebaca15bf0f758210b4ecdbf87,增量3,gemini-4-hydrogen,1–18,batch-003/S0007=Ta069970,2026-11-29T18:31:54.369Z
+scripts/fixtures/classroom-context-checks.mjs,6713,a60c0d90589c83000541a43f09f20401ba066e7caae62b3cc44b9957580c3cc1,基线,gemini-4-hydrogen,1–105,batch-081/S0439=T563c144,2026-11-29T18:08:32.114Z
+scripts/fixtures/desktop-session.mjs,2796,1954597aa75a576d7eeb4ad330527b8d05ff148d4ca9fbfa9225dd6cfb456d26,基线,gemini-4-hydrogen,1–45,batch-081/S0440=Td2777ad,2026-11-29T18:08:32.114Z
+scripts/fixtures/electron-test-entry.cjs,542,7ae35edbc48bcc7a0f3b38e21d3fc4b86aa53a2e076b4b865aad7986ab2917ef,基线,gemini-4-hydrogen,1–10,batch-081/S0441=T52d61e4,2026-11-29T18:08:32.114Z
+scripts/generate-icons.mjs,5839,edc6fafda833b1f781672f365648a5f731b0b09a7b75d0c62a71eff2b2210f35,基线,gemini-4-hydrogen,1–104,batch-081/S0442=Tfb02cfe,2026-11-29T18:08:32.114Z
+scripts/prepare-resources.mjs,5923,c283a147211596926d1d617b94605b403c4e6e43c105ffe52cb15bb23901122f,基线,gemini-4-hydrogen,1–84,batch-081/S0443=Tb2a0f05,2026-11-29T18:08:32.114Z
+scripts/prepare-workstation.mjs,10923,e85934de61beaf7659960b45bd2110ff41b2ef84ec6c065cc7793de87858be91,增量2,gemini-4-hydrogen,1–123,batch-005/S0013=T8fd133e,2026-11-29T18:27:18.991Z
+scripts/verify-update-feed.mjs,2767,e9105d4e80addcb865c05284d7c1c7a393195be8a509abfe420d467027013ace,基线,gemini-4-hydrogen,1–44,batch-081/S0445=T5815462,2026-11-29T18:08:32.114Z
+third_party/workstation-teacher/LICENSE,3836,3626d2070053614192d02de0feae4685971ac62c254f4c896d730ca4cfff7187,基线,gemini-4-hydrogen,1–66,batch-082/S0446=T450d2ab,2026-11-29T18:10:35.449Z
+third_party/workstation-teacher/MODIFICATIONS.md,3490,bcb6c330539d55330ce8d00a3d46a7d43e0fdf1a73c911703346468115aa25c4,基线,gemini-4-hydrogen,1–24,batch-082/S0447=T67c8121,2026-11-29T18:10:35.449Z
+third_party/workstation-teacher/UPSTREAM.json,401,c3b96b77b6d18f9fbdc3adc03c9fae29eec3f546d336968f485cac2c1b2b8cf1,基线,gemini-4-hydrogen,1–9,batch-082/S0448=T83559d4,2026-11-29T18:10:35.449Z
+third_party/workstation-teacher/index.html,1199634,f66ab1d46a8e430e46c4b344e762dc989715052bd272b31cc7b60d8b95081446,基线,gemini-4-hydrogen,1–781 | 782–1580 | 1581–2442 | 2443–3389 | 3390–4162 | 4163–5109 | 5110–6004 | 6005–6833 | 6834–7613 | 7614–8265 | 8266–8838 | 8839–9424 | 9425–9978 | 9979–10471 | 10472–10990 | 10991–11519 | 11520–12078 | 12079–12675 | 12676–13162 | 13163–13497,batch-082/S0449=T86c4676 | batch-083/S0450=T79a5349 | batch-084/S0451=Td407876 | batch-085/S0452=T259a085 | batch-086/S0453=T506e506 | batch-087/S0454=T165b798 | batch-088/S0455=T9fb8508 | batch-089/S0456=T5c9f15e | batch-090/S0457=T93cf521 | batch-091/S0458=T40bbe5c | batch-092/S0459=T34b09fa | batch-093/S0460=T463c82b | batch-094/S0461=T1c60c15 | batch-095/S0462=T5d90f88 | batch-096/S0463=Tdbb2be5 | batch-097/S0464=Tb8b0838 | batch-098/S0465=T316a3f5 | batch-099/S0466=Tdb7e8e6 | batch-100/S0467=T872356d | batch-101/S0468=T0917968,2026-11-29T18:11:35.357Z
+tsconfig.json,605,d555d7ac98f42a0e17bda9199f7d9ab65680ac288b2c46e0c0104913a5a2a0c8,基线,gemini-4-hydrogen,1–33,batch-002/S0469=T42ba5c5,2026-11-29T18:07:07.312Z
+vitest.config.ts,340,5ab92c8844d5e04ccbaceab7bddfed51b74daa61848a316a6583274bf6ce0bff,基线,gemini-4-hydrogen,1–9,batch-002/S0470=Tce4e230,2026-11-29T18:07:07.312Z
