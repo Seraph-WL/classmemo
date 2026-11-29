@@ -1,0 +1,40 @@
+appId: app.classmemo.desktop
+productName: ClassMemo
+executableName: classmemo
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+directories:
+  output: ../../release
+files:
+  - dist/**
+  - resources/*.png
+  - package.json
+asar: true
+asarUnpack:
+  - node_modules/ffmpeg-static/**
+  - node_modules/@napi-rs/**
+extraResources:
+  - from: resources/bin
+    to: bin
+  - from: resources/licenses
+    to: licenses
+mac:
+  icon: resources/icon.png
+  category: public.app-category.education
+  target: [dmg, zip]
+  extendInfo:
+    NSMicrophoneUsageDescription: 用于记录教学观察并转写为学情记录。
+    NSCameraUsageDescription: 用于拍摄习题和教学资料。
+win:
+  icon: resources/icon.ico
+  target: [nsis]
+linux:
+  icon: resources/icon.png
+  target: [AppImage, deb]
+  category: Education
+  syncDesktopName: true
+deb:
+  packageName: classmemo
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true

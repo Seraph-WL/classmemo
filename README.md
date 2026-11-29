@@ -1,51 +1,160 @@
-# 学情速记 ClassMemo
+# ClassMemo · 教师工作台
 
-面向老师的**本地优先** AI 学情记录桌面工具。悬浮球或全局快捷键随手开录,语音自动转写成文字,再用 AI 把零散记录整理成按学生归档的学情、待办与摘要。音频与数据默认留在本机。
+一个以日常教学为中心的本地优先工作空间：在课堂上留下观察，在课后整理学生学情，把好题沉淀为自己的题库与试卷。
 
-基于 Tauri v2(Rust)+ React 构建,支持 macOS 与 Windows。
+**桌面：Electron + React + TypeScript + Rust。手机：React Native + Expo 原生开发构建。** 桌面负责完整工作台，手机负责随手录音、拍照收题、查阅与跟进；使用同一实体和同步协议。
 
-## 下载安装
+> 此分支是 0.2 工作台重写。已有 GitHub Releases 中的旧版 Tauri 安装包不会随源码变更自动升级为新版。原应用源码归档在 `legacy/tauri/`，便于迁移回查。
 
-到 **[Releases](https://github.com/Seraph-WL/classmemo/releases)** 下载对应平台安装包:
+![ClassMemo 今日工作台，界面中为主动添加的演示数据](docs/images/workbench.png)
 
-| 平台 | 安装包 |
-|---|---|
-| macOS(Apple Silicon / Intel) | `.dmg` |
-| Windows | `.msi` / `.exe` |
+## 功能
 
-安装包**未做 OS 代码签名 / 公证**,首次打开需手动放行:
+| 工作区 | 实际工作流 |
+| --- | --- |
+| 今日工作台 | 课程、待办、最近记录、后台任务和常用入口；新安装默认空白，示例数据需主动添加 |
+| 班级与学生 | 多班级关系、名单批量录入、别名、学生档案、成长观察、成绩和错题 |
+| 我的教室 | 座位、出勤、随机点名、计时器与课堂记录入口 |
+| 课堂记录 | 文字、即时录音、已有录音导入、转写编辑、AI 整理草稿、教师确认后归档与生成待办 |
+| 习题库 | 图片 / PDF 视觉识题、DOCX / TXT 文字提取、人工校对、答案解析与知识点、公式排版 |
+| 试卷工坊 | 从题库选题、排序、分值、题目快照、独立学生卷与答案卷、打印和 PDF 导出 |
+| 课程与评价 | 课程计划和进度、测评成绩、作业图片的批改建议、教师确认、小结证据追溯 |
+| 模型与同步 | ASR / TTS / 文本 / 视觉分别配置本地和云端服务；WebDAV / S3 兼容存储、加密附件与冲突处理 |
 
-- **macOS**:右键应用图标 →「打开」,在弹窗里再点一次「打开」,即可绕过 Gatekeeper。
-- **Windows**:SmartScreen 拦截时点「更多信息」→「仍要运行」。
+手机采用独立原生交互：工作台、记录、题库、学生四个主入口，以及模型和同步设置。班级、学生和记录均可离线保存。原生麦克风、相机、文件选择、SQLite 和系统凭据存储直接用于实际操作。
 
-应用内置自动更新:有新版本时,在 设置 → 通用 →「检查更新」一键升级。
+拍下的习题会先保存为“待识别照片”，即使离线或没有配置模型，重启后也能继续处理；同步后可在桌面识别和校对。组卷只选择已经确认的题目。
 
-## 主要功能
+### 语音与模型
 
-- **随手语音速记**:常驻悬浮球或全局快捷键触发录音(点击切换 / 按住说话),实时录音条逐字或逐句上屏,结束后弹出可编辑的转写面板。
-- **两种识别引擎(一次启用其一)**
-  - **云端豆包**(火山引擎流式 ASR):支持 App ID + Access Token 或 API Key 双鉴权;
-  - **本地离线**(sherpa-onnx,四个模型按需下载):SenseVoice / Zipformer / FunASR-Nano / Qwen3-ASR,**音频全程不出本机**。
-- **热词库**:学生姓名等专有名词纠错——本地引擎解码时实时增强,云端随请求下发。
-- **AI 学情整理**:配置任意 OpenAI 兼容模型(含本地免 Key 的 Ollama),把口述 / 文字记录整理成结构化学情(学生、事件、标签、待办),并生成学生摘要。
-- **今日与学生档案**:按天、按学生查看记录 / 待办 / 摘要;数据本地 SQLite 存储。
-- **本地优先与隐私**:识别结果、记录与设置都存本机;云端凭据存本地配置文件(macOS / Linux 落盘即 `0600` 权限)。用不用云端,由你决定。
-- 全局快捷键、系统托盘常驻、浅色 / 深色 / 跟随系统三档主题。
+- **ASR**：桌面内嵌 sherpa-onnx，可下载 SenseVoice、Zipformer、FunASR-Nano、Qwen3-ASR；也可配置豆包或 OpenAI-compatible 服务。手机提供原生 Sherpa 适配和 HTTP ASR。
+- **TTS**：桌面系统语音、手机系统语音、手机 Sherpa TTS，以及本地或云端 OpenAI-compatible TTS。
+- **文本与视觉**：OpenAI-compatible、Ollama、Anthropic。可以为同一能力保存多个服务，逐项选择默认服务或在任务中指定。
+- 模型配置中的“本地 HTTP”表示请求所填地址。手机连接电脑时填写电脑的局域网地址；手机的 `127.0.0.1` 指手机自身。只有本机引擎直接在该设备加载权重。
+- 没有配置模型时仍可记文字、管理班级和保存音频。失败不会用示例文字假装识别成功。
+- 模型密钥只保存在各设备本机，不进入业务数据、云同步或普通数据备份。不同设备需要分别配置模型。
 
-## 从源码构建
+模型连接测试只检查对应连接或模块状态；实际推理需要真实材料和可用权重 / 账户。详情见 [AI 服务说明](crates/classmemo-ai/README.md) 和 [手机本机模型说明](apps/mobile/NATIVE_MODELS.md)。
 
-需要 [Rust](https://rustup.rs/)(stable channel)与 [pnpm](https://pnpm.io/):
+### 记录与数据
 
-```bash
-pnpm install
-pnpm tauri dev      # 开发调试(拉起前端 + Rust 后端)
-pnpm tauri build    # 构建当前平台安装包
+原始文字和音频先保存，模型结果与确认后的观察分开。学生姓名有歧义时保留候选姓名；只有原文中的姓名或别名在相应班级唯一精确匹配时才预关联学生，最后由老师确认。
+
+试卷保存题目快照，后续修改题库不会改变已保存试卷。识别原件用于回溯；**只有老师明确勾选的 `figureAttachmentIds` 附图才印入试卷**，避免把包含答案的原始照片自动放进学生卷。
+
+## 桌面开发
+
+需要 Node.js 24、npm 和当前 stable Rust。首次构建会下载 Electron、FFmpeg 和 sherpa-onnx 静态库；本地语音权重在应用中按需下载。
+
+```sh
+npm ci
+npm run dev
 ```
 
-## 开源许可
+`npm run dev` 会构建 Rust worker 并启动 Electron。打开普通浏览器不会得到一个假的桌面桥接环境。renderer 通过受限 preload 调用原生能力，不能任意读写文件或执行 shell。
 
-本项目移植或依赖的第三方开源代码及其许可,见 **[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)**(含 VoicePaste、keytap 的 MIT,sherpa-onnx 的 Apache-2.0 等)。
+Linux 构建还需 ALSA 开发包；运行需要常规 Electron 桌面依赖与 ALSA。Debian / Ubuntu 示例：
 
-## 反馈
+```sh
+sudo apt-get install build-essential pkg-config libasound2-dev
+# 系统 TTS 可选安装：
+sudo apt-get install espeak-ng
+```
 
-问题与建议欢迎通过 **[反馈表单](https://my.feishu.cn/share/base/form/shrcnt7VlikkVArEBXEKuKWlnYW)** 提交。
+macOS 使用 Xcode Command Line Tools，Windows 使用 MSVC Rust 工具链与 Visual Studio C++ Build Tools。需要平台上的真实麦克风权限。
+
+| 命令 | 用途 |
+| --- | --- |
+| `npm run dev` | 完整桌面开发启动 |
+| `npm run build` | 类型检查、release Rust worker、生产前端与 Electron 代码 |
+| `npm run package` | 构建当前平台安装包，输出到 `release/`，不自动发布 |
+| `npm run build:ui` | 只构建 Electron 与 React，供已有 worker 联调 |
+| `npm run build:worker` | 构建 debug worker |
+| `npm test` | 桌面组件、IPC、worker 生命周期和导出回归 |
+| `npm run test:rust` | Rust workspace 测试，默认包含内嵌 ASR |
+| `npm run test:e2e` | 真实 Electron + Rust + SQLite 工作流验收，需要桌面显示服务 |
+
+全局快捷键为 `Ctrl/Cmd + Shift + M` 打开记录，`Ctrl/Cmd + Shift + Space` 切换录音。关闭窗口会保留托盘；从托盘退出前会处理未保存的编辑和已录音频。
+
+### 构建细节
+
+- 发布 worker 默认启用 `local-asr`，静态链接 sherpa-onnx / ONNX Runtime；模型权重独立按需下载。
+- `node scripts/build-worker.mjs --without-local-asr` 可构建不含内嵌 ASR 的开发 worker，模型目录会显示不可用原因。
+- 受代理或离线构建影响时，可按 [AI 构建说明](crates/classmemo-ai/README.md) 使用官方静态库归档和 `SHERPA_ONNX_ARCHIVE_DIR`；不需要关闭 TLS 验证。
+- `CLASSMEMO_DATA_DIR` 可指定独立数据目录，适合开发和测试。正式版默认放入 Electron `userData/workspace`。
+- `CLASSMEMO_WORKER_BINARY` 仅用于开发时指定 worker；打包版固定使用随包二进制。`CLASSMEMO_FFMPEG` 由主进程指向随包解码器。
+- 发布按目标平台分别安装依赖和构建，不能将 Linux FFmpeg / Rust 二进制放入 Windows 或 macOS 包。
+- `scripts/prepare-resources.mjs` 在打包时收集实际依赖的许可和版本。Actions 的 Desktop packages 仅手动构建和上传产物，Quality 检查桌面、Rust、手机和真实 Electron 端到端流程。
+
+## 手机开发
+
+手机依赖独立于桌面，避免两端 React 与原生依赖互相影响：
+
+```sh
+cd apps/mobile
+npm ci
+npm run start
+```
+
+完整手机能力需要原生开发构建：
+
+```sh
+npx expo prebuild
+npm run android
+# iOS 需在 macOS / Xcode 环境中执行：
+npm run ios
+```
+
+`npm run export` 检查两平台 Metro bundle，`npm run typecheck` 检查 TypeScript，`npm test` 运行 SQLite、协议与跨端同步测试。Metro 导出和原生自动链接成功不代表已完成手机编译或真机推理。
+
+Expo Go 不包含 Sherpa 原生模块。本机模型需要应用可读的完整模型目录；当前没有手机权重商店，使用方式和设备边界详见 [NATIVE_MODELS.md](apps/mobile/NATIVE_MODELS.md)。
+
+## 多设备同步
+
+在各设备的设置中配置同一个 **WebDAV 目录**或 **S3 兼容存储桶及前缀**。可选择同步附件并设置相同加密口令。保存后的修改先进入本机 SQLite，再同步变更；桌面会后台同步，也可手动立即同步。
+
+- 每台设备有独立设备 ID；业务记录有稳定 ID、revision、changeId 和删除标记。
+- 交换不可变变更及按内容 hash 保存的附件，**不上传并覆盖整份 SQLite 文件**。
+- 同一条数据并发修改时保留两个版本，由用户选择或合并；删除也参与冲突判断。
+- 加密使用 AES-256-GCM，口令经 PBKDF2-SHA256 派生；每个对象有独立 nonce 和完整性校验。
+- 同步目标不保存模型密钥、权重、本机绝对路径。同步配置只存本机。
+- 不同工作空间应使用不同前缀；更换口令或存储位置前保留备份，并确保各设备配置一致。
+
+协议细节见 [core README](crates/classmemo-core/README.md) 和 [统一协议](docs/protocol.md)。手机和桌面的加密互通、并发修改 / 删除、附件恢复使用实际 HTTP 服务测试。
+
+## 旧版迁移与备份
+
+在桌面“设置 → 数据与备份 → 导入旧版数据”中选择旧版 SQLite。导入器使用只读快照，保留班级、学生多班级关系、别名、原文、观察、待办和候选信息；重复导入复用稳定映射。它不会改写旧数据库或导入模型密钥。
+
+导入完成后会展示新增、已导入跳过、待确认候选、旧库备份路径和未能复制的音频；最近一次报告保留在数据设置中。
+
+“导出备份”会在选择的目录中新建一个备份文件夹，包含 `classmemo.sqlite`、附件目录和 `backup.json`；已有文件不覆盖。备份不包含模型 / 同步凭据。
+
+恢复时退出应用，保留当前工作空间的副本，再将备份目录作为新的工作空间目录使用，例如开发时通过 `CLASSMEMO_DATA_DIR` 指向该目录。恢复库会生成新设备 ID；在重新启用远端同步前确认使用的是预期工作空间。不要在应用仍运行时直接替换数据库文件。
+
+详见 [迁移与备份说明](docs/migration.md)。
+
+## 范围与验收边界
+
+- 单附件上限 256 MiB。桌面新录音采用 16 kHz 单声道 16-bit WAV，单段约 139 分钟达到文件上限时保留可保存内容并提示中断；长材料请分段。导入后的解码 / 转写上限 3 小时。
+- 单份识题文档上限 60 MiB，PDF 最多 30 页，文字最多 18 万字符；超过时明确提示拆分，不静默截断。DOCX 仅提取文字，嵌入图片和复杂公式建议转换 PDF 后识别。
+- AI 草稿和评分建议需要老师核对。网络握手、协议测试、真实模型推理、操作系统权限和真机体验分别记录，不相互替代。
+- 旧版系统悬浮球、按住说话注入其他应用、自动更新服务不属于新版当前入口；现有语音能力围绕教师工作台和手机随手记录组织。
+- 本分支不包含代码签名证书、公证、商店账户或用户云端服务密钥，也没有自动发布到应用商店。
+
+实际执行记录见 [验证报告](docs/verification.md)。
+
+## 目录
+
+- `apps/desktop/`：Electron 主进程、preload、文档解析线程和完整 React 工作台。
+- `apps/mobile/`：React Native 手机界面、原生适配、SQLite 与同协议同步。
+- `packages/shared/`：两端领域类型与 RPC 契约。
+- `crates/classmemo-core/`：本地数据、迁移、附件和同步。
+- `crates/classmemo-ai/`：录音、多模型、ASR / TTS 和 AI 草稿任务。
+- `crates/classmemo-worker/`：独立 Rust 工作进程，以 JSON-RPC over stdio 通信。
+- `docs/`：完整设计、实施计划、迁移和验证说明。
+- `legacy/tauri/`：旧版归档，退出默认构建和发布流程。
+
+## 开源与来源
+
+ClassMemo 自有代码使用 MIT。迁移的 VoicePaste ASR 封装保留 MIT 声明；sherpa-onnx、FFmpeg、手机原生依赖和模型权重各自遵守对应许可证，详见 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)。教师工作台参考项目仅用于理解产品方向，新界面与实现为本仓库重写，未复制其受限源码或素材。

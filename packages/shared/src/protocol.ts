@@ -1,0 +1,30 @@
+import type { AppEvent, Attachment } from './domain';
+
+export const RPC_METHODS = [
+  'system.info', 'workspace.summary', 'workspace.demo', 'workspace.importLegacy', 'workspace.backup',
+  'entity.list', 'entity.get', 'entity.put', 'entity.delete', 'entity.restore', 'entity.batch',
+  'attachments.import', 'attachments.list',
+  'providers.list', 'providers.save', 'providers.delete', 'providers.test', 'providers.models',
+  'models.catalog', 'models.install', 'models.remove',
+  'audio.start', 'audio.stop', 'audio.status', 'audio.import', 'tts.speak', 'tts.stop',
+  'records.organize', 'records.confirm', 'questions.recognize', 'assessments.review', 'students.summarize',
+  'tasks.list', 'tasks.cancel', 'sync.status', 'sync.configure', 'sync.run', 'sync.conflicts', 'sync.resolve',
+] as const;
+export type RpcMethod = typeof RPC_METHODS[number];
+export interface RpcRequest { jsonrpc: '2.0'; id: string; method: RpcMethod; params: Record<string, unknown>; }
+export interface RpcError { code: number; message: string; data?: unknown; }
+export type RpcResponse = { jsonrpc: '2.0'; id: string; result: unknown } | { jsonrpc: '2.0'; id: string | null; error: RpcError };
+export interface DesktopBridge {
+  request<T = unknown>(method: RpcMethod, params?: Record<string, unknown>): Promise<T>;
+  subscribe(listener: (event: AppEvent) => void): () => void;
+  pickFiles(kind: 'audio' | 'image' | 'document' | 'legacy'): Promise<Attachment[]>;
+  exportPaper(paperId: string, format: 'pdf' | 'print', answers?: boolean): Promise<{ cancelled: boolean; path?: string }>;
+  attachmentUrl(id: string): string;
+  openExternal(url: string): Promise<void>;
+  setUnsavedChanges?(dirty: boolean): void;
+  platform: string;
+}
+
+export function isRpcMethod(value: unknown): value is RpcMethod {
+  return typeof value === 'string' && (RPC_METHODS as readonly string[]).includes(value);
+}

@@ -1,0 +1,488 @@
+import { useEffect, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  CalendarDays,
+  Check,
+  List,
+  Plus,
+  Save,
+  Trash2,
+} from "lucide-react";
+import type { Entity, LessonData } from "@classmemo/shared";
+import { localDate, putEntity, request, weekDates } from "../api";
+import { useApp } from "../app-context";
+import { useEntities, useGuardedClose, useOperation } from "../hooks";
+import { ClassSelect } from "../components/controls";
+import {
+  Badge,
+  Button,
+  Dialog,
+  EmptyState,
+  Field,
+  IconButton,
+  InlineError,
+  Loading,
+  PageHeader,
+  Pagination,
+  Panel,
+  Tabs,
+} from "../components/ui";
+
+export function LessonsPage() {
+  const app = useApp();
+  const [anchor, setAnchor] = useState(
+    app.route.query ? new Date(`${app.route.query}T12:00:00`) : new Date(),
+  );
+  const [view, setView] = useState<"week" | "list">("week");
+  const [page, setPage] = useState(0);
+  const [editor, setEditor] = useState<Entity<LessonData> | "new" | null>(
+    app.route.action === "new" ? "new" : null,
+  );
+  const [newDate, setNewDate] = useState(localDate(anchor));
+  const op = useOperation();
+  const days = weekDates(anchor);
+  const dateFrom = localDate(days[0]);
+  const dateTo = localDate(days[6]);
+  const lessons = useEntities<LessonData>("lesson", {
+    classId: app.selectedClassId || undefined,
+    filters: view === "week" ? { dateFrom, dateTo } : undefined,
+    limit: view === "week" ? 100 : 30,
+    offset: view === "week" ? 0 : page * 30,
+  });
+  useEffect(() => {
+    setPage(0);
+  }, [view, app.selectedClassId]);
+  useEffect(() => {
+    if (!app.route.id) return;
+    let live = true;
+    void request<Entity<LessonData> | null>("entity.get", { id: app.route.id })
+      .then((value) => {
+        if (live && value?.kind === "lesson") setEditor(value);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [app.route.id]);
+  const shift = (direction: number) => {
+    const next = new Date(anchor);
+    next.setDate(next.getDate() + direction * 7);
+    setAnchor(next);
+  };
+  const add = (date = localDate()) => {
+    setNewDate(date);
+    setEditor("new");
+  };
+  const done = async (lesson: Entity<LessonData>) => {
+    if (
+      await op.run(
+        () =>
+          putEntity(
+            "lesson",
+            {
+              ...lesson.data,
+              status:
+                lesson.data.status === "completed" ? "planned" : "completed",
+            },
+            lesson,
+          ),
+        lesson.data.status === "completed"
+          ? "已恢复为计划课程"
+          : "已记录教学进度",
+      )
+    )
+      app.refresh();
+  };
+  return (
+    <>
+      <PageHeader
+        eyebrow="TEACHING SCHEDULE"
+        title="课程与进度"
+        description="把课表、备课与教学进度放在同一个地方，心中有数地走进课堂。"
+        actions={
+          <Button tone="primary" icon={Plus} onClick={() => add()}>
+            安排课程
+          </Button>
+        }
+      />
+      <div className="toolbar">
+        <div className="button-group">
+          <IconButton
+            icon={ArrowLeft}
+            label="上一周"
+            onClick={() => shift(-1)}
+          />
+          <span className="subtle">
+            {days[0].toLocaleDateString("zh-CN", {
+              month: "long",
+              day: "numeric",
+            })}{" "}
+            —{" "}
+            {days[6].toLocaleDateString("zh-CN", {
+              month: "long",
+              day: "numeric",
+            })}
+          </span>
+          <IconButton
+            icon={ArrowRight}
+            label="下一周"
+            onClick={() => shift(1)}
+          />
+          <Button small onClick={() => setAnchor(new Date())}>
+            本周
+          </Button>
+        </div>
+        <Tabs
+          options={[
+            { id: "week", label: "周课表" },
+            { id: "list", label: "课程列表" },
+          ]}
+          value={view}
+          onChange={setView}
+        />
+      </div>
+      <InlineError
+        error={op.error || lessons.error}
+        retry={lessons.error ? lessons.reload : undefined}
+      />
+      <Panel>
+        {lessons.loading && !lessons.data ? (
+          <Loading />
+        ) : view === "week" ? (
+          <>
+            <div className="panel-header">
+              <h2>
+                {app.classes.find((item) => item.id === app.selectedClassId)
+                  ?.data.name || "全部班级"}{" "}
+                · 周计划
+              </h2>
+              <span className="subtle tiny">
+                {lessons.data?.items.filter(
+                  (item) => item.data.status === "completed",
+                ).length || 0}{" "}
+                / {lessons.data?.total || 0} 节已完成
+              </span>
+            </div>
+            <div className="schedule-days">
+              {days.map((day) => {
+                const dayString = localDate(day);
+                const dayLessons = (lessons.data?.items || [])
+                  .filter((item) => item.data.date === dayString)
+                  .sort((a, b) =>
+                    (a.data.startTime || "").localeCompare(
+                      b.data.startTime || "",
+                    ),
+                  );
+                return (
+                  <div className="schedule-column" key={dayString}>
+                    <div
+                      className={`schedule-day-head ${dayString === localDate() ? "today" : ""}`}
+                    >
+                      {
+                        [
+                          "周日",
+                          "周一",
+                          "周二",
+                          "周三",
+                          "周四",
+                          "周五",
+                          "周六",
+                        ][day.getDay()]
+                      }
+                      <strong>{day.getDate()}</strong>
+                    </div>
+                    {dayLessons.map((lesson) => (
+                      <button
+                        className={`lesson-card ${lesson.data.status === "completed" ? "completed" : ""}`}
+                        key={lesson.id}
+                        onClick={() => setEditor(lesson)}
+                      >
+                        <span className="lesson-time">
+                          {lesson.data.startTime || "时间待定"}
+                          {lesson.data.endTime ? `–${lesson.data.endTime}` : ""}
+                        </span>
+                        <h3>{lesson.data.title}</h3>
+                        <p>
+                          {app.classes.find(
+                            (item) => item.id === lesson.data.classId,
+                          )?.data.name ||
+                            lesson.data.subject ||
+                            "教学计划"}
+                        </p>
+                        {lesson.data.status === "completed" && (
+                          <Badge tone="green">已完成</Badge>
+                        )}
+                      </button>
+                    ))}
+                    <button
+                      className="schedule-add"
+                      aria-label={`在 ${dayString} 安排课程`}
+                      onClick={() => add(dayString)}
+                    >
+                      ＋ 添加课程
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            {(lessons.data?.total || 0) > 100 && (
+              <p className="field-hint" style={{ padding: 20 }}>
+                本周课程超过 100 节，切换课程列表可分页查看全部安排。
+              </p>
+            )}
+          </>
+        ) : (
+          <>
+            {lessons.data?.items.length ? (
+              lessons.data.items.map((lesson) => (
+                <div className="record-card" key={lesson.id}>
+                  <div className="list-icon">
+                    <BookOpen />
+                  </div>
+                  <div className="grow">
+                    <div className="row between">
+                      <button
+                        className="record-title"
+                        onClick={() => setEditor(lesson)}
+                      >
+                        {lesson.data.title}
+                      </button>
+                      <Badge
+                        tone={
+                          lesson.data.status === "completed" ? "green" : "blue"
+                        }
+                      >
+                        {lesson.data.status === "completed"
+                          ? "已完成"
+                          : "计划中"}
+                      </Badge>
+                    </div>
+                    <p className="row-subtitle">
+                      {lesson.data.date} · {lesson.data.startTime || "时间待定"}{" "}
+                      ·{" "}
+                      {app.classes.find(
+                        (item) => item.id === lesson.data.classId,
+                      )?.data.name || "未关联班级"}
+                    </p>
+                    {lesson.data.objectives && (
+                      <p className="record-preview">{lesson.data.objectives}</p>
+                    )}
+                    <div className="button-group mt-sm">
+                      <Button small onClick={() => setEditor(lesson)}>
+                        查看备课
+                      </Button>
+                      <Button
+                        small
+                        icon={Check}
+                        busy={op.busy}
+                        onClick={() => void done(lesson)}
+                      >
+                        {lesson.data.status === "completed"
+                          ? "恢复为计划"
+                          : "完成本节课程"}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <EmptyState
+                icon={CalendarDays}
+                title="给下一堂课留一个计划"
+                description="填写时间、教学目标和课堂内容，课后更新完成状态。"
+                action={
+                  <Button icon={Plus} onClick={() => add()}>
+                    安排第一节课
+                  </Button>
+                }
+              />
+            )}
+            <Pagination
+              page={page}
+              total={lessons.data?.total || 0}
+              onChange={setPage}
+            />
+          </>
+        )}
+      </Panel>
+      {editor && (
+        <LessonEditor
+          original={editor === "new" ? undefined : editor}
+          date={newDate}
+          onClose={() => setEditor(null)}
+        />
+      )}
+    </>
+  );
+}
+
+function LessonEditor({
+  original,
+  date,
+  onClose,
+}: {
+  original?: Entity<LessonData>;
+  date: string;
+  onClose: () => void;
+}) {
+  const app = useApp();
+  const [initial] = useState<LessonData>(
+    original?.data || {
+      title: "",
+      classId: app.selectedClassId || undefined,
+      date,
+      status: "planned",
+      startTime: "",
+      endTime: "",
+      objectives: "",
+      content: "",
+    },
+  );
+  const [data, setData] = useState(initial);
+  const close = useGuardedClose(
+    JSON.stringify(data) !== JSON.stringify(initial),
+    onClose,
+  );
+  const op = useOperation();
+  const save = async () => {
+    const result = await op.run(async () => {
+      if (!data.title.trim() || !data.date)
+        throw new Error("请填写课程标题和日期。");
+      if (data.startTime && data.endTime && data.endTime <= data.startTime)
+        throw new Error("结束时间应晚于开始时间。");
+      return putEntity("lesson", data, original);
+    }, "课程计划已保存");
+    if (result) {
+      app.refresh();
+      onClose();
+    }
+  };
+  const remove = async () => {
+    if (
+      !original ||
+      !(await app.confirm({
+        title: "删除这节课程？",
+        message: "课程将移入回收站，可在设置中恢复。",
+        confirmLabel: "删除课程",
+        danger: true,
+      }))
+    )
+      return;
+    if (
+      await op.run(
+        () =>
+          request("entity.delete", {
+            id: original.id,
+            expectedRevision: original.revision,
+          }),
+        "课程已移入回收站",
+      )
+    ) {
+      app.refresh();
+      onClose();
+    }
+  };
+  return (
+    <Dialog
+      title={original ? "课程与备课" : "安排课程"}
+      wide
+      busy={op.busy}
+      onClose={() => void close()}
+      footer={
+        <>
+          {original && (
+            <Button tone="danger" icon={Trash2} onClick={() => void remove()}>
+              删除课程
+            </Button>
+          )}
+          <span className="grow" />
+          <Button onClick={() => void close()}>取消</Button>
+          <Button
+            tone="primary"
+            icon={Save}
+            busy={op.busy}
+            onClick={() => void save()}
+          >
+            保存课程
+          </Button>
+        </>
+      }
+    >
+      <div className="form-grid">
+        <Field label="课程标题" className="full">
+          <input
+            value={data.title}
+            onChange={(e) => setData({ ...data, title: e.target.value })}
+            placeholder="例如：整式的加减 · 第一课时"
+          />
+        </Field>
+        <ClassSelect
+          value={data.classId || ""}
+          onChange={(classId) =>
+            setData({ ...data, classId: classId || undefined })
+          }
+        />
+        <Field label="日期">
+          <input
+            type="date"
+            value={data.date}
+            onChange={(e) => setData({ ...data, date: e.target.value })}
+          />
+        </Field>
+        <Field label="开始时间">
+          <input
+            type="time"
+            value={data.startTime || ""}
+            onChange={(e) => setData({ ...data, startTime: e.target.value })}
+          />
+        </Field>
+        <Field label="结束时间">
+          <input
+            type="time"
+            value={data.endTime || ""}
+            onChange={(e) => setData({ ...data, endTime: e.target.value })}
+          />
+        </Field>
+        <Field label="学科">
+          <input
+            value={data.subject || ""}
+            onChange={(e) => setData({ ...data, subject: e.target.value })}
+            placeholder="选填"
+          />
+        </Field>
+        <Field label="教学进度">
+          <select
+            value={data.status}
+            onChange={(e) =>
+              setData({
+                ...data,
+                status: e.target.value as LessonData["status"],
+              })
+            }
+          >
+            <option value="planned">计划中</option>
+            <option value="completed">已完成</option>
+          </select>
+        </Field>
+        <Field label="教学目标" className="full">
+          <textarea
+            value={data.objectives || ""}
+            onChange={(e) => setData({ ...data, objectives: e.target.value })}
+            placeholder="这节课，希望学生获得什么？"
+          />
+        </Field>
+        <Field label="备课与课堂内容" className="full">
+          <textarea
+            style={{ minHeight: 180 }}
+            value={data.content || ""}
+            onChange={(e) => setData({ ...data, content: e.target.value })}
+            placeholder="教学步骤、重点难点、课堂活动，以及课后的反思。"
+          />
+        </Field>
+      </div>
+      <InlineError error={op.error} />
+    </Dialog>
+  );
+}

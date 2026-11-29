@@ -1,0 +1,856 @@
+import { useEffect, useState } from "react";
+import {
+  Check,
+  FileAudio,
+  FilePenLine,
+  FileText,
+  Info,
+  Mic,
+  Plus,
+  RefreshCw,
+  Save,
+  Sparkles,
+  Square,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import type {
+  Entity,
+  ObservationDraft,
+  OrganizeResult,
+  RecordData,
+  Task,
+} from "@classmemo/shared";
+import {
+  bridge,
+  displayDate,
+  lines,
+  putEntity,
+  request,
+  shortText,
+  tags,
+} from "../api";
+import { useApp } from "../app-context";
+import {
+  useDebounced,
+  useEntities,
+  useGuardedClose,
+  useOperation,
+} from "../hooks";
+import {
+  AttachmentView,
+  ClassSelect,
+  ProviderSelect,
+  SpeakButton,
+  StudentSelect,
+  TagInput,
+  TaskCard,
+} from "../components/controls";
+import {
+  Badge,
+  Button,
+  Dialog,
+  EmptyState,
+  Field,
+  IconButton,
+  InlineError,
+  Loading,
+  PageHeader,
+  Pagination,
+  Panel,
+  SearchField,
+  Tabs,
+} from "../components/ui";
+
+export function RecordsPage() {
+  const app = useApp();
+  const [query, setQuery] = useState(app.route.query || "");
+  const search = useDebounced(query);
+  const [page, setPage] = useState(0);
+  const [filter, setFilter] = useState<
+    "all" | "draft" | "pending" | "confirmed"
+  >("all");
+  const [editor, setEditor] = useState<Entity<RecordData> | "new" | null>(
+    app.route.action === "new" ? "new" : null,
+  );
+  const [audioImport, setAudioImport] = useState(false);
+  const [recordingSetup, setRecordingSetup] = useState(false);
+  const op = useOperation();
+  const records = useEntities<RecordData>("record", {
+    classId: app.selectedClassId || undefined,
+    query: search || undefined,
+    filters: filter === "all" ? undefined : { status: filter },
+    limit: 30,
+    offset: page * 30,
+  });
+  useEffect(() => {
+    setPage(0);
+  }, [search, app.selectedClassId, filter]);
+  useEffect(() => {
+    if (app.route.action === "new") setEditor("new");
+    if (app.route.action === "record") setRecordingSetup(true);
+    if (!app.route.id) return;
+    let live = true;
+    void request<Entity<RecordData> | null>("entity.get", { id: app.route.id })
+      .then((value) => {
+        if (live && value?.kind === "record") setEditor(value);
+      })
+      .catch((error) => app.toast(String(error), "error"));
+    return () => {
+      live = false;
+    };
+  }, [app.route.id, app.route.action]);
+  const remove = async (item: Entity<RecordData>) => {
+    if (
+      !(await app.confirm({
+        title: "删除这条记录？",
+        message:
+          "记录将移入回收站。已归档的观察会保留来源关联，恢复后可继续查看。",
+        confirmLabel: "删除记录",
+        danger: true,
+      }))
+    )
+      return;
+    if (
+      await op.run(
+        () =>
+          request("entity.delete", {
+            id: item.id,
+            expectedRevision: item.revision,
+          }),
+        "记录已移入回收站",
+      )
+    )
+      app.refresh();
+  };
+  const visible = records.data?.items || [];
+  const activeTasks = app.tasks
+    .filter(
+      (task) =>
+        /audio|transcri|asr/i.test(task.kind) &&
+        ["queued", "running", "failed"].includes(task.status),
+    )
+    .slice(0, 3);
+  return (
+    <>
+      <PageHeader
+        eyebrow="CLASSROOM NOTES"
+        title="课堂记录"
+        description="先记下来，再慢慢整理。每条观察，都能回到当时的原始记录。"
+        actions={
+          <>
+            <Button icon={Upload} onClick={() => setAudioImport(true)}>
+              导入音频
+            </Button>
+            <Button icon={Mic} onClick={() => setRecordingSetup(true)}>
+              开始录音
+            </Button>
+            <Button tone="primary" icon={Plus} onClick={() => setEditor("new")}>
+              新建文字记录
+            </Button>
+          </>
+        }
+      />
+      <div className="toolbar">
+        <Tabs
+          options={[
+            { id: "all", label: "全部记录" },
+            { id: "draft", label: "草稿" },
+            { id: "pending", label: "待确认" },
+            { id: "confirmed", label: "已归档" },
+          ]}
+          value={filter}
+          onChange={setFilter}
+        />
+        <SearchField
+          label="搜索记录"
+          placeholder="搜索标题或记录内容"
+          value={query}
+          onChange={setQuery}
+        />
+      </div>
+      <InlineError error={op.error} />
+      <InlineError error={records.error} retry={records.reload} />
+      {activeTasks.length > 0 && (
+        <div className="mb">
+          {activeTasks.map((task) => (
+            <TaskCard key={task.id} task={task} />
+          ))}
+        </div>
+      )}
+      <Panel>
+        {records.loading && !records.data ? (
+          <Loading />
+        ) : visible.length ? (
+          visible.map((item) => (
+            <div className="record-card" key={item.id}>
+              <div className="list-icon">
+                {item.data.source === "text" ? <FileText /> : <FileAudio />}
+              </div>
+              <div className="grow">
+                <div className="row between">
+                  <button
+                    className="record-title"
+                    aria-label={`打开记录：${item.data.title || "课堂记录"}`}
+                    onClick={() => setEditor(item)}
+                  >
+                    {item.data.title || "课堂记录"}
+                  </button>
+                  <Badge
+                    tone={item.data.status === "confirmed" ? "green" : "orange"}
+                  >
+                    {item.data.status === "confirmed" ? "已归档" : "待整理"}
+                  </Badge>
+                </div>
+                <p className="record-preview">
+                  {item.data.text ||
+                    item.data.transcript ||
+                    "原始音频已保存，等待转写。"}
+                </p>
+                <div className="row between mt-sm">
+                  <div className="row-subtitle">
+                    {displayDate(item.updatedAt, true)}
+                    <span>
+                      {" "}
+                      ·{" "}
+                      {item.data.source === "text"
+                        ? "文字记录"
+                        : item.data.source === "recording"
+                          ? "课堂录音"
+                          : "导入音频"}
+                    </span>
+                    {item.data.classId && (
+                      <span>
+                        {" "}
+                        ·{" "}
+                        {app.classes.find((c) => c.id === item.data.classId)
+                          ?.data.name || "关联班级"}
+                      </span>
+                    )}
+                  </div>
+                  <IconButton
+                    icon={Trash2}
+                    danger
+                    label={`删除记录：${item.data.title || "课堂记录"}`}
+                    onClick={() => void remove(item)}
+                  />
+                </div>
+              </div>
+            </div>
+          ))
+        ) : (
+          <EmptyState
+            icon={FilePenLine}
+            title={
+              query
+                ? "没有找到相关记录"
+                : filter === "confirmed"
+                  ? "还没有已归档记录"
+                  : "给今天的课堂，留下一笔"
+            }
+            description={
+              query
+                ? "试着减少关键词，或切换关联班级。"
+                : "文字和原始录音会先保存在本地。整理结果由你校对确认，再进入学生档案。"
+            }
+            action={
+              <Button
+                tone="primary"
+                icon={Plus}
+                onClick={() => setEditor("new")}
+              >
+                写下第一条记录
+              </Button>
+            }
+          />
+        )}
+        <Pagination
+          page={page}
+          total={records.data?.total || 0}
+          onChange={setPage}
+        />
+      </Panel>
+      {editor && (
+        <RecordEditor
+          original={editor === "new" ? undefined : editor}
+          onClose={() => setEditor(null)}
+        />
+      )}
+      {audioImport && (
+        <AudioImportDialog onClose={() => setAudioImport(false)} />
+      )}
+      {recordingSetup && (
+        <RecordingDialog onClose={() => setRecordingSetup(false)} />
+      )}
+    </>
+  );
+}
+
+export function RecordEditor({
+  original,
+  onClose,
+}: {
+  original?: Entity<RecordData>;
+  onClose: () => void;
+}) {
+  const app = useApp();
+  const [entity, setEntity] = useState(original);
+  const blank: RecordData = {
+    title: "",
+    text: "",
+    source: "text",
+    status: "draft",
+    classId: app.selectedClassId || undefined,
+  };
+  const [initial] = useState(original?.data || blank);
+  const [data, setData] = useState<RecordData>(initial);
+  const [providerId, setProviderId] = useState("");
+  const [asrProviderId, setAsrProviderId] = useState("");
+  const [observations, setObservations] = useState<ObservationDraft[]>([]);
+  const [organizeSummary, setOrganizeSummary] = useState("");
+  const [externalChange, setExternalChange] = useState(false);
+  const op = useOperation();
+  const dirty =
+    JSON.stringify(data) !== JSON.stringify(entity?.data || initial) ||
+    observations.length > 0;
+  const close = useGuardedClose(dirty, onClose);
+  useEffect(
+    () =>
+      app.subscribeEvent((event) => {
+        const taskRecord =
+          typeof event.task?.result === "object" &&
+          event.task.result &&
+          "recordId" in event.task.result
+            ? String(event.task.result.recordId)
+            : "";
+        if (
+          entity &&
+          (event.recordId === entity.id || taskRecord === entity.id) &&
+          ["audio.transcript", "task.updated"].includes(event.type)
+        )
+          setExternalChange(true);
+      }),
+    [app.subscribeEvent, entity?.id],
+  );
+  const persist = async () => {
+    if (!data.text.trim() && !data.attachmentId)
+      throw new Error("请先输入记录内容。");
+    const saved = await putEntity(
+      "record",
+      { ...data, title: data.title?.trim() || "课堂记录" },
+      entity,
+    );
+    setEntity(saved);
+    setData(saved.data);
+    app.refresh();
+    return saved;
+  };
+  const save = async () => {
+    if (await op.run(persist, "原始记录已保存到本地")) onClose();
+  };
+  const organize = async () => {
+    const result = await op.run(async () => {
+      const saved =
+        !entity || JSON.stringify(data) !== JSON.stringify(entity.data)
+          ? await persist()
+          : entity;
+      return request<OrganizeResult>("records.organize", {
+        recordId: saved.id,
+        ...(providerId ? { providerId } : {}),
+      });
+    });
+    if (result) {
+      setObservations(result.observations || []);
+      setOrganizeSummary(result.summary || "");
+      if (!result.observations?.length)
+        app.toast("整理完成，未发现可归档的观察。你可以手动添加。");
+    }
+  };
+  const confirm = async () => {
+    const result = await op.run(async () => {
+      if (
+        !observations.length ||
+        observations.some((item) => !item.summary.trim())
+      )
+        throw new Error("请为每条观察填写内容。");
+      const saved =
+        !entity || JSON.stringify(data) !== JSON.stringify(entity.data)
+          ? await persist()
+          : entity;
+      return request<{
+        record: Entity<RecordData>;
+        events: Entity[];
+        todos: Entity[];
+      }>("records.confirm", {
+        recordId: saved.id,
+        expectedRevision: saved.revision,
+        observations: observations.map((item) => ({
+          ...item,
+          summary: item.summary.trim(),
+          studentId: item.studentId || undefined,
+          todos: item.todos?.filter(Boolean),
+        })),
+      });
+    });
+    if (result) {
+      setEntity(result.record);
+      setData(result.record.data);
+      setObservations([]);
+      setOrganizeSummary("");
+      app.refresh();
+      app.toast(
+        `已归档 ${result.events.length} 条观察、${result.todos.length} 项跟进`,
+      );
+    }
+  };
+  const reloadRecord = async () => {
+    if (!entity) return;
+    if (
+      dirty &&
+      !(await app.confirm({
+        title: "重新读取记录？",
+        message: "重新读取将替换当前未保存的修改，请先保存需要保留的内容。",
+        confirmLabel: "重新读取",
+        danger: true,
+      }))
+    )
+      return;
+    const result = await op.run(() =>
+      request<Entity<RecordData>>("entity.get", { id: entity.id }),
+    );
+    if (result) {
+      setEntity(result);
+      setData(result.data);
+      setExternalChange(false);
+      setObservations([]);
+    }
+  };
+  const updateObservation = (
+    index: number,
+    update: Partial<ObservationDraft>,
+  ) =>
+    setObservations((all) =>
+      all.map((item, i) => (i === index ? { ...item, ...update } : item)),
+    );
+  const retryTranscribe = async () => {
+    if (!data.attachmentId) return;
+    const result = await op.run(
+      async () => {
+        const saved = !entity || JSON.stringify(data) !== JSON.stringify(entity.data) ? await persist() : entity;
+        return request<Task>("audio.import", {
+          recordId: saved.id,
+          attachmentId: saved.data.attachmentId,
+          ...(asrProviderId ? { providerId: asrProviderId } : {}),
+        });
+      },
+      "已重新转写原记录，人工修改和原始音频会保留",
+    );
+    if (result) app.refresh();
+  };
+  return (
+    <Dialog
+      title={original ? "记录详情" : "新建文字记录"}
+      subtitle={
+        entity
+          ? `本地保存 · ${displayDate(entity.updatedAt, true)}`
+          : "未配置模型也能保存文字，稍后再整理。"
+      }
+      wide
+      onClose={() => void close()}
+      busy={op.busy}
+      footer={
+        <>
+          <span className="footer-note">
+            {data.status === "confirmed"
+              ? "已归档 · 原始材料持续保留"
+              : "AI 整理结果需要教师确认"}
+          </span>
+          <Button onClick={() => void close()}>关闭</Button>
+          <Button
+            tone="primary"
+            icon={Save}
+            busy={op.busy}
+            onClick={() => void save()}
+          >
+            保存记录
+          </Button>
+        </>
+      }
+    >
+      {externalChange && (
+        <div className="info-box mb">
+          <Info />
+          <span className="grow">后台转写有了新结果，可以重新读取查看。</span>
+          <Button small icon={RefreshCw} onClick={() => void reloadRecord()}>
+            读取更新
+          </Button>
+        </div>
+      )}
+      <div className="form-grid">
+        <Field label="记录标题">
+          <input
+            value={data.title || ""}
+            onChange={(e) => setData({ ...data, title: e.target.value })}
+            placeholder="课堂记录"
+          />
+        </Field>
+        <ClassSelect
+          value={data.classId || ""}
+          onChange={(classId) =>
+            setData({ ...data, classId: classId || undefined })
+          }
+        />
+        <Field label="记录内容" className="full">
+          <textarea
+            className="record-editor"
+            aria-label="记录内容"
+            value={data.text}
+            onChange={(e) => setData({ ...data, text: e.target.value })}
+            placeholder="今天课堂上发生了什么？学生的提问、互动、一个值得留意的进步…"
+          />
+        </Field>
+      </div>
+      {data.attachmentId && (
+        <>
+          <AttachmentView id={data.attachmentId} />
+            <div className="split-fields mt">
+              <ProviderSelect
+                capability="asr"
+                value={asrProviderId}
+                onChange={setAsrProviderId}
+              />
+              <Button
+                icon={RefreshCw}
+                busy={op.busy}
+                disabled={app.tasks.some(task => ["running", "queued"].includes(task.status) && task.kind === "audio.transcribe" && task.result && typeof task.result === "object" && "recordId" in task.result && task.result.recordId === entity?.id)}
+                onClick={() => void retryTranscribe()}
+              >
+                重新转写原始音频
+              </Button>
+            </div>
+          {data.transcript && data.transcript !== data.text && <Panel padded className="mt"><h3>最新转写</h3><p className="subtle mt" style={{ whiteSpace: "pre-wrap" }}>{data.transcript}</p><Button small className="mt" onClick={async () => { if (await app.confirm({ title: "采用最新转写？", message: "这会替换当前编辑框中的正文。原始音频和已归档观察仍保留。", confirmLabel: "采用转写" })) setData({ ...data, text: data.transcript || "" }); }}>采用最新转写为正文</Button></Panel>}
+        </>
+      )}
+      <InlineError error={op.error} />
+      {data.status === "confirmed" ? (
+        <div className="info-box mt">
+          <Check />
+          这条记录已经确认归档。关联观察可在学生档案中查看；修改原文不会自动改写已归档的观察。
+        </div>
+      ) : (
+        <>
+          <div className="split-fields mt">
+            <ProviderSelect
+              capability="text"
+              value={providerId}
+              onChange={setProviderId}
+            />
+            <Button
+              icon={Plus}
+              onClick={() =>
+                setObservations((all) => [...all, { summary: "", todos: [] }])
+              }
+            >
+              手动添加观察
+            </Button>
+            <Button
+              tone="soft"
+              icon={Sparkles}
+              busy={op.busy}
+              onClick={() => void organize()}
+            >
+              AI 整理
+            </Button>
+          </div>
+          {observations.length > 0 && (
+            <section className="mt">
+              <div className="row between">
+                <h3>
+                  整理草稿{" "}
+                  <span className="subtle tiny">
+                    · {observations.length} 条观察
+                  </span>
+                </h3>
+                <Badge tone="orange">待教师确认</Badge>
+              </div>
+              {organizeSummary && (
+                <p className="subtle mt-sm">{organizeSummary}</p>
+              )}
+              <p className="field-hint">
+                请核对学生归属。未明确关联的观察保留候选姓名，不自动写入某位学生的档案。
+              </p>
+              {observations.map((observation, index) => (
+                <div className="observation" key={index}>
+                  <div className="observation-header">
+                    <span className="observation-number">
+                      观察 {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <IconButton
+                      icon={Trash2}
+                      label={`移除观察 ${index + 1}`}
+                      danger
+                      onClick={() =>
+                        setObservations((all) =>
+                          all.filter((_, i) => i !== index),
+                        )
+                      }
+                    />
+                  </div>
+                  <div className="form-grid">
+                    <div className="full">
+                      <StudentSelect
+                        label={`关联学生 ${index + 1}`}
+                        classId={data.classId}
+                        value={observation.studentId || ""}
+                        onChange={(studentId) =>
+                          updateObservation(index, {
+                            studentId: studentId || undefined,
+                          })
+                        }
+                      />
+                    </div>
+                    <Field label={`候选姓名 ${index + 1}`}>
+                      <input
+                        value={observation.candidateName || ""}
+                        onChange={(e) =>
+                          updateObservation(index, {
+                            candidateName: e.target.value,
+                          })
+                        }
+                        placeholder="姓名有歧义时保留"
+                      />
+                    </Field>
+                    <Field label={`观察倾向 ${index + 1}`}>
+                      <select
+                        value={observation.sentiment || "neutral"}
+                        onChange={(e) =>
+                          updateObservation(index, {
+                            sentiment: e.target
+                              .value as ObservationDraft["sentiment"],
+                          })
+                        }
+                      >
+                        <option value="neutral">中性观察</option>
+                        <option value="positive">积极表现</option>
+                        <option value="negative">需要关注</option>
+                      </select>
+                    </Field>
+                    <Field label={`观察内容 ${index + 1}`} className="full">
+                      <textarea
+                        aria-label={`观察内容 ${index + 1}`}
+                        value={observation.summary}
+                        onChange={(e) =>
+                          updateObservation(index, { summary: e.target.value })
+                        }
+                      />
+                    </Field>
+                    <Field label={`标签 ${index + 1}`}>
+                      <TagInput
+                        value={observation.tags}
+                        onChange={(value) =>
+                          updateObservation(index, { tags: value })
+                        }
+                        placeholder="表达、协作、习惯"
+                      />
+                    </Field>
+                    <Field label={`关注程度 ${index + 1}`}>
+                      <select
+                        value={observation.severity || "low"}
+                        onChange={(e) =>
+                          updateObservation(index, {
+                            severity: e.target
+                              .value as ObservationDraft["severity"],
+                          })
+                        }
+                      >
+                        <option value="low">日常观察</option>
+                        <option value="mid">需要跟进</option>
+                        <option value="high">优先跟进</option>
+                      </select>
+                    </Field>
+                    <Field
+                      label={`后续跟进 ${index + 1}`}
+                      className="full"
+                      hint="一行一项，确认后进入待办。"
+                    >
+                      <textarea
+                        value={observation.todos?.join("\n") || ""}
+                        onChange={(e) =>
+                          updateObservation(index, {
+                            todos: e.target.value.split("\n"),
+                          })
+                        }
+                        placeholder="例如：下周了解学习方法的使用情况"
+                      />
+                    </Field>
+                  </div>
+                </div>
+              ))}
+              <div className="row between mt">
+                <span className="subtle tiny">
+                  原始记录、观察和待办会保持关联。
+                </span>
+                <Button
+                  tone="primary"
+                  icon={Check}
+                  busy={op.busy}
+                  onClick={() => void confirm()}
+                >
+                  确认归档
+                </Button>
+              </div>
+            </section>
+          )}
+        </>
+      )}
+    </Dialog>
+  );
+}
+
+function RecordingDialog({ onClose }: { onClose: () => void }) {
+  const app = useApp();
+  const [classId, setClassId] = useState(app.selectedClassId);
+  const [providerId, setProviderId] = useState("");
+  const op = useOperation();
+  const recording = ["recording", "interrupted"].includes(app.audio.state);
+  const start = async () => {
+    const result = await op.run(
+      () =>
+        request("audio.start", {
+          classId: classId || undefined,
+          providerId: providerId || undefined,
+        }),
+      "开始录音，原始音频保存在本地",
+    );
+    if (result) {
+      app.refresh();
+      onClose();
+    }
+  };
+  return (
+    <Dialog
+      title="开始课堂录音"
+      subtitle="结束后保存原始音频，并使用所选服务进行转写。"
+      onClose={onClose}
+      busy={op.busy}
+      footer={
+        <>
+          <Button onClick={onClose}>取消</Button>
+          <Button
+            icon={Mic}
+            tone="primary"
+            busy={op.busy}
+            disabled={recording}
+            onClick={() => void start()}
+          >
+            {recording ? "正在录音" : "开始录音"}
+          </Button>
+        </>
+      }
+    >
+      <div className="form-stack">
+        <ClassSelect value={classId} onChange={setClassId} />
+        <ProviderSelect
+          capability="asr"
+          value={providerId}
+          onChange={setProviderId}
+        />
+        <div className="info-box">
+          <Info />
+          录音需要系统麦克风权限。没有语音服务时仍会保存原始音频，可在配置后重新转写。
+        </div>
+      </div>
+      <InlineError error={op.error} />
+    </Dialog>
+  );
+}
+
+export function RecordingBar() {
+  const app = useApp();
+  const op = useOperation();
+  if (!["recording", "interrupted"].includes(app.audio.state)) return null;
+  const stop = async () => {
+    const result = await op.run(
+      () => request<{ recordId: string; message?: string }>("audio.stop"),
+      "录音已结束，原始音频已保存",
+    );
+    if (result) {
+      app.refresh();
+      void app.navigate({ page: "records", id: result.recordId });
+    }
+  };
+  return (
+    <div className="recording-banner" role="status">
+      <span className="recording-dot" />
+      <span className="grow">
+        {app.audio.state === "interrupted"
+          ? app.audio.error || "录音已中断，请保存已采集的音频。"
+          : "正在记录课堂声音 · 原始音频保存在本地"}
+      </span>
+      <Button small icon={Square} busy={op.busy} onClick={() => void stop()}>
+        {app.audio.state === "interrupted" ? "保存已录音频" : "结束并保存"}
+      </Button>
+      {op.error && <span className="text-error">{op.error}</span>}
+    </div>
+  );
+}
+
+function AudioImportDialog({ onClose }: { onClose: () => void }) {
+  const app = useApp();
+  const [classId, setClassId] = useState(app.selectedClassId);
+  const [providerId, setProviderId] = useState("");
+  const op = useOperation();
+  const importAudio = async () => {
+    const result = await op.run(async () => {
+      const files = await bridge().pickFiles("audio");
+      if (!files.length) return false;
+      for (const attachment of files)
+        await request("audio.import", {
+          attachmentId: attachment.id,
+          classId: classId || undefined,
+          providerId: providerId || undefined,
+        });
+      return true;
+    });
+    if (result) {
+      app.refresh();
+      app.toast("音频已导入，转写进度可在处理任务中查看");
+      onClose();
+    }
+  };
+  return (
+    <Dialog
+      title="导入已有录音"
+      subtitle="选择音频后先保存原始材料，再在后台转写。"
+      onClose={onClose}
+      busy={op.busy}
+      footer={
+        <>
+          <Button onClick={onClose}>取消</Button>
+          <Button
+            tone="primary"
+            icon={Upload}
+            busy={op.busy}
+            onClick={() => void importAudio()}
+          >
+            选择音频并导入
+          </Button>
+        </>
+      }
+    >
+      <div className="form-stack">
+        <ClassSelect value={classId} onChange={setClassId} />
+        <ProviderSelect
+          capability="asr"
+          value={providerId}
+          onChange={setProviderId}
+        />
+        <div className="info-box">
+          <FileAudio />
+          支持系统文件选择器中的音频格式。转写失败不会删除原始音频，可配置服务后重试。
+        </div>
+      </div>
+      <InlineError error={op.error} />
+    </Dialog>
+  );
+}

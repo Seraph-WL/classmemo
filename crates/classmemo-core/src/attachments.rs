@@ -1,0 +1,233 @@
+use crate::{now, private_permissions, validation};
+use anyhow::{bail, Context, Result};
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::{
+    fs::{self, File, OpenOptions},
+    io::{Read, Write},
+    path::{Path, PathBuf},
+};
+use uuid::Uuid;
+
+pub const MAX_ATTACHMENT: u64 = 256 * 1024 * 1024;
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Attachment {
+    pub id: String,
+    pub name: String,
+    pub mime_type: String,
+    pub size: u64,
+    pub sha256: String,
+    pub created_at: String,
+}
+fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Attachment> {
+    Ok(Attachment {
+        id: r.get(0)?,
+        name: r.get(1)?,
+        mime_type: r.get(2)?,
+        size: r.get(3)?,
+        sha256: r.get(4)?,
+        created_at: r.get(5)?,
+    })
+}
+pub fn get(c: &Connection, id: &str) -> Result<Option<Attachment>> {
+    validation::id(id)?;
+    Ok(c.query_row(
+        "SELECT id,name,mime_type,size,sha256,created_at FROM attachments WHERE id=?1",
+        [id],
+        row,
+    )
+    .optional()?)
+}
+pub fn list(c: &Connection, p: &Value) -> Result<Value> {
+    let mut out = Vec::new();
+    if let Some(ids) = p.get("ids").filter(|v| !v.is_null()) {
+        let ids = ids
+            .as_array()
+            .ok_or_else(|| anyhow::anyhow!("Invalid params: ids must be an array"))?;
+        if ids.len() > 1000 {
+            bail!("Invalid params: at most 1000 attachment IDs");
+        }
+        for id in ids {
+            let id = id
+                .as_str()
+                .ok_or_else(|| anyhow::anyhow!("Invalid params: attachment id must be a string"))?;
+            if let Some(a) = get(c, id)? {
+                out.push(a);
+            }
+        }
+    } else {
+        let mut stmt=c.prepare("SELECT id,name,mime_type,size,sha256,created_at FROM attachments ORDER BY created_at DESC,id")?;
+        out = stmt
+            .query_map([], row)?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+    }
+    Ok(serde_json::to_value(out)?)
+}
+pub fn hash_file(path: &Path) -> Result<(String, u64)> {
+    let mut f = File::open(path)?;
+    let mut h = Sha256::new();
+    let mut count = 0;
+    let mut buf = [0; 64 * 1024];
+    loop {
+        let n = f.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        count += n as u64;
+        if count > MAX_ATTACHMENT {
+            bail!("Attachment exceeds 256 MiB");
+        }
+        h.update(&buf[..n]);
+    }
+    Ok((hex::encode(h.finalize()), count))
+}
+pub fn validate(a: &Attachment) -> Result<()> {
+    validation::id(&a.id)?;
+    if a.sha256.len() != 64
+        || !a
+            .sha256
+            .bytes()
+            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+    {
+        bail!("Invalid attachment hash");
+    }
+    if a.size > MAX_ATTACHMENT || a.name.len() > 1024 || a.mime_type.len() > 256 {
+        bail!("Invalid attachment metadata");
+    }
+    Ok(())
+}
+pub fn blob_path(root: &Path, hash: &str) -> PathBuf {
+    root.join("attachments").join(hash)
+}
+pub fn resolve(c: &Connection, root: &Path, id: &str) -> Result<PathBuf> {
+    let a = get(c, id)?.ok_or_else(|| anyhow::anyhow!("Attachment not found"))?;
+    validate(&a)?;
+    let path = blob_path(root, &a.sha256);
+    if path
+        .symlink_metadata()
+        .is_ok_and(|m| m.file_type().is_symlink())
+    {
+        bail!("Invalid attachment storage path");
+    }
+    let (hash, size) =
+        hash_file(&path).context("Attachment is not available locally; run sync to download it")?;
+    if hash != a.sha256 || size != a.size {
+        bail!("Attachment integrity check failed");
+    }
+    Ok(path)
+}
+pub fn import(c: &Connection, root: &Path, path: &Path) -> Result<Value> {
+    let meta = fs::metadata(path).context("Cannot read selected attachment")?;
+    if !meta.is_file() {
+        bail!("Invalid params: attachment must be a regular file");
+    }
+    if meta.len() > MAX_ATTACHMENT {
+        bail!("Attachment exceeds 256 MiB");
+    }
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("attachment")
+        .to_string();
+    let tmp = root
+        .join("attachments")
+        .join(format!(".{}.part", Uuid::new_v4()));
+    let result = (|| -> Result<Value> {
+        let mut source = File::open(path)?;
+        let mut target = OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+        private_permissions(&tmp, false)?;
+        let mut h = Sha256::new();
+        let mut count = 0u64;
+        let mut buf = [0; 64 * 1024];
+        loop {
+            let n = source.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            count += n as u64;
+            if count > MAX_ATTACHMENT {
+                bail!("Attachment exceeds 256 MiB");
+            }
+            target.write_all(&buf[..n])?;
+            h.update(&buf[..n]);
+        }
+        target.sync_all()?;
+        drop(target);
+        let hash = hex::encode(h.finalize());
+        let target = blob_path(root, &hash);
+        if target.exists() {
+            let (existing, size) = hash_file(&target)?;
+            if existing != hash || size != count {
+                bail!("Stored attachment integrity check failed");
+            }
+            fs::remove_file(&tmp)?;
+        } else {
+            fs::rename(&tmp, &target)?;
+        }
+        let a = Attachment {
+            id: Uuid::new_v4().to_string(),
+            name,
+            mime_type: mime_guess::from_path(path)
+                .first_or_octet_stream()
+                .to_string(),
+            size: count,
+            sha256: hash,
+            created_at: now(),
+        };
+        insert(c, &a, false)?;
+        Ok(serde_json::to_value(a)?)
+    })();
+    if tmp.exists() {
+        let _ = fs::remove_file(tmp);
+    }
+    result
+}
+pub fn insert(c: &Connection, a: &Attachment, uploaded: bool) -> Result<()> {
+    validate(a)?;
+    c.execute("INSERT INTO attachments(id,name,mime_type,size,sha256,created_at,uploaded) VALUES(?1,?2,?3,?4,?5,?6,?7)",params![a.id,a.name,a.mime_type,a.size,a.sha256,a.created_at,uploaded])?;
+    Ok(())
+}
+pub fn pending(c: &Connection) -> Result<Vec<Attachment>> {
+    let mut s = c.prepare(
+        "SELECT id,name,mime_type,size,sha256,created_at FROM attachments WHERE uploaded=0",
+    )?;
+    let result = s
+        .query_map([], row)?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(result)
+}
+pub fn write_download(root: &Path, a: &Attachment, bytes: &[u8]) -> Result<()> {
+    validate(a)?;
+    if bytes.len() as u64 != a.size || hex::encode(Sha256::digest(bytes)) != a.sha256 {
+        bail!("Attachment integrity check failed");
+    }
+    let path = blob_path(root, &a.sha256);
+    if path.exists() {
+        let (hash, size) = hash_file(&path)?;
+        if hash == a.sha256 && size == a.size {
+            return Ok(());
+        }
+    }
+    let tmp = root
+        .join("attachments")
+        .join(format!(".{}.part", Uuid::new_v4()));
+    let result = (|| -> Result<()> {
+        let mut f = OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+        private_permissions(&tmp, false)?;
+        f.write_all(bytes)?;
+        f.sync_all()?;
+        drop(f);
+        fs::rename(&tmp, &path)?;
+        Ok(())
+    })();
+    if tmp.exists() {
+        let _ = fs::remove_file(tmp);
+    }
+    result
+}
+pub fn metadata_manifest(c: &Connection) -> Result<Value> {
+    list(c, &json!({}))
+}

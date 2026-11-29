@@ -1,0 +1,112 @@
+name: Quality
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: "true"
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Rust, desktop, and mobile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/mobile/package-lock.json
+
+      - name: Install native audio and Electron test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libasound2-dev pkg-config xvfb xauth fonts-noto-cjk libgtk-3-0t64 libnss3 libgbm1
+
+      - name: Set up stable Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          cargo --version
+
+      - name: Install desktop workspace dependencies
+        run: npm ci
+
+      - name: Install independent mobile dependencies
+        working-directory: apps/mobile
+        run: npm ci
+
+      - name: Test Rust with the default native ASR feature
+        run: cargo test --workspace --locked
+
+      - name: Build the real worker for mobile interoperability tests
+        run: npm run build:worker
+
+      - name: Typecheck desktop and shared contracts
+        run: npm run typecheck
+
+      - name: Test desktop and shared workflows
+        run: npm test
+
+      - name: Build desktop and release Rust worker
+        run: npm run build
+
+      - name: Run Electron end-to-end workflows with the real worker
+        env:
+          # This process flag is limited to the hosted CI browser environment.
+          CLASSMEMO_TEST_NO_SANDBOX: "1"
+        run: xvfb-run -a npm run test:e2e
+
+      - name: Upload Electron test evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: electron-e2e-evidence-${{ github.run_number }}
+          path: .superpowers/evidence
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Typecheck the native mobile application
+        working-directory: apps/mobile
+        run: npm run typecheck
+
+      - name: Test mobile persistence, providers, and Rust interoperability
+        working-directory: apps/mobile
+        run: npm test
+
+      - name: Export Android and iOS JavaScript bundles
+        working-directory: apps/mobile
+        env:
+          EXPO_OFFLINE: "1"
+        run: npm run export
+
+      - name: Upload mobile JavaScript bundles
+        uses: actions/upload-artifact@v7
+        with:
+          name: mobile-js-bundles-${{ github.run_number }}
+          path: apps/mobile/dist
+          if-no-files-found: error
+          retention-days: 7

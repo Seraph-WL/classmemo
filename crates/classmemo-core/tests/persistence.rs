@@ -1,0 +1,276 @@
+use classmemo_core::Store;
+use serde_json::{json, Value};
+use std::sync::Arc;
+
+fn call(s: &Store, m: &str, p: Value) -> Value {
+    s.dispatch(m, p).unwrap()
+}
+
+#[test]
+fn empty_startup_and_offline_edits_survive_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let id;
+    {
+        let s = Store::open(dir.path()).unwrap();
+        assert_eq!(call(&s, "entity.list", json!({}))["total"], 0);
+        let c = call(
+            &s,
+            "entity.put",
+            json!({"kind":"class","data":{"name":"三年级"}}),
+        );
+        id = c["id"].clone();
+        assert_eq!(c["revision"], 1);
+        assert!(s
+            .dispatch(
+                "entity.put",
+                json!({"kind":"class","id":id,"expectedRevision":0,"data":{"name":"lost"}})
+            )
+            .is_err());
+    }
+    let s = Store::open(dir.path()).unwrap();
+    assert_eq!(
+        call(&s, "entity.get", json!({"id":id}))["data"]["name"],
+        "三年级"
+    );
+    assert_eq!(call(&s, "sync.status", json!({}))["pending"], 1);
+}
+
+#[test]
+fn invalid_entities_and_failed_batches_never_partially_write() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = Store::open(dir.path()).unwrap();
+    for (kind, data) in [
+        ("class", json!({"name":"  "})),
+        ("student", json!({"name":"x","classIds":"not-array"})),
+        ("score", json!({"score":-1})),
+        ("alien", json!({})),
+    ] {
+        assert!(s
+            .dispatch("entity.put", json!({"kind":kind,"data":data}))
+            .is_err());
+    }
+    let result = s.dispatch("entity.batch",json!({"operations":[
+        {"method":"entity.put","params":{"kind":"class","id":"batch-class","data":{"name":"kept only if committed"}}},
+        {"method":"entity.put","params":{"kind":"student","data":{"name":""}}}
+    ]}));
+    assert!(result.is_err());
+    assert_eq!(call(&s, "entity.list", json!({}))["total"], 0);
+    assert_eq!(call(&s, "sync.status", json!({}))["pending"], 0);
+}
+
+#[test]
+fn concurrent_revision_checks_allow_exactly_one_writer() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = Arc::new(Store::open(dir.path()).unwrap());
+    let e = call(
+        &s,
+        "entity.put",
+        json!({"kind":"class","data":{"name":"original"}}),
+    );
+    let threads:Vec<_>=(0..12).map(|n|{let s=s.clone(); let id=e["id"].clone();std::thread::spawn(move||s.dispatch("entity.put",json!({"kind":"class","id":id,"expectedRevision":1,"data":{"name":format!("winner {n}")}})).is_ok())}).collect();
+    assert_eq!(
+        threads
+            .into_iter()
+            .map(|t| usize::from(t.join().unwrap()))
+            .sum::<usize>(),
+        1
+    );
+    assert_eq!(call(&s, "entity.get", json!({"id":e["id"]}))["revision"], 2);
+}
+
+#[test]
+fn relationship_search_pagination_and_tombstone_restore() {
+    let d = tempfile::tempdir().unwrap();
+    let s = Store::open(d.path()).unwrap();
+    call(
+        &s,
+        "entity.put",
+        json!({"kind":"class","id":"c","data":{"name":"Class"}}),
+    );
+    let student = call(
+        &s,
+        "entity.put",
+        json!({"kind":"student","data":{"name":"张浩","aliases":["小浩"],"classIds":["c"]}}),
+    );
+    assert_eq!(
+        call(
+            &s,
+            "entity.list",
+            json!({"kind":"student","classId":"c","query":"小浩","limit":1})
+        )["total"],
+        1
+    );
+    assert_eq!(
+        call(&s, "entity.list", json!({"kind":"student","offset":1}))["items"],
+        json!([])
+    );
+    let deleted = call(
+        &s,
+        "entity.delete",
+        json!({"id":student["id"],"expectedRevision":1}),
+    );
+    assert!(deleted["deletedAt"].is_string());
+    assert_eq!(
+        call(&s, "entity.list", json!({"kind":"student"}))["total"],
+        0
+    );
+    assert_eq!(
+        call(
+            &s,
+            "entity.list",
+            json!({"kind":"student","includeDeleted":true})
+        )["total"],
+        1
+    );
+    let restored = call(
+        &s,
+        "entity.restore",
+        json!({"id":student["id"],"expectedRevision":2}),
+    );
+    assert_eq!(restored["revision"], 3);
+    assert!(restored["deletedAt"].is_null());
+}
+
+#[test]
+fn confirmation_is_atomic_preserves_raw_text_and_is_repeat_safe() {
+    let d = tempfile::tempdir().unwrap();
+    let s = Store::open(d.path()).unwrap();
+    let r = call(
+        &s,
+        "entity.put",
+        json!({"kind":"record","data":{"text":"原文永不丢失","source":"text","status":"pending"}}),
+    );
+    let p = json!({"recordId":r["id"],"observations":[{"candidateName":"同名同学","summary":"主动回答问题","todos":["跟进"]}]});
+    let result = call(&s, "records.confirm", p.clone());
+    assert_eq!(result["events"].as_array().unwrap().len(), 1);
+    assert_eq!(result["todos"].as_array().unwrap().len(), 1);
+    assert_eq!(result["record"]["data"]["text"], "原文永不丢失");
+    assert_eq!(result["record"]["data"]["status"], "confirmed");
+    assert!(s.dispatch("records.confirm", p).is_err());
+    assert_eq!(call(&s, "entity.list", json!({"kind":"event"}))["total"], 1);
+}
+
+#[test]
+fn attachment_bytes_are_copied_hashed_and_tampering_is_rejected() {
+    let d = tempfile::tempdir().unwrap();
+    let source = tempfile::tempdir().unwrap();
+    let s = Store::open(d.path()).unwrap();
+    let path = source.path().join("note.txt");
+    std::fs::write(&path, b"teacher attachment").unwrap();
+    let a = s.import_attachment(&path).unwrap();
+    assert_eq!(a["size"], 18);
+    std::fs::remove_file(path).unwrap();
+    let copy = s.resolve_attachment(a["id"].as_str().unwrap()).unwrap();
+    assert_eq!(std::fs::read(&copy).unwrap(), b"teacher attachment");
+    assert!(s.resolve_attachment("../../etc/passwd").is_err());
+    std::fs::write(copy, b"tampered").unwrap();
+    assert!(s.resolve_attachment(a["id"].as_str().unwrap()).is_err());
+}
+
+#[test]
+fn demo_is_explicit_removable_and_does_not_remove_user_entities() {
+    let d = tempfile::tempdir().unwrap();
+    let s = Store::open(d.path()).unwrap();
+    let user = call(
+        &s,
+        "entity.put",
+        json!({"kind":"class","data":{"name":"real class"}}),
+    );
+    call(&s, "workspace.demo", json!({}));
+    assert!(
+        call(&s, "entity.list", json!({}))["total"]
+            .as_u64()
+            .unwrap()
+            > 1
+    );
+    call(&s, "workspace.demo", json!({"remove":true}));
+    assert_eq!(call(&s, "entity.list", json!({}))["total"], 1);
+    assert!(call(&s, "entity.get", json!({"id":user["id"]}))["deletedAt"].is_null());
+}
+
+#[test]
+fn business_filters_apply_before_pagination_and_total_count() {
+    let d = tempfile::tempdir().unwrap();
+    let s = Store::open(d.path()).unwrap();
+    for (date, status) in [
+        ("2026-11-28", "planned"),
+        ("2026-11-29", "planned"),
+        ("2026-11-30", "completed"),
+        ("2026-12-01", "planned"),
+    ] {
+        call(
+            &s,
+            "entity.put",
+            json!({"kind":"lesson","data":{"title":"课程","date":date,"status":status}}),
+        );
+    }
+    let result = call(
+        &s,
+        "entity.list",
+        json!({"kind":"lesson","filters":{"status":"planned","dateFrom":"2026-11-29","dateTo":"2026-11-30"},"limit":1,"offset":1}),
+    );
+    assert_eq!(result["total"], 1);
+    assert_eq!(result["items"], json!([]));
+    assert_eq!(
+        call(
+            &s,
+            "entity.list",
+            json!({"kind":"lesson","filters":{"date":"2026-11-30"}})
+        )["items"][0]["data"]["status"],
+        "completed"
+    );
+    for done in [true, false] {
+        call(
+            &s,
+            "entity.put",
+            json!({"kind":"todo","data":{"content":"follow up","done":done}}),
+        );
+    }
+    assert_eq!(
+        call(
+            &s,
+            "entity.list",
+            json!({"kind":"todo","filters":{"done":false}})
+        )["total"],
+        1
+    );
+    assert!(s
+        .dispatch("entity.list", json!({"filters":{"dateFrom":"not-a-date"}}))
+        .is_err());
+    assert!(s
+        .dispatch(
+            "entity.list",
+            json!({"filters":{"sql":"DROP TABLE entities"}})
+        )
+        .is_err());
+}
+
+#[test]
+fn paper_candidates_include_only_reviewed_questions_before_pagination() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    for reviewed in [json!(false), json!(true), json!(true)] {
+        call(&store, "entity.put", json!({"kind":"question","data":{"stem":"题目","type":"short","answer":"答案","reviewed":reviewed}}));
+    }
+    let result = call(&store, "entity.list", json!({"kind":"question","filters":{"reviewed":true},"limit":1,"offset":1}));
+    assert_eq!(result["total"], 2);
+    assert_eq!(result["items"].as_array().unwrap().len(), 1);
+    assert_eq!(result["items"][0]["data"]["reviewed"], true);
+    assert!(store.dispatch("entity.list", json!({"filters":{"reviewed":"true"}})).is_err());
+}
+
+#[test]
+fn recycle_bin_has_an_accurate_total_before_pagination() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    for index in 0..5 {
+        let entity = call(&store, "entity.put", json!({"kind":"class","data":{"name":format!("Class {index}")}}));
+        if index < 3 { call(&store, "entity.delete", json!({"id":entity["id"]})); }
+    }
+    let deleted = call(&store, "entity.list", json!({"filters":{"deleted":true},"limit":1,"offset":1}));
+    assert_eq!(deleted["total"], 3);
+    assert_eq!(deleted["items"].as_array().unwrap().len(), 1);
+    assert!(deleted["items"][0]["deletedAt"].is_string());
+    assert_eq!(call(&store, "entity.list", json!({"includeDeleted":true,"filters":{"deleted":false}}))["total"], 2);
+    assert!(store.dispatch("entity.list", json!({"filters":{"deleted":"yes"}})).is_err());
+}
