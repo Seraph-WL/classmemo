@@ -1,2 +1,4 @@
-// The upstream classroom is now the default production renderer.
-import "./e2e-workstation.mjs";
+// Each production Electron scenario owns its native process, workspace and teardown.
+// A rejected import exits nonzero and prevents subsequent scenarios from running.
+await import('./e2e-workstation.mjs');
+await import('./e2e-classroom.mjs');

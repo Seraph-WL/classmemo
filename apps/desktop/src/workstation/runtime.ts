@@ -1,6 +1,8 @@
 import type { DesktopBridge, ProviderProfile, Task, WorkbenchState } from "@classmemo/shared";
 import { errorMessage } from "../api";
 import type { Route } from "../app-context";
+import { installClassroom } from "./classroom";
+import { installBrand } from "./brand";
 import { hasWorkspaceDirty, setWorkspaceDirty } from "./dirty";
 
 // The pinned upstream is intentionally a classic script. Its existing globals
@@ -246,7 +248,7 @@ export interface WorkstationRuntime {
   status: () => SaveStatus;
 }
 
-export async function mountWorkstation(bridge: DesktopBridge, openTools: (request: ToolRequest) => void, upstream: Upstream = window as unknown as Upstream): Promise<WorkstationRuntime> {
+export async function mountWorkstation(bridge: DesktopBridge, showTools: (request: ToolRequest) => void, upstream: Upstream = window as unknown as Upstream): Promise<WorkstationRuntime> {
   const { WorkstationRepository } = await import("./repository");
   const repository = new WorkstationRepository(bridge);
   let initial = await repository.load(upstream.defaultState());
@@ -308,6 +310,10 @@ export async function mountWorkstation(bridge: DesktopBridge, openTools: (reques
       studentId: repository.entityId("student", sid), className: cls?.name,
       studentName: sid ? upstream.stuById?.(sid)?.name : undefined,
     };
+  };
+  const openTools = (request: ToolRequest) => {
+    if (document.querySelector("#modalHost .cm-modal")) upstream.UI.closeModal();
+    showTools(request);
   };
   const open = (page: Route["page"], action?: string, id?: string, classId?: string) => {
     const selected = context();
@@ -384,6 +390,8 @@ export async function mountWorkstation(bridge: DesktopBridge, openTools: (reques
   const shell = upstream.UI.shell;
   upstream.UI.shell = function () {
     shell.apply(this, arguments);
+    const brandName = document.querySelector("#app .side .brand-name");
+    if (brandName) brandName.textContent = "ClassMemo";
     const nav = document.querySelector("#app .side > .nav");
     if (nav) {
       const additions = [
@@ -542,6 +550,7 @@ export async function mountWorkstation(bridge: DesktopBridge, openTools: (reques
     }
     renderSettings();
     const target = document.getElementById("setBody");
+    if (upstream.SetP.sec === "view") target?.querySelector('input[data-chg="set-anim"]')?.closest(".set-sec")?.remove();
     if (upstream.SetP.sec === "data" && target) {
       const tip = target.querySelector(".upgrade-tip");
       if (tip) {
@@ -666,6 +675,8 @@ export async function mountWorkstation(bridge: DesktopBridge, openTools: (reques
       }).catch((error) => upstream.UI.toast(errorMessage(error), 6000));
     }
   });
+  const restoreBrand = installBrand(upstream);
+  const restoreClassroom = installClassroom(upstream, bridge);
   upstream.boot();
   const welcome = document.getElementById("welcome");
   if (welcome) {
@@ -715,7 +726,7 @@ export async function mountWorkstation(bridge: DesktopBridge, openTools: (reques
       studentDrawer = undefined;
     },
     dispose: () => {
-      disposed = true; clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
+      disposed = true; restoreClassroom(); restoreBrand(); clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
       window.open = oldOpen; window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("input", changedInput, true); document.removeEventListener("change", changedInput, true); document.removeEventListener("focusout", scheduleRefresh);
       setWorkspaceDirty(bridge, dirtySource, false); setWorkspaceDirty(bridge, editSource, false);

@@ -4,6 +4,7 @@
     "slug": "classmemo",
     "version": "0.2.0",
     "scheme": "classmemo",
+    "icon": "./assets/icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "ios": {

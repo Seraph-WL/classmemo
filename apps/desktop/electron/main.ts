@@ -5,6 +5,7 @@ import { join, resolve, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import type { AppEvent, Attachment, Entity, PaperData, QuestionData } from '@classmemo/shared';
+import { ClassroomWindow } from './classroom-window';
 import { WorkerClient } from './worker-client';
 import { assertExternalUrl, assertRendererRequest, isAttachmentId, isTrustedSender } from './security';
 import { createPaperHtml } from './paper';
@@ -15,6 +16,7 @@ import ffmpegPath from 'ffmpeg-static';
 protocol.registerSchemesAsPrivileged([{ scheme: 'classmemo', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 app.setName('ClassMemo');
 let window: BrowserWindow | null = null;
+let classroom: ClassroomWindow | undefined;
 let tray: Tray | undefined;
 let quitting = false;
 let hasUnsavedChanges = false;
@@ -73,6 +75,8 @@ function bootWindow() {
     callback(contents === window?.webContents && permission === 'media' && isTrustedSender(details.requestingUrl, appUrl) && !mediaTypes.includes('video'));
   });
   window.webContents.session.setPermissionCheckHandler((contents, permission, origin) => contents === window?.webContents && permission === 'media' && isTrustedSender(origin, appUrl));
+  window.webContents.on('did-start-navigation', event => { if (event.isMainFrame && !event.isSameDocument) classroom?.close(); });
+  window.webContents.on('render-process-gone', () => classroom?.close());
   const initialWindow = window;
   let initiallyShown = false;
   window.once('show', () => { initiallyShown = true; });
@@ -88,7 +92,7 @@ function bootWindow() {
   window.once('ready-to-show', showInitialWindow);
   window.webContents.once('did-finish-load', showInitialWindow);
   window.on('close', event => { if (!quitting && tray) { event.preventDefault(); window?.hide(); } });
-  window.on('closed', () => { window = null; });
+  window.on('closed', () => { classroom?.close(); window = null; });
   void window.loadURL(appUrl);
 }
 
@@ -233,6 +237,22 @@ async function ready() {
   ipcMain.on('classmemo:dirty', (event, dirty) => {
     if (window && event.sender === window.webContents && event.senderFrame === window.webContents.mainFrame && isTrustedSender(event.senderFrame.url, appUrl) && typeof dirty === 'boolean') hasUnsavedChanges = dirty;
   });
+  const classroomUrl = process.env.ELECTRON_RENDERER_URL
+    ? new URL('classroom.html', process.env.ELECTRON_RENDERER_URL).href
+    : pathToFileURL(join(__dirname, '../renderer/classroom.html')).href;
+  classroom = new ClassroomWindow(classroomUrl, open => {
+    if (window && !window.isDestroyed() && !window.webContents.isDestroyed() && !window.webContents.isCrashed()) {
+      window.webContents.send('classmemo:classroom-open', open);
+    }
+  });
+  ipcMain.handle('classmemo:present-classroom', (event, snapshot) => {
+    trusted(event);
+    if (quitting) throw new Error('ClassMemo 正在退出。');
+    return classroom!.present(snapshot);
+  });
+  ipcMain.handle('classmemo:update-classroom', (event, snapshot) => { trusted(event); return classroom!.update(snapshot); });
+  ipcMain.handle('classmemo:close-classroom', event => { trusted(event); classroom!.close(); });
+  ipcMain.on('classmemo:classroom-initial', event => classroom!.requestSnapshot(event));
   bootWindow();
   const icon = nativeImage.createFromPath(join(__dirname, '../../resources/tray.png'));
   if (process.platform === 'darwin') icon.setTemplateImage(true);
@@ -261,7 +281,7 @@ else {
       const choice = dialog.showMessageBoxSync(window, { type: 'question', title: '还有未保存的修改', message: '退出将放弃当前未保存的修改。', buttons: ['继续编辑', '放弃修改并退出'], defaultId: 0, cancelId: 0, noLink: true });
       if (choice !== 1) { showWindow(); return; }
     }
-    event.preventDefault(); quitting = true; clearTimeout(syncTimer); clearInterval(syncInterval); globalShortcut.unregisterAll(); tray?.destroy();
+    event.preventDefault(); quitting = true; classroom?.close(); clearTimeout(syncTimer); clearInterval(syncInterval); globalShortcut.unregisterAll(); tray?.destroy();
     void (async () => { if (worker) { try { await worker.request('audio.stop', {}, 5_000); } catch {} await worker.stop(); } window?.destroy(); app.quit(); })();
   });
   void app.whenReady().then(ready).catch(error => { dialog.showErrorBox('ClassMemo 无法启动', error instanceof Error ? error.message : '请检查应用安装。'); quitting = true; app.quit(); });

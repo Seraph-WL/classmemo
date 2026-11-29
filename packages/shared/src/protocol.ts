@@ -1,4 +1,5 @@
 import type { AppEvent, Attachment } from './domain';
+import type { ClassroomSnapshot } from './classroom';
 
 export const RPC_METHODS = [
   'system.info', 'workspace.summary', 'workspace.demo', 'workspace.importLegacy', 'workspace.backup',
@@ -25,6 +26,10 @@ export interface DesktopBridge {
   attachmentUrl(id: string): string;
   openExternal(url: string): Promise<void>;
   setUnsavedChanges?(dirty: boolean): void;
+  presentClassroom?(snapshot: ClassroomSnapshot): Promise<void>;
+  updateClassroom?(snapshot: ClassroomSnapshot): Promise<boolean>;
+  closeClassroom?(): Promise<void>;
+  subscribeClassroom?(listener: (open: boolean) => void): () => void;
   platform: string;
 }
 

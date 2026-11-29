@@ -99,8 +99,8 @@ React Native、Expo、react-native-sherpa-onnx 等模块的版本与上游许可
 
 ## 教师班主任工作台（非商业许可）
 
-桌面直接复用 [cyberdaddyleo/workstation-teacher](https://github.com/cyberdaddyleo/workstation-teacher) 的布局、CSS、SVG 角色、教室双视角、业务页面和交互，固定版本 `c93f758dbc472ab82231ab9823811387cc2601d8`。版权所有 (c) 2026 **赛博老爸**。
+桌面直接复用 [cyberdaddyleo/workstation-teacher](https://github.com/cyberdaddyleo/workstation-teacher) 的布局、CSS、教室双视角、业务页面和交互，固定版本 `c93f758dbc472ab82231ab9823811387cc2601d8`。版权所有 (c) 2026 **赛博老爸**。
 
-原始文件、完整非商业许可、内容校验和本衍生版本的修改说明保存在 [`third_party/workstation-teacher/`](third_party/workstation-teacher/)。桌面应用图标由其原 SVG 图标转换而来。
+原始文件、完整非商业许可、内容校验和本衍生版本的修改说明保存在 [`third_party/workstation-teacher/`](third_party/workstation-teacher/)。当前学生、教师、助手与应用图标是 ClassMemo 新绘的 SVG，源文件位于 `packages/shared/src/characters.ts` 和 `assets/brand/`。
 
 本衍生版本由 ClassMemo 维护者独立制作，**不代表原作者认可、赞助或参与**。分发需完整保留上游署名、许可和修改说明，衍生作品继续适用同一非商业许可。商业使用需事先取得原作者书面授权。

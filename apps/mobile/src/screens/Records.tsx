@@ -1,5 +1,7 @@
+import { assistantSvg } from "@classmemo/shared";
 import { useEffect, useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
+import { SvgXml } from "react-native-svg";
 import * as DocumentPicker from "expo-document-picker";
 import {
   Check,
@@ -630,10 +632,13 @@ export function RecordingSetup() {
         onChange={setProviderId}
       />
       <Card>
+        <View style={{ alignItems: "center", paddingTop: 12 }}>
+          <SvgXml xml={assistantSvg(48, app.recordingBusy ? "working" : app.recording ? "listening" : "idle")} width={48} height={48} />
+        </View>
         <Text
           style={[
             ui.title,
-            { textAlign: "center", color: colors.blue, padding: 25 },
+            { textAlign: "center", color: colors.blue, padding: 12 },
           ]}
         >
           {String(Math.floor(app.recordingDuration / 60000)).padStart(2, "0")}:

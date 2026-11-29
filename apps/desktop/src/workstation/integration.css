@@ -19,3 +19,8 @@
 
 .classmemo-wrong { padding: 16px; margin-bottom: 16px; }
 .classmemo-wrong .mini-item { display: block; width: 100%; text-align: left; }
+#app .brand-name { letter-spacing: -.035em; font-weight: 750; }
+@media (prefers-reduced-motion: reduce) {
+  .seat .stu-in, .seat .head, .seat .arm, .seat .face, .seat .zz,
+  .teacher .t-head, .teacher .t-arm, .teacher .t-pupil { transition: none; animation: none; }
+}

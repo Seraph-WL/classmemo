@@ -2,6 +2,7 @@ import { bridge, errorMessage } from "./api";
 import { mountWorkstation, type WorkstationRuntime } from "./workstation/runtime";
 import { createToolsController, mountTools } from "./workstation/tools";
 import "./workstation/integration.css";
+import "./workstation/classroom.css";
 
 function loadUpstream() {
   return new Promise<void>((resolve, reject) => {

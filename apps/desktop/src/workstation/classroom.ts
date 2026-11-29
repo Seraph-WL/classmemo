@@ -1,0 +1,200 @@
+import { sanitizeClassroomSnapshot, type ClassroomSnapshot, type DesktopBridge } from '@classmemo/shared';
+import { errorMessage } from '../api';
+import type { Upstream } from './runtime';
+import { action, birthdayDialog, button, feedbackDialog, history, historyRow, refreshPrivate } from './classroom-dialogs';
+import { classroomView, escapeMarkup as esc, preferences, roomSnapshot, studentClass, subjectPraiseContext, undoPraise, type Praise } from './classroom-model';
+
+const labels = { classroom: '班级座位', birthday: '生日祝福', praise: '课堂表扬', timer: '课堂计时', blank: '空白屏' };
+type Timer = { end: number; label: string };
+const remaining = (t?: Timer | null) => t ? Math.max(0, Math.ceil((t.end - Date.now()) / 1000)) : 0;
+const displayIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>';
+
+export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void {
+  const ui = u.UI, restore: (() => void)[] = [];
+  let open = false, revision = 0, publicClassId: string | undefined;
+  let pendingOpen: symbol | undefined;
+  let selected: ClassroomSnapshot | undefined, publishedTimer: Timer | undefined;
+  function hook(target: Upstream, key: string, wrap: (old: (...args: any[]) => any) => (...args: any[]) => any) {
+    const old = target?.[key];
+    if (typeof old !== 'function') return;
+    target[key] = wrap(old.bind(target));
+    restore.push(() => { target[key] = old; });
+  }
+  function addAction(key: string, fn: (el: HTMLElement) => void) {
+    ui.act[key] = fn;
+    restore.push(() => { delete ui.act[key]; });
+  }
+  function status() {
+    const label = open ? '正在展示 · ' + (selected ? labels[selected.kind] : '课堂展示') : '展示窗口已关闭';
+    const tool = document.querySelector<HTMLButtonElement>('[data-act="cm-classroom"]');
+    if (tool) { tool.dataset.open = String(open); tool.title = '课堂工具 · ' + label; tool.setAttribute('aria-label', tool.title); }
+    const foot = document.querySelector('#app .side-foot');
+    let indicator = foot?.querySelector<HTMLButtonElement>('.cm-live');
+    if (open && foot) {
+      if (!indicator) { indicator = document.createElement('button'); indicator.className = 'cm-live'; indicator.dataset.act = 'cm-live'; foot.prepend(indicator); }
+      if (indicator.textContent !== label) indicator.textContent = label;
+    } else indicator?.remove();
+    const panel = document.querySelector('.cm-controls');
+    if (panel) {
+      const out = panel.querySelector<HTMLElement>('[data-status]')!;
+      if (out.textContent !== label) out.textContent = label;
+      out.dataset.open = String(open);
+      action(panel, 'blank').disabled = !open; action(panel, 'close').disabled = !open;
+      const seconds = remaining(u.Cls?.timer);
+      action(panel, 'timer').disabled = seconds === 0;
+      const clock = panel.querySelector<HTMLElement>('[data-clock]')!;
+      const time = seconds ? String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0') : '尚未计时';
+      if (clock.textContent !== time) clock.textContent = time;
+    }
+  }
+  const unsubscribe = bridge.subscribeClassroom?.(value => {
+    open = value;
+    if (!open) { revision++; pendingOpen = undefined; selected = undefined; publishedTimer = undefined; }
+    status();
+  });
+  async function publish(input: ClassroomSnapshot) {
+    if (!bridge.presentClassroom) throw Error('当前环境无法打开课堂展示。');
+    const snapshot = sanitizeClassroomSnapshot(input), previous = selected, previousTimer = publishedTimer;
+    const ticket = ++revision, attempt = Symbol();
+    if (!open) pendingOpen = attempt;
+    if (snapshot.kind === 'classroom') publicClassId = u.curCls()?.id;
+    selected = snapshot;
+    publishedTimer = snapshot.kind === 'timer' ? u.Cls.timer : undefined;
+    try { await bridge.presentClassroom(snapshot); }
+    catch (error) {
+      if (revision === ticket) { selected = previous; publishedTimer = previousTimer; }
+      throw error;
+    } finally {
+      if (pendingOpen === attempt) pendingOpen = undefined;
+      status();
+    }
+  }
+  function update(snapshot: ClassroomSnapshot) {
+    if ((!open && !pendingOpen) || !bridge.updateClassroom || JSON.stringify(snapshot) === JSON.stringify(selected)) return;
+    const previous = selected, ticket = ++revision;
+    selected = snapshot;
+    status();
+    void bridge.updateClassroom(snapshot).then(stillOpen => {
+      if (!stillOpen && revision === ticket) { open = false; pendingOpen = undefined; selected = undefined; publishedTimer = undefined; status(); }
+    }).catch(e => {
+      if (revision === ticket) { selected = previous; status(); ui.toast(errorMessage(e)); }
+    });
+  }
+  function blank() {
+    update({ kind: 'blank', className: '', title: '', view: classroomView(u) });
+  }
+  const heartbeat = setInterval(() => {
+    if (open && selected?.kind === 'timer') {
+      const seconds = publishedTimer === u.Cls.timer ? remaining(publishedTimer) : 0;
+      update({ ...selected, secondsRemaining: seconds });
+    }
+    if (document.querySelector('.cm-controls')) status();
+  }, 500);
+
+  function controls() {
+    ui.hideCard(); ui.closePop();
+    const prefs = preferences(u);
+    const pref = (key: keyof typeof prefs, label: string) => '<label class="chk"><input type="checkbox" data-pref="' + key + '"' + (prefs[key] ? ' checked' : '') + '>' + label + '</label>';
+    ui.modal({ title: '课堂工具', cls: 'cm-modal cm-controls', noFocus: true, foot: false,
+      body: '<section class="cm-group"><header><h3>课堂展示</h3><span data-status></span></header><input class="inp" name="topic" aria-label="公开课题" maxlength="120" placeholder="公开课题（可选）" value="' + esc(selected?.kind === 'classroom' && selected.title !== '我们的教室' ? selected.title : '') + '"><div class="cm-buttons">' +
+        button('room', '展示班级座位', true) + button('blank', '清空展示') + button('close', '关闭展示') + '</div><p class="cm-hint">将展示窗口移到扩展屏，或仅共享这个窗口。镜像整个桌面也会显示老师的工作窗口。</p></section>' +
+        '<section class="cm-group"><header><h3>课堂计时</h3><output data-clock></output></header><div class="cm-timer"><label><input id="timerMin" class="inp" type="number" min="1" max="120" value="3" aria-label="计时分钟"> 分钟</label>' +
+        '<input id="timerLabel" class="inp" maxlength="100" placeholder="用途（可选）" aria-label="计时用途">' + button('start', '开始') + '</div><div class="cm-buttons">' +
+        button('timer', '展示计时') + button('stop', '结束计时') + '</div></section>' +
+        '<div class="cm-buttons cm-group">' + button('feedback', '记录课堂表现') + button('birthday', '制作生日贺卡') + '</div>' +
+        '<section class="cm-group"><h3>课堂偏好</h3><div class="cm-prefs">' + pref('birthdays', '显示生日提醒') + pref('pointByDefault', '记录表现时默认加 1 分') + pref('motion', '展示贺卡时使用轻动效') + '</div></section>',
+      mount(host: HTMLElement) {
+        const bind = (key: string, fn: () => void | Promise<void>) => { action(host, key).onclick = async () => { try { await fn(); } catch (e) { ui.toast(errorMessage(e)); } }; };
+        bind('room', () => publish(roomSnapshot(u, host.querySelector<HTMLInputElement>('[name="topic"]')!.value.trim() || '我们的教室')));
+        bind('blank', blank);
+        bind('close', async () => { await bridge.closeClassroom?.(); });
+        bind('start', () => { ui.act['timer-go'](action(host, 'start')); status(); });
+        bind('stop', () => { ui.act['timer-stop'](); status(); });
+        bind('timer', async () => {
+          const timer: Timer | null = u.Cls.timer;
+          if (!remaining(timer)) throw Error('请先开始计时。');
+          await publish({ kind: 'timer', title: timer!.label || '课堂倒计时', view: classroomView(u), className: u.curCls()?.name ?? '', secondsRemaining: remaining(timer) });
+        });
+        bind('feedback', () => feedbackDialog(u, publish));
+        bind('birthday', () => birthdayDialog(u, bridge, publish));
+        for (const input of host.querySelectorAll<HTMLInputElement>('[data-pref]')) input.onchange = () => {
+          u.S.settings.classroom = { ...u.S.settings.classroom, [input.dataset.pref!]: input.checked };
+          u.save(); refreshPrivate(u);
+        };
+        status();
+      },
+    });
+  }
+  const guarded = (fn: () => void) => { try { fn(); } catch (e) { ui.toast(errorMessage(e)); } };
+  addAction('cm-classroom', controls); addAction('cm-live', controls);
+  addAction('cm-praise', el => guarded(() => feedbackDialog(u, publish, el.dataset.sid)));
+  hook(ui.act, 'pt-quick', () => (el: HTMLElement) => guarded(() => feedbackDialog(u, publish, el.dataset.sid)));
+  hook(ui.act, 'pick-good', () => (el: HTMLElement) => { ui.act['pick-close'](); guarded(() => feedbackDialog(u, publish, el.dataset.sid, '回答问题')); });
+  hook(ui.act, 'ai-tpl', old => (el: HTMLElement, ...args: any[]) => {
+    if (el.dataset.tpl === 'birthday') guarded(() => birthdayDialog(u, bridge, publish, el.dataset.sid));
+    else old(el, ...args);
+  });
+  hook(ui.act, 'rec-del', old => (el: HTMLElement) => {
+    if (!undoPraise(u, el.dataset.id ?? '')) return old(el);
+    u.openStudent(el.dataset.sid, 'records');
+  });
+  hook(ui.act, 'pt-del', old => (el: HTMLElement) => {
+    // A teacher can also revoke only the point from the existing points tab.
+    const record = (u.S.records as Praise[]).find(r => r.source === 'classmemo-praise' && r.pointId === el.dataset.id);
+    if (record) delete record.pointId;
+    return old(el);
+  });
+  hook(ui, 'showCard', old => (...args) => {
+    old(...args); const b = document.querySelector('#hcard [data-act="pt-quick"]'); if (b) b.textContent = '记录表现';
+  });
+  hook(u, 'openStudent', old => (sid: string, ...args) => {
+    old(sid, ...args);
+    const actions = document.querySelector('#drawerHost .dr-tools');
+    if (actions && !actions.querySelector('[data-act="cm-praise"]')) {
+      const b = document.createElement('button'); b.className = 'btn btn-sm btn-light'; b.dataset.act = 'cm-praise'; b.dataset.sid = sid; b.textContent = '记录表现'; actions.prepend(b);
+    }
+    if (u.Stu?.tab === 'points') {
+      // The vendor drawer identifies its class with clsOfStu, including multiple memberships.
+      const rows = history(u, sid, u.clsOfStu(sid)?.id);
+      if (rows.length) document.querySelector('#drBody')?.insertAdjacentHTML('afterbegin', '<section class="panel cm-profile-history"><h3>最近的表现记录</h3>' +
+        rows.map(r => '<div class="cm-history-row">' + historyRow(r) + '</div>').join('') + '</section>');
+    }
+  });
+  hook(ui.pages.class, 'render', old => (...args) => {
+    old(...args);
+    document.querySelector('.class-page .top-tools')?.insertAdjacentHTML('beforeend', '<button class="btn btn-light cm-classroom-entry" data-act="cm-classroom">' + displayIcon + '</button>');
+    status();
+  });
+  hook(u, 'drawScene', old => (...args) => {
+    old(...args);
+    // Native update also replaces a pending viewer's first snapshot before it is shown.
+    if ((open || pendingOpen) && selected?.kind === 'classroom' && ui.page === 'class') {
+      try {
+        const cid = u.curCls()?.id;
+        update(roomSnapshot(u, cid === publicClassId ? selected.title : undefined)); publicClassId = cid;
+      } catch (e) {
+        blank(); ui.toast('无法展示当前班级：' + errorMessage(e), 6000);
+      }
+    }
+  });
+  hook(u, 'subjectCommentContext', old => (s, chosenClass) => {
+    const cls = chosenClass ?? studentClass(u, s.id);
+    return old(s, cls) + (cls ? subjectPraiseContext(u.S.records, s.id, cls.id) : '');
+  });
+  hook(u, 'hrRailBirth', old => (...args) => preferences(u).birthdays ? old(...args) : '');
+  hook(u, 'hrBoardData', old => (...args) => {
+    const board = old(...args);
+    if (!preferences(u).birthdays) { board.bdays = []; board.hideRightBoard = true; }
+    return board;
+  });
+  hook(ui, 'shell', old => (...args) => { old(...args); status(); });
+  hook(ui, 'go', old => (...args) => {
+    if (document.querySelector('#modalHost .cm-modal')) ui.closeModal();
+    return old(...args);
+  });
+  return () => {
+    if (document.querySelector('#modalHost .cm-modal')) ui.closeModal();
+    clearInterval(heartbeat); unsubscribe?.(); restore.reverse().forEach(fn => fn());
+    document.querySelector('.cm-live')?.remove();
+  };
+}

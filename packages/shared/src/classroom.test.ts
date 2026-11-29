@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import { sanitizeClassroomSnapshot as project } from './classroom';
+
+const base = { kind: 'classroom', className: '三年一班', title: '一起上课', view: 'student' };
+
+describe('public classroom snapshot', () => {
+  it('copies only public roster fields and preserves markup as literal text', () => {
+    const student = { id: 'a', name: '<b>小林</b>', seat: 'L0', note: 'private' };
+    const input = { ...base, students: [student], notes: ['private'], studentName: 'wrong card' };
+    expect(project(input)).toEqual({ ...base, students: [{ id: 'a', name: '<b>小林</b>', seat: 'L0' }] });
+    expect(project(input).students![0]).not.toBe(student);
+  });
+  it('minimizes every display mode and clears blank content', () => {
+    const input = { ...base, students: [{ id: 'x', name: 'private', seat: '0-0' }], message: '祝福', secondsRemaining: 60, studentName: '乐乐', studentSeed: 'x', celebrating: true };
+    for (const kind of ['praise', 'birthday']) expect(project({ ...input, kind })).toEqual({ ...base, kind, message: '祝福', studentName: '乐乐', studentSeed: 'x', celebrating: true });
+    expect(project({ ...input, kind: 'timer' })).toEqual({ ...base, kind: 'timer', message: '祝福', secondsRemaining: 60 });
+    expect(project({ ...input, kind: 'blank' })).toEqual({ kind: 'blank', className: '', title: '', view: 'student' });
+  });
+  it('rejects malformed inputs and oversized rosters before copying them', () => {
+    for (const value of [null, [], { ...base, kind: 'student-record' }, { ...base, view: 'private' }, { ...base, className: {} }, { ...base, students: [null] }, { ...base, students: Array(201).fill({ id: 'a', name: '林', seat: '' }) }]) {
+      expect(() => project(value)).toThrow();
+    }
+  });
+  it('bounds display text and removes hidden control characters without losing line breaks', () => {
+    const result = project({ ...base, kind: 'birthday', message: '上\0课\u202e\n' + '文'.repeat(2000), title: '字'.repeat(300) });
+    expect(result.title).toHaveLength(120);
+    expect(result.message).toHaveLength(1200);
+    expect(result.message).toMatch(/^上课\n/);
+  });
+  it('uses only finite numeric timer values with an integer range of 0 to 24 hours', () => {
+    const timer = (secondsRemaining: unknown) => project({ ...base, kind: 'timer', secondsRemaining });
+    expect(timer(25.9).secondsRemaining).toBe(25);
+    expect(timer(-20).secondsRemaining).toBe(0);
+    expect(timer(999999).secondsRemaining).toBe(86400);
+    expect(() => timer(Infinity)).toThrow();
+    expect(() => timer('5')).toThrow();
+  });
+});

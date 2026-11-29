@@ -10,13 +10,14 @@ export default defineConfig({
   },
   preload: {
     plugins: [externalizeDepsPlugin({ exclude: ['@classmemo/shared'] })],
-    build: { outDir: 'dist/preload', rollupOptions: { input: resolve('electron/preload.ts'), output: { format: 'cjs', entryFileNames: 'index.cjs' } } },
+    build: { outDir: 'dist/preload', rollupOptions: { input: { index: resolve('electron/preload.ts'), classroom: resolve('electron/classroom-preload.ts') }, output: { format: 'cjs', entryFileNames: '[name].cjs' } } },
   },
   renderer: {
-    root: '.', base: './', html: { cspNonce: developmentNonce }, plugins: [react(), {
+    root: '.', base: './', plugins: [react(), {
       name: 'classmemo-development-csp', apply: 'serve',
+      config: () => ({ html: { cspNonce: developmentNonce } }),
       transformIndexHtml: { order: 'pre', handler: html => html.replace("script-src 'self';", `script-src 'self' 'nonce-${developmentNonce}';`) },
     }],
-    build: { outDir: 'dist/renderer', minify: 'esbuild', cssMinify: true, rollupOptions: { input: resolve('index.html'), output: { manualChunks: { react: ['react', 'react-dom', 'react-dom/client'], math: ['katex'] } } } },
+    build: { outDir: 'dist/renderer', minify: 'esbuild', cssMinify: true, rollupOptions: { input: { index: resolve('index.html'), classroom: resolve('classroom.html') }, output: { manualChunks: { react: ['react', 'react-dom', 'react-dom/client'], math: ['katex'] } } } },
   },
 });

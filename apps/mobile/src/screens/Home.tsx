@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FlatList, Pressable, ScrollView, Text, View } from "react-native";
+import { FlatList, Image, Pressable, ScrollView, Text, View } from "react-native";
 import {
   CalendarDays,
   Check,
@@ -78,8 +78,13 @@ export function HomeScreen() {
         subtitle="从容开始今天的教学。"
       />
       <View style={ui.hero}>
-        <Text style={[ui.small, { color: "#839fb6" }]}>陪伴教学的每一天</Text>
-        <Text style={ui.heroTitle}>把注意力，留给课堂。</Text>
+        <View style={[ui.row, ui.between]}>
+          <View style={ui.grow}>
+            <Text style={[ui.small, { color: "#6d6254" }]}>ClassMemo</Text>
+            <Text style={ui.heroTitle}>把注意力，留给课堂。</Text>
+          </View>
+          <Image source={require("../../assets/assistant.png")} accessible={false} style={{ width: 48, height: 48 }} />
+        </View>
         <Text style={[ui.small, { lineHeight: 21 }]}>
           随手记下课堂观察，让零散的瞬间成为清晰的成长记录。
         </Text>
