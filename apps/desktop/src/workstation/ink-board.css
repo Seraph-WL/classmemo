@@ -1,0 +1,15 @@
+.cm-ink-board .cm-panel-left, .cm-ink-board .cm-panel-right {
+  transition: transform .3s cubic-bezier(.24,.7,.2,1);
+}
+.cm-ink-board .cm-panel-left { transform: translateX(calc(-1 * var(--cm-board-travel) * var(--cm-board-progress))); }
+.cm-ink-board .cm-panel-right { transform: translateX(calc(var(--cm-board-travel) * var(--cm-board-progress))); }
+.cm-ink-board .cm-board-closed-topic, .cm-ink-board .cm-when-closed { opacity: calc(1 - var(--cm-board-progress)); }
+.cm-ink-board .cm-when-open { opacity: var(--cm-board-progress); }
+.cm-ink-board[data-sact] { cursor: ew-resize; touch-action: none; user-select: none; }
+.cm-board-shortcut { cursor: pointer; }
+.cm-board-assembly [role="button"]:focus-visible { outline: 3px solid #197e6e; outline-offset: 2px; }
+.cm-board-shortcut:hover rect:nth-of-type(2) { fill: #fffff4; stroke: #62796a; }
+.cm-ink-board[data-dragging] :is(.cm-panel-left,.cm-panel-right) { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .cm-ink-board :is(.cm-panel-left,.cm-panel-right) { transition: none; }
+}

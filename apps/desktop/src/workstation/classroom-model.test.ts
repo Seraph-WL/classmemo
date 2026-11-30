@@ -27,6 +27,16 @@ describe('teacher classroom actions', () => {
     expect(card.message).toBe('提出问题');
     expect(JSON.stringify(card)).not.toMatch(/PRIVATE|FAMILY/);
   });
+  it('reads only the current class’s explicitly saved board, including intentionally empty fields', () => {
+    const u = fixture(), cls = u.curCls();
+    Object.assign(cls, { screen: { title: 'PRIVATE', calendar: 'PRIVATE' }, notes: 'PRIVATE' });
+    Object.assign(u.S.classes[0], { cmChalkboard: { left: 'PRIVATE', right: '', screen: '', open: true } });
+    expect(roomSnapshot(u, '公开课题').chalkboard).toBeUndefined();
+    Object.assign(cls, { cmChalkboard: { left: '', right: '今\0天', screen: '例题', open: true, notes: 'PRIVATE' } });
+    const snapshot = roomSnapshot(u, '公开课题');
+    expect(snapshot.chalkboard).toEqual({ left: '', right: '今天', screen: '例题', open: true });
+    expect(JSON.stringify(snapshot)).not.toContain('PRIVATE');
+  });
   it('shares the current day only when the teacher selects their homeroom roster', () => {
     const u = { ...fixture(), isHr: (cid: string): boolean => cid === 'b',
       dutyOn: vi.fn(() => [{ id: 's', name: '小舟', note: 'PRIVATE' }]) };

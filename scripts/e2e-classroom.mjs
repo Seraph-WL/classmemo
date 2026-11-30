@@ -65,34 +65,34 @@ try {
   async function sceneSignature(target) {
     return target.evaluate(() => {
       const svg = document.querySelector('.scene-svg');
-      const gradients = ['gWall', 'gFloor', 'gDeskTop', 'gChair', 'gChalk'].map(id => svg.querySelector('#' + id).outerHTML);
       const seats = [...svg.querySelectorAll('[data-seat]')].map(seat => [
         seat.dataset.seat, seat.querySelector('.desk-g')?.innerHTML,
         seat.querySelector('.stu')?.getAttribute('transform'), seat.querySelector('.stu-in')?.innerHTML,
       ]);
-      return { viewBox: svg.getAttribute('viewBox'), gradients, seats, teacher: svg.querySelector('.t-in')?.innerHTML };
+      return { viewBox: svg.getAttribute('viewBox'), seats, teacher: svg.querySelector('.t-in')?.innerHTML };
     });
   }
   async function verifyCorners(target, privateRoom, flipped) {
-    const regions = await target.evaluate(({ privateRoom }) => {
+    const result = await target.evaluate(({ privateRoom }) => {
       const svg = document.querySelector(privateRoom ? '#stage .scene-svg' : '.room-plan');
-      const seats = [...svg.querySelectorAll('[data-seat]')];
       const bounds = svg.getBoundingClientRect();
       const frame = (privateRoom ? document.querySelector('#stage') : document.querySelector('.room-floor')).getBoundingClientRect();
-      return ['图书角', '卫生角'].map(label => {
-        const shape = svg.querySelector('[data-room-corner="' + label + '"]') ||
-          [...svg.querySelectorAll('text.zone-lbl')].find(el => el.textContent === label);
-        const r = shape?.getBoundingClientRect();
-        return r && { left: r.x + r.width / 2 < bounds.x + bounds.width / 2,
-          visible: r.x >= frame.x - 1 && r.right <= frame.right + 1 && r.bottom > frame.y && r.y < frame.bottom,
-          seats: seats.length, overlapsSeat: seats.some(seat => {
-            const b = seat.getBoundingClientRect(); return r.x < b.right && r.right > b.x && r.y < b.bottom && r.bottom > b.y;
-          }) };
+      const inside = box => box.left >= frame.left - 1 && box.right <= frame.right + 1 &&
+        box.top >= frame.top - 1 && box.bottom <= frame.bottom + 1;
+      const seats = [...svg.querySelectorAll('[data-seat]')].map(group => ({ key: group.dataset.seat, box: group.getBoundingClientRect() }));
+      const regions = ['图书角', '卫生角', '英语角'].map(label => {
+        const box = svg.querySelector('[data-room-corner="' + label + '"]')?.getBoundingClientRect();
+        return box && { label, left: box.left + box.width / 2 < bounds.left + bounds.width / 2,
+          visible: inside(box), overlapsSeat: seats.some(({ box: seat }) =>
+            box.left < seat.right && box.right > seat.left && box.top < seat.bottom && box.bottom > seat.top) };
       });
+      return { regions, seatCount: seats.length, clippedSeats: seats.filter(seat => !inside(seat.box)).map(seat => seat.key) };
     }, { privateRoom });
-    for (const region of regions) {
-      assert(region?.visible && region.seats > 0, 'both furnishings are in the visible classroom');
-      assert.equal(region.left, !flipped);
+    assert(result.seatCount > 0);
+    assert.deepEqual(result.clippedSeats, [], 'the fitted classroom contains every seat');
+    for (const region of result.regions) {
+      assert(region?.visible, 'furnished corner outside classroom: ' + JSON.stringify(region));
+      assert.equal(region.left, region.label === '图书角' ? !flipped : flipped);
       assert.equal(region.overlapsSeat, false, 'furniture stays outside seat hit targets');
     }
   }
@@ -148,7 +148,7 @@ try {
   await viewer.waitForFunction(() => window.publicSnapshots.length);
   const snapshot = () => viewer.evaluate(() => window.publicSnapshots.at(-1));
   assert.deepEqual(await sceneSignature(viewer), await sceneSignature(page));
-  assert.deepEqual(await viewer.evaluate(() => [typeof window.classmemo, typeof window.require, typeof window.S, typeof window.UI, Object.keys(window.classmemoPresentation)]), ['undefined', 'undefined', 'undefined', 'undefined', ['subscribe']]);
+  assert.deepEqual(await viewer.evaluate(() => [typeof window.classmemo, typeof window.require, typeof window.S, typeof window.UI, typeof window.ClassMemoRoomDrawing, Object.keys(window.classmemoPresentation)]), ['undefined', 'undefined', 'undefined', 'undefined', 'undefined', ['subscribe']]);
   const url = await page.evaluate(async () => {
     const a = await window.classmemo.importImage('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==', '测试图片');
     const url = window.classmemo.attachmentUrl(a.id), image = new Image(); image.src = url; await image.decode(); return url;
@@ -159,6 +159,31 @@ try {
     return w.webContents.session.protocol.isProtocolHandled('classmemo');
   }), false);
   for (const marker of [family, rank]) assert(!(await viewer.locator('body').textContent()).includes(marker));
+  // Change the board through the teacher UI while the independent viewer stays open.
+  await close();
+  await page.locator('#stage [data-sact="cm-board-edit"]').focus();
+  await page.keyboard.press('Enter');
+  const editor = page.locator('#modalHost .cm-ink-editor');
+  const chalkboard = { left: '课程 <一>', right: '今日习题', screen: '观察问题', open: false };
+  for (const field of ['left', 'right', 'screen']) {
+    await editor.locator('[name="' + field + '"]').fill(chalkboard[field]);
+  }
+  await editor.getByRole('button', { name: '保存板书' }).click();
+  await viewer.waitForFunction(left => document.querySelector('.room-plan')?.textContent.includes(left), chalkboard.left);
+  assert.deepEqual((await snapshot()).chalkboard, chalkboard);
+  await capture(viewer, 'classroom-board-closed');
+  assert.equal(await viewer.locator('.room-plan [data-sact], .room-plan [data-act]').count(), 0);
+  await page.locator('#stage [data-sact="cm-board-toggle"]').focus();
+  await page.keyboard.press('Enter');
+  await viewer.waitForFunction(screen => document.querySelector('.room-plan')?.textContent.includes(screen) &&
+    window.publicSnapshots.at(-1).chalkboard?.open, chalkboard.screen);
+  await capture(viewer, 'classroom-board-open');
+  await capture(page, 'workbench-board-open');
+  await page.evaluate(() => {
+    delete window.curCls().cmChalkboard; window.save(); window.drawScene();
+  });
+  await viewer.waitForFunction(() => !window.publicSnapshots.at(-1).chalkboard && document.querySelector('.room-plan')?.textContent.includes('合作讨论'));
+  await controls();
   await capture(page, 'classroom-controls');
   await capture(viewer, 'classroom-public');
   const multiline = Array(40).fill('课题').join('\n');

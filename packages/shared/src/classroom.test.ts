@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sanitizeClassroomSnapshot as project } from './classroom';
+import { sanitizeClassroomSnapshot as project, samePresentationContent } from './classroom';
 
 const base = { kind: 'classroom', className: '三年一班', title: '一起上课', view: 'student' };
 
@@ -48,6 +48,30 @@ describe('public classroom snapshot', () => {
     expect(project({ ...base, scenery, kind: 'timer' }).scenery).toBeUndefined();
     expect(() => project({ ...base, scenery: { ...scenery, sideSpace: -10 } })).toThrow();
     expect(() => project({ ...base, scenery: { ...scenery, teacherIcon: 'name' } })).toThrow();
+  });
+  it('projects editable chalkboard text and slide position only to the classroom', () => {
+    const nativeScreen = { calendar: 'PRIVATE', notes: 'PRIVATE' };
+    const input = { ...base, screen: nativeScreen, chalkboard: { left: '学\0习', right: '<例题>', screen: '逐行\n' + '文'.repeat(400), open: false, notes: 'PRIVATE' } };
+    const result = project(input);
+    expect(result.chalkboard).toEqual({ left: '学习', right: '<例题>', screen: input.chalkboard.screen.slice(0, 160), open: false });
+    expect(JSON.stringify(result)).not.toContain('PRIVATE');
+    expect(project(result)).toEqual(result);
+    const long = '字'.repeat(79) + '🌱续';
+    expect(project({ ...base, chalkboard: { ...input.chalkboard, left: long, right: long } }).chalkboard).toMatchObject({
+      left: '字'.repeat(79) + '🌱', right: '字'.repeat(79) + '🌱',
+    });
+    expect(project({ ...base, screen: nativeScreen }).chalkboard).toBeUndefined();
+    for (const kind of ['praise', 'birthday', 'slide', 'timer', 'blank']) {
+      expect(project({ ...input, kind }).chalkboard).toBeUndefined();
+    }
+    for (const invalid of [{ ...input.chalkboard, open: 'true' }, { ...input.chalkboard, screen: nativeScreen }]) {
+      expect(() => project({ ...base, chalkboard: invalid })).toThrow();
+    }
+    expect(samePresentationContent(result, project(result))).toBe(true);
+    for (const edit of [{ left: '' }, { right: '' }, { screen: '' }, { open: true }]) {
+      expect(samePresentationContent(result, project({ ...result, chalkboard: { ...result.chalkboard, ...edit } }))).toBe(false);
+    }
+    expect(samePresentationContent(result, project(base))).toBe(false);
   });
   it('permits only a calendar date and unique duty IDs from the public classroom roster', () => {
     const students = [{ id: 'q', name: '乔', seat: '0-0' }];

@@ -37,7 +37,15 @@ function room(snapshot: ClassroomSnapshot) {
   const floor = element('div', 'room-floor');
   const hasSeats = snapshot.students?.length || snapshot.seating;
   if (hasSeats) floor.append(publicRoomScene(snapshot));
-  else floor.append(element('p', 'empty-room', '暂无学生入座'));
+  else {
+    const chalk = snapshot.chalkboard;
+    if (chalk) {
+      for (const text of [chalk.left, chalk.right, chalk.open ? chalk.screen : '']) {
+        if (text) board.append(element('p', 'board-message', text));
+      }
+    }
+    floor.append(element('p', 'empty-room', '暂无学生入座'));
+  }
   section.append(board, floor);
   if (!hasSeats) return section;
   const tools = element('div', 'room-options');
@@ -70,6 +78,8 @@ function room(snapshot: ClassroomSnapshot) {
     } else details.append(element('p', '', '今天没有安排值日生。'));
     const sign = floor.querySelector<SVGGElement>('.duty-board');
     if (sign) {
+      details.id = 'room-duty-list';
+      sign.setAttribute('aria-controls', details.id);
       const show = () => { details.open = true; summary.focus({ preventScroll: true }); };
       sign.addEventListener('click', show);
       sign.addEventListener('keydown', event => {

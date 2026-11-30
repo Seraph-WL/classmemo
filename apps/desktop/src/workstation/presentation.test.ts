@@ -1,16 +1,9 @@
-import { execFileSync } from 'node:child_process';
-import { resolve } from 'node:path';
-import { runInNewContext } from 'node:vm';
-import { beforeAll, beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it } from 'vitest';
 import type { ClassroomSnapshot } from '@classmemo/shared';
 import { renderPresentation } from './presentation';
 
 const base: ClassroomSnapshot = { kind: 'classroom', view: 'teacher', title: '一起解题', className: '三年一班' };
 let root: HTMLElement;
-beforeAll(() => {
-  const source = execFileSync(process.execPath, [resolve('scripts/prepare-workstation.mjs'), '--print-room-art'], { encoding: 'utf8' });
-  globalThis.ClassMemoRoomDrawing = runInNewContext(source);
-});
 beforeEach(() => { root = document.createElement('main'); });
 
 it('shows classroom and seat names literally in both camera directions', () => {
@@ -34,6 +27,7 @@ it('renders authorized duty in both views, abbreviates long names and can open o
     renderPresentation(root, { ...snapshot, duty: { date: '2026-11-30', ids: ['q', 't'] } });
     const board = root.querySelector<SVGGElement>('.duty-board')!;
     expect(board).toBeTruthy();
+    expect(board.getAttribute('aria-controls')).toBe(root.querySelector('.room-duty')?.id);
     expect(board.querySelectorAll('text')[0].textContent).toBe('今日值日');
     expect([...board.querySelectorAll('text')].some(t => t.textContent?.includes('…'))).toBe(true);
     expect(board.querySelector('好友')).toBeNull();
@@ -50,6 +44,12 @@ it('renders authorized duty in both views, abbreviates long names and can open o
 it('makes an empty seating plan understandable', () => {
   renderPresentation(root, base);
   expect(root.textContent).toContain('暂无学生入座');
+  const chalkboard = { left: '<甲>', right: '乙', screen: '例题', open: false };
+  renderPresentation(root, { ...base, chalkboard });
+  expect(root.querySelector('.chalkboard')?.textContent).toContain('<甲>乙');
+  expect(root.textContent).not.toContain('例题');
+  renderPresentation(root, { ...base, chalkboard: { ...chalkboard, open: true } });
+  expect(root.querySelector('.chalkboard')?.textContent).toContain('例题');
 });
 it('redraws a changed character or room margin even when the roster has stayed put', () => {
   const snapshot = { ...base, students: [{ id: 'one', name: '安安', seat: '0-0' }] };
@@ -82,15 +82,44 @@ it('uses each assigned appearance in both desk views and refreshes it on an open
 it('draws native classroom furniture and public names without loading teacher panels or state', () => {
   renderPresentation(root, { ...base, scenery: { sideSpace: 400, teacherIcon: 'swoop' },
     seating: { rows: 1, desks: [1, 2], side: { l: 0, r: 0 } },
-    students: [{ id: '课堂 学生', name: '阿依古丽·艾合买提', seat: '0-2' }] });
+    students: [{ id: '课堂" data-sact="test', name: '阿依古丽·艾合买提', seat: '0-2' }] });
   const scene = root.querySelector('.room-plan')!;
   expect(scene.querySelectorAll('[data-seat]')).toHaveLength(3);
   expect(scene.querySelectorAll('.vacant-seat')).toHaveLength(2);
-  expect(scene.querySelector('#gDeskTop stop')?.getAttribute('stop-color')).toBe('#ffffff');
-  expect(scene.querySelector('#gFloor')).toBeTruthy();
+  expect(scene.querySelector('[data-seat="0-2"]')).toBe(scene.querySelector('.occupied-seat'));
+  expect(scene.querySelector('.desk-g')).toBeTruthy();
   expect(scene.querySelector('.wall-board, [data-sact], [data-act]')).toBeNull();
   expect(scene.querySelector('.occupied-seat title')?.textContent).toBe('阿依古丽·艾合买提');
   expect(scene.querySelector('.occupied-seat .lbl')?.textContent).toBe('阿依古…');
+});
+it('centers single desks within the same group as a neighboring double in both viewpoints', () => {
+  const seating = { rows: 2, desks: [1, 2], deskRows: { 1: [2, 1] }, side: { l: 1, r: 0 } };
+  for (const view of ['student', 'teacher'] as const) {
+    renderPresentation(root, { ...base, view, seating, students: [{ id: 'a', name: '林林', seat: 'L0' }] });
+    const scene = root.querySelector('.room-plan')!;
+    const x = (seat: string) => Number(scene.querySelector('[data-seat="' + seat + '"] .hit')!.getAttribute('x'));
+    expect(x('0-0')).toBeCloseTo((x('1-0') + x('1-1')) / 2);
+    expect(x('1-2')).toBeCloseTo((x('0-1') + x('0-2')) / 2);
+    expect(scene.querySelector('[data-seat="L0"] title')?.textContent).toBe('林林');
+  }
+});
+it('updates the active projected board on edits, opening the panels, clearing text and switching back to a topic', () => {
+  const snapshot = { ...base, students: [{ id: 'a', name: '同学', seat: '0-0' }] };
+  const chalkboard = { left: '甲<g>', right: '乙', screen: '互动问题', open: false };
+  renderPresentation(root, snapshot);
+  const sceneText = () => root.querySelector('.room-plan')!.textContent;
+  expect(sceneText()).toContain(base.title);
+  renderPresentation(root, { ...snapshot, chalkboard });
+  expect(sceneText()).toContain(chalkboard.left);
+  expect(sceneText()).toContain(chalkboard.right);
+  renderPresentation(root, { ...snapshot, chalkboard: { ...chalkboard, open: true, screen: '新问题' } });
+  expect(sceneText()).toContain('新问题');
+  expect(root.querySelector('.room-plan [data-act], .room-plan [data-sact]')).toBeNull();
+  renderPresentation(root, { ...snapshot, chalkboard: { ...chalkboard, left: '', screen: '' } });
+  expect(sceneText()).not.toContain(chalkboard.left);
+  renderPresentation(root, snapshot);
+  expect(sceneText()).toContain(base.title);
+  expect(sceneText()).not.toContain(chalkboard.right);
 });
 it('preserves the student and edited card text, then clears the screen completely', () => {
   for (const kind of ['birthday', 'praise'] as const) {

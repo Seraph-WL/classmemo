@@ -1,0 +1,171 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { entitiesToWorkbench, workbenchToEntities } from '@classmemo/shared';
+import { installInkClassActions } from './ink-class-actions';
+import type { Upstream } from './runtime';
+
+let restore: (() => void) | undefined;
+afterEach(() => {
+  restore?.();
+  vi.unstubAllGlobals();
+  document.body.replaceChildren();
+});
+
+function scene() {
+  document.body.innerHTML = '<div id="stage"><svg><g class="cm-ink-board" data-sact="cm-board-toggle" tabindex="0"><rect/></g>' +
+    '<g data-sact="cm-board-edit" tabindex="0"></g><g data-sact="cm-room-book" tabindex="0"></g>' +
+    '<g data-sact="cm-room-english" tabindex="0"></g><g class="seat"></g></svg></div><div id="modalHost"></div>';
+  const classes = [{ id: 'a', name: '一班', students: [] }, { id: 'b', name: '二班', students: [] }];
+  const u: Upstream = {
+    S: { classes, settings: { cur: 'a' } },
+    curCls: () => classes.find(c => c.id === u.S.settings.cur),
+    UI: {
+      act: {}, toast: vi.fn(), hideCard: vi.fn(),
+      modal(options: Upstream) {
+        u.UI.closeModal();
+        const host = document.querySelector('#modalHost')!;
+        host.innerHTML = '<div class="modal cm-modal"><div class="modal-body">' + options.body + '</div></div>';
+        u.UI.modalCtx = options;
+        options.mount?.(host);
+      },
+      closeModal() { document.querySelector('#modalHost')!.replaceChildren(); u.UI.modalCtx?.onClose?.(); u.UI.modalCtx = null; },
+    },
+    save: vi.fn(), drawScene: vi.fn(),
+  };
+  restore = installInkClassActions(u);
+  return u;
+}
+function keyboard(key: string, target: string) {
+  document.querySelector(target)!.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key, cancelable: true }));
+}
+function pointer(target: Element, type: string, x: number) {
+  const event = new MouseEvent(type, { clientX: x, bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'pointerId', { value: 2 });
+  target.dispatchEvent(event);
+}
+
+it('round trips each class board through the workstation projection including cleared fields', async () => {
+  const u = scene();
+  keyboard('Enter', '[data-sact="cm-board-edit"]');
+  const fields = document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('#modalHost input, #modalHost textarea');
+  expect(fields).toHaveLength(3);
+  fields[0].value = '<窗外>';
+  fields[1].value = '';
+  fields[2].value = '写两句观察\n留意声音。';
+  document.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+  keyboard(' ', '.cm-ink-board');
+  const projected = await workbenchToEntities(u.S, {}, []);
+  const entities = [...projected.values()].map(row => ({...row, revision: 1, updatedAt: ''}));
+  const restored = entitiesToWorkbench({}, entities);
+  expect(restored.classes[0].cmChalkboard).toEqual({ left: '<窗外>', right: '', screen: '写两句观察\n留意声音。', open: true });
+  expect(restored.classes[1].cmChalkboard).toBeUndefined();
+});
+
+it('does not apply a previous class draft after switching class', () => {
+  const u = scene();
+  keyboard('Enter', '[data-sact="cm-board-edit"]');
+  const form = document.querySelector('form');
+  expect(form).toBeTruthy();
+  u.S.settings.cur = 'b';
+  form!.dispatchEvent(new Event('submit', {cancelable:true}));
+  expect(u.S.classes.every((c: Upstream) => !c.cmChalkboard)).toBe(true);
+  expect(u.save).not.toHaveBeenCalled();
+});
+
+it('slides either way from the seam, cancels cleanly, and leaves seat drags to the stage', () => {
+  const u = scene(), board = document.querySelector<SVGElement>('.cm-ink-board')!;
+  vi.spyOn(board, 'getBoundingClientRect').mockReturnValue({left:0, width:200} as DOMRect);
+  const stageDown = vi.fn();
+  document.querySelector('#stage')!.addEventListener('pointerdown', stageDown);
+  pointer(board, 'pointerdown', 100);
+  pointer(board, 'pointermove', 64);
+  expect(Number(board.style.getPropertyValue('--cm-board-progress'))).toBeGreaterThan(.5);
+  pointer(board, 'pointercancel', 64);
+  expect(u.save).not.toHaveBeenCalled();
+  expect(board.style.getPropertyValue('--cm-board-progress')).toBe('0');
+  pointer(board, 'pointerdown', 100);
+  pointer(board, 'pointermove', 133);
+  pointer(board, 'pointerup', 133);
+  expect(u.curCls().cmChalkboard.open).toBe(true);
+  expect(stageDown).not.toHaveBeenCalled();
+  pointer(document.querySelector('.seat')!, 'pointerdown', 200);
+  expect(stageDown).toHaveBeenCalledOnce();
+});
+
+it('opens a readable passage and changes both its title and text when choosing another story', () => {
+  scene();
+  keyboard('Enter', '[data-sact="cm-room-book"]');
+  const paragraphs = () => document.querySelector('article')?.textContent ?? '';
+  const first = paragraphs();
+  expect(first.length).toBeGreaterThan(40);
+  document.querySelectorAll<HTMLButtonElement>('#modalHost button[aria-pressed]')[1].click();
+  expect(paragraphs()).not.toBe(first);
+  expect(paragraphs().length).toBeGreaterThan(40);
+});
+
+it('reads the currently visible side only after pressing play and stops on close', () => {
+  const u = scene(), speak = vi.fn(), cancel = vi.fn();
+  vi.stubGlobal('speechSynthesis', { getVoices: () => [], speak, cancel });
+  vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(public text: string) {} });
+  keyboard('Enter', '[data-sact="cm-room-english"]');
+  const play = document.querySelector<HTMLButtonElement>('[data-cm="speak"]');
+  expect(play).toBeTruthy();
+  expect(speak).not.toHaveBeenCalled();
+  play!.click();
+  const first = speak.mock.calls[0][0];
+  expect(first.lang).toMatch(/^en/);
+  document.querySelector<HTMLButtonElement>('[data-cm="flip"]')!.click();
+  expect(cancel).toHaveBeenCalledOnce();
+  play!.click();
+  expect(speak.mock.calls[1][0].text).not.toBe(first.text);
+  u.UI.closeModal();
+  expect(cancel).toHaveBeenCalledTimes(2);
+});
+
+it('keeps daily notes out of the public snapshot when opening the board or saving only one field', () => {
+  const u = scene();
+  u.boardData = () => ({
+    leftTitle: '今日课程', leftItems: [{t:'一 数学'}], rightLines: ['班主任随记'],
+    screenTop: '本节数学', days: 10, countText: '距下课', unit: '分钟',
+  });
+  const changed = vi.fn();
+  window.addEventListener('cm-board-change', changed, { once:true });
+  keyboard(' ', '.cm-ink-board');
+  expect(u.curCls().cmChalkboard).toEqual({left:'',right:'',screen:'',open:true});
+  expect(changed).toHaveBeenCalledOnce();
+  keyboard('Enter', '[data-sact="cm-board-edit"]');
+  const left = document.querySelector<HTMLInputElement>('[name=left]')!;
+  left.value = '解答步骤';
+  document.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+  expect(u.curCls().cmChalkboard).toEqual({left:'解答步骤',right:'',screen:'',open:true});
+  keyboard('Enter', '[data-sact="cm-board-edit"]');
+  expect(document.querySelector<HTMLInputElement>('[name=left]')?.value).toBe('解答步骤');
+  expect(document.querySelector<HTMLInputElement>('[name=right]')?.value).toBe('');
+  expect(document.querySelector<HTMLInputElement>('[name=screen]')?.value).toBe('');
+});
+
+it('renders daily lesson and countdown data on the private board and keeps it outside both public viewpoints', async () => {
+  const { inkBoard } = await import('./ink-board');
+  const automatic = { leftTitle: '今日课程', leftItems: [{t:'上午数学', st:'now'}], leftAct: 'ctt-open', rightTitle: '今日事项',
+    rightLines: ['班主任私记'], rightAct: 'duty-open', screenTop: '课堂计时', days:'04:59', unit:' ' };
+  for (const flip of [false, true]) {
+    const layout = { W:800, FRONT:225, flip };
+    document.body.innerHTML = '<svg>' + inkBoard(layout, { board: automatic }) + '</svg>';
+    expect(document.body.textContent).toContain('上午数学');
+    expect(document.querySelector('.scr-num')?.textContent).toBe('04:59');
+    expect(document.querySelector('[data-sact="ctt-open"]')).toBeTruthy();
+    document.body.innerHTML = '<svg>' + inkBoard(layout, { publicRoom:true, publicTitle:'课堂合作', board: automatic }) + '</svg>';
+    expect(document.body.textContent).toContain('课堂合作');
+    expect(document.body.textContent).not.toMatch(/上午数学|班主任私记|04:59/);
+    expect(document.querySelector('[data-sact],[data-act],[tabindex]')).toBeNull();
+  }
+});
+
+it('opens the original timetable action from its drawn board control with the keyboard', async () => {
+  const { inkBoard } = await import('./ink-board');
+  const u = scene();
+  const timetable = vi.fn();
+  u.UI.act['ctt-open'] = timetable;
+  document.querySelector('#stage svg')!.innerHTML = inkBoard({W:800, FRONT:225, flip:false}, {board:{leftAct:'ctt-open'}});
+  keyboard('Enter', '.cm-board-shortcut[data-sact="ctt-open"]');
+  expect(timetable).toHaveBeenCalledOnce();
+});

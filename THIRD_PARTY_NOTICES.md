@@ -2,7 +2,7 @@
 
 本 ClassMemo 桌面版本直接整合 **赛博老爸** 的 [教师班主任工作台](https://github.com/cyberdaddyleo/workstation-teacher)，固定上游提交 `c93f758dbc472ab82231ab9823811387cc2601d8`。版权所有 (c) 2026 赛博老爸。
 
-原项目的课堂布局、学生/教师双视角、SVG 角色、页面、交互和图标保留。ClassMemo 增加 Electron 桌面外壳、Rust / SQLite 数据适配、原生语音记录、统一本地与云端模型、受管理图片、原生打印和多设备加密同步。具体改动见 [`third_party/workstation-teacher/MODIFICATIONS.md`](third_party/workstation-teacher/MODIFICATIONS.md)。
+工作台沿用原项目的多项业务页面、课堂交互和图标。ClassMemo 绘制教室场景与角色，提供教师端和学生投屏共用的座位布局，并集成 Electron 桌面外壳、Rust / SQLite 数据适配、原生语音记录、统一本地与云端模型、受管理图片、原生打印和多设备加密同步。具体改动见 [`third_party/workstation-teacher/MODIFICATIONS.md`](third_party/workstation-teacher/MODIFICATIONS.md)。
 
 这是 ClassMemo 维护者独立制作的**非官方、非商业衍生版本**。原作者未参与、认可或赞助本衍生版本。
 

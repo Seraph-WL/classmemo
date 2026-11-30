@@ -12,10 +12,10 @@ function portrait(options: CharacterOptions, size: number, bg?: string | false) 
 export function installBrand(upstream: Upstream): () => void {
   const undo: (() => void)[] = [];
   const replace = (object: Upstream | undefined, key: string, replacement: (...args: any[]) => string | void) => {
-    if (!object || typeof object[key] !== 'function') return;
+    if (!object || (object !== upstream.ART && typeof object[key] !== 'function')) return;
     const original = object[key];
     object[key] = replacement;
-    undo.push(() => { object[key] = original; });
+    undo.push(() => { if (original === undefined) delete object[key]; else object[key] = original; });
   };
 
   let rawLibrary: unknown;

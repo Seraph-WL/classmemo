@@ -1,5 +1,5 @@
 import { characterFigure, desksInRow, seatingMetrics, seatOffset, seatColumns, type CharacterLook, type ClassroomSnapshot } from '@classmemo/shared';
-import { compactRoomCorners, dutyCard } from './room-corners';
+import { inkLayout, inkScene } from './ink-room';
 
 type Student = NonNullable<ClassroomSnapshot['students']>[number];
 type Seat = { row: number; column: number; side?: 'L' | 'R' };
@@ -35,24 +35,7 @@ function seatPositions(students: Student[], layout?: ClassroomSnapshot['seating'
   return { columns, seats };
 }
 
-
-type Room = NonNullable<ClassroomSnapshot['seating']>;
-type Person = { id: string; seed: string; name: string; look?: CharacterLook };
-interface Geometry {
-  W: number; H: number; DW: number; AISLE: number; gx0: number;
-  seatX: (column: number, row?: number) => number;
-}
-interface RoomDrawing {
-  layout(rows: number, groups: number, extra: number, per: number, side: Room['side'], flip: boolean): Geometry;
-  scene(data: Record<string, unknown>): { svg: string; L: Geometry };
-  compactCorners: typeof compactRoomCorners;
-  dutyCard: typeof dutyCard;
-  studentFigure(person: Person): string;
-  studentFront(person: Person): string;
-  teacherFigure(): string;
-  teacherBack(): string;
-}
-declare global { var ClassMemoRoomDrawing: RoomDrawing; }
+type Person = { id: string; name: string; look?: CharacterLook };
 
 export function updateRoomClock(root: ParentNode, now = new Date()) {
   const clock = root.querySelector<SVGGElement>('g.clock[data-cx]');
@@ -69,7 +52,6 @@ export function publicDutyNames(snapshot: ClassroomSnapshot) {
 }
 
 export function publicRoomScene(snapshot: ClassroomSnapshot): SVGSVGElement {
-  const art = globalThis.ClassMemoRoomDrawing;
   const students = snapshot.students ?? [];
   const { columns, seats } = seatPositions(students, snapshot.seating);
   const rows = Math.max(snapshot.seating?.rows ?? 1, ...seats.filter(s => !s.side).map(s => s.row + 1));
@@ -85,39 +67,30 @@ export function publicRoomScene(snapshot: ClassroomSnapshot): SVGSVGElement {
   seats.forEach((seat, index) => {
     const key = seat.side ? seat.side + seat.column : seat.row + '-' + seat.column;
     const student = students[index];
-    // IDs enter a quoted SVG attribute in the original artist's renderer.
-    // Keep the character seed separate. Names are filled as text nodes below.
-    const id = /^[a-zA-Z0-9_-]+$/.test(student.id) ? student.id : 'public.' + index;
-    occupants[key] = { id, name: '', seed: student.id, look: student.lookIndex === undefined ? undefined : snapshot.looks?.[student.lookIndex] };
+    // Labels and accessible names are set on DOM text nodes below.
+    occupants[key] = { id: student.id, name: '', look: student.lookIndex === undefined ? undefined : snapshot.looks?.[student.lookIndex] };
     roster.set(key, student);
   });
   const teacherSeed = snapshot.scenery?.teacherIcon === 'swoop' ? 'teacher-M' : 'teacher-F';
   const teacherLook = snapshot.teacherLookIndex === undefined ? undefined : snapshot.looks?.[snapshot.teacherLookIndex];
-  art.studentFigure = person => characterFigure({ seed: person.seed, look: person.look, view: 'back' });
-  art.studentFront = person => characterFigure({ seed: person.seed, look: person.look, view: 'front' });
-  art.teacherFigure = () => characterFigure({ seed: teacherSeed, look: teacherLook, role: 'teacher' });
-  art.teacherBack = () => characterFigure({ seed: teacherSeed, look: teacherLook, role: 'teacher', view: 'back' });
-  art.compactCorners = compactRoomCorners;
-  art.dutyCard = dutyCard;
-  const baseLayout = art.layout;
-  let rendered;
-  try {
-    art.layout = (count, _groups, extra, _per, wings, flip) => {
-      const layout = baseLayout(count, tracks.length, extra, seatColumns(tracks) / tracks.length, wings, flip);
+  const rendered = inkScene({
+    publicRoom: true, publicTitle: snapshot.title || '我们的教室', chalkboard: snapshot.chalkboard,
+    rows, pairs: columns, per: 1, side, flip: snapshot.view === 'teacher', extra: snapshot.scenery?.sideSpace ?? 160,
+    rowColumns: Array.from({ length: rows }, (_, row) => seatColumns(desksInRow(desks, overrides, row))),
+    duty: snapshot.duty ? { names: publicDutyNames(snapshot), set: true, readOnly: true,
+      day: '周' + '日一二三四五六'[new Date(snapshot.duty.date).getUTCDay()] } : undefined,
+    seats: occupants, teacher: { label: '讲台' },
+  }, {
+    layout(count, _groups, extra, _per, wings, flip) {
+      const layout = inkLayout(count, tracks.length, extra, seatColumns(tracks) / tracks.length, wings, flip);
       layout.seatX = (column, row = 0) => layout.gx0 + seatOffset(desksInRow(desks, overrides, row), tracks, column, layout.DW, layout.AISLE);
       return layout;
-    };
-    rendered = art.scene({
-      rows, pairs: columns, per: 1, side, flip: snapshot.view === 'teacher', extra: snapshot.scenery?.sideSpace ?? 160,
-      rowColumns: Array.from({ length: rows }, (_, row) => seatColumns(desksInRow(desks, overrides, row))),
-      duty: snapshot.duty ? { names: publicDutyNames(snapshot), set: true, readOnly: true,
-        day: '周' + '日一二三四五六'[new Date(snapshot.duty.date).getUTCDay()] } : undefined,
-      seats: occupants, teacher: { label: '讲台' },
-      board: { leftTitle: ' ', rightTitle: ' ', lTitle: ' ', rTitle: ' ', hideRightBoard: true },
-    });
-  } finally {
-    art.layout = baseLayout;
-  }
+    },
+    studentFigure: (person: Person) => characterFigure({ seed: person.id, look: person.look, view: 'back' }),
+    studentFront: (person: Person) => characterFigure({ seed: person.id, look: person.look, view: 'front' }),
+    teacherFigure: () => characterFigure({ seed: teacherSeed, look: teacherLook, role: 'teacher' }),
+    teacherBack: () => characterFigure({ seed: teacherSeed, look: teacherLook, role: 'teacher', view: 'back' }),
+  });
   const holder = document.createElement('template');
   holder.innerHTML = rendered.svg;
   const scene = holder.content.firstElementChild as SVGSVGElement;
@@ -125,19 +98,7 @@ export function publicRoomScene(snapshot: ClassroomSnapshot): SVGSVGElement {
   scene.setAttribute('role', 'img'); scene.setAttribute('aria-label', '班级座位图');
   scene.style.setProperty('--plan-width', rendered.L.W + 'px');
   scene.style.setProperty('--plan-height', rendered.L.H + 'px');
-  // The teacher's ranking and birthday panels have no public contents.
-  for (const board of scene.querySelectorAll('.wall-board:not(.duty-board)')) board.remove();
   updateRoomClock(scene);
-  const boardTitle = scene.querySelector('.scr-top');
-  if (boardTitle) {
-    // The public board displays only what the teacher chose to present.
-    const topic = Array.from(snapshot.title || '我们的教室');
-    boardTitle.textContent = topic.length > 10 ? topic.slice(0, 9).join('') + '…' : topic.join('');
-    boardTitle.setAttribute('y', '88');
-    boardTitle.setAttribute('font-size', String(Math.min(23, Math.max(9, rendered.L.W / 52))));
-    boardTitle.setAttribute('font-weight', '650');
-  }
-  for (const control of scene.querySelectorAll('[data-sact]')) control.removeAttribute('data-sact');
   for (const group of scene.querySelectorAll<SVGGElement>('[data-seat]')) {
     const student = roster.get(group.dataset.seat!);
     group.classList.add(student ? 'occupied-seat' : 'vacant-seat');

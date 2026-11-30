@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFile, mkdir, writeFile } from 'node:fs/promises';
+import { readFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -44,25 +44,17 @@ for (const marker of [
 ]) script = replaceUnique(script, marker, 'cmPage.footer');
 script = replaceUnique(script, "全选这 ' + Math.min(list.length, QB.n)", "全选本页 ' + cmPage.rows.length");
 script = replaceUnique(script, `class="qw-rk num">' + (k + 1)`, `class="qw-rk num">' + (cmPage.offset + k + 1)`);
-// Route only the four classroom drawing calls. Their surrounding transforms,
-// hit rectangles, z-order and event handlers still belong to the pinned scene.
-for (const [wrapper, call] of [
-  ['stu-in', 'studentFigure(st, color)'], ['stu-in', 'studentFront(st, color)'],
-  ['t-in', 'teacherFigure(t)'], ['t-in', 'teacherBack(t)'],
-]) {
-  const prefix = `<g class="${wrapper}">' + `;
-  script = replaceUnique(script, prefix + call, prefix + 'ART.' + call);
-}
-// Adapt only these checked vendor strings. Keep the pinned file byte-for-byte intact.
-const narrowCorners = script.match(/    if \(zl < 130\) \{\n      \/\/ 窄布局：书架缩在左后[\s\S]*?(?=    \} else \{\n      \/\/ —— 左侧上：图书角)/)?.[0];
-if (!narrowCorners) throw Error('Cannot locate the narrow classroom furniture.');
-script = replaceUnique(script, narrowCorners, '    if (zl < 130 || zh < 310) {\n      s += ART.compactCorners(L, y0, zh);\n');
-// Use the same legible duty sign in both widths and reserve the unused gap before the first desk.
-const dutyStart = script.indexOf('    function dutyCard(x, y, w, du) {');
-const dutyEnd = script.indexOf('    var gx0 = L.gx0', dutyStart);
-if (dutyStart < 0 || dutyEnd < 0 || !script.slice(dutyStart, dutyEnd).includes('class="wall-board duty-board"')) throw Error('Cannot locate the classroom duty sign.');
-script = replaceUnique(script, script.slice(dutyStart, dutyEnd), '    function dutyCard(x, y, w, du) { return ART.dutyCard(x, y, w, du); }\n');
-script = replaceUnique(script, 'var dw = Math.min(156, zl - 112);', 'var dw = Math.min(156, zl - 66);');
+// Only the seeded utilities are still needed by the old teaching pages. The
+// desktop and its public viewer now draw their classrooms in the native TS modules.
+const artwork = script.match(/var ART = \(function \(\) \{[\s\S]*?\n\}\)\(\);/)?.[0];
+const palette = artwork?.match(/  var GROUPS = \[[\s\S]*?\n  \];/)?.[0];
+const utilities = artwork?.match(/  function hash\(str\)[\s\S]*?  function groupColor\(i\)[^\n]+/)?.[0];
+if (!artwork || !palette || !utilities) throw Error('Cannot isolate the workbench group colours and seeded utilities.');
+script = replaceUnique(script, artwork, `var ART = (function () {
+${palette}
+${utilities}
+return { groupColor: groupColor, hash: hash, rng: rng };
+})();`);
 // Delegate edits to existing answer keys before the vendor can recalculate grades by position.
 const editKeyStart = "    if (p.items.length !== items.length) UI.toast('题数变了";
 const editKeyEnd = "  } else {\n    var nb = 0; if (QK.view === 'tbl'";
@@ -77,13 +69,6 @@ script = replaceUnique(script, 'id="qmUnk\' + k + \'"', 'id="qmUnk\' + k + \'" d
 script = replaceUnique(script, "(g && g.s.id === s.id ? ' selected' : '')", "(u.pick === s.id ? ' selected' : '')");
 script = replaceUnique(script, '(gs.some(Boolean) ?', '(QM.unk.some(function (u) { return !!u.pick; }) ?');
 script = replaceUnique(script, '都按建议对应</button>', '确认已选对应</button>');
-// The same seat geometry drives desks, their shadows and pointer hit areas in either viewpoint.
-script = replaceUnique(script, 'var L = layout(data.rows, data.pairs,', 'var L = ART.layout(data.rows, data.pairs,');
-script = replaceUnique(script, 'var SW = 292;', 'var SW = Math.min(292, Math.round(BW * .65));');
-script = replaceUnique(script, "k < cols; k++) gridKeys.push(r + '-' + k)", "k < (data.rowColumns ? data.rowColumns[r] : cols); k++) gridKeys.push(r + '-' + k)");
-script = replaceUnique(script, 'k = cols - 1; k >= 0; k--) rowF', 'k = (data.rowColumns ? data.rowColumns[r] : cols) - 1; k >= 0; k--) rowF');
-script = replaceUnique(script, 'k < cols; k++) rowS', 'k < (data.rowColumns ? data.rowColumns[r] : cols); k++) rowS');
-script = replaceUnique(script, 'x = L.seatX(+q[1]);', 'x = L.seatX(+q[1], +q[0]);');
 script = replaceUnique(script, '已保存，其他同学已按学号重新入座', '已保存桌椅排列');
 for (const expression of ['Math.floor(+p[1] / (lay.per || 1))', "Math.floor(+k.split('-')[1] / lay.per)"]) {
   const column = expression.includes('split') ? "+k.split('-')[1]" : '+p[1]';
@@ -93,7 +78,6 @@ for (const expression of ['Math.floor(+p[1] / (lay.per || 1))', "Math.floor(+k.s
 script = replaceUnique(script, '>回答得好 +1</button>', '>记录回答表现</button>');
 script = replaceUnique(script, 'title="让 AI 写一段生日祝福"', 'title="制作生日贺卡"');
 script = replaceUnique(script, "document.execCommand('copy'); UI.toast('已复制');", "if (!document.execCommand('copy')) throw Error('copy failed'); UI.toast('已复制');");
-script = replaceUnique(script, 's += board(bx + BW + 6 + 96,', 'if (!b.hideRightBoard) s += board(bx + BW + 6 + 96,');
 // Both the ordinary and homeroom boards retain their countdown and visual completion.
 script = replaceUnique(script, "Cls.timer = null; beep(); UI.toast('时间到！');", "Cls.timer = null; UI.toast('时间到！');");
 for (const nextLine of ['var cl = c ? currentLesson(c.id)', 'var now = classNow(c.id)']) {
@@ -118,8 +102,6 @@ const originalSummary = script.slice(summaryStart, summaryEnd);
 let scopedSummary = replaceUnique(originalSummary, pointsLine, "var pts = S.points.filter(function (p) { return p.sid === s.id && (!cls || p.cid === cls.id); });\n  var total = pts.reduce(function (sum, p) { return sum + p.d; }, 0);");
 scopedSummary = replaceUnique(scopedSummary, "(pointsOf(s.id) > 0 ? '+' : '') + pointsOf(s.id)", "(total > 0 ? '+' : '') + total");
 script = replaceUnique(script, originalSummary, scopedSummary);
-const artworkExport = 'avatar: avatar, teacherAvatar: teacherAvatar, hash: hash, rng: rng';
-script = replaceUnique(script, artworkExport, artworkExport + ', studentFigure: studentFigure, studentFront: studentFront, teacherBack: teacherBack, teacherFigure: teacherFigure');
 const notice = `/* Derived from cyberdaddyleo/workstation-teacher @ ${metadata.commit}.\n * Copyright (c) 2026 赛博老爸. Noncommercial license: third_party/workstation-teacher/LICENSE.\n * Original source preserved; this generated copy defers boot, separates CSS/JS and exposes classroom artwork and teacher-control hooks.\n */\n`;
 // Use the workbench paper color for UI surfaces. Drawings and printed documents keep their own colors.
 const themedCss = css.replace(/(background(?:-color)?:\s*)#fff(?:fff)?(?=\s*[;}])/gi, '$1var(--panel)');
@@ -133,19 +115,9 @@ script = replaceUnique(script, "S.settings.stage = stg; S.settings.periods = per
 script = replaceUnique(script, "if ($('#wHr').checked) S.settings.hr = S.classes[0].id;",
   "if ($('#wHr').checked) S.settings.hr = S.classes[Math.max(0, names.indexOf($('#wHomeroom')?.value))].id;");
 const assets = resolve(root, 'apps/desktop/public/workstation');
-// The student window can load only the stateless drawing closure. It never
-// loads the teacher application's storage, event handlers or boot code.
-const artStart = script.indexOf('var ART = (function () {');
-const artEnd = script.indexOf('\n})();', artStart);
-if (artStart < 0 || artEnd < 0 || !script.slice(artStart, artEnd).includes(artworkExport)) throw Error('Unexpected standalone classroom drawing boundary.');
-const roomArt = notice + 'globalThis.ClassMemoRoomDrawing = (function () {\n' +
-  script.slice(artStart, artEnd + '\n})();'.length) + '\nreturn ART;\n})();\n';
-if (process.argv.includes('--print-room-art')) {
-  await new Promise(done => process.stdout.write(roomArt, done));
-  process.exit(0);
-}
 await mkdir(assets, { recursive: true });
-await writeFile(resolve(assets, 'room-art.js'), roomArt);
+// Remove the obsolete generated file from incremental builds as well as new installations.
+await rm(resolve(assets, 'room-art.js'), { force: true });
 await writeFile(resolve(assets, 'upstream.js'), notice + script);
 await writeFile(resolve(assets, 'upstream.css'), notice + themedCss);
 const brandIcon = await readFile(resolve(root, 'assets/brand/icon.svg'), 'utf8');

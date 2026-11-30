@@ -1,6 +1,7 @@
 import { registerSlideProjector } from './slide-projector';
 import { classroomDailyRail } from './daily-rail';
-import { compactRoomCorners, dutyCard } from './room-corners';
+import { inkLayout, inkScene } from './ink-room';
+import { installInkClassActions, readInkBoard } from './ink-class-actions';
 import { samePresentationContent, sanitizeClassroomSnapshot, type ClassroomSnapshot, type DesktopBridge } from '@classmemo/shared';
 import { errorMessage } from '../api';
 import type { Upstream } from './runtime';
@@ -16,10 +17,20 @@ const displayIcon = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none"
 export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void {
   const ui = u.UI, restore: (() => void)[] = [];
   if (u.ART) {
-    u.ART.compactCorners = compactRoomCorners;
-    u.ART.dutyCard = dutyCard;
-    restore.push(() => { delete u.ART.compactCorners; delete u.ART.dutyCard; });
+    const art = u.ART;
+    const oldLayout = art.layout, oldScene = art.scene;
+    art.layout = inkLayout;
+    art.scene = (data: Parameters<typeof inkScene>[0]) => inkScene({ ...data, chalkboard: readInkBoard(u.curCls()) }, {
+      layout: (...args) => art.layout(...args),
+      studentFigure: (...args) => art.studentFigure(...args),
+      studentFront: (...args) => art.studentFront(...args),
+      teacherFigure: (...args) => art.teacherFigure(...args),
+      teacherBack: (...args) => art.teacherBack(...args),
+      groupColor: group => art.groupColor(group),
+    });
+    restore.push(() => { art.layout = oldLayout; art.scene = oldScene; });
   }
+  restore.push(installInkClassActions(u));
   let open = false, revision = 0, publicClassId: string | undefined;
   let dutyClassId: string | undefined, date = new Date().toDateString();
   const currentRoom = (title?: string) => roomSnapshot(u, title, !!dutyClassId && u.curCls()?.id === dutyClassId);
@@ -35,6 +46,25 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     ui.act[key] = fn;
     restore.push(() => { delete ui.act[key]; });
   }
+  hook(u, 'fitView', () => () => {
+    const stage = document.getElementById('stage'), inner = document.getElementById('stageInner');
+    const layout = u.Cls.L;
+    if (!stage || !inner || !layout || !stage.clientWidth || !stage.clientHeight) return;
+    const frame = stage.getBoundingClientRect();
+    let top = frame.top + 6, bottom = frame.bottom - 6;
+    for (const bar of stage.parentElement!.querySelectorAll('#clsBar, .top-tools, #dock')) {
+      const r = bar.getBoundingClientRect();
+      if (!r.width || !r.height || r.bottom <= frame.top || r.top >= frame.bottom) continue;
+      if (bar.id === 'dock') bottom = Math.min(bottom, r.top - 6);
+      else top = Math.max(top, r.bottom + 6);
+    }
+    const height = Math.max(1, bottom - top);
+    const s = Math.min(1.2, (stage.clientWidth - 12) / layout.W, height / layout.H);
+    const x = Math.round((stage.clientWidth - layout.W * s) / 2);
+    const y = Math.round(top - frame.top + (height - layout.H * s) / 2);
+    u.Cls.view = { x, y, s, fit: true };
+    inner.style.transform = `translate(${x}px,${y}px) scale(${s})`;
+  });
   hook(ui, 'modal', original => options => {
     if (!options.cls?.split(' ').includes('cm-modal')) return original(options);
     const opener = document.activeElement as HTMLElement | null;
@@ -267,8 +297,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
   };
   document.addEventListener('keydown', openDuty);
   restore.push(() => document.removeEventListener('keydown', openDuty));
-  hook(u, 'drawScene', old => (...args) => {
-    old(...args);
+  function refreshDisplayedRoom() {
     if (dutyClassId && (dutyClassId !== u.curCls()?.id || !u.isHr(dutyClassId))) dutyClassId = undefined;
     // Native update also replaces a pending viewer's first snapshot before it is shown.
     if ((open || pendingOpen) && selected?.kind === 'classroom' && ui.page === 'class') {
@@ -279,7 +308,10 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
         blank(); ui.toast('无法展示当前班级：' + errorMessage(e), 6000);
       }
     }
-  });
+  }
+  hook(u, 'drawScene', old => (...args) => { old(...args); refreshDisplayedRoom(); });
+  window.addEventListener('cm-board-change', refreshDisplayedRoom);
+  restore.push(() => window.removeEventListener('cm-board-change', refreshDisplayedRoom));
   hook(u, 'subjectCommentContext', old => (s, chosenClass) => {
     const cls = chosenClass ?? studentClass(u, s.id);
     return old(s, cls) + (cls ? subjectPraiseContext(u.S.records, s.id, cls.id) : '');

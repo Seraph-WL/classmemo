@@ -3,7 +3,7 @@ import type { Upstream } from './runtime';
 import { roomSeating } from './seating';
 
 type Student = { id: string; name: string; gender?: string; role?: string; characterId?: string };
-type Class = { id: string; name: string; students: Student[] };
+type Class = { id: string; name: string; students: Student[]; cmChalkboard?: ClassroomSnapshot['chalkboard'] };
 export type Praise = { id: string; cid: string; sid: string; type: '表扬'; text: string; date: string; source: 'classmemo-praise'; reason: string; detail?: string; pointId?: string };
 
 export function preferences(u: Upstream) {
@@ -61,6 +61,7 @@ export function roomSnapshot(u: Upstream, title = '我们的教室', shareDuty =
   const students = (cls?.students ?? []).map(s => ({ id: s.id, name: s.name, seat: seats[s.id] ?? '',
     lookIndex: indexOfLook(resolveCharacterLook(s, 'student', library)) }));
   return sanitizeClassroomSnapshot({ kind: 'classroom', className: cls?.name ?? '', view: classroomView(u), title,
+    chalkboard: cls?.cmChalkboard,
     seating: cls ? roomSeating(layout) : undefined,
     duty: date && cls ? {
       date, ids: u.dutyOn(cls.id, date).map((student: Student) => student.id),

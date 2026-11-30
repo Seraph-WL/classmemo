@@ -1,6 +1,8 @@
 import { validDeskRows, validDeskSizes, type RoomSeating } from './seating';
 import { sanitizeCharacterLook, type CharacterLook } from './character-catalog';
 
+export const chalkboardTextLimits = { left: 80, right: 80, screen: 160 } as const;
+
 export interface ClassroomSnapshot {
   kind: 'classroom' | 'praise' | 'birthday' | 'timer' | 'slide' | 'blank';
   className: string;
@@ -15,6 +17,7 @@ export interface ClassroomSnapshot {
   looks?: CharacterLook[];
   teacherLookIndex?: number;
   seating?: RoomSeating;
+  chalkboard?: { left: string; right: string; screen: string; open: boolean };
   duty?: { date: string; ids: string[] };
   scenery?: { sideSpace: number; teacherIcon: 'bun' | 'swoop' };
   secondsRemaining?: number;
@@ -36,6 +39,8 @@ export function samePresentationContent(a: ClassroomSnapshot, b: ClassroomSnapsh
   if (a.kind === 'classroom') return a.scenery?.sideSpace === b.scenery?.sideSpace &&
     a.scenery?.teacherIcon === b.scenery?.teacherIcon && a.teacherLookIndex === b.teacherLookIndex &&
     a.looks?.length === b.looks?.length && (a.looks ?? []).every((look, i) => sameCharacterLook(look, b.looks![i])) &&
+    a.chalkboard?.left === b.chalkboard?.left && a.chalkboard?.right === b.chalkboard?.right &&
+    a.chalkboard?.screen === b.chalkboard?.screen && a.chalkboard?.open === b.chalkboard?.open &&
     JSON.stringify(a.duty) === JSON.stringify(b.duty) && JSON.stringify(a.seating) === JSON.stringify(b.seating) &&
     a.students?.length === b.students?.length && (a.students ?? []).every((student, i) => {
       const next = b.students![i];
@@ -54,6 +59,11 @@ function record(value: unknown): Record<string, unknown> {
 function text(value: unknown, max: number) {
   if (typeof value !== 'string') throw new Error('课堂展示文字无效。');
   return value.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, '').slice(0, max).replace(/[\ud800-\udbff]$/, '');
+}
+
+// Board limits are measured in Unicode characters, as in the class editor.
+function boardText(value: unknown, limit: number) {
+  return Array.from(text(value, limit * 2)).slice(0, limit).join('');
 }
 
 export function sanitizeClassroomSnapshot(input: unknown): ClassroomSnapshot {
@@ -102,6 +112,14 @@ export function sanitizeClassroomSnapshot(input: unknown): ClassroomSnapshot {
       });
     }
     if (publicLooks.length) result.looks = publicLooks;
+  }
+  if (kind === 'classroom' && source.chalkboard !== undefined) {
+    const { left, right, screen, open } = record(source.chalkboard);
+    if (typeof open !== 'boolean') throw Error('黑板开合状态无效。');
+    result.chalkboard = {
+      left: boardText(left, chalkboardTextLimits.left), right: boardText(right, chalkboardTextLimits.right),
+      screen: boardText(screen, chalkboardTextLimits.screen), open,
+    };
   }
   if (kind === 'classroom' && source.duty !== undefined) {
     const { date, ids } = record(source.duty);
