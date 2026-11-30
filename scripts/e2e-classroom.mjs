@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { verifyClassroomDuty } from './fixtures/classroom-duty-checks.mjs';
 import { verifyClassroomContexts } from './fixtures/classroom-context-checks.mjs';
 import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -116,6 +117,7 @@ try {
   await leaveFull.click();
   await leaveFull.waitFor({ state: 'hidden' });
   assert((await nativeMode()).every(w => !w.full));
+  await verifyClassroomDuty({ page, viewer: fullscreen, capture });
   await page.locator('[data-act="view-flip"]').click();
   await fullscreen.getByText('老师视角').waitFor();
   await verifyCorners(fullscreen, false, true);

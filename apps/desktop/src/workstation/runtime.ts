@@ -1,4 +1,5 @@
 import { nativeReadingPanes } from './pane-scroll';
+import { workstationSidebar } from './sidebar';
 import './pane-scroll.css';
 import { enterWorkspace, installNotices, restoreReadingPosition } from "./interaction";
 import { version as desktopVersion } from "../../package.json";
@@ -446,6 +447,11 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     if ((status.phase === 'ready' || (status.preview && status.phase === 'available')) && status.version) { updateVersion = status.version; showUpdateVersion(); }
   }).catch(() => {});
   const shell = upstream.UI.shell;
+  const sidebar = workstationSidebar(dragging => {
+    if (document.getElementById('app')?.hasAttribute('data-workspace-page')) return;
+    upstream.UI.pages[upstream.UI.page]?.resize?.();
+    if (!dragging) upstream.UI.drawCharts?.();
+  });
   upstream.UI.shell = function () {
     panes.remember();
     const docked = document.querySelector<HTMLElement>("#app > #classmemo-tools");
@@ -496,6 +502,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       const label = link.querySelector(".t, .me-name")?.textContent;
       if (label) { link.title = label; link.setAttribute("aria-label", label); }
     });
+    sidebar.mount();
     renderStatus();
   };
   upstream.UI.act["cm-records"] = () => open("records");
@@ -634,7 +641,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   if (settingsMenu) {
     const aiItem = settingsMenu.find(([id]) => id === "ai");
     if (aiItem) aiItem[1] = "模型与语音";
-    settingsMenu.splice(settingsMenu.findIndex(([id]) => id === "data"), 0, ["sync", "多设备同步"], ["shortcuts", "快捷键"]);
+    settingsMenu.splice(settingsMenu.findIndex(([id]) => id === "data"), 0, ["sync", "多设备同步"], ["shortcuts", "快捷键"], ["reminders", "系统提醒"]);
     settingsMenu.splice(settingsMenu.findIndex(([id]) => id === "about"), 0, ["update", "桌面更新"]);
   }
   const renderSettings = upstream.renderSetBody;
@@ -645,7 +652,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     const sec = upstream.SetP.sec;
     const description = document.querySelector("#main .page-head .page-desc");
     if (description) description.textContent = "";
-    if (["ai", "sync", "data", "update", "shortcuts"].includes(sec)) {
+    if (["ai", "sync", "data", "update", "shortcuts", "reminders"].includes(sec)) {
       const slot = document.createElement("div");
       slot.dataset.desktopSettings = sec === "ai" ? "providers" : sec;
       if (sec === "data") target.prepend(slot); else target.replaceChildren(slot);
@@ -715,7 +722,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     return !disposed && !queue.status.dirty && !hasWorkspaceDirty(bridge) &&
       !focus?.matches("input,textarea,select,[contenteditable=true]") &&
       !document.querySelector("[data-desktop-settings]")?.shadowRoot?.querySelector('[role="dialog"]') &&
-      !document.querySelector("#modalHost .modal, #drawerHost .drawer, #welcome, #stage.picking") &&
+      !document.querySelector("#modalHost .modal, #drawerHost .drawer, #welcome, #stage.picking, html[data-cm-resizing-sidebar]") &&
       !document.querySelector("#classmemo-tools[data-open=true]") &&
       !upstream.Cls?.down && !upstream.QM?.run && !upstream.AI?.busy;
   };
@@ -780,6 +787,16 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     if (event.type === "desktop.update-version" && typeof event.version === "string") { updateVersion = event.version; showUpdateVersion(); }
     if (event.type === "entity.changed" || event.type === "legacy.imported" || event.type === "sync.completed") {
       externalGeneration++; externalPending = true; scheduleRefresh(); renderStatus();
+    }
+    if (event.type === 'reminders.open') {
+      if (hasWorkspaceDirty(bridge) || document.querySelector('#modalHost .modal, #drawerHost .drawer')) {
+        upstream.UI.toast('已保留当前编辑。处理完后，可在待办或课表查看提醒。');
+      } else if (event.kind === 'todos') {
+        openTools({ page: 'todos', id: typeof event.id === 'string' ? event.id : undefined });
+      } else if (event.kind === 'lessons') {
+        if (typeof event.id === 'string') openTools({ page: 'lessons', id: event.id });
+        else { upstream.TT.week = 0; upstream.TT.cell = null; upstream.TT.view = 'mine'; upstream.UI.go('timetable'); }
+      }
     }
     if (event.type === "navigate" && typeof event.page === "string") {
       const pages: Route["page"][] = ["today", "classroom", "students", "records", "questions", "papers", "lessons", "assessments", "todos", "settings", "courseware", "resources"];
@@ -852,7 +869,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       studentDrawer = undefined;
     },
     dispose: () => {
-      disposed = true; cancelRestore(); panes.dispose(); restoreNotices(); restoreSeating(); restoreWelcome(); restoreAssessment(); restoreHomework(); restoreClassroom(); upstream.UI.go = navigate; restoreBrand(); clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
+      disposed = true; cancelRestore(); panes.dispose(); sidebar.dispose(); restoreNotices(); restoreSeating(); restoreWelcome(); restoreAssessment(); restoreHomework(); restoreClassroom(); upstream.UI.go = navigate; restoreBrand(); clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
       window.open = oldOpen; window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("input", changedInput, true); document.removeEventListener("change", changedInput, true); document.removeEventListener("focusout", scheduleRefresh);
       setWorkspaceDirty(bridge, dirtySource, false); setWorkspaceDirty(bridge, editSource, false);

@@ -22,3 +22,9 @@ await import('./e2e-resource-profile.mjs');
 await import('./e2e-welcome.mjs');
 
 await import('./e2e-pane-scrolling.mjs');
+
+await import('./e2e-reminders.mjs');
+
+await import('./e2e-sidebar.mjs');
+
+await import('./e2e-original-practice.mjs');

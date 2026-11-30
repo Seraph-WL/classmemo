@@ -8,6 +8,7 @@ export * from './seating';
 
 export * from './homework';
 export * from './shortcuts';
+export * from './reminders';
 export * from './observation-tags';
 export * from './asr-hotwords';
 export * from './organize-templates';

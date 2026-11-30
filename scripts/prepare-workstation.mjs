@@ -36,6 +36,12 @@ for (const [wrapper, call] of [
 const narrowCorners = script.match(/    if \(zl < 130\) \{\n      \/\/ 窄布局：书架缩在左后[\s\S]*?(?=    \} else \{\n      \/\/ —— 左侧上：图书角)/)?.[0];
 if (!narrowCorners) throw Error('Cannot locate the narrow classroom furniture.');
 script = replaceUnique(script, narrowCorners, '    if (zl < 130 || zh < 310) {\n      s += ART.compactCorners(L, y0, zh);\n');
+// Use the same legible duty sign in both widths and reserve the unused gap before the first desk.
+const dutyStart = script.indexOf('    function dutyCard(x, y, w, du) {');
+const dutyEnd = script.indexOf('    var gx0 = L.gx0', dutyStart);
+if (dutyStart < 0 || dutyEnd < 0 || !script.slice(dutyStart, dutyEnd).includes('class="wall-board duty-board"')) throw Error('Cannot locate the classroom duty sign.');
+script = replaceUnique(script, script.slice(dutyStart, dutyEnd), '    function dutyCard(x, y, w, du) { return ART.dutyCard(x, y, w, du); }\n');
+script = replaceUnique(script, 'var dw = Math.min(156, zl - 112);', 'var dw = Math.min(156, zl - 66);');
 // Delegate edits to existing answer keys before the vendor can recalculate grades by position.
 const editKeyStart = "    if (p.items.length !== items.length) UI.toast('题数变了";
 const editKeyEnd = "  } else {\n    var nb = 0; if (QK.view === 'tbl'";

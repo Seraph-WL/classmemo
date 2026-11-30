@@ -54,3 +54,10 @@
 .cm-export { justify-content: flex-start; gap: 7px; }
 .cm-export .btn-dark { margin-left: auto; }
 .cm-profile-history { margin-top: 14px; }
+
+#stage .duty-board:focus-visible { outline: 3px solid #198877; }
+#dutyBody { overflow-x: auto; }
+#dutyBody .duty-grid { min-width: max-content; }
+#dutyBody .duty-col { min-width: 96px; width: max(96px, min(12vw, 154px)); }
+#dutyBody .duty-chip { overflow-wrap: anywhere; }
+#dutyBody .duty-chip button { flex-shrink: 0; }

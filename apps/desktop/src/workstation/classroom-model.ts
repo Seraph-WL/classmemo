@@ -44,12 +44,16 @@ export function undoPraise(u: Upstream, id: string) {
 }
 
 export const classroomView = (u: Upstream) => u.viewFlip() ? 'teacher' as const : 'student' as const;
-export function roomSnapshot(u: Upstream, title = '我们的教室'): ClassroomSnapshot {
+export function roomSnapshot(u: Upstream, title = '我们的教室', shareDuty = false): ClassroomSnapshot {
   const cls: Class | undefined = u.curCls();
   const layout = u.clsLayout(cls);
+  const date = shareDuty && cls && u.isHr(cls.id) ? u.todayStr() : undefined;
   const seats = u.seatMapOf(cls, layout).of;
   return sanitizeClassroomSnapshot({ kind: 'classroom', className: cls?.name ?? '', view: classroomView(u), title,
     seating: cls ? roomSeating(layout) : undefined,
+    duty: date && cls ? {
+      date, ids: u.dutyOn(cls.id, date).map((student: Student) => student.id),
+    } : undefined,
     scenery: Number.isInteger(u.Cls?.extra) ? { sideSpace: u.Cls.extra,
       teacherIcon: u.S.settings?.teacher?.gender === 'M' ? 'swoop' : 'bun' } : undefined,
     students: (cls?.students ?? []).map(s => ({ id: s.id, name: s.name, seat: seats[s.id] ?? '' })) });

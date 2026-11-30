@@ -1,5 +1,5 @@
 import { registerSlideProjector } from './slide-projector';
-import { compactRoomCorners } from './room-corners';
+import { compactRoomCorners, dutyCard } from './room-corners';
 import { sanitizeClassroomSnapshot, type ClassroomSnapshot, type DesktopBridge } from '@classmemo/shared';
 import { errorMessage } from '../api';
 import type { Upstream } from './runtime';
@@ -16,9 +16,12 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
   const ui = u.UI, restore: (() => void)[] = [];
   if (u.ART) {
     u.ART.compactCorners = compactRoomCorners;
-    restore.push(() => { delete u.ART.compactCorners; });
+    u.ART.dutyCard = dutyCard;
+    restore.push(() => { delete u.ART.compactCorners; delete u.ART.dutyCard; });
   }
   let open = false, revision = 0, publicClassId: string | undefined;
+  let dutyClassId: string | undefined, date = new Date().toDateString();
+  const currentRoom = (title?: string) => roomSnapshot(u, title, !!dutyClassId && u.curCls()?.id === dutyClassId);
   let pendingOpen: symbol | undefined;
   let selected: ClassroomSnapshot | undefined, publishedTimer: Timer | undefined;
   function hook(target: Upstream, key: string, wrap: (old: (...args: any[]) => any) => (...args: any[]) => any) {
@@ -61,8 +64,18 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     const foot = document.querySelector('#app .side-foot');
     let indicator = foot?.querySelector<HTMLButtonElement>('.cm-live');
     if (open && foot) {
-      if (!indicator) { indicator = document.createElement('button'); indicator.className = 'cm-live'; indicator.dataset.act = 'cm-live'; foot.prepend(indicator); }
-      if (indicator.textContent !== label) indicator.textContent = label;
+      if (!indicator) {
+        indicator = document.createElement('button');
+        indicator.className = 'cm-live';
+        indicator.dataset.act = 'cm-live';
+        indicator.innerHTML = displayIcon + '<span></span>';
+        foot.prepend(indicator);
+      }
+      if (indicator.title !== label) {
+        indicator.title = label;
+        indicator.setAttribute('aria-label', label);
+        indicator.querySelector('span')!.textContent = label;
+      }
     } else indicator?.remove();
     const panel = document.querySelector('.cm-controls');
     if (panel) {
@@ -79,7 +92,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
   }
   const unsubscribe = bridge.subscribeClassroom?.(value => {
     open = value;
-    if (!open) { revision++; pendingOpen = undefined; selected = undefined; publishedTimer = undefined; }
+    if (!open) { dutyClassId = undefined; revision++; pendingOpen = undefined; selected = undefined; publishedTimer = undefined; }
     status();
   });
   async function publish(input: ClassroomSnapshot, mode?: 'fullscreen' | 'windowed') {
@@ -115,6 +128,13 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     update({ kind: 'blank', className: '', title: '', view: classroomView(u) });
   }
   const heartbeat = setInterval(() => {
+    const today = new Date().toDateString();
+    if (today !== date) {
+      date = today;
+      if (ui.page === 'class') { u.drawScene(); u.Cls.renderRail(); }
+      else if (open && selected?.kind === 'classroom' && selected.duty && publicClassId === u.curCls()?.id) update(currentRoom(selected.title));
+      if (document.querySelector('#dutyBody')) u.renderDutyModal(false);
+    }
     if (open && selected?.kind === 'timer') {
       const seconds = publishedTimer === u.Cls.timer ? remaining(publishedTimer) : 0;
       update({ ...selected, secondsRemaining: seconds });
@@ -125,9 +145,12 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
   function controls() {
     ui.hideCard(); ui.closePop();
     const prefs = preferences(u);
+    const cls = u.curCls();
+    const dutyOption = cls && u.isHr(cls.id) ? '<label class="chk"><input type="checkbox" data-share-duty' +
+      (dutyClassId === cls.id ? ' checked' : '') + '>本次投屏公开本班今日值日名单</label>' : '';
     const pref = (key: keyof typeof prefs, label: string) => '<label class="chk"><input type="checkbox" data-pref="' + key + '"' + (prefs[key] ? ' checked' : '') + '>' + label + '</label>';
     ui.modal({ title: '课堂工具', cls: 'cm-modal cm-controls', noFocus: true, foot: false,
-      body: '<section class="cm-group"><header><h3>课堂展示</h3><span data-status></span></header><input class="inp" name="topic" aria-label="公开课题" maxlength="120" placeholder="公开课题（可选）" value="' + esc(selected?.kind === 'classroom' && selected.title !== '我们的教室' ? selected.title : '') + '"><div class="cm-buttons">' +
+      body: '<section class="cm-group"><header><h3>课堂展示</h3><span data-status></span></header><input class="inp" name="topic" aria-label="公开课题" maxlength="120" placeholder="公开课题（可选）" value="' + esc(selected?.kind === 'classroom' && selected.title !== '我们的教室' ? selected.title : '') + '">' + dutyOption + '<div class="cm-buttons">' +
         button('room', '窗口投屏', true) + button('blank', '清空展示') + button('close', '关闭展示') + '</div><p class="cm-hint">窗口投屏适合拖动或共享。课堂右上角可全屏投屏，优先使用扩展屏。按 Esc 返回窗口。</p></section>' +
         '<section class="cm-group"><header><h3>课堂计时</h3><output data-clock></output></header><div class="cm-timer"><label><input id="timerMin" class="inp" type="number" min="1" max="120" value="3" aria-label="计时分钟"> 分钟</label>' +
         '<input id="timerLabel" class="inp" maxlength="100" placeholder="用途（可选）" aria-label="计时用途">' + button('start', '开始') + '</div><div class="cm-buttons">' +
@@ -136,7 +159,12 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
         '<section class="cm-group"><h3>课堂偏好</h3><div class="cm-prefs">' + pref('birthdays', '显示生日提醒') + pref('pointByDefault', '记录表现时默认加 1 分') + pref('motion', '展示贺卡时使用轻动效') + '</div></section>',
       mount(host: HTMLElement) {
         const bind = (key: string, fn: () => void | Promise<void>) => { action(host, key).onclick = async () => { try { await fn(); } catch (e) { ui.toast(errorMessage(e)); } }; };
-        bind('room', () => publish(roomSnapshot(u, host.querySelector<HTMLInputElement>('[name="topic"]')!.value.trim() || '我们的教室'), 'windowed'));
+        const share = host.querySelector<HTMLInputElement>('[data-share-duty]');
+        if (share) share.onchange = () => {
+          dutyClassId = share.checked && cls?.id === u.curCls()?.id ? cls.id : undefined;
+          if ((open || pendingOpen) && selected?.kind === 'classroom' && publicClassId === cls.id) update(currentRoom(selected.title));
+        };
+        bind('room', () => publish(currentRoom(host.querySelector<HTMLInputElement>('[name="topic"]')!.value.trim() || '我们的教室'), 'windowed'));
         bind('blank', blank);
         bind('close', async () => { await bridge.closeClassroom?.(); });
         bind('start', () => { ui.act['timer-go'](action(host, 'start')); status(); });
@@ -160,7 +188,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
   addAction('cm-classroom', controls); addAction('cm-live', controls);
   addAction('cm-fullscreen-room', () => guarded(() => {
     const title = selected?.kind === 'classroom' && publicClassId === u.curCls()?.id ? selected.title : undefined;
-    void publish(roomSnapshot(u, title), 'fullscreen').catch(e => ui.toast(errorMessage(e)));
+    void publish(currentRoom(title), 'fullscreen').catch(e => ui.toast(errorMessage(e)));
   }));
   addAction('cm-praise', el => guarded(() => feedbackDialog(u, publish, el.dataset.sid)));
   hook(ui.act, 'pt-quick', () => (el: HTMLElement) => guarded(() => feedbackDialog(u, publish, el.dataset.sid)));
@@ -200,13 +228,34 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     document.querySelector('.class-page .top-tools')?.insertAdjacentHTML('beforeend', '<button class="btn btn-light cm-classroom-entry" data-act="cm-classroom">' + toolsIcon + '</button><button class="btn btn-light cm-fullscreen-room" data-act="cm-fullscreen-room" aria-label="全屏投屏" title="打开独立学生投屏，Esc 退出全屏">' + displayIcon + '<span>全屏投屏</span></button>');
     status();
   });
+  // Resolve membership within this class, including students who also belong to another class.
+  hook(u, 'dutyDay', () => (cid: string, weekday: number) => {
+    if (weekday < 1 || weekday > u.S.settings.days) return [];
+    const roster = new Map<string, Upstream>((u.clsById(cid)?.students ?? []).map((student: Upstream) => [student.id, student]));
+    const ids = (u.S.duty?.[cid] ?? {})[weekday];
+    return Array.isArray(ids) ? [...new Set<string>(ids)].flatMap(id => roster.has(id) ? [roster.get(id)!] : []) : [];
+  });
+  hook(u, 'dutyHas', () => (cid: string) =>
+    Object.keys(u.S.duty?.[cid] ?? {}).some(day => u.dutyDay(cid, Number(day)).length > 0));
+  hook(u, 'renderDutyModal', original => (opening?: boolean) => {
+    original(opening);
+    if (!opening && ui.page === 'class') { u.drawScene(); u.Cls.renderRail(); }
+  });
+  const openDuty = (event: KeyboardEvent) => {
+    if ((event.key === 'Enter' || event.key === ' ') && (event.target as Element)?.closest?.('#stage .duty-board')) {
+      event.preventDefault(); ui.act['duty-open']();
+    }
+  };
+  document.addEventListener('keydown', openDuty);
+  restore.push(() => document.removeEventListener('keydown', openDuty));
   hook(u, 'drawScene', old => (...args) => {
     old(...args);
+    if (dutyClassId && (dutyClassId !== u.curCls()?.id || !u.isHr(dutyClassId))) dutyClassId = undefined;
     // Native update also replaces a pending viewer's first snapshot before it is shown.
     if ((open || pendingOpen) && selected?.kind === 'classroom' && ui.page === 'class') {
       try {
         const cid = u.curCls()?.id;
-        update(roomSnapshot(u, cid === publicClassId ? selected.title : undefined)); publicClassId = cid;
+        update(currentRoom(cid === publicClassId ? selected.title : undefined)); publicClassId = cid;
       } catch (e) {
         blank(); ui.toast('无法展示当前班级：' + errorMessage(e), 6000);
       }

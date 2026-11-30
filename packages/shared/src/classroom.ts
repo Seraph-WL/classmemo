@@ -11,6 +11,7 @@ export interface ClassroomSnapshot {
   figures?: string[];
   students?: Array<{ id: string; name: string; seat: string }>;
   seating?: RoomSeating;
+  duty?: { date: string; ids: string[] };
   scenery?: { sideSpace: number; teacherIcon: 'bun' | 'swoop' };
   secondsRemaining?: number;
   celebrating?: boolean;
@@ -50,6 +51,15 @@ export function sanitizeClassroomSnapshot(input: unknown): ClassroomSnapshot {
       const student = record(item);
       return { id: text(student.id, 128), name: text(student.name, 80), seat: text(student.seat, 24) };
     });
+  }
+  if (kind === 'classroom' && source.duty !== undefined) {
+    const { date, ids } = record(source.duty);
+    const roster = new Set(result.students?.map(student => student.id));
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+        !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date ||
+        !Array.isArray(ids) || ids.length > 200 || ids.some(id => typeof id !== 'string' || !roster.has(id)) ||
+        new Set(ids).size !== ids.length) throw Error('今日值日名单无效。');
+    result.duty = { date, ids: [...ids] };
   }
   if (kind === 'classroom' && source.scenery !== undefined) {
     const shape = record(source.scenery);

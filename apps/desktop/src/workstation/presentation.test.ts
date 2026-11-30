@@ -25,6 +25,28 @@ it('shows classroom and seat names literally in both camera directions', () => {
     expect(root.querySelector('b')).toBeNull();
   }
 });
+it('renders authorized duty in both views, abbreviates long names and can open only today’s read-only list', () => {
+  const name = '阿依古丽<好友>阿卜杜拉', other = '值日同伴';
+  const students = [{ id: 'q', name, seat: '0-0' }, { id: 't', name: other, seat: '1-0' }];
+  for (const view of ['student', 'teacher'] as const) for (const sideSpace of [0, 300, 700]) {
+    const snapshot = { ...base, view, students, scenery: { sideSpace, teacherIcon: 'bun' as const },
+      seating: { desks: [2], rows: 6, side: { l: 0, r: 0 } } };
+    renderPresentation(root, { ...snapshot, duty: { date: '2026-11-30', ids: ['q', 't'] } });
+    const board = root.querySelector<SVGGElement>('.duty-board')!;
+    expect(board).toBeTruthy();
+    expect(board.querySelectorAll('text')[0].textContent).toBe('今日值日');
+    expect([...board.querySelectorAll('text')].some(t => t.textContent?.includes('…'))).toBe(true);
+    expect(board.querySelector('好友')).toBeNull();
+    expect(root.querySelector('[data-sact]')).toBeNull();
+    board.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(root.querySelector('details.room-duty')?.hasAttribute('open')).toBe(true);
+    expect(root.querySelector('.room-duty li')?.textContent).toBe(name + '（组长）');
+    renderPresentation(root, { ...snapshot, duty: { date: '2026-12-01', ids: [] } });
+    expect(root.querySelector('.duty-board')?.textContent).toContain('今日未安排');
+    renderPresentation(root, snapshot);
+    expect(root.querySelector('.duty-board, .room-duty')).toBeNull();
+  }
+});
 it('makes an empty seating plan understandable', () => {
   renderPresentation(root, base);
   expect(root.textContent).toContain('暂无学生入座');

@@ -26,6 +26,16 @@ describe('teacher classroom actions', () => {
     expect(card.message).toBe('提出问题');
     expect(JSON.stringify(card)).not.toMatch(/PRIVATE|FAMILY/);
   });
+  it('shares the current day only when the teacher selects their homeroom roster', () => {
+    const u = { ...fixture(), isHr: (cid: string): boolean => cid === 'b',
+      dutyOn: vi.fn(() => [{ id: 's', name: '小舟', note: 'PRIVATE' }]) };
+    expect(roomSnapshot(u).duty).toBeUndefined();
+    expect(u.dutyOn).not.toHaveBeenCalled();
+    expect(roomSnapshot(u, '公开课题', true).duty).toEqual({ date: '2026-11-29', ids: ['s'] });
+    expect(u.dutyOn).toHaveBeenCalledWith('b', '2026-11-29');
+    u.isHr = () => false;
+    expect(roomSnapshot(u, '公开课题', true).duty).toBeUndefined();
+  });
   it('round-trips the native event and opt-in point, then removes only that pair by ID', async () => {
     const u = fixture();
     const r = savePraise(u, 's', '协助同伴', '', true);

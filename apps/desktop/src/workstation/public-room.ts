@@ -1,5 +1,5 @@
 import { characterFigure, desksInRow, seatingMetrics, seatOffset, seatColumns, type ClassroomSnapshot } from '@classmemo/shared';
-import { compactRoomCorners } from './room-corners';
+import { compactRoomCorners, dutyCard } from './room-corners';
 
 type Student = NonNullable<ClassroomSnapshot['students']>[number];
 type Seat = { row: number; column: number; side?: 'L' | 'R' };
@@ -46,6 +46,7 @@ interface RoomDrawing {
   layout(rows: number, groups: number, extra: number, per: number, side: Room['side'], flip: boolean): Geometry;
   scene(data: Record<string, unknown>): { svg: string; L: Geometry };
   compactCorners: typeof compactRoomCorners;
+  dutyCard: typeof dutyCard;
   studentFigure(person: Person): string;
   studentFront(person: Person): string;
   teacherFigure(): string;
@@ -60,6 +61,11 @@ export function updateRoomClock(root: ParentNode, now = new Date()) {
   const minutes = now.getMinutes();
   clock.querySelector('.clock-h')?.setAttribute('transform', 'rotate(' + ((now.getHours() % 12) * 30 + minutes / 2) + pivot);
   clock.querySelector('.clock-m')?.setAttribute('transform', 'rotate(' + (minutes * 6) + pivot);
+}
+
+export function publicDutyNames(snapshot: ClassroomSnapshot) {
+  const names = new Map(snapshot.students?.map(student => [student.id, student.name]));
+  return (snapshot.duty?.ids ?? []).flatMap(id => names.has(id) ? [names.get(id)!] : []);
 }
 
 export function publicRoomScene(snapshot: ClassroomSnapshot): SVGSVGElement {
@@ -91,6 +97,7 @@ export function publicRoomScene(snapshot: ClassroomSnapshot): SVGSVGElement {
   art.teacherFigure = () => characterFigure({ seed: teacherSeed, role: 'teacher' });
   art.teacherBack = () => characterFigure({ seed: teacherSeed, role: 'teacher', view: 'back' });
   art.compactCorners = compactRoomCorners;
+  art.dutyCard = dutyCard;
   const baseLayout = art.layout;
   let rendered;
   try {
@@ -102,6 +109,8 @@ export function publicRoomScene(snapshot: ClassroomSnapshot): SVGSVGElement {
     rendered = art.scene({
       rows, pairs: columns, per: 1, side, flip: snapshot.view === 'teacher', extra: snapshot.scenery?.sideSpace ?? 160,
       rowColumns: Array.from({ length: rows }, (_, row) => seatColumns(desksInRow(desks, overrides, row))),
+      duty: snapshot.duty ? { names: publicDutyNames(snapshot), set: true, readOnly: true,
+        day: '周' + '日一二三四五六'[new Date(snapshot.duty.date).getUTCDay()] } : undefined,
       seats: occupants, teacher: { label: '讲台' },
       board: { leftTitle: ' ', rightTitle: ' ', lTitle: ' ', rTitle: ' ', hideRightBoard: true },
     });
@@ -116,7 +125,7 @@ export function publicRoomScene(snapshot: ClassroomSnapshot): SVGSVGElement {
   scene.style.setProperty('--plan-width', rendered.L.W + 'px');
   scene.style.setProperty('--plan-height', rendered.L.H + 'px');
   // The teacher's ranking and birthday panels have no public contents.
-  for (const board of scene.querySelectorAll('.wall-board')) board.remove();
+  for (const board of scene.querySelectorAll('.wall-board:not(.duty-board)')) board.remove();
   updateRoomClock(scene);
   const boardTitle = scene.querySelector('.scr-top');
   if (boardTitle) {

@@ -34,6 +34,14 @@ import {
   Tabs,
 } from "../components/ui";
 
+function dueFields(value?: string) {
+  if (!value) return { date: '', time: '' };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return { date: value, time: '' };
+  const when = new Date(value);
+  if (Number.isNaN(when.getTime())) return { date: '', time: '' };
+  return { date: localDate(when), time: String(when.getHours()).padStart(2, '0') + ':' + String(when.getMinutes()).padStart(2, '0') };
+}
+
 export function TodosPage() {
   const app = useApp();
   const [tab, setTab] = useState<"open" | "done" | "all">("open");
@@ -147,7 +155,7 @@ export function TodosPage() {
             {todos.data.items.map((todo) => {
               const overdue =
                 todo.data.dueAt &&
-                todo.data.dueAt.slice(0, 10) < localDate() &&
+                dueFields(todo.data.dueAt).date < localDate() &&
                 !todo.data.done;
               return (
                 <div
@@ -192,7 +200,7 @@ export function TodosPage() {
                   {todo.data.dueAt && (
                     <Badge tone={overdue ? "orange" : ""}>
                       {overdue ? "待处理 · " : ""}
-                      {displayDate(todo.data.dueAt)}
+                      {displayDate(todo.data.dueAt, !!dueFields(todo.data.dueAt).time)}
                     </Badge>
                   )}
                   <IconButton
@@ -267,6 +275,7 @@ export function TodoEditor({
     },
   );
   const [data, setData] = useState(initial);
+  const due = dueFields(data.dueAt);
   const op = useOperation();
   const close = useGuardedClose(
     JSON.stringify(data) !== JSON.stringify(initial),
@@ -334,12 +343,17 @@ export function TodoEditor({
         <Field label="计划跟进日期">
           <input
             type="date"
-            value={data.dueAt?.slice(0, 10) || ""}
+            value={due.date}
             onChange={(e) =>
-              setData({ ...data, dueAt: e.target.value || undefined })
+              setData({ ...data, dueAt: e.target.value ? e.target.value + (due.time ? "T" + due.time : "") : undefined })
             }
           />
         </Field>
+        {due.date && <Field label="截止时间（选填）">
+          <input type="time" value={due.time} onChange={e => setData({ ...data,
+            dueAt: due.date + (e.target.value ? 'T' + e.target.value : ''),
+          })}/>
+        </Field>}
       </div>
       <InlineError error={op.error} />
     </Dialog>

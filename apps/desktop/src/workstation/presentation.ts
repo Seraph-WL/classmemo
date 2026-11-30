@@ -1,5 +1,5 @@
 import katex from 'katex';
-import { publicRoomScene } from './public-room';
+import { publicDutyNames, publicRoomScene } from './public-room';
 import swallowUrl from '../../../../assets/brand/tray.svg';
 import { splitMath, characterSvg, type ClassroomSnapshot } from '@classmemo/shared';
 
@@ -53,6 +53,31 @@ function room(snapshot: ClassroomSnapshot) {
     floor.tabIndex = expanded ? 0 : -1;
     if (!expanded) floor.scrollTo(0, 0);
   };
+  if (snapshot.duty) {
+    const names = publicDutyNames(snapshot);
+    const details = document.createElement('details');
+    details.className = 'room-names room-duty';
+    const preview = names.slice(0, 2).map(name => {
+      const chars = Array.from(name);
+      return chars.length > 5 ? chars.slice(0, 4).join('') + '…' : name;
+    }).join('、');
+    const summary = element('summary', '', '今日值日 · ' + (preview || '未安排') + (names.length > 2 ? ' 等' + names.length + '人' : ''));
+    details.append(summary);
+    if (names.length) {
+      const list = element('ul', '');
+      names.forEach((name, i) => list.append(element('li', '', name + (i === 0 ? '（组长）' : ''))));
+      details.append(list);
+    } else details.append(element('p', '', '今天没有安排值日生。'));
+    const sign = floor.querySelector<SVGGElement>('.duty-board');
+    if (sign) {
+      const show = () => { details.open = true; summary.focus({ preventScroll: true }); };
+      sign.addEventListener('click', show);
+      sign.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); show(); }
+      });
+    }
+    tools.append(details);
+  }
   const longNames = snapshot.students?.filter(student => Array.from(student.name).length > 4);
   if (longNames?.length) {
     const names = element('details', 'room-names');
@@ -125,7 +150,7 @@ const lastPresentation = new WeakMap<HTMLElement, ClassroomSnapshot>();
 function sameContent(a: ClassroomSnapshot, b: ClassroomSnapshot) {
   if (a.kind !== b.kind || a.view !== b.view || a.title !== b.title || a.className !== b.className || a.message !== b.message) return false;
   if (a.kind === 'classroom') return a.scenery?.sideSpace === b.scenery?.sideSpace &&
-    a.scenery?.teacherIcon === b.scenery?.teacherIcon && JSON.stringify(a.seating) === JSON.stringify(b.seating) &&
+    a.scenery?.teacherIcon === b.scenery?.teacherIcon && JSON.stringify(a.duty) === JSON.stringify(b.duty) && JSON.stringify(a.seating) === JSON.stringify(b.seating) &&
     a.students?.length === b.students?.length && (a.students ?? []).every((student, i) => {
       const next = b.students![i];
       return student.id === next.id && student.name === next.name && student.seat === next.seat;

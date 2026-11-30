@@ -15,7 +15,6 @@ import {
 import examIndex from "./exam-index.json";
 import { paperSources, type PaperSource } from "./paper-sources";
 import {
-  installPractice,
   storeResource,
   teachingRange,
   type Extension,
@@ -23,6 +22,7 @@ import {
   type ResourceSelection,
 } from "./model";
 import { practicePacks, practiceSheet } from "./practice";
+import { installPractice, installedPracticeVersion } from "./practice-install";
 
 export type IndexEntry = {
   year: number;
@@ -188,8 +188,8 @@ export function ResourceCatalog({
     (p) => allPacks || (p.range.stage === stage && p.range.subject === subject),
   );
   const has = (key: string) => library.some((r) => r.data.key === key);
-  const change = async (action: () => Promise<unknown>) => {
-    if (await op.run(action, "已加入本地资料库")) onSaved();
+  const change = async (action: () => Promise<unknown>, message = "已加入本地资料库") => {
+    if (await op.run(action, message)) onSaved();
   };
   const download = async (paper: PaperSource) => {
     const fetch = bridge().downloadOfficialPaper;
@@ -248,41 +248,45 @@ export function ResourceCatalog({
         {!packs.length && (
           <p>本学科尚无内置原创包。可选择其他学科，或导入自有练习。</p>
         )}
-        {packs.map((pack) => (
-          <div className="resource-row" key={pack.id}>
-            <div>
-              <strong>{pack.title}</strong>
-              <p>
-                {pack.range.grade} · {pack.range.subject} ·{" "}
-                {pack.questions.length} 道原创题及解析
-              </p>
+        {packs.map((pack) => {
+          const installed = installedPracticeVersion(library.find(row => row.data.key === pack.id));
+          const current = installed >= pack.version;
+          return (
+            <div className="resource-row" key={pack.id}>
+              <div>
+                <strong>{pack.title}</strong>
+                <p>
+                  {pack.range.grade} · {pack.range.subject} ·{" "}
+                  {pack.questions.length} 道原创题及解析
+                </p>
+              </div>
+              <div className="button-group">
+                <Button
+                  small
+                  onClick={() =>
+                    void op.run(() =>
+                      bridge().printDocument({
+                        html: practiceSheet(pack),
+                        format: "pdf",
+                        title: pack.title + " · 练习与答案",
+                      }),
+                    )
+                  }
+                >
+                  导出练习 PDF
+                </Button>
+                <Button
+                  small
+                  icon={Download}
+                  disabled={current || op.busy}
+                  onClick={() => void change(() => installPractice(pack), installed ? "已补充本地练习包" : "已加入本地资料库")}
+                >
+                  {current ? "已入库" : installed ? "更新本地练习包" : "安装到本机"}
+                </Button>
+              </div>
             </div>
-            <div className="button-group">
-              <Button
-                small
-                onClick={() =>
-                  void op.run(() =>
-                    bridge().printDocument({
-                      html: practiceSheet(pack),
-                      format: "pdf",
-                      title: pack.title + " · 练习与答案",
-                    }),
-                  )
-                }
-              >
-                导出练习 PDF
-              </Button>
-              <Button
-                small
-                icon={Download}
-                disabled={has(pack.id) || op.busy}
-                onClick={() => void change(() => installPractice(pack))}
-              >
-                {has(pack.id) ? "已入库" : "安装到本机"}
-              </Button>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </Panel>
       {stage !== "小学" && (
         <Panel

@@ -200,3 +200,12 @@ body:has(#exit-projection-fullscreen:not([hidden])) .scene-header { padding-righ
   .card-copy { border-color: #746f60; }
   .portrait { box-shadow: 4px 5px 0 #504e42; }
 }
+
+.room-duty summary { overflow-wrap: anywhere; color: var(--ink); }
+.room-duty p { padding: 0 16px 12px; }
+.room-plan .duty-board { cursor: pointer; }
+.room-plan .duty-board:focus-visible { outline: 3px solid #198877; }
+@media (max-width: 560px) {
+  .room-options:has(.room-duty) { flex-wrap: wrap; }
+  .room-options .room-duty { flex: 1 0 100%; }
+}

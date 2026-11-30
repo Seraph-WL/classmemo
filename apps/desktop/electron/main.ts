@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, net, protocol, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, protocol, shell, Tray } from 'electron';
 import { existsSync, readFileSync } from 'node:fs';
 import { writeFile, mkdir, mkdtemp, rm, readFile, stat } from 'node:fs/promises';
 import { join, resolve, dirname } from 'node:path';
@@ -14,6 +14,7 @@ import { registerShortcuts } from './shortcuts';
 import { createFnHold } from './fn-hold';
 import { powerMonitor, systemPreferences } from 'electron';
 import { DesktopUpdates, restartBlocker } from './desktop-update';
+import { DesktopReminders } from './desktop-reminders';
 import type { SyncStatus, Task } from '@classmemo/shared';
 import { assertExternalUrl, assertRendererRequest, isAttachmentId, isTrustedSender } from './security';
 import { saveCourseware } from './courseware';
@@ -28,6 +29,7 @@ import ffmpegPath from 'ffmpeg-static';
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'classmemo', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 app.setName('ClassMemo');
+if (process.platform === 'win32') app.setAppUserModelId('app.classmemo.desktop');
 let window: BrowserWindow | null = null;
 let classroom: ClassroomWindow | undefined;
 let tray: Tray | undefined;
@@ -58,6 +60,28 @@ let syncInterval: ReturnType<typeof setInterval> | undefined;
 let syncPromise: Promise<unknown> | undefined;
 let printing = false;
 let updates: DesktopUpdates | undefined;
+let reminders: DesktopReminders | undefined;
+let notificationError: string | undefined;
+function postNotice(title: string, body: string, onClick?: () => void): Promise<void> {
+  if (!Notification.isSupported()) return Promise.reject(Error('此系统当前无法显示桌面通知。'));
+  const notification = new Notification({ title, body });
+  if (onClick) notification.once('click', onClick);
+  notificationError = undefined;
+  return new Promise((resolve, reject) => {
+    // Some system notification centers accept a post without emitting a show event.
+    const timer = setTimeout(resolve, 3000);
+    notification.once('show', () => { clearTimeout(timer); resolve(); });
+    notification.once('failed', () => {
+      clearTimeout(timer);
+      notificationError = '系统未能显示通知。请在系统通知设置中允许 ClassMemo 发送通知。';
+      send({ type: 'reminders.error', message: notificationError });
+      reject(Error(notificationError));
+    });
+    try { notification.show(); }
+    catch (failure) { clearTimeout(timer); reject(failure); }
+  });
+}
+
 let hideAfterFullscreen = false;
 
 function runSync() {
@@ -248,6 +272,25 @@ async function ready() {
   const dataDir = process.env.CLASSMEMO_DATA_DIR || join(app.getPath('userData'), 'workspace');
   await mkdir(dataDir, { recursive: true });
   worker = new WorkerClient({ command: nativeWorkerPath(), dataDir, env: { ...process.env, ...(ffmpegPath ? { CLASSMEMO_FFMPEG: ffmpegPath.replace('app.asar', 'app.asar.unpacked') } : {}) } });
+  reminders = new DesktopReminders({ dataDir, worker, supported: Notification.isSupported(), notify: notice => {
+    return postNotice(notice.title, notice.body, () => {
+      if (quitting || updates?.installing) return;
+      showWindow();
+      send({ type: 'reminders.open', kind: notice.kind, id: notice.id });
+    });
+  } });
+  ipcMain.handle('classmemo:reminders-get', async event => {
+    trusted(event);
+    const state = await reminders!.getState();
+    return { ...state, error: notificationError || state.error };
+  });
+  ipcMain.handle('classmemo:reminders-set', (event, preferences) => { trusted(event); return reminders!.configure(preferences); });
+  ipcMain.handle('classmemo:reminders-test', event => {
+    trusted(event);
+    return postNotice('ClassMemo 测试提醒', '你可以在这台电脑上接收待办和课前提醒。');
+  });
+  powerMonitor.on('resume', () => { if (!quitting) void reminders?.check().catch(() => {}); });
+  reminders.start();
   homeworkHost = new HomeworkHost(dataDir, worker);
   await homeworkHost.start().catch(() => { /* Local teaching remains available when the classroom port is busy. */ });
   ipcMain.handle('classmemo:homework-status', (event, scope) => { trusted(event); return homeworkHost!.status(scope); });
@@ -441,7 +484,7 @@ else {
       const choice = dialog.showMessageBoxSync(window, { type: 'question', title: '还有未保存的修改', message: '退出将放弃当前未保存的修改。', buttons: ['继续编辑', '放弃修改并退出'], defaultId: 0, cancelId: 0, noLink: true });
       if (choice !== 1) { showWindow(); return; }
     }
-    event.preventDefault(); quitting = true; updates?.stopAutomaticChecks(); homeworkHost?.stop(); classroom?.close(); clearTimeout(syncTimer); clearInterval(syncInterval); globalShortcut.unregisterAll(); tray?.destroy();
+    event.preventDefault(); quitting = true; reminders?.dispose(); updates?.stopAutomaticChecks(); homeworkHost?.stop(); classroom?.close(); clearTimeout(syncTimer); clearInterval(syncInterval); globalShortcut.unregisterAll(); tray?.destroy();
     void (async () => { if (worker) { try { await worker.request('audio.stop', {}, 5_000); } catch {} await worker.stop(); } window?.destroy(); app.quit(); })();
   });
   void app.whenReady().then(ready).catch(error => { dialog.showErrorBox('ClassMemo 无法启动', error instanceof Error ? error.message : '请检查应用安装。'); quitting = true; app.quit(); });

@@ -1,12 +1,15 @@
 import originalLessons from "./original-lessons.json";
+import { supplementalUnits, rainfallAdditions, type OriginalExercise } from "./supplemental-practice";
 import type { QuestionData } from "@classmemo/shared";
+import { difficultyLabels } from "../api";
 import type { Stage, TeachingRange } from "./model";
 
 export interface PracticePack {
   id: string;
   title: string;
   range: TeachingRange;
-  questions: QuestionData[];
+  version: number;
+  questions: (QuestionData & { practiceKey?: string })[];
 }
 type Exercise = [stem: string, answer: string, explanation: string];
 
@@ -18,10 +21,13 @@ function pack(
   title: string,
   points: string[],
   exercises: Exercise[],
+  additions: OriginalExercise[] = [],
+  version = 1,
 ): PracticePack {
   return {
     id,
     title,
+    version,
     range: {
       stage,
       grade,
@@ -32,14 +38,20 @@ function pack(
       syllabus: points.join("、"),
       knowledgePoints: points,
     },
-    questions: exercises.map(([stem, answer, explanation]) => ({
-      type: "short",
+    questions: [...exercises.map(([stem, answer, explanation]) => ({
+      type: "short" as const,
       stem,
       answer,
       explanation,
       knowledgePoints: points,
-    })),
+    })), ...keyedExercises(title, additions)],
   };
+}
+
+function keyedExercises(title: string, exercises: OriginalExercise[]) {
+  return exercises.map(({ key, ...question }) => ({
+    ...question, practiceKey: key, source: "ClassMemo 原创练习 · " + title + " · AI 辅助审校",
+  }));
 }
 
 // Original classroom activities. The electronic textbooks and exam catalogues carry their own source labels.
@@ -143,6 +155,8 @@ export const practicePacks: PracticePack[] = [
         "写出单位并保持观测时间和地点一致，便于比较。",
       ],
     ],
+    rainfallAdditions,
+    2,
   ),
   pack(
     "middle-algebra",
@@ -310,6 +324,10 @@ export const practicePacks: PracticePack[] = [
       row.exercises as Exercise[],
     ),
   ),
+  ...supplementalUnits.map((item) => {
+    const points = [...new Set(item.exercises.flatMap(exercise => exercise.knowledgePoints))];
+    return pack(item.id, item.stage, item.grade, item.subject, item.title, points, [], item.exercises);
+  }),
 ];
 
 export function practiceSheet(pack: PracticePack): string {
@@ -322,7 +340,9 @@ export function practiceSheet(pack: PracticePack): string {
         (index + 1) +
         ". " +
         safe(question.stem) +
-        '</h3><div class="lines"></div></section>',
+        "</h3>" +
+        (question.options || []).map((option, i) => "<p>" + String.fromCharCode(65 + i) + ". " + safe(option) + "</p>").join("") +
+        '<div class="lines"></div></section>',
     )
     .join("");
   const solutions = pack.questions
@@ -333,8 +353,9 @@ export function practiceSheet(pack: PracticePack): string {
         ". " +
         safe(q.answer) +
         "</h3><p>" +
-        safe(q.explanation || "") +
-        "</p></section>",
+        safe(q.explanation || "") + "</p>" +
+        (q.difficulty ? "<small>" + difficultyLabels[q.difficulty] + " · " + safe((q.knowledgePoints || []).join("、")) + "</small>" : "") +
+        "</section>",
     )
     .join("");
   return (

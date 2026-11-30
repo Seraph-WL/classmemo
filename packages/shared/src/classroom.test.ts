@@ -23,6 +23,15 @@ describe('public classroom snapshot', () => {
     expect(() => project({ ...base, scenery: { ...scenery, sideSpace: -10 } })).toThrow();
     expect(() => project({ ...base, scenery: { ...scenery, teacherIcon: 'name' } })).toThrow();
   });
+  it('permits only a calendar date and unique duty IDs from the public classroom roster', () => {
+    const students = [{ id: 'q', name: '乔', seat: '0-0' }];
+    const duty = { date: '2026-11-30', ids: ['q'], week: { 2: ['PRIVATE'] }, family: 'PRIVATE' };
+    expect(project({ ...base, students, duty }).duty).toEqual({ date: duty.date, ids: ['q'] });
+    expect(project({ ...base, students, duty, kind: 'praise' }).duty).toBeUndefined();
+    for (const invalid of [{ ...duty, date: '2026-02-30' }, { ...duty, ids: ['other'] }, { ...duty, ids: ['q','q'] }]) {
+      expect(() => project({ ...base, students, duty: invalid })).toThrow();
+    }
+  });
   it('rejects malformed inputs and oversized rosters before copying them', () => {
     for (const value of [null, [], { ...base, kind: 'student-record' }, { ...base, view: 'private' }, { ...base, className: {} }, { ...base, students: [null] }, { ...base, students: Array(201).fill({ id: 'a', name: '林', seat: '' }) }]) {
       expect(() => project(value)).toThrow();

@@ -35,6 +35,9 @@ export interface DesktopBridge {
   setFnHold?(enabled: boolean): Promise<import('./shortcuts').FnHoldState>;
   openFnPermission?(kind: 'input' | 'microphone'): Promise<void>;
   sendFnContext?(token: string, classId?: string, studentId?: string): void;
+  getReminders?(): Promise<import('./reminders').DesktopReminderState>;
+  setReminders?(preferences: import('./reminders').DesktopReminderPreferences): Promise<import('./reminders').DesktopReminderState>;
+  testReminder?(): Promise<void>;
   getShortcuts?(): Promise<import('./shortcuts').ShortcutState>;
   setShortcut?(action: import('./shortcuts').ShortcutAction, key: string): Promise<import('./shortcuts').ShortcutState>;
   updateDesktop?(action: import('./courseware').UpdateAction): Promise<import('./courseware').DesktopUpdate>;

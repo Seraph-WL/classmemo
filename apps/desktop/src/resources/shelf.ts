@@ -20,15 +20,15 @@ export type PickedQuestion = {
 };
 
 export function practiceRows(pack: PracticePack): PickedQuestion[] {
-  return pack.questions.map((question, index) => ({
-    key: pack.id + "/" + index,
-    id: () => workstationId("practice-question", pack.id, String(index)),
+  return pack.questions.map(({ practiceKey, ...question }, index) => ({
+    key: pack.id + "/" + (practiceKey ?? index),
+    id: () => workstationId("practice-question", pack.id, practiceKey ?? String(index)),
     data: {
       ...question,
       subject: pack.range.subject,
       grade: pack.range.grade,
       reviewed: true,
-      source: "ClassMemo 原创练习 · " + pack.title,
+      source: question.source || "ClassMemo 原创练习 · " + pack.title,
       teachingRange: pack.range,
     },
     points: 5,

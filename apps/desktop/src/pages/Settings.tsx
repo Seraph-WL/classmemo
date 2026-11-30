@@ -1,6 +1,7 @@
 import { OrganizeTemplateSettings } from "./OrganizeTemplateSettings";
 import { HotwordSettings } from "./HotwordSettings";
 import { ShortcutSettings } from "./ShortcutSettings";
+import { ReminderSettings } from "./ReminderSettings";
 import { DesktopUpdateSettings } from "./DesktopUpdateSettings";
 import { useEffect, useState } from "react";
 import {
@@ -83,12 +84,13 @@ const protocolNames: Record<ProviderProtocol, string> = {
 };
 const capabilities: Capability[] = ["asr", "tts", "text", "vision"];
 
-export type DesktopSection = "providers" | "sync" | "data" | "update" | "shortcuts";
+export type DesktopSection = "providers" | "sync" | "data" | "update" | "shortcuts" | "reminders";
 export function SettingsSection({ section }: { section: DesktopSection }) {
   switch (section) {
     case "providers": return <><ProviderSettings /><OrganizeTemplateSettings /><HotwordSettings /></>;
     case "sync": return <SyncSettings />;
     case "data": return <DataSettings />;
+    case "reminders": return <ReminderSettings />;
     case "update": return <DesktopUpdateSettings />;
     case "shortcuts": return <ShortcutSettings />;
   }
@@ -96,8 +98,8 @@ export function SettingsSection({ section }: { section: DesktopSection }) {
 
 export function SettingsPage() {
   const app = useApp();
-  const [tab, setTab] = useState<"providers" | "sync" | "data" | "update">(
-    app.route.action === "update" ? "update" : app.route.action === "sync" ? "sync" : app.route.action === "data" ? "data" : "providers",
+  const [tab, setTab] = useState<"providers" | "sync" | "data" | "update" | "reminders">(
+    app.route.action === "reminders" ? "reminders" : app.route.action === "update" ? "update" : app.route.action === "sync" ? "sync" : app.route.action === "data" ? "data" : "providers",
   );
   const changeTab = async (next: typeof tab) => {
     if (
@@ -124,6 +126,7 @@ export function SettingsPage() {
             { id: "providers", label: "模型与语音" },
             { id: "sync", label: "多设备同步" },
             { id: "data", label: "数据与备份" },
+            { id: "reminders", label: "系统提醒" },
             { id: "update", label: "桌面更新" },
           ]}
           value={tab}
