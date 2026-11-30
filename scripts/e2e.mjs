@@ -3,6 +3,7 @@
 await import('./e2e-workstation.mjs');
 await import('./e2e-grading-key.mjs');
 await import('./e2e-classroom.mjs');
+await import('./e2e-character-library.mjs');
 await import('./e2e-courseware.mjs');
 
 await import('./e2e-homework.mjs');

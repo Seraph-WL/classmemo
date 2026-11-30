@@ -1,7 +1,7 @@
 import katex from 'katex';
 import { publicDutyNames, publicRoomScene } from './public-room';
 import swallowUrl from '../../../../assets/brand/tray.svg';
-import { splitMath, characterSvg, type ClassroomSnapshot } from '@classmemo/shared';
+import { splitMath, characterSvg, samePresentationContent, type ClassroomSnapshot } from '@classmemo/shared';
 
 function element(tag: string, className: string, label?: string) {
   const node = document.createElement(tag);
@@ -96,7 +96,7 @@ function card(snapshot: ClassroomSnapshot) {
   const section = element('article', 'card ' + (birthday ? 'birthday' : 'praise'));
   const art = element('div', 'card-art');
   const portrait = element('div', 'portrait');
-  portrait.innerHTML = characterSvg({ seed: snapshot.studentSeed || snapshot.studentName || '', view: 'front', pose: 'wave' }, 230);
+  portrait.innerHTML = characterSvg({ seed: snapshot.studentSeed || snapshot.studentName || '', view: 'front', pose: 'wave', look: snapshot.studentLook }, 230);
   const emblem = element('div', 'card-emblem');
   emblem.setAttribute('aria-hidden', 'true');
   emblem.innerHTML = birthday
@@ -147,22 +147,10 @@ function slidePage(snapshot: ClassroomSnapshot) {
 
 const lastPresentation = new WeakMap<HTMLElement, ClassroomSnapshot>();
 
-function sameContent(a: ClassroomSnapshot, b: ClassroomSnapshot) {
-  if (a.kind !== b.kind || a.view !== b.view || a.title !== b.title || a.className !== b.className || a.message !== b.message) return false;
-  if (a.kind === 'classroom') return a.scenery?.sideSpace === b.scenery?.sideSpace &&
-    a.scenery?.teacherIcon === b.scenery?.teacherIcon && JSON.stringify(a.duty) === JSON.stringify(b.duty) && JSON.stringify(a.seating) === JSON.stringify(b.seating) &&
-    a.students?.length === b.students?.length && (a.students ?? []).every((student, i) => {
-      const next = b.students![i];
-      return student.id === next.id && student.name === next.name && student.seat === next.seat;
-    });
-  if (a.kind === 'slide') return a.figures?.length === b.figures?.length && (a.figures ?? []).every((figure, i) => figure === b.figures![i]);
-  return a.studentName === b.studentName && a.studentSeed === b.studentSeed && a.celebrating === b.celebrating;
-}
-
 export function renderPresentation(root: HTMLElement, snapshot: ClassroomSnapshot) {
   const previous = lastPresentation.get(root);
   lastPresentation.set(root, snapshot);
-  if (previous && sameContent(previous, snapshot)) {
+  if (previous && samePresentationContent(previous, snapshot)) {
     if (snapshot.kind === 'timer' && previous.secondsRemaining !== snapshot.secondsRemaining)
       root.querySelector('.clock')!.textContent = formatTime(snapshot.secondsRemaining ?? 0);
     return;

@@ -16,6 +16,32 @@ describe('public classroom snapshot', () => {
     expect(project({ ...input, kind: 'timer' })).toEqual({ ...base, kind: 'timer', message: '祝福', secondsRemaining: 60 });
     expect(project({ ...input, kind: 'blank' })).toEqual({ kind: 'blank', className: '', title: '', view: 'student' });
   });
+  it('publishes only the appearance of each visible person, once per referenced look', () => {
+    const look = { baseId: 'committee-monitor-F', accent: '#123456' };
+    const teacher = { baseId: 'teacher-math-M' };
+    const privateFields = { name: 'PRIVATE', role: 'PRIVATE', notes: ['PRIVATE'], attachmentId: 'PRIVATE' };
+    const looks = [{ ...look, accent: '#333333' }, { ...look, ...privateFields }, { ...teacher, ...privateFields }];
+    const students = Array.from({ length: 200 }, (_, i) => ({ id: String(i), name: '同学', seat: '', lookIndex: 1, role: 'PRIVATE' }));
+    const result = project({ ...base, looks, teacherLookIndex: 2, students, characterLibrary: looks });
+    expect(result.looks).toEqual([teacher, look]);
+    expect(result.teacherLookIndex).toBe(0);
+    expect(result.students?.every(s => s.lookIndex === 1)).toBe(true);
+    expect(JSON.stringify(result)).not.toContain('PRIVATE');
+    expect(project(result)).toEqual(result);
+    const card = project({ ...base, kind: 'birthday', studentLook: { ...look, ...privateFields }, looks, students });
+    expect(card).toEqual({ ...base, kind: 'birthday', studentLook: look });
+    const timer = project({ ...base, kind: 'timer', studentLook: look, looks, students });
+    expect(timer).toEqual({ ...base, kind: 'timer' });
+  });
+  it('drops dangling or external appearances and bounds the room table', () => {
+    const student = { id: '1', name: '同学', seat: '' };
+    const looks = [{ baseId: 'https://example.com/private.svg', frontImage: 'https://example.com/private.svg' }];
+    for (const lookIndex of [0, -1, '0', 1, Infinity])
+      expect(project({ ...base, looks, students: [{ ...student, lookIndex }] })).toEqual({ ...base, students: [student] });
+    const card = project({ ...base, kind: 'praise', studentLook: { baseId: 'committee-monitor-F', frontImage: 'https://example.com/portrait' } });
+    expect(JSON.stringify(card)).not.toContain('example.com');
+    expect(() => project({ ...base, looks: Array(202) })).toThrow();
+  });
   it('allows only bounded scene spacing and an artwork choice, and only for the classroom scene', () => {
     const scenery = { sideSpace: 260, teacherIcon: 'swoop', teacherName: 'PRIVATE', duties: ['PRIVATE'] };
     expect(project({ ...base, scenery }).scenery).toEqual({ sideSpace: 260, teacherIcon: 'swoop' });

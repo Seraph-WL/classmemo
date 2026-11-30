@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { characterPresets } from './character-catalog';
 import { assistantSvg, characterSvg, type CharacterOptions } from './characters';
 
 function parsed(svg: string) {
@@ -36,6 +37,48 @@ describe('ink-drop classroom artwork', () => {
       expect(back.querySelector('.face')?.getAttribute('opacity')).toBe('0');
       expect(back.querySelector('.t-arm')?.getAttribute('opacity')).toBe('0');
     }
+  });
+
+  it('gives every role its own illustrated prop and both genders a distinct silhouette', () => {
+    const props = new Map<string, string>();
+    const silhouettes = new Map<string, string>();
+    for (const preset of characterPresets) {
+      const options = { seed: 'same', look: { baseId: preset.id, accent: '#123456' } };
+      const front = parsed(characterSvg(options));
+      const prop = front.querySelector('.cm-prop')!.innerHTML;
+      expect(prop).toContain('<path');
+      const previous = props.get(preset.key);
+      if (previous) expect(prop).toBe(previous);
+      props.set(preset.key, prop);
+
+      const sameRole = preset.kind + '-' + preset.key;
+      const outline = silhouette(options);
+      expect(outline).not.toBe(silhouettes.get(sameRole));
+      silhouettes.set(sameRole, outline);
+      const rearSvg = characterSvg({ ...options, view: 'back', pose: 'wave' });
+      expect(rearSvg).toContain('#123456');
+      const rear = parsed(rearSvg);
+      expect(rear.querySelector('.cm-prop')!.innerHTML).toBe(prop);
+      expect(rear.querySelector('.face')?.getAttribute('opacity')).toBe('0');
+      expect(rear.querySelector(preset.kind === 'teacher' ? '.t-arm' : '.arm')?.getAttribute('opacity')).toBe('1');
+      expect(rear.querySelector('.body')!.innerHTML).not.toBe(front.querySelector('.body')!.innerHTML);
+    }
+    expect(new Set(props.values()).size).toBe(props.size);
+    expect(props.size).toBe(30);
+  });
+
+  it('uses the matching custom image and draws the chosen rear costume when only a front image exists', () => {
+    const frontImage = 'data:image/webp;base64,UklGRiYAAABXRUJQVlA4IBoAAAAwAQCdASoCAAIAAIAOJaQAA3AA/v74CgAAAA==';
+    const backImage = 'data:image/webp;base64,UklGRiYAAABXRUJQVlA4IBoAAAAwAQCdASoCAAIAAIAOJaQAA3AA/v7sIAAAAA==';
+    const look = { baseId: 'committee-monitor-F', frontImage };
+    expect(parsed(characterSvg({ seed: 'A', look })).querySelector('image')?.getAttribute('href')).toBe(frontImage);
+    const back = parsed(characterSvg({ seed: 'A', view: 'back', look: { ...look, backImage } }));
+    expect(back.querySelector('image')?.getAttribute('href')).toBe(backImage);
+    const fallback = characterSvg({ seed: 'A', view: 'back', look });
+    expect(fallback).toBe(characterSvg({ seed: 'A', view: 'back', look: { baseId: look.baseId } }));
+    expect(parsed(fallback).querySelector('.cm-prop')).not.toBeNull();
+    const unsafe = characterSvg({ seed: 'A', look: { ...look, frontImage: 'data:image/svg+xml,<svg onload="evil()"/>', accent: 'url(https://evil.invalid)' } });
+    expect(unsafe).not.toMatch(/evil|<image/);
   });
 
   it('keeps roster text and untrusted accent values out of inline artwork', () => {

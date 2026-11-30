@@ -1,7 +1,7 @@
 import { assistantSvg, characterSvg, type ClassroomSnapshot, type DesktopBridge } from '@classmemo/shared';
 import { errorMessage } from '../api';
 import type { Upstream } from './runtime';
-import { birthdayDocument, birthdayPrompt, cardSnapshot, DraftRefinement, escapeMarkup as esc, praiseSnapshot, preferences, savePraise, studentClass, undoPraise, type Praise } from './classroom-model';
+import { birthdayDocument, birthdayPrompt, cardSnapshot, DraftRefinement, escapeMarkup as esc, praiseSnapshot, preferences, savePraise, studentCharacterLook, studentClass, undoPraise, type Praise } from './classroom-model';
 
 type Publish = (snapshot: ClassroomSnapshot) => Promise<void>;
 export function button(action: string, label: string, primary = false) {
@@ -120,10 +120,12 @@ export function birthdayDialog(u: Upstream, bridge: DesktopBridge, publish: Publ
         if (!cls || !s) throw Error('找不到这位学生。');
         return { cls, s };
       };
-      const render = () => {
+      const renderRecipient = () => {
         const { s } = selected();
-        preview.innerHTML = '<span class="cm-portrait">' + characterSvg({ seed: s.id, pose: 'wave' }, 76) + '</span><div><small>生日快乐</small><strong>' + esc(s.name) + '</strong><p>' + esc(wish.value) + '</p></div>';
+        preview.innerHTML = '<span class="cm-portrait">' + characterSvg({ seed: s.id, look: studentCharacterLook(u, s), pose: 'wave' }, 76) + '</span><div><small>生日快乐</small><strong>' + esc(s.name) + '</strong><p></p></div>';
+        renderMessage();
       };
+      const renderMessage = () => { preview.querySelector('p')!.textContent = wish.value; };
       const busy = (on: boolean) => {
         action(host, 'cancel').hidden = !on;
         for (const key of ['ai', 'copy', 'display', 'print', 'pdf']) action(host, key).disabled = on;
@@ -133,9 +135,9 @@ export function birthdayDialog(u: Upstream, bridge: DesktopBridge, publish: Publ
       wish.oninput = () => {
         drafts.set(student.value, wish.value);
         if (action(host, 'ai').disabled) { stop(); status.textContent = '已保留你的修改。'; }
-        render();
+        renderMessage();
       };
-      student.onchange = () => { stop(); status.textContent = ''; wish.value = drafts.get(student.value) ?? defaultWish; render(); };
+      student.onchange = () => { stop(); status.textContent = ''; wish.value = drafts.get(student.value) ?? defaultWish; renderRecipient(); };
       action(host, 'preview').onclick = e => {
         preview.hidden = !preview.hidden;
         (e.currentTarget as HTMLElement).setAttribute('aria-expanded', String(!preview.hidden));
@@ -148,7 +150,7 @@ export function birthdayDialog(u: Upstream, bridge: DesktopBridge, publish: Publ
         try {
           const applied = await job.run(() => wish.value, text => {
             if (text.length > 1200) throw Error('润色结果过长，已保留原稿。');
-            wish.value = text; drafts.set(student.value, text); render();
+            wish.value = text; drafts.set(student.value, text); renderMessage();
           }, signal => u.AIC.complete(prompt, { capability: 'text', signal, maxTokens: 500 }));
           if (version === ticket && applied) { icon.innerHTML = assistantSvg(26, 'done'); status.textContent = '已润色，可继续修改。'; }
         } catch (e) { if (version === ticket) { icon.replaceChildren(); status.textContent = errorMessage(e); } }
@@ -160,7 +162,7 @@ export function birthdayDialog(u: Upstream, bridge: DesktopBridge, publish: Publ
         if (!wish.value.trim()) { status.textContent = '请先填写祝福正文。'; return; }
         const { s } = selected();
         try {
-          const result = await bridge.printDocument({ html: birthdayDocument(s.name, wish.value, s.id), title: s.name + ' · 生日祝福', format });
+          const result = await bridge.printDocument({ html: birthdayDocument(s.name, wish.value, s.id, studentCharacterLook(u, s)), title: s.name + ' · 生日祝福', format });
           status.textContent = result.cancelled ? '已取消。' : format === 'pdf' ? '已导出 PDF。' : '已发送至打印机。';
         } catch (e) { status.textContent = errorMessage(e); }
       };
@@ -171,7 +173,7 @@ export function birthdayDialog(u: Upstream, bridge: DesktopBridge, publish: Publ
           status.textContent = '祝福已展示。';
         } catch (e) { status.textContent = errorMessage(e); }
       };
-      wish.value = defaultWish; busy(false); render();
+      wish.value = defaultWish; busy(false); renderRecipient();
     },
   });
 }

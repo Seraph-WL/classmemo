@@ -1,7 +1,7 @@
 import { registerSlideProjector } from './slide-projector';
 import { classroomDailyRail } from './daily-rail';
 import { compactRoomCorners, dutyCard } from './room-corners';
-import { sanitizeClassroomSnapshot, type ClassroomSnapshot, type DesktopBridge } from '@classmemo/shared';
+import { samePresentationContent, sanitizeClassroomSnapshot, type ClassroomSnapshot, type DesktopBridge } from '@classmemo/shared';
 import { errorMessage } from '../api';
 import type { Upstream } from './runtime';
 import { action, birthdayDialog, button, feedbackDialog, history, historyRow, refreshPrivate, shareObservationButton } from './classroom-dialogs';
@@ -122,7 +122,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
         snapshot.view === selected.view && JSON.stringify(snapshot.seating) === JSON.stringify(selected.seating)) {
       snapshot.scenery.sideSpace = selected.scenery.sideSpace;
     }
-    if (JSON.stringify(snapshot) === JSON.stringify(selected)) return;
+    if (selected && snapshot.secondsRemaining === selected.secondsRemaining && samePresentationContent(snapshot, selected)) return;
     const previous = selected, ticket = ++revision;
     selected = snapshot;
     status();

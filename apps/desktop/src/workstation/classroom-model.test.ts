@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
-import { entitiesToWorkbench, workbenchToEntities, type Entity } from '@classmemo/shared';
-import { savePraise, undoPraise, subjectPraiseContext, roomSnapshot, praiseSnapshot, birthdayDocument, birthdayPrompt, DraftRefinement } from './classroom-model';
+import { characterSvg, entitiesToWorkbench, workbenchToEntities, type DesktopBridge, type Entity } from '@classmemo/shared';
+import { birthdayDialog } from './classroom-dialogs';
+import { savePraise, undoPraise, subjectPraiseContext, roomSnapshot, praiseSnapshot, cardSnapshot, birthdayDocument, birthdayPrompt, DraftRefinement } from './classroom-model';
 
 function fixture() {
   const student = { id: 's', name: '小舟', note: 'PRIVATE', familyNote: 'FAMILY' };
@@ -35,6 +36,32 @@ describe('teacher classroom actions', () => {
     expect(u.dutyOn).toHaveBeenCalledWith('b', '2026-11-29');
     u.isHr = () => false;
     expect(roomSnapshot(u, '公开课题', true).duty).toBeUndefined();
+  });
+  it('keeps the shared look consistent across a crowded room, praise, birthday and print', () => {
+    const u = fixture();
+    // Two distinct 16 × 16 WebP images as produced by the role library importer.
+    const frontImage = 'data:image/webp;base64,UklGRhwAAABXRUJQVlA4TA8AAAAvD8ADAAcQ/Y/+ByKi/wEA';
+    const backImage = 'data:image/webp;base64,UklGRhwAAABXRUJQVlA4TA8AAAAvD8ADAAfQ/4j+ByKi/wEA';
+    const custom = { id: 'custom-private', name: 'PRIVATE NAME', baseId: 'committee-monitor-F', accent: '#123456', frontImage, backImage };
+    const student = { ...u.curCls().students[0], characterId: custom.id, role: 'PRIVATE' };
+    const cls = u.curCls();
+    cls.students = Array.from({ length: 200 }, (_, i) => ({ ...student, id: String(i) }));
+    Object.assign(u.S.settings, { teacher: { gender: 'M', subject: '数学', name: 'PRIVATE TEACHER' }, characterLibrary: [custom] });
+    const room = roomSnapshot(u);
+    const lookIndex = room.students![0].lookIndex!;
+    expect(room.students!.every(s => s.lookIndex === lookIndex)).toBe(true);
+    expect(room.looks).toHaveLength(2);
+    expect(room.looks![lookIndex]).toEqual({ baseId: custom.baseId, accent: custom.accent, frontImage, backImage });
+    expect(JSON.stringify(room).split(frontImage)).toHaveLength(2);
+    expect(JSON.stringify(room).split(backImage)).toHaveLength(2);
+    expect(room.looks![room.teacherLookIndex!].baseId).toBe('teacher-math-M');
+    const praise = praiseSnapshot(u, savePraise(u, '0', '认真听讲', 'PRIVATE DETAIL', false));
+    const birthday = cardSnapshot(u, 'birthday', cls, '0', '生日快乐');
+    for (const snapshot of [room, praise, birthday]) expect(JSON.stringify(snapshot)).not.toMatch(/PRIVATE|FAMILY|custom-private/);
+    for (const card of [praise, birthday]) expect(card.studentLook).toEqual({ baseId: custom.baseId, accent: custom.accent, frontImage });
+    const html = birthdayDocument(student.name, '生日快乐', '0', birthday.studentLook);
+    expect(html).toContain(characterSvg({ seed: '0', look: room.looks![lookIndex], pose: 'wave' }, 85));
+    expect(html).toContain(frontImage);
   });
   it('round-trips the native event and opt-in point, then removes only that pair by ID', async () => {
     const u = fixture();
@@ -74,6 +101,33 @@ describe('teacher classroom actions', () => {
     expect(birthdayPrompt(u, '小舟，快乐！')[1].content).toBe('同学，快乐！');
     u.S.settings.ai.mask = false;
     expect(birthdayPrompt(u, '小舟，快乐！')[1].content).toBe('小舟，快乐！');
+  });
+  it('replaces the birthday preview when choosing a recipient and prints and presents their current card', () => {
+    const u = fixture(), host = document.createElement('div');
+    u.curCls().students.push({ ...u.curCls().students[0], id: 'second', name: '阿月' });
+    Object.assign(u.curCls().students[1], { gender: 'F', role: '数学课代表' });
+    const ui = { hideCard: vi.fn(), modal({ body, mount }: { body: string; mount(el: HTMLElement): void }) {
+      host.innerHTML = body;
+      mount(host);
+    } };
+    const publish = vi.fn(async () => {}), printDocument = vi.fn(async () => ({ cancelled: false }));
+    birthdayDialog({ ...u, UI: ui, stuNm: (s: {name: string}) => s.name }, { printDocument } as unknown as DesktopBridge, publish);
+    const recipient = host.querySelector('select')!;
+    recipient.value = 'second';
+    recipient.dispatchEvent(new Event('change'));
+    const look = { baseId: 'representative-math-F' };
+    const svg = document.createElement('template');
+    svg.innerHTML = characterSvg({ seed: 'second', look, pose: 'wave' }, 76);
+    expect(host.querySelector('.cm-portrait svg')!.isEqualNode(svg.content.firstElementChild)).toBe(true);
+    const wish = host.querySelector('textarea')!;
+    wish.value = '愿你继续探索！';
+    wish.dispatchEvent(new Event('input'));
+    expect(host.querySelector('.cm-birthday-preview p')!.textContent).toBe(wish.value);
+    for (const format of ['pdf', 'print', 'display']) host.querySelector<HTMLButtonElement>(`[data-cm="${format}"]`)!.click();
+    for (const format of ['pdf', 'print']) expect(printDocument).toHaveBeenCalledWith({
+      html: birthdayDocument('阿月', wish.value, 'second', look), title: '阿月 · 生日祝福', format,
+    });
+    expect(publish).toHaveBeenCalledWith(expect.objectContaining({ studentName: '阿月', studentLook: look, message: wish.value }));
   });
   it('discards late model replies after cancellation or intervening edits, and preserves a failed draft', async () => {
     const job = new DraftRefinement();

@@ -1,5 +1,5 @@
 import {
-  MARK_COLLECTION, homeworkEntityId, attachmentIdFromUrl, entitiesToWorkbench, sanitizeWorkbenchState, stableJson, workbenchToEntities, workbenchRawId,
+  MARK_COLLECTION, homeworkEntityId, attachmentIdFromUrl, safeCharacterImage, entitiesToWorkbench, sanitizeWorkbenchState, stableJson, workbenchToEntities, workbenchRawId,
   type DesktopBridge, type Entity, type EntityKind, type PaperData, type ListResult, type WorkbenchEntity, type WorkbenchState,
 } from '@classmemo/shared';
 
@@ -80,6 +80,7 @@ export class WorkstationRepository {
         const id = attachmentIdFromUrl(value);
         if (id) display.qimg[key] = this.bridge.attachmentUrl(id);
       }
+      await this.readCharacterImages(display, true);
       // The caller may have started typing while the refresh was in flight.
       if (!shouldApply || shouldApply()) {
         this.entities = new Map(rows.map(row => [row.id, row]));
@@ -143,18 +144,53 @@ export class WorkstationRepository {
       if (typeof value !== 'string') throw new Error('图片数据格式不正确。');
       if (attachmentIdFromUrl(value)) continue;
       if (!/^data:image\//i.test(value)) throw new Error('工作台图片必须是受管理附件或图片数据。');
-      let pending = this.importedImages.get(value);
-      if (!pending) {
-        pending = this.bridge.importImage(value, `workbench-${key}`).then(attachment => {
-          if (!/^[A-Za-z0-9_-]{1,128}$/.test(attachment.id)) throw new Error('导入的图片标识无效。');
-          return `classmemo://attachment/${attachment.id}`;
-        });
-        this.importedImages.set(value, pending);
-        pending.catch(() => { if (this.importedImages.get(value) === pending) this.importedImages.delete(value); });
+      state.qimg[key] = await this.storeImage(value, `workbench-${key}`);
+    }
+    for (const character of characterRows(state)) {
+      for (const side of characterImageFields) {
+        const value = character[side];
+        if (!value || attachmentIdFromUrl(value)) continue;
+        if (!safeCharacterImage(value)) throw Error('角色图片无效，请在角色库中重新导入。');
+        character[side] = await this.storeImage(value, 'classmemo-character-' + side);
       }
-      state.qimg[key] = await pending;
     }
     return state;
+  }
+
+  private storeImage(value: string, label: string) {
+    let pending = this.importedImages.get(value);
+    if (!pending) {
+      pending = this.bridge.importImage(value, label).then(attachment => {
+        if (!/^[A-Za-z0-9_-]{1,128}$/.test(attachment.id)) throw new Error('导入的图片标识无效。');
+        return `classmemo://attachment/${attachment.id}`;
+      });
+      this.importedImages.set(value, pending);
+      pending.catch(() => { if (this.importedImages.get(value) === pending) this.importedImages.delete(value); });
+    }
+    return pending;
+  }
+
+  private async readCharacterImages(state: WorkbenchState, allowMissing: boolean) {
+    const pictures = new Map<string, Promise<string>>();
+    for (const character of characterRows(state)) {
+      for (const side of characterImageFields) {
+        const id = attachmentIdFromUrl(character[side]);
+        if (!id) continue;
+        let read = pictures.get(id);
+        if (!read) {
+          read = this.bridge.readAttachmentDataUrl(id).then(url => {
+            if (!safeCharacterImage(url)) throw Error('角色图片无效，请重新导入。');
+            this.importedImages.set(url, Promise.resolve(`classmemo://attachment/${id}`));
+            return url;
+          });
+          pictures.set(id, read);
+        }
+        // A second device can receive a role before its bitmap. Keep the reference
+        // intact until the attachment arrives; its vector prototype is usable now.
+        try { character[side] = await read; }
+        catch (error) { if (!allowMissing) throw error; }
+      }
+    }
   }
 
   async exportState(state: WorkbenchState): Promise<WorkbenchState> {
@@ -168,6 +204,13 @@ export class WorkstationRepository {
         portable.qimg[key] = await pending;
       } else if (typeof value !== 'string' || !/^data:image\//i.test(value)) throw new Error('无法导出非受管理图片。');
     }
+    await this.readCharacterImages(portable, false);
     return portable;
   }
+}
+
+const characterImageFields = ['frontImage', 'backImage'] as const;
+function characterRows(state: WorkbenchState): Record<string, string>[] {
+  const library = state.settings?.characterLibrary;
+  return Array.isArray(library) ? library.filter(row => row && typeof row === 'object') : [];
 }

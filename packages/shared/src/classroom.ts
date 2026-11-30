@@ -1,4 +1,5 @@
 import { validDeskRows, validDeskSizes, type RoomSeating } from './seating';
+import { sanitizeCharacterLook, type CharacterLook } from './character-catalog';
 
 export interface ClassroomSnapshot {
   kind: 'classroom' | 'praise' | 'birthday' | 'timer' | 'slide' | 'blank';
@@ -8,8 +9,11 @@ export interface ClassroomSnapshot {
   message?: string;
   studentName?: string;
   studentSeed?: string;
+  studentLook?: CharacterLook;
   figures?: string[];
-  students?: Array<{ id: string; name: string; seat: string }>;
+  students?: Array<{ id: string; name: string; seat: string; lookIndex?: number }>;
+  looks?: CharacterLook[];
+  teacherLookIndex?: number;
   seating?: RoomSeating;
   duty?: { date: string; ids: string[] };
   scenery?: { sideSpace: number; teacherIcon: 'bun' | 'swoop' };
@@ -19,6 +23,27 @@ export interface ClassroomSnapshot {
 
 export interface ClassroomPresentationBridge {
   subscribe(listener: (snapshot: ClassroomSnapshot) => void): () => void;
+}
+
+export function sameCharacterLook(a?: CharacterLook, b?: CharacterLook) {
+  return a === b || (!!a && !!b && a.baseId === b.baseId && a.accent === b.accent &&
+    a.frontImage === b.frontImage && a.backImage === b.backImage);
+}
+
+/** Ignore the timer's remaining seconds so a tick can update its text in place. */
+export function samePresentationContent(a: ClassroomSnapshot, b: ClassroomSnapshot) {
+  if (a.kind !== b.kind || a.view !== b.view || a.title !== b.title || a.className !== b.className || a.message !== b.message) return false;
+  if (a.kind === 'classroom') return a.scenery?.sideSpace === b.scenery?.sideSpace &&
+    a.scenery?.teacherIcon === b.scenery?.teacherIcon && a.teacherLookIndex === b.teacherLookIndex &&
+    a.looks?.length === b.looks?.length && (a.looks ?? []).every((look, i) => sameCharacterLook(look, b.looks![i])) &&
+    JSON.stringify(a.duty) === JSON.stringify(b.duty) && JSON.stringify(a.seating) === JSON.stringify(b.seating) &&
+    a.students?.length === b.students?.length && (a.students ?? []).every((student, i) => {
+      const next = b.students![i];
+      return student.id === next.id && student.name === next.name && student.seat === next.seat && student.lookIndex === next.lookIndex;
+    });
+  if (a.kind === 'slide') return a.figures?.length === b.figures?.length && (a.figures ?? []).every((figure, i) => figure === b.figures![i]);
+  return a.studentName === b.studentName && a.studentSeed === b.studentSeed && a.celebrating === b.celebrating &&
+    sameCharacterLook(a.studentLook, b.studentLook);
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -52,6 +77,32 @@ export function sanitizeClassroomSnapshot(input: unknown): ClassroomSnapshot {
       return { id: text(student.id, 128), name: text(student.name, 80), seat: text(student.seat, 24) };
     });
   }
+  if (kind === 'classroom' && source.looks !== undefined) {
+    const looks = source.looks;
+    if (!Array.isArray(looks) || looks.length > 201) throw Error('课堂角色形象过多。');
+    // Rebuild the table from the visible roster and teacher. Imported snapshots
+    // may also contain unassigned artwork or private labels.
+    const publicLooks: CharacterLook[] = [];
+    const indices = new Map<number, number | undefined>();
+    const lookup = (index: unknown) => {
+      if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= looks.length) return;
+      if (!indices.has(index)) {
+        const look = sanitizeCharacterLook(looks[index]);
+        indices.set(index, look ? publicLooks.push(look) - 1 : undefined);
+      }
+      return indices.get(index);
+    };
+    const teacherIndex = lookup(source.teacherLookIndex);
+    if (teacherIndex !== undefined) result.teacherLookIndex = teacherIndex;
+    if (Array.isArray(source.students)) {
+      const roster = source.students;
+      result.students?.forEach((student, i) => {
+        const index = lookup(roster[i].lookIndex);
+        if (index !== undefined) student.lookIndex = index;
+      });
+    }
+    if (publicLooks.length) result.looks = publicLooks;
+  }
   if (kind === 'classroom' && source.duty !== undefined) {
     const { date, ids } = record(source.duty);
     const roster = new Set(result.students?.map(student => student.id));
@@ -83,6 +134,12 @@ export function sanitizeClassroomSnapshot(input: unknown): ClassroomSnapshot {
   if (kind === 'praise' || kind === 'birthday') {
     if (source.studentName !== undefined) result.studentName = text(source.studentName, 80);
     if (source.studentSeed !== undefined) result.studentSeed = text(source.studentSeed, 128);
+    const look = sanitizeCharacterLook(source.studentLook);
+    if (look) {
+      // A card shows one portrait. Leave rear artwork on the teacher's device.
+      delete look.backImage;
+      result.studentLook = look;
+    }
     if (typeof source.celebrating === 'boolean') result.celebrating = source.celebrating;
   }
   if (kind === 'timer' && source.secondsRemaining !== undefined) {

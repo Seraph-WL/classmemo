@@ -1,17 +1,12 @@
-import { assistantSvg, characterFigure, type CharacterOptions } from '@classmemo/shared';
+import { assistantSvg, characterFigure, readCustomCharacters, resolveCharacterLook, type CharacterPerson, type CharacterOptions } from '@classmemo/shared';
 import icon from '../../../../assets/brand/icon.svg?raw';
 import type { Upstream } from './runtime';
-
-type Person = { id?: string; name?: string; gender?: string };
-const student = (person: Person): CharacterOptions => ({ seed: String(person.id || person.name || 'student') });
-// The teacher selection passes only gender in the classroom scene and the onboarding picker.
-const teacher = (person: Person): CharacterOptions => ({ seed: 'teacher-' + (person.gender || 'F'), role: 'teacher' });
 
 function portrait(options: CharacterOptions, size: number, bg?: string | false) {
   const dimension = Number.isFinite(size) && size > 0 ? size : 48;
   const color = typeof bg === 'string' && /^#(?:[a-f\d]{3}|[a-f\d]{6})$/i.test(bg) ? bg : '#f2efe9';
-  const viewport = options.role === 'teacher' ? '-43 -40 86 86' : '-31 -29 62 62';
-  return `<svg class="ava" width="${dimension}" height="${dimension}" viewBox="${viewport}" aria-hidden="true">${bg === false ? '' : `<rect x="-50" y="-50" width="110" height="120" fill="${color}"/>`}${characterFigure(options)}</svg>`;
+  const viewport = options.look ? (options.role === 'teacher' ? '-61 -51 122 140' : '-37 -31 74 79') : options.role === 'teacher' ? '-43 -40 86 86' : '-31 -29 62 62';
+  return `<svg class="ava" width="${dimension}" height="${dimension}" viewBox="${viewport}" aria-hidden="true">${bg === false ? '' : `<rect x="-90" y="-90" width="180" height="210" fill="${color}"/>`}${characterFigure(options)}</svg>`;
 }
 
 export function installBrand(upstream: Upstream): () => void {
@@ -23,12 +18,29 @@ export function installBrand(upstream: Upstream): () => void {
     undo.push(() => { object[key] = original; });
   };
 
-  replace(upstream.ART, 'studentFigure', (person: Person) => characterFigure({ ...student(person), view: 'back' }));
-  replace(upstream.ART, 'studentFront', (person: Person) => characterFigure(student(person)));
-  replace(upstream.ART, 'teacherBack', (person: Person) => characterFigure({ ...teacher(person), view: 'back' }));
-  replace(upstream.ART, 'teacherFigure', (person: Person) => characterFigure(teacher(person)));
-  replace(upstream.ART, 'avatar', (person: Person, size: number, options?: { bg?: string | false }) => portrait(student(person), size, options?.bg));
-  replace(upstream.ART, 'teacherAvatar', (person: Person, size: number, bg?: string | false) => portrait(teacher(person), size, bg));
+  let rawLibrary: unknown;
+  let library = readCustomCharacters(undefined);
+  function currentLibrary() {
+    const raw = upstream.S?.settings?.characterLibrary;
+    if (raw !== rawLibrary) { rawLibrary = raw; library = readCustomCharacters(raw); }
+    return library;
+  }
+  const student = (person: CharacterPerson): CharacterOptions => ({
+    seed: String(person.id || person.name || 'student'), look: resolveCharacterLook(person, 'student', currentLibrary()),
+  });
+  const teacher = (person: CharacterPerson): CharacterOptions => {
+    const profile = upstream.S?.settings?.teacher;
+    const merged: CharacterPerson = { ...profile, ...person };
+    // Explicit gender samples in the onboarding/profile controls preview automatic matching.
+    if (!person.characterId && !person.subject && !('label' in person) && person !== profile) delete merged.characterId;
+    return { seed: 'teacher-' + (merged.gender || 'F'), role: 'teacher', look: resolveCharacterLook(merged, 'teacher', currentLibrary()) };
+  };
+  replace(upstream.ART, 'studentFigure', (person: CharacterPerson) => characterFigure({ ...student(person), view: 'back' }));
+  replace(upstream.ART, 'studentFront', (person: CharacterPerson) => characterFigure(student(person)));
+  replace(upstream.ART, 'teacherBack', (person: CharacterPerson) => characterFigure({ ...teacher(person), view: 'back' }));
+  replace(upstream.ART, 'teacherFigure', (person: CharacterPerson) => characterFigure(teacher(person)));
+  replace(upstream.ART, 'avatar', (person: CharacterPerson, size: number, options?: { bg?: string | false }) => portrait(student(person), size, options?.bg));
+  replace(upstream.ART, 'teacherAvatar', (person: CharacterPerson, size: number, bg?: string | false) => portrait(teacher(person), size, bg));
   // The room reacts to hover, teaching actions and selection. The upstream idle
   // timer otherwise invents raised hands, sleep and teacher gestures at random.
   replace(upstream, 'idleTick', () => {});

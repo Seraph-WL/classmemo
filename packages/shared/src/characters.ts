@@ -1,3 +1,6 @@
+import { characterPreset, safeCharacterImage, type CharacterLook, type CharacterPreset } from './character-catalog';
+import { classroomProp } from './character-props';
+
 // ClassMemo's ink-drop classroom. The desk renderer positions every figure by the center of its head.
 export interface CharacterOptions {
   seed: string;
@@ -5,6 +8,7 @@ export interface CharacterOptions {
   view?: 'front' | 'back';
   pose?: 'seated' | 'standing' | 'wave';
   accent?: string;
+  look?: CharacterLook;
 }
 
 const ink = '#322e2a';
@@ -31,7 +35,7 @@ function line(d: string, color: string, width: number) {
   return `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
 
-type HeadShape = 'curl' | 'ribbons' | 'nib' | 'ponytail' | 'waves' | 'swoop' | 'bun';
+type HeadShape = 'curl' | 'ribbons' | 'nib' | 'ponytail' | 'waves' | 'swoop' | 'bun' | 'bob' | 'plait' | 'quiff' | 'part';
 const heads: Record<HeadShape, string> = {
   curl: 'M-22 5C-23-7-14-17-2-18C8-18 17-20 19-27C23-16 14-12 9-12C17-11 22-4 21 4C21 14 10 19-1 19C-12 19-21 15-22 5Z',
   ribbons: 'M-21 3C-22-9-12-18 0-18C12-19 21-11 21 2C21 12 11 18 0 19C-12 20-21 14-21 3Z',
@@ -39,19 +43,26 @@ const heads: Record<HeadShape, string> = {
   ponytail: 'M-21 1C-21-10-12-19 0-19C12-20 21-11 21 1C21 12 10 18-1 18C-12 18-21 12-21 1Z',
   waves: 'M-20 11C-27 9-26 0-21-3C-21-11-17-16-10-15C-7-24 1-26 7-20C13-25 21-20 20-13C26-11 26-5 22-1C23 11 12 19 0 19Q-15 20-20 11Z',
   swoop: 'M-22 3C-22-8-14-15-5-18C3-21 16-21 13-30C24-22 24-16 13-12C19-9 23-3 22 5C21 15 10 19-1 19C-13 19-22 14-22 3Z',
+  bob: 'M-24 13Q-21 9-22 2C-24-12-14-22-1-22 13-24 22-13 22-2Q21 9 26 14Q18 20 12 16 0 23-13 17q-6 3-11-4Z',
+  plait: 'M-22 1C-22-10-13-20-2-19Q7-24 15-18C20-15 23-7 22 1Q22 17 3 19C-9 20-21 15-22 1Z',
+  quiff: 'M-22 3Q-23-9-12-16q8-6 5-11 10-1 12 5 10-3 12-9 8 11-.8 18Q24-8 22 4 21 19 3 20-18 21-22 3Z',
+  part: 'M-22 3q-1-11 8-17-2-2-4-3 8-7 18-5 10-6 15-6l-2 5q9-1 10 2l-5 7q6 7 4 18-1 13-20 15Q-18 20-22 3Z',
   bun: 'M-22 4C-22-8-12-19 0-20C12-22 22-13 22-1C22 11 13 18 2 19C-12 21-22 16-22 4Z',
 };
 const styles: HeadShape[] = ['curl', 'ribbons', 'nib', 'ponytail', 'waves', 'swoop'];
 
-function hairTies(shape: HeadShape) {
+function hairTies(shape: HeadShape, accent: string) {
   switch (shape) {
     case 'ribbons':
       return fill('M-12-15C-11-28-23-31-26-18Q-27-14-26-12Q-20-18-15-13ZM10-16C10-29 23-31 26-19Q21-23 15-14Z', ink) +
-        line('M-15-15l3-2M11-17l3 2', rust, 3.3);
+        line('M-15-15l3-2M11-17l3 2', accent, 3.3);
     case 'ponytail':
-      return fill('M14 9C22 3 29 7 29 14C29 21 20 23 15 18Q12 14 14 9Z', ink) + line('M16 8l-3 6', rust, 3.3);
+      return fill('M14 9C22 3 29 7 29 14C29 21 20 23 15 18Q12 14 14 9Z', ink) + line('M16 8l-3 6', accent, 3.3);
     case 'bun':
-      return fill('M8-18C5-28 16-33 22-27C29-20 22-14 16-15Z', ink) + line('M10-21q5-1 9 4', rust, 3.4);
+      return fill('M8-18C5-28 16-33 22-27C29-20 22-14 16-15Z', ink) + line('M10-21q5-1 9 4', accent, 3.4);
+    case 'plait':
+      return fill('M-15 8q-10-1-9 6-6 4-2 9-5 4-1 8-5 4-5 7 9 0 11-7 5-4 3-9 5-4 1-9Z', ink) +
+        line('M-28 30l5 2', accent, 2.7) + line('M-24 15l4 3m-7 5 4 2', '#655c50', 1.4);
     default:
       return '';
   }
@@ -72,10 +83,17 @@ function glasses(round: boolean) {
     : line('M-18 1l2 .5M-15 1q-1.4 0-1.2 1.7l.4 4.7q.1 1.6 1.6 1.6l8-.3Q-5 8.6-5 7l.1-4.8Q-5 .4-6.5.6ZM-4.7 3.4Q-2 2.3.1 3M1 1q-.9 0-.9 1.5l.3 4.7q0 1.4 1.5 1.4l8.5-.2q1.3-.1 1.5-1.5l.5-5.4q0-1.2-1.3-1.2ZM13 1.1L17-.3', paper, 1.15);
 }
 
-function head(shape: HeadShape, back: boolean, teacher: boolean, gaze: number) {
-  const detail = shape === 'waves'
+const hairDetail: Partial<Record<HeadShape, string>> = {
+  bob: line('M-17-4q1-10 11-13M9-17q7 4 8 11', '#665e50', 1.5),
+  plait: line('M-16-8q6-1 12-8m2 0q6 5 12 5', '#655b4d', 1.6),
+  quiff: line('M-9-13q8-2 9-8m4 5q7-2 10-6', '#6b6053', 1.6),
+  part: line('M-15-12q9 0 17-7 8-6 13-5', '#665e50', 1.7),
+};
+
+function head(shape: HeadShape, back: boolean, teacher: boolean, gaze: number, hairAccent = rust) {
+  const detail = hairDetail[shape] ?? (shape === 'waves'
     ? line('M-21 0C-16 1-19-10-12-9C-6-8-8-16-2-17C3-17 3-10 8-15Q13-20 17-14', '#696054', 2)
-    : (shape === 'curl' ? fill('M-19 4Q-17-9-9-10Q-15-6-18 5Z', '#645c50') : '');
+    : (shape === 'curl' ? fill('M-19 4Q-17-9-9-10Q-15-6-18 5Z', '#645c50') : ''));
   const portraitTilt: Partial<Record<HeadShape, string>> = {
     nib: 'translate(-1 6) rotate(10)', ponytail: 'translate(-2 -1) scale(-1 1)',
     ribbons: 'translate(2 0) rotate(-6)', waves: 'translate(2 -1) rotate(-7)', bun: 'translate(-2 -1)',
@@ -86,7 +104,7 @@ function head(shape: HeadShape, back: boolean, teacher: boolean, gaze: number) {
       ? fill('M-2 9Q1.4 9.3 4.7 7.8Q4.6 12.4 1.8 12.5Q-.4 12.6-2 9Z', rust)
       : line('M-1 11.5q2.2 1.6 4.1-.7', '#d3aa84', .8));
   // The existing hover/turn selector reveals the face plate on a rear-facing seat.
-  return `<g class="${teacher ? 't-head' : 'head'}"><g transform="scale(${back ? -1 : 1} 1)">${hairTies(shape)}${fill(heads[shape], ink)}${detail}
+  return `<g class="${teacher ? 't-head' : 'head'}"><g transform="scale(${back ? -1 : 1} 1)">${hairTies(shape, hairAccent)}${fill(heads[shape], ink)}${detail}
     <g class="${back ? 'face' : 'face-f'}" opacity="${back ? 0 : 1}">${face}</g></g></g>`;
 }
 
@@ -175,24 +193,120 @@ function legs(teacher: boolean, standing: boolean) {
   return `<g transform="translate(0 ${y}) scale(1 ${length / 13})">${fill('M-15 0h13l-.3 10q.2 2-1.5 2.3l-8.8.6q-3.4 0-3-1.9l1.1-3.3ZM1 0h12.6L15 8q3.3 1.5 2.1 4l-12.9.3Q2.7 12 2.7 10Z', edge)}</g>`;
 }
 
+type TeacherOutfit = 'jacket' | 'lab' | 'apron' | 'track' | 'wrap';
+const teacherOutfits: Partial<Record<string, TeacherOutfit>> = {
+  chinese: 'wrap', history: 'wrap', music: 'wrap', civics: 'wrap',
+  biology: 'lab', chemistry: 'lab', physics: 'lab', science: 'lab',
+  art: 'apron', labor: 'apron', technology: 'apron', practice: 'apron', sport: 'track',
+};
+
+function presetHead(preset: CharacterPreset): HeadShape {
+  const female: HeadShape[] = preset.kind === 'teacher' ? ['bun', 'bob', 'plait', 'ponytail'] : ['ribbons', 'ponytail', 'bob', 'plait'];
+  const male: HeadShape[] = ['quiff', 'curl', 'part', 'waves', 'nib', 'swoop'];
+  const shapes = preset.gender === 'F' ? female : male;
+  return shapes[identity(preset.key + preset.kind) % shapes.length];
+}
+
+function teacherOutfit(key: string, back: boolean, accent: string) {
+  const cut = teacherOutfits[key] ?? 'jacket';
+  const coat = { jacket: '#575f5c', lab: '#dddac6', apron: '#83927d', track: accent, wrap: '#626b73' }[cut];
+  const hem = fill('M-8 14Q-17 16-19 25l-2 18q10 4 20 2 11 2 22-3l-4-18q-2-7-9-10Z', coat, 1.2);
+  let details: string;
+  switch (cut) {
+    case 'lab':
+      details = back ? line('M-13 19q13 6 26 0M0 22v20', '#a3a28e', 1.2) +
+        fill('M-10 30q10 2 20-.4v3q-10 2-20 .4Z', accent, .6) :
+        fill('M-9 15l9 1.5 9-2L2 28Z', accent) + fill('M-9 15l-4 6 5 1-1 3 10 6-3-7Zm18-.3 4 5-4 2 1 2-9 7 2-7Z', paper, .85) +
+        line('M.7 29v13M6 31h8v6q-3 4-8 0Z', '#969683', 1) + line('M10 31v-4', accent, 2);
+      break;
+    case 'apron':
+      details = back ? line('M-12 17L12 35M12 17l-25 19', paper, 2.9) + line('M-17 35q17 4 34-1', accent, 2.5) :
+        fill('M-10 16l3 1 1 5h11l2-6 3-.4-2 10 6 16q-13 4-28 1l5-17Z', accent, 1.1) +
+        fill('M-6 28l13-.4-.5 6q-6 5-12 .7Z', '#c7baa0', 1) + line('M.2 29v5', '#897960', 1);
+      break;
+    case 'track':
+      details = line('M-11 17q-6 6-7 16M11 17q6 6 7 15', paper, 2.8) +
+        (back ? line('M-15 23q15 8 30-1', paper, 2.2) : fill('M-8 16l8 1 8-2-4 8-4-3-4 3Z', '#434b4a', .8) +
+          line('M0 21v22m-16-4 6-5m19-1 7 5', paper, 1.2));
+      break;
+    case 'wrap':
+      details = back ? line('M-11 17q10 9 23-.5', accent, 2.7) + line('M0 24v18', '#a7ab96', 1.3) :
+        fill('M-9 15l8 1 8-2 4 3-12 11-3-2 8-9-4 1-6 1Z', paper) +
+        line('M11 18Q8 23 6 24v19', accent, 2.5) + line('M3 30h6m-6 5h6', '#dac79e', 1.7);
+      break;
+    default:
+      details = back ? line('M-13 19q12 8 26-.5', accent, 2.8) + line('M1 24v19', '#929383', 1.3) :
+        fill('M-10 15l10 2 10-3-4 11-6 7-6-7Z', paper, .8) +
+        fill('M-2 20l4-.5 1.8 6-2.5 4-2-3Z', accent) +
+        fill('M-10 16l-4 5 5 1-2 3L0 33ZM10 15l5 5-5 2 2 3-12 8Z', '#79827b', .8) +
+        line('M0 33v10m7-10 7-1', '#b4b2a1', 1.2);
+      break;
+  }
+  return { coat, body: hem + details };
+}
+
+function pupilOutfit(preset: CharacterPreset, back: boolean, accent: string) {
+  if (preset.kind === 'committee') {
+    const coat = '#d4c9ac';
+    const vest = fill('M-11 16l5-1q6 5 12-.5l6 2q-3 7 4 13l2 7q-8 3-17 3-10 0-19-2l2-9q7-8 5-12Z', '#586a68', 1);
+    const detail = back ? line('M-12 19q13 7 24-.5M-10 34q10 2 20-.5', accent, 2) :
+      fill('M-7 15l7 3 7-4 3 2-7 8-3-3-3 3-8-7Z', paper) +
+      fill('M-2 21h4l2 9-3 4-3-3Z', accent) + line('M-12 31l5 1', paper, 1.3);
+    return { coat, body: jacket(back, coat, paper) + vest + detail };
+  }
+  const coat = accent;
+  const backYoke = fill('M-12 16q12 5 24-1l4 7q-9 1-16 8-7-5-16-7Z', '#ece4c9', .85) +
+    line('M-11 21q5 .5 11 5 5-4 11-6', '#66746c', 1.2);
+  const frontYoke = fill('M-11 16q4-2 8 0l4 2 8-4 4 3-6 4-6 7-6-7Z', '#eee7cf', .8) +
+    fill('M-2 22l2-2 2 2 2 7-3-1-2 3Z', '#576961');
+  return { coat, body: jacket(back, coat, accent) + (back ? backYoke : frontYoke) };
+}
+
+function dressedFigure(preset: CharacterPreset, back: boolean, wave: boolean, teacher: boolean, accent: string) {
+  const { coat, body } = preset.kind === 'teacher' ? teacherOutfit(preset.key, back, accent) : pupilOutfit(preset, back, accent);
+  // The opposite hand stays free for the existing chalk / raised-hand gesture.
+  const propSide = teacher || back ? -1 : 1;
+  const heldSleeve = back ? 'M13 18q5-1 8 5l2 6-7 4-4-9Z' : 'M14 20q5 1 6 6 0 4-3 6l-6 2-3-5 6-4Z';
+  const sleeve = `<g transform="scale(${propSide} 1)">${fill(heldSleeve, coat, 1)}</g>`;
+  const freeArm = wave ? '' : `<g class="cm-rest-arm">${relaxedArm(-propSide, coat, false)}</g>`;
+  const x = back ? 21 : 16;
+  const prop = `<g transform="scale(${propSide} 1)"><g class="cm-prop" transform="translate(${x} 23) rotate(${back ? 8 : -7})">${classroomProp(preset.key)}</g>` +
+    fill(`M${x - 6} 28q2-2 3-.5l1 2q2-2 3-.4 1.6 2.1-1.7 4.4-4 2.4-6-1.1-1-2.5.7-4.4Z`, ink) + '</g>';
+  return { body: body + freeArm + sleeve, arm: raisedArm(teacher, wave, propSide === 1, coat), prop };
+}
+
+function roleIsTeacher(options: CharacterOptions, preset?: CharacterPreset) {
+  return options.role ? options.role === 'teacher' : preset?.kind === 'teacher';
+}
+
+const validColor = (color: unknown): color is string => typeof color === 'string' && /^#(?:[a-f\d]{3}|[a-f\d]{6})$/i.test(color);
+
 export function characterFigure(options: CharacterOptions): string {
   const hash = identity(options.seed);
-  const teacher = options.role === 'teacher';
+  const preset = options.look && characterPreset(options.look.baseId);
+  const teacher = roleIsTeacher(options, preset);
   const back = options.view === 'back';
   const wave = options.pose === 'wave';
-  const shape = teacher ? (hash % 2 === 0 ? 'bun' : 'swoop') : styles[hash % styles.length];
-  const accent = options.accent && /^#(?:[a-f\d]{3}|[a-f\d]{6})$/i.test(options.accent) ? options.accent : rust;
-  const arm = raisedArm(teacher, wave, !teacher && !back, shape === 'ribbons' ? paper : charcoal);
-  const coat = teacher ? teacherUniform(shape === 'bun', back, accent, wave) : studentUniform(shape, back, accent, wave);
+  const accent = validColor(options.look?.accent) ? options.look.accent : validColor(options.accent) ? options.accent : preset?.color ?? rust;
+  const shape = preset ? presetHead(preset) : teacher ? (hash % 2 === 0 ? 'bun' : 'swoop') : styles[hash % styles.length];
   const sleep = '<g class="zz" opacity="0">' + line('M18-22h4l-4 4h4m2-13h4l-4 4h4', '#80796c', 1.5) + '</g>';
-  return `<g class="cm-character"><g${teacher ? ' transform="scale(1.63)"' : ''}>
-    ${legs(teacher, options.pose === 'standing')}${arm}<g class="body">${coat}</g>
-    ${head(shape, back, teacher, ((hash >>> 8) % 3) - 1)}${teacher ? '' : sleep}</g></g>`;
+  const custom = safeCharacterImage(back ? options.look?.backImage : options.look?.frontImage);
+  const wrapped = (figure: string) => `<g class="cm-character"><g${teacher ? ' transform="scale(1.63)"' : ''}>${figure}${teacher ? '' : sleep}</g></g>`;
+  if (custom) {
+    const height = teacher ? 83 : 74;
+    const arm = raisedArm(teacher, wave, !teacher && !back, accent);
+    return wrapped(`<image class="${teacher ? 't-head' : 'head'}" x="-35" y="-30" width="70" height="${height}" preserveAspectRatio="xMidYMid meet" href="${custom}"/>` + arm);
+  }
+  const dressed = preset && dressedFigure(preset, back, wave, teacher, accent);
+  const arm = dressed?.arm ?? raisedArm(teacher, wave, !teacher && !back, shape === 'ribbons' ? paper : charcoal);
+  const coat = dressed?.body ?? (teacher ? teacherUniform(shape === 'bun', back, accent, wave) : studentUniform(shape, back, accent, wave));
+  return wrapped(legs(teacher, options.pose === 'standing') + arm + `<g class="body">${coat}</g>` +
+    head(shape, back, teacher, ((hash >>> 8) % 3) - 1, preset ? accent : rust) + (dressed?.prop ?? ''));
 }
 
 export function characterSvg(options: CharacterOptions, size = 48): string {
   const dimension = canvasSize(size);
-  const viewport = options.role === 'teacher' ? '-73 -52 146 146'
+  const viewport = roleIsTeacher(options, options.look && characterPreset(options.look.baseId)) ? '-73 -52 146 146'
     : options.pose === 'standing' ? '-42 -32 84 84' : '-39 -32 78 78';
   return `<svg xmlns="http://www.w3.org/2000/svg" class="ava" width="${dimension}" height="${dimension}" viewBox="${viewport}" aria-hidden="true">${characterFigure(options)}</svg>`;
 }

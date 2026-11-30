@@ -1,8 +1,8 @@
+import { characterSubjects } from '@classmemo/shared';
 import type { Upstream } from './runtime';
 import './welcome.css';
 
 type Stage = '小学' | '初中' | '高中';
-const subjectOptions = ['语文', '数学', '英语', '物理', '化学', '生物', '历史', '地理', '道德与法治', '思想政治', '科学', '体育与健康', '音乐', '美术', '信息科技', '劳动'];
 
 export function classNames(input: string) {
   return input.split(/[、，,;；\n]+/).map(part => part.trim()).filter(Boolean);
@@ -102,7 +102,7 @@ function renderWelcome(u: Upstream) {
             <div class="field">
               <label for="wSub">任教学科 <span class="cm-w-optional">选填</span></label>
               <input class="inp" id="wSub" list="wSubjects" autocomplete="off" maxlength="40" placeholder="选择或输入学科">
-              <datalist id="wSubjects">${subjectOptions.map(subject => '<option>' + subject + '</option>').join('')}</datalist>
+              <datalist id="wSubjects">${characterSubjects.map(subject => '<option>' + subject + '</option>').join('')}</datalist>
             </div>
             <details class="cm-w-disclosure cm-w-character">
               <summary>课堂形象</summary>
@@ -134,6 +134,17 @@ function renderWelcome(u: Upstream) {
   let tried = false;
   let submitting = false;
   let lastStage: Stage = '初中';
+
+  const subject = find<HTMLInputElement>('#wSub');
+  function previewTeacher() {
+    for (const button of root.querySelectorAll<HTMLButtonElement>('.cm-w-avatars [data-g]')) {
+      const artwork = document.createElement('template');
+      artwork.innerHTML = u.ART.teacherAvatar({ gender: button.dataset.g, subject: subject.value.trim(), characterId: '' }, 44, false);
+      button.querySelector('svg')?.replaceWith(artwork.content);
+    }
+  }
+  subject.addEventListener('input', previewTeacher);
+  previewTeacher();
 
   function refreshClassFields() {
     const names = classNames(classes.value);

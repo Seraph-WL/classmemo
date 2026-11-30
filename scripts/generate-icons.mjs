@@ -3,7 +3,7 @@ import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import { createServer } from 'vite';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (path) => readFile(resolve(root, path), 'utf8');
@@ -11,9 +11,10 @@ const write = (path, bytes) => writeFile(resolve(root, path), bytes);
 const icon = await read('assets/brand/icon.svg');
 const tray = await read('assets/brand/tray.svg');
 // The generator also runs on Node 22 before built-in TypeScript support was enabled by default.
-const source = await read('packages/shared/src/characters.ts');
-const module = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
-const { characterFigure, characterSvg, assistantSvg } = await import('data:text/javascript;base64,' + Buffer.from(module.outputText).toString('base64'));
+const server = await createServer({ root, configFile: false, server: { middlewareMode: true, hmr: false } });
+const [{ characterFigure, characterSvg, assistantSvg }, { characterPresets }] = await Promise.all([
+  server.ssrLoadModule('/packages/shared/src/characters.ts'), server.ssrLoadModule('/packages/shared/src/character-catalog.ts'),
+]).finally(() => server.close());
 
 async function png(svg, width, height = width, background) {
   // Rasterize at the destination resolution before drawing. Scaling an SVG image
@@ -32,6 +33,45 @@ async function png(svg, width, height = width, background) {
   context.drawImage(image, 0, 0, width, height);
   return canvas.toBuffer('image/png');
 }
+
+async function writeRoleSheet() {
+  const colors = { paper: '#f8f6f0', ink: '#332e28', muted: '#6c645b', line: '#dfd9cd' };
+  const figure = (id, x, y, size = 63) => placed(x, y, 1, characterSvg({ seed: id, look: { baseId: id }, pose: 'standing' }, size));
+  const subjects = characterPresets.filter(p => p.kind === 'teacher' && p.gender === 'F');
+  const officers = characterPresets.filter(p => p.kind === 'committee' && p.gender === 'F');
+  const columns = 3, cardWidth = 318, gap = 16;
+  const cells = subjects.map((p, i) => {
+    const x = 32 + i % columns * (cardWidth + gap), y = 100 + Math.floor(i / columns) * 120;
+    return placed(x, y, 1,
+      '<rect width="318" height="108" rx="10" fill="#fffdf8" stroke="' + colors.line + '"/>' +
+      text(12, 23, p.roleName.replace(/老师$/, ''), 15, colors.ink, 700) +
+      text(122, 23, '教师', 11) + text(248, 23, '课代表', 11) +
+      figure(p.id, 20, 30) + figure('teacher-' + p.key + '-M', 82, 30) +
+      '<path d="M157 34v56" stroke="' + colors.line + '"/>' +
+      figure('representative-' + p.key + '-F', 165, 30) + figure('representative-' + p.key + '-M', 227, 30));
+  }).join('');
+  const committee = officers.map((p, i) => {
+    const x = 32 + i % 6 * 167, y = 870 + Math.floor(i / 6) * 105;
+    return placed(x, y, 1, text(4, 18, p.roleName, 14, colors.ink, 600) +
+      figure(p.id, 0, 22, 63) + figure('committee-' + p.key + '-M', 64, 22, 63));
+  }).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1050" height="1083" viewBox="0 0 1050 1083">
+    <rect width="1050" height="1083" fill="${colors.paper}"/><g font-family="PingFang SC, Hiragino Sans GB, sans-serif">
+    ${text(32, 47, 'ClassMemo · 课堂角色', 28, colors.ink, 700)}
+    ${text(33, 76, '18 门学科的教师与课代表，每组从左到右为女版、男版。', 14, colors.muted)}
+    ${cells}${text(32, 853, '班委与小组长', 21, colors.ink, 700)}${committee}</g></svg>`;
+  // Chromium uses the same system CJK font fallback as the classroom renderer.
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ channel: process.env.CLASSMEMO_CHROMIUM_CHANNEL });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1050, height: 1083 }, deviceScaleFactor: 1.5 });
+    await page.setContent('<meta charset="utf-8"><style>body{margin:0}</style>' + svg);
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: resolve(root, 'docs/images/classroom-roles.png') });
+  } finally { await browser.close(); }
+}
+
+if (process.argv.includes('--roles-only')) { await writeRoleSheet(); process.exit(0); }
 
 const launcher = icon.replace(/(<svg[^>]*>)/, '$1<rect width="128" height="128" rx="27" fill="#fff7eb"/>');
 // ICNS stores a big-endian type and length before each PNG representation.

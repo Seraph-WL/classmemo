@@ -245,6 +245,32 @@ describe('workbench entity mapping', () => {
     expect(portable.custom.note).toBe('保留此句');
   });
 
+  it('restores both character views and reuses their attachments across new sessions and JSON export', async () => {
+    const db = new Database(), first = await repository(db);
+    await first.load(defaults());
+    const state = completeState();
+    const frontImage = 'data:image/webp;base64,UklGRhwAAABXRUJQVlA4TA8AAAAvD8ADAAcQ/Y/+ByKi/wEA';
+    const backImage = 'data:image/webp;base64,UklGRhwAAABXRUJQVlA4TA8AAAAvD8ADAAfQ/4j+ByKi/wEA';
+    const role = { id: 'custom-color', name: '年级联络员', baseId: 'committee-monitor-F', accent: '#005544', frontImage, backImage };
+    state.settings.characterLibrary = [role];
+    state.classes[0].students[0].characterId = role.id;
+    await first.save(state);
+    const stored = db.active('workstation').find(e => e.data.key === 'characterLibrary')!;
+    expect(stored.data.attachmentIds).toEqual(['image-1', 'image-2']);
+    expect(JSON.stringify(stored)).not.toContain('base64');
+    const reopened = await repository(db);
+    const hydrated = await reopened.load(defaults());
+    expect(hydrated.settings.characterLibrary).toEqual([role]);
+    expect(hydrated.classes[0].students[0].characterId).toEqual(role.id);
+    await reopened.save(hydrated);
+    expect(db.imported).toBe(2);
+    expect((await reopened.exportState(hydrated)).settings.characterLibrary).toEqual([role]);
+    db.images.delete('image-2');
+    const partial = await reopened.load(defaults());
+    expect(partial.settings.characterLibrary[0].backImage).toBe('classmemo://attachment/image-2');
+    await expect(reopened.exportState(partial)).rejects.toThrow();
+  });
+
   it('imports each image once, links question attachments and exports portable image contents', async () => {
     const db = new Database(), repo = await repository(db);
     await repo.load(defaults());

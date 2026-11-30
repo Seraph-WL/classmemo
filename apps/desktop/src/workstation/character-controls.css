@@ -1,0 +1,11 @@
+.cm-role-options { min-width: 0; margin: 12px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.cm-role-options > summary { display: flex; align-items: center; gap: 10px; padding: 5px 12px; cursor: pointer; min-height: 44px; list-style: none; }
+.cm-role-options > summary::-webkit-details-marker { display: none; }
+.cm-role-options > summary > span:first-child { display: flex; flex: 0 0 auto; }
+.cm-role-options > summary strong { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.cm-role-change { margin-inline-start: auto; color: var(--ink2); white-space: nowrap; font-size: 12px; }
+.cm-role-change::after { content: ''; display: inline-block; margin: 0 3px 3px 8px; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.cm-role-options[open] .cm-role-change::after { transform: rotate(225deg); margin-bottom: 0; }
+.cm-role-host { min-width: 0; padding: 12px; border-top: 1px solid var(--line); }
+#app .cm-role-genders { justify-content: flex-start; gap: 6px; }
+#app .cm-role-genders button { display: inline-flex; min-height: 32px; padding: 4px 12px; border-radius: 999px; }

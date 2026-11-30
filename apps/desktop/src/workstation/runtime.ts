@@ -13,6 +13,7 @@ import { installHomework } from "./homework";
 import { installClassroom } from "./classroom";
 import { installSeating } from "./seating";
 import { installWelcome } from "./welcome";
+import { installCharacterControls } from "./character-controls";
 import { installBrand } from "./brand";
 import { hasWorkspaceDirty, setWorkspaceDirty } from "./dirty";
 
@@ -731,7 +732,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     return !disposed && !queue.status.dirty && !hasWorkspaceDirty(bridge) &&
       !focus?.matches("input,textarea,select,[contenteditable=true]") &&
       !document.querySelector("[data-desktop-settings]")?.shadowRoot?.querySelector('[role="dialog"]') &&
-      !document.querySelector("#modalHost .modal, #drawerHost .drawer, #welcome, #stage.picking, html[data-cm-resizing-sidebar]") &&
+      !document.querySelector(".cm-role-options[open], #modalHost .modal, #drawerHost .drawer, #welcome, #stage.picking, html[data-cm-resizing-sidebar]") &&
       !document.querySelector("#classmemo-tools[data-open=true]") &&
       !upstream.Cls?.down && !upstream.QM?.run && !upstream.AI?.busy;
   };
@@ -771,7 +772,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   const changedInput = (event: Event) => {
     const element = event.target;
     if (!(element instanceof HTMLElement) || element.getRootNode() !== document ||
-      element.closest("cm-workstation-pager") || !element.matches("input,textarea,select,[contenteditable=true]") ||
+      element.closest("cm-workstation-pager, .cm-character-library .pagination, .cm-char-filters") || !element.matches("input,textarea,select,[contenteditable=true]") ||
       element.matches('[type="search"], [type="file"], #gsearch, [data-inp$="-search"], [data-inp$="-filter"]')) return;
     const revision = queue.status.revision;
     queueMicrotask(() => {
@@ -830,6 +831,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     }
   });
   const restoreBrand = installBrand(upstream);
+  const restoreCharacterControls = installCharacterControls(upstream);
   const restorePagination = installWorkstationPagination(upstream);
   const restoreAssessment = installAssessmentTools(upstream);
   const restoreHomework = installHomework(upstream, bridge, () => queue.flush());
@@ -879,7 +881,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       studentDrawer = undefined;
     },
     dispose: () => {
-      disposed = true; cancelRestore(); panes.dispose(); sidebar.dispose(); restoreNotices(); restoreSeating(); restoreWelcome(); restorePagination(); restoreAssessment(); restoreHomework(); restoreClassroom(); upstream.UI.go = navigate; restoreBrand(); clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
+      disposed = true; cancelRestore(); panes.dispose(); sidebar.dispose(); restoreCharacterControls(); restoreNotices(); restoreSeating(); restoreWelcome(); restorePagination(); restoreAssessment(); restoreHomework(); restoreClassroom(); upstream.UI.go = navigate; restoreBrand(); clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
       window.open = oldOpen; window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("input", changedInput, true); document.removeEventListener("change", changedInput, true); document.removeEventListener("focusout", scheduleRefresh);
       setWorkspaceDirty(bridge, dirtySource, false); setWorkspaceDirty(bridge, editSource, false);

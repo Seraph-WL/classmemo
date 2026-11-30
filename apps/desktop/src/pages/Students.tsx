@@ -1,3 +1,4 @@
+import { characterSvg, workbenchRawId, WORKBENCH_NAMESPACE, type CharacterPerson } from "@classmemo/shared";
 import { CollaborationInbox, ShareObservationDialog, isShareableObservation } from "../components/TeacherCollaboration";
 import { ObservationTagFilter } from "../components/ObservationTags";
 import { useEffect, useState } from "react";
@@ -54,6 +55,21 @@ import {
   TextLink,
 } from "../components/ui";
 import { ProviderSelect } from "../components/controls";
+
+function StudentAvatar({ item, size }: { item: Entity<StudentData>; size: number }) {
+  const row = item as unknown as Entity;
+  const id = workbenchRawId(row);
+  const workstation = window as Window & {
+    ART?: { avatar: (person: CharacterPerson, size: number, options: { bg: false }) => string };
+    curCls?: () => { students?: CharacterPerson[] } | undefined;
+    stuById?: (id: string) => CharacterPerson | undefined;
+  };
+  const metadata = row.data.upstream as { namespace?: string; value?: CharacterPerson } | undefined;
+  const person = workstation.curCls?.()?.students?.find(student => student.id === id) ?? workstation.stuById?.(id)
+    ?? (metadata?.namespace === WORKBENCH_NAMESPACE ? metadata.value : undefined) ?? { id };
+  const svg = workstation.ART?.avatar(person, size, { bg: false }) ?? characterSvg({ seed: id }, size);
+  return <span className={size === 30 ? "avatar small" : "avatar"} aria-hidden="true" dangerouslySetInnerHTML={{ __html: svg }} />;
+}
 
 export function StudentsPage() {
   const app = useApp();
@@ -297,9 +313,7 @@ export function StudentsPage() {
                       <tr key={item.id}>
                         <td>
                           <div className="row">
-                            <div className="avatar small blue">
-                              {item.data.name.slice(-2)}
-                            </div>
+                            <StudentAvatar item={item} size={30} />
                             <button
                               className="name"
                               onClick={() => setProfileId(item.id)}
@@ -799,7 +813,7 @@ export function StudentProfile({
       ) : (
         <>
           <div className="student-header" style={{ padding: "0 0 23px" }}>
-            <div className="avatar blue">{item.data.name.slice(-2)}</div>
+            <StudentAvatar item={item} size={62} />
             <div className="grow">
               <h2>{item.data.name}</h2>
               <div className="student-meta">

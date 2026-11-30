@@ -59,6 +59,26 @@ it('redraws a changed character or room margin even when the roster has stayed p
   expect(root.querySelector('.room-plan')?.getAttribute('viewBox')).not.toBe(width);
   expect(root.querySelector('.t-in')?.innerHTML).not.toBe(teacher);
 });
+it('uses each assigned appearance in both desk views and refreshes it on an open card', () => {
+  const students = [{ id: 'a', name: '安安', seat: '0-0', lookIndex: 0 }];
+  const student = { baseId: 'committee-monitor-F', accent: '#123456' };
+  const teacher = { baseId: 'teacher-math-M', accent: '#654321' };
+  for (const view of ['student', 'teacher'] as const) {
+    const snapshot = { ...base, view, students, looks: [student, teacher], teacherLookIndex: 1 };
+    renderPresentation(root, snapshot);
+    expect(root.querySelector('.stu-in')?.innerHTML).toContain(student.accent);
+    expect(root.querySelector('.t-in')?.innerHTML).toContain(teacher.accent);
+    renderPresentation(root, { ...snapshot, looks: [{ ...student, accent: '#128899' }, teacher] });
+    expect(root.querySelector('.stu-in')?.innerHTML).toContain('#128899');
+  }
+  for (const kind of ['praise', 'birthday'] as const) {
+    const card = { ...base, kind, studentName: '安安', studentSeed: 'a', studentLook: student };
+    renderPresentation(root, card);
+    expect(root.querySelector('.portrait svg')?.innerHTML).toContain(student.accent);
+    renderPresentation(root, { ...card, studentLook: { ...student, accent: '#128899' } });
+    expect(root.querySelector('.portrait svg')?.innerHTML).toContain('#128899');
+  }
+});
 it('draws native classroom furniture and public names without loading teacher panels or state', () => {
   renderPresentation(root, { ...base, scenery: { sideSpace: 400, teacherIcon: 'swoop' },
     seating: { rows: 1, desks: [1, 2], side: { l: 0, r: 0 } },

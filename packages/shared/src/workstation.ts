@@ -511,7 +511,9 @@ export async function workbenchToEntities(state: WorkbenchState, previous: Workb
           continue;
         }
         const image = name === 'qimg' ? attachmentIdFromUrl(entry) : undefined;
-        const libraryFiles = name === 'teachingResources' ? array(object(entry).attachmentIds).filter(validId) : [];
+        const libraryFiles = name === 'settings' && key === 'characterLibrary'
+          ? [...new Set(array(entry).flatMap(role => [object(role).frontImage, object(role).backImage]).map(attachmentIdFromUrl).filter(validId))]
+          : name === 'teachingResources' ? array(object(entry).attachmentIds).filter(validId) : [];
         await extension(collection, key, entry, { ...relationLinks(entry), ...(libraryFiles.length ? { attachmentIds: libraryFiles } : {}), ...(image ? { attachmentIds: [image] } : {}) });
       }
       if (isArray) await extension('__order', collection, keys);

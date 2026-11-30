@@ -1,4 +1,4 @@
-import { characterFigure, desksInRow, seatingMetrics, seatOffset, seatColumns, type ClassroomSnapshot } from '@classmemo/shared';
+import { characterFigure, desksInRow, seatingMetrics, seatOffset, seatColumns, type CharacterLook, type ClassroomSnapshot } from '@classmemo/shared';
 import { compactRoomCorners, dutyCard } from './room-corners';
 
 type Student = NonNullable<ClassroomSnapshot['students']>[number];
@@ -37,7 +37,7 @@ function seatPositions(students: Student[], layout?: ClassroomSnapshot['seating'
 
 
 type Room = NonNullable<ClassroomSnapshot['seating']>;
-type Person = { id: string; seed: string; name: string };
+type Person = { id: string; seed: string; name: string; look?: CharacterLook };
 interface Geometry {
   W: number; H: number; DW: number; AISLE: number; gx0: number;
   seatX: (column: number, row?: number) => number;
@@ -88,14 +88,15 @@ export function publicRoomScene(snapshot: ClassroomSnapshot): SVGSVGElement {
     // IDs enter a quoted SVG attribute in the original artist's renderer.
     // Keep the character seed separate. Names are filled as text nodes below.
     const id = /^[a-zA-Z0-9_-]+$/.test(student.id) ? student.id : 'public.' + index;
-    occupants[key] = { id, name: '', seed: student.id };
+    occupants[key] = { id, name: '', seed: student.id, look: student.lookIndex === undefined ? undefined : snapshot.looks?.[student.lookIndex] };
     roster.set(key, student);
   });
   const teacherSeed = snapshot.scenery?.teacherIcon === 'swoop' ? 'teacher-M' : 'teacher-F';
-  art.studentFigure = person => characterFigure({ seed: person.seed, view: 'back' });
-  art.studentFront = person => characterFigure({ seed: person.seed, view: 'front' });
-  art.teacherFigure = () => characterFigure({ seed: teacherSeed, role: 'teacher' });
-  art.teacherBack = () => characterFigure({ seed: teacherSeed, role: 'teacher', view: 'back' });
+  const teacherLook = snapshot.teacherLookIndex === undefined ? undefined : snapshot.looks?.[snapshot.teacherLookIndex];
+  art.studentFigure = person => characterFigure({ seed: person.seed, look: person.look, view: 'back' });
+  art.studentFront = person => characterFigure({ seed: person.seed, look: person.look, view: 'front' });
+  art.teacherFigure = () => characterFigure({ seed: teacherSeed, look: teacherLook, role: 'teacher' });
+  art.teacherBack = () => characterFigure({ seed: teacherSeed, look: teacherLook, role: 'teacher', view: 'back' });
   art.compactCorners = compactRoomCorners;
   art.dutyCard = dutyCard;
   const baseLayout = art.layout;
