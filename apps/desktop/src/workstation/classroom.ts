@@ -4,7 +4,7 @@ import { compactRoomCorners, dutyCard } from './room-corners';
 import { sanitizeClassroomSnapshot, type ClassroomSnapshot, type DesktopBridge } from '@classmemo/shared';
 import { errorMessage } from '../api';
 import type { Upstream } from './runtime';
-import { action, birthdayDialog, button, feedbackDialog, history, historyRow, refreshPrivate } from './classroom-dialogs';
+import { action, birthdayDialog, button, feedbackDialog, history, historyRow, refreshPrivate, shareObservationButton } from './classroom-dialogs';
 import { classroomView, escapeMarkup as esc, preferences, roomSnapshot, studentClass, subjectPraiseContext, undoPraise, type Praise } from './classroom-model';
 
 const labels = { slide: '教学课件', classroom: '班级座位', birthday: '生日祝福', praise: '课堂表扬', timer: '课堂计时', blank: '空白屏' };
@@ -224,11 +224,18 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     if (actions && !actions.querySelector('[data-act="cm-praise"]')) {
       const b = document.createElement('button'); b.className = 'btn btn-sm btn-light'; b.dataset.act = 'cm-praise'; b.dataset.sid = sid; b.textContent = '记录表现'; actions.prepend(b);
     }
+    if (u.Stu?.tab === 'records') {
+      const records = new Map((u.S.records as Praise[]).filter(r => r.source === 'classmemo-praise' && r.sid === sid).map(r => [r.id, r]));
+      for (const link of document.querySelectorAll<HTMLElement>('#drBody [data-act="rec-del"]')) {
+        const record = records.get(link.dataset.id || '');
+        if (record) link.insertAdjacentHTML('beforebegin', shareObservationButton(record));
+      }
+    }
     if (u.Stu?.tab === 'points') {
       // The vendor drawer identifies its class with clsOfStu, including multiple memberships.
       const rows = history(u, sid, u.clsOfStu(sid)?.id);
       if (rows.length) document.querySelector('#drBody')?.insertAdjacentHTML('afterbegin', '<section class="panel cm-profile-history"><h3>最近的表现记录</h3>' +
-        rows.map(r => '<div class="cm-history-row">' + historyRow(r) + '</div>').join('') + '</section>');
+        rows.map(r => '<div class="cm-history-row">' + historyRow(r) + shareObservationButton(r) + '</div>').join('') + '</section>');
     }
   });
   const dailyRail = classroomDailyRail(() => ui.pages.class.resize?.());

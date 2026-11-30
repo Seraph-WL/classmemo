@@ -1,3 +1,4 @@
+import { CollaborationInbox, ShareObservationDialog, isShareableObservation } from "../components/TeacherCollaboration";
 import { ObservationTagFilter } from "../components/ObservationTags";
 import { useEffect, useState } from "react";
 import {
@@ -717,7 +718,7 @@ export function StudentProfile({
   const student = useResource<Entity<StudentData> | null>(`student:${id}`, () =>
     request("entity.get", { id }),
   );
-  const [tab, setTab] = useState<"events" | "todos" | "scores">("events");
+  const [tab, setTab] = useState<"events" | "todos" | "scores" | "collaboration">("events");
   const [page, setPage] = useState(0);
   const [editing, setEditing] = useState(false);
   const [providerId, setProviderId] = useState("");
@@ -725,6 +726,7 @@ export function StudentProfile({
     summary: string;
     sources: string[];
   } | null>(null);
+  const [shareSource, setShareSource] = useState("");
   const [source, setSource] = useState<Entity | null>(null);
   const op = useOperation();
   const [tag, setTag] = useState("");
@@ -934,6 +936,7 @@ export function StudentProfile({
             <Tabs
               options={[
                 { id: "events", label: "成长观察" },
+                { id: "collaboration", label: "教师协作" },
                 { id: "todos", label: "跟进事项" },
                 { id: "scores", label: "测评与错题" },
               ]}
@@ -945,7 +948,7 @@ export function StudentProfile({
             />
           </div>
           <div className="mt">
-            {tab === "events" ? (
+            {tab === "collaboration" ? <CollaborationInbox studentId={id} /> : tab === "events" ? (
               <>
                 <ObservationTagFilter value={tag} onChange={setTag} />
                 <InlineError error={events.error} />
@@ -971,6 +974,9 @@ export function StudentProfile({
                           {event.data.tags?.map((tag) => (
                             <button type="button" className="timeline-tag" key={tag} aria-label={`按标签筛选：${tag}`} onClick={() => setTag(tag)}>{tag}</button>
                           ))}
+                          {isShareableObservation(event.data) && (
+                            <TextLink onClick={() => setShareSource(event.id)}>分享给班主任</TextLink>
+                          )}
                           {event.data.recordId && (
                             <TextLink
                               onClick={() =>
@@ -1108,6 +1114,7 @@ export function StudentProfile({
               }}
             />
           )}
+          {shareSource && <ShareObservationDialog sourceId={shareSource} onClose={() => setShareSource("")} nested />}
           {source && (
             <Dialog
               title="原始材料"

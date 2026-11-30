@@ -595,6 +595,14 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   };
   upstream.UI.act["cm-exam-range"] = () => openTools({ ...context(), page: "resources", action:"exam-range", id:repository.entityId("assessment",upstream.Sc.exam) });
   upstream.UI.act["cm-feedback"] = () => open("assessments", "feedback", upstream.Sc.exam, upstream.Sc.cid);
+  upstream.UI.act["cm-share-observation"] = async (el: HTMLElement) => {
+    try {
+      // A newly saved classroom record can still be in the debounce queue.
+      await queue.flush();
+      const id = repository.entityId("event", el.dataset.id);
+      if (id) showTools({ page: "today", action: "share-observation", id });
+    } catch (error) { upstream.UI.toast(errorMessage(error), 5000); }
+  };
   upstream.UI.act["cm-student"] = () => open("students", "profile", upstream.UI.drawerSid);
   upstream.UI.act["cm-data"] = () => open("settings", "data");
   const wrongPage = upstream.UI.pages.qwrong;

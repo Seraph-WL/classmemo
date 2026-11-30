@@ -6,6 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { AppProvider, useApp, type Page, type Route } from "../app-context";
 import { EntitySearchDialog, TaskDialog } from "../components/controls";
 import { Button, Dialog, InlineError, Loading } from "../components/ui";
+import { ShareObservationDialog } from "../components/TeacherCollaboration";
 import { TodayPage } from "../pages/Today";
 import { StudentProfile } from "../pages/Students";
 import { request } from "../api";
@@ -97,7 +98,8 @@ function Tools({ controller, host, onClose, gradedQuestions }: { gradedQuestions
   const open = phase === "open";
   const settingsSlot = useSettingsSlot();
   const behindTools = phase !== "closed";
-  const focused = !!app.route.id && ["students", "assessments", "papers"].includes(app.route.page);
+  const sharing = app.route.page === "today" && app.route.action === "share-observation" && !!app.route.id;
+  const focused = sharing || (!!app.route.id && ["students", "assessments", "papers"].includes(app.route.page));
   const [search, setSearch] = useState(false);
   const [tasks, setTasks] = useState(false);
   const [requestId, setRequestId] = useState(0);
@@ -245,7 +247,8 @@ function Tools({ controller, host, onClose, gradedQuestions }: { gradedQuestions
       document.removeEventListener("click", sidebarClick, true);
     };
   }, [app.confirm, app.hasUnsavedChanges, focused, host, open, phase, settingsSlot]);
-  const page = app.route.page === "today" ? <TodayPage integrated />
+  const page = sharing ? <ShareObservationDialog sourceId={app.route.id!} onClose={() => void back()} />
+    : app.route.page === "today" ? <TodayPage integrated />
     : app.route.page === "students" && app.route.id ? <StudentProfile id={app.route.id} onClose={() => void back()} />
     : app.route.page === "records" ? <RecordsPage />
     : app.route.page === "questions" ? <QuestionsPage reviewOnly />

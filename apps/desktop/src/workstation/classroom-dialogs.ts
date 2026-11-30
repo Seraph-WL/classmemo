@@ -22,6 +22,11 @@ function roster(u: Upstream, sid?: string) {
 export function history(u: Upstream, sid: string, cid?: string) {
   return (u.S.records as Praise[]).filter(r => r.source === 'classmemo-praise' && r.sid === sid && (!cid || r.cid === cid)).slice(0, 6);
 }
+// The action carries only the saved record ID. The main process reads the public observation.
+export function shareObservationButton(r: Praise) {
+  return '<button type="button" class="btn btn-sm btn-light" data-act="cm-share-observation" data-id="' +
+    esc(r.id) + '">分享给班主任</button>';
+}
 export function historyRow(r: Praise) {
   return '<div class="cm-row-text"><b>' + esc(r.reason) + '</b>' + (r.detail ? '<p>' + esc(r.detail) + '</p>' : '') +
     '<small>' + esc(r.date) + (r.pointId ? ' · +1 分' : ' · 仅记录') + '</small></div>';
@@ -47,7 +52,7 @@ export function feedbackDialog(u: Upstream, publish: Publish, sid?: string, init
         target.innerHTML = records.length ? '' : '<p class="cm-empty">这位学生还没有表现记录。</p>';
         for (const r of records) {
           const row = document.createElement('div'); row.className = 'cm-history-row';
-          row.innerHTML = historyRow(r) + button('display', '展示') + button('undo', '撤销');
+          row.innerHTML = historyRow(r) + shareObservationButton(r) + button('display', '展示') + button('undo', '撤销');
           action(row, 'display').onclick = () => {
             const live = u.S.records.find((x: Praise) => x.id === r.id && x.source === 'classmemo-praise');
             if (live) void publish(praiseSnapshot(u, live)).catch(e => u.UI.toast(errorMessage(e)));

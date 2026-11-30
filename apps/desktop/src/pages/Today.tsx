@@ -13,6 +13,7 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
+import { CollaborationInbox } from "../components/TeacherCollaboration";
 import type { LessonData, RecordData, TodoData } from "@classmemo/shared";
 import { displayDate, localDate, putEntity, request, weekDates } from "../api";
 import { useApp } from "../app-context";
@@ -321,6 +322,7 @@ export function TodayPage({ integrated = false }: { integrated?: boolean } = {})
           </Panel>
         </div>
         <div className="stack">
+          <CollaborationInbox />
           <Panel
             title="待跟进"
             action={

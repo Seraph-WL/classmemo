@@ -18,6 +18,7 @@ export interface RpcError { code: number; message: string; data?: unknown; }
 export type RpcResponse = { jsonrpc: '2.0'; id: string; result: unknown } | { jsonrpc: '2.0'; id: string | null; error: RpcError };
 export type CoursewareFormat = 'pptx' | 'pdf' | 'html';
 export interface DesktopBridge {
+  teacherCollaboration?(request: import('./teacher-collaboration').TeacherCollaborationRequest): Promise<import('./teacher-collaboration').TeacherCollaborationResult>;
   request<T = unknown>(method: RpcMethod, params?: Record<string, unknown>): Promise<T>;
   subscribe(listener: (event: AppEvent) => void): () => void;
   pickFiles(kind: 'audio' | 'image' | 'document' | 'question-bank' | 'pdf' | 'legacy'): Promise<Attachment[]>;

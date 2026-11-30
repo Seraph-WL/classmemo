@@ -24,6 +24,7 @@ const bridge: DesktopBridge = {
   setReminders: preferences => ipcRenderer.invoke('classmemo:reminders-set', preferences),
   testReminder: () => ipcRenderer.invoke('classmemo:reminders-test'),
   openReminderSettings: () => ipcRenderer.invoke('classmemo:reminders-open-settings'),
+  teacherCollaboration: request => ipcRenderer.invoke('classmemo:teacher-collaboration', request),
   getShortcuts: () => ipcRenderer.invoke('classmemo:get-shortcuts'),
   setShortcut: (action, key) => ipcRenderer.invoke('classmemo:set-shortcut', action, key),
   updateDesktop: action => ipcRenderer.invoke('classmemo:update-desktop', action),

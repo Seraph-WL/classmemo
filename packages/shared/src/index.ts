@@ -13,3 +13,4 @@ export * from './observation-tags';
 export * from './asr-hotwords';
 export * from './organize-templates';
 export * from './taxonomy';
+export * from './teacher-collaboration';

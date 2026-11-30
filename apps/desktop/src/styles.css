@@ -2809,3 +2809,20 @@ button.timeline-tag:focus-visible {
   width: 10.5em;
   max-width: 100%;
 }
+
+.collab-inbox { display: grid; gap: 12px; min-width: 0; }
+.collab-inbox > .subtle { margin: 0; }
+.collab-summary, .collab-actions, .collab-connection { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.collab-summary { justify-content: space-between; }
+.collab-actions { align-items: end; }
+.collab-connection > div { flex: 1 1 180px; }
+.collab-connection p, .collab-message small { color: var(--ink2); margin: 4px 0 0; font-size: 12px; }
+.collab-message { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 8px 0; color: var(--ink); border: 0; border-top: 1px solid var(--line); background: transparent; text-align: start; cursor: pointer; }
+.collab-message > span:first-child { min-width: 0; flex: 1; }
+.collab-message strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.collab-message small { display: block; }
+.collab-label { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+.collab-receipt { padding: 13px; border: 1px solid var(--line); border-radius: 10px; }
+.collab-quote, .collab-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; margin: 4px 0; }
+.collab-quote { padding: 9px 12px; border-inline-start: 2px solid var(--sage, #699082); background: var(--fill); }
+.collab-receipt > :last-child { margin-bottom: 0; }

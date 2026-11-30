@@ -26,6 +26,10 @@
 .cm-history, .cm-group + .cm-group, .cm-export { border-top: 1px solid #e3dfd7; padding-top: 15px; }
 .cm-history [data-history] { max-height: 175px; overflow: auto; }
 .cm-history-row { display: flex; align-items: center; gap: 7px; padding: 8px 0; border-bottom: 1px solid #ece8e0; }
+@media (max-width: 600px) {
+  .cm-history-row { flex-wrap: wrap; }
+  .cm-history-row .cm-row-text { flex-basis: 100%; }
+}
 .cm-history-row:last-child { border-bottom: 0; }
 .cm-row-text { flex: 1; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
 .cm-row-text p, .cm-hint, .cm-empty, .cm-row-text small { margin: 2px 0; font-size: 12px; color: #716d65; }

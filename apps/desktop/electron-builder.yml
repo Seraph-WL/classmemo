@@ -34,6 +34,7 @@ mac:
   category: public.app-category.education
   target: [dmg, zip]
   extendInfo:
+    NSLocalNetworkUsageDescription: 用于在同一局域网与已连接的老师分享课堂观察，以及与课代表同步作业登记。
     NSMicrophoneUsageDescription: 用于记录教学观察并转写为学情记录。
     NSCameraUsageDescription: 用于拍摄习题和教学资料。
 win:

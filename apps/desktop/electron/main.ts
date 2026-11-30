@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import type { AppEvent, Attachment, Entity, PaperData, QuestionData } from '@classmemo/shared';
 import { HomeworkHost } from './homework-host';
+import { DesktopTeacherCollaboration } from './teacher-collaboration';
 import { enrollmentPath, openHomeworkTerminal, terminalIPC } from './homework-terminal';
 import { ClassroomWindow } from './classroom-window';
 import { WorkerClient } from './worker-client';
@@ -34,6 +35,7 @@ let window: BrowserWindow | null = null;
 let classroom: ClassroomWindow | undefined;
 let tray: Tray | undefined;
 let homeworkHost: HomeworkHost | undefined;
+let teacherCollaboration: DesktopTeacherCollaboration | undefined;
 let startupEnrollment = enrollmentPath(process.argv.slice(1));
 let initialReady = false;
 let openingEnrollments = 0;
@@ -300,6 +302,12 @@ async function ready() {
   });
   powerMonitor.on('resume', () => { if (!quitting) void reminders?.check().catch(() => {}); });
   reminders.start();
+  teacherCollaboration = new DesktopTeacherCollaboration(dataDir, worker);
+  ipcMain.handle('classmemo:teacher-collaboration', (event, input) => {
+    trusted(event);
+    return teacherCollaboration!.handle(input);
+  });
+  powerMonitor.on('resume', () => teacherCollaboration?.retry());
   homeworkHost = new HomeworkHost(dataDir, worker);
   await homeworkHost.start().catch(() => { /* Local teaching remains available when the classroom port is busy. */ });
   ipcMain.handle('classmemo:homework-status', (event, scope) => { trusted(event); return homeworkHost!.status(scope); });
@@ -493,7 +501,7 @@ else {
       const choice = dialog.showMessageBoxSync(window, { type: 'question', title: '还有未保存的修改', message: '退出将放弃当前未保存的修改。', buttons: ['继续编辑', '放弃修改并退出'], defaultId: 0, cancelId: 0, noLink: true });
       if (choice !== 1) { showWindow(); return; }
     }
-    event.preventDefault(); quitting = true; reminders?.dispose(); updates?.stopAutomaticChecks(); homeworkHost?.stop(); classroom?.close(); clearTimeout(syncTimer); clearInterval(syncInterval); globalShortcut.unregisterAll(); tray?.destroy();
+    event.preventDefault(); quitting = true; reminders?.dispose(); updates?.stopAutomaticChecks(); homeworkHost?.stop(); teacherCollaboration?.close(); classroom?.close(); clearTimeout(syncTimer); clearInterval(syncInterval); globalShortcut.unregisterAll(); tray?.destroy();
     void (async () => { if (worker) { try { await worker.request('audio.stop', {}, 5_000); } catch {} await worker.stop(); } window?.destroy(); app.quit(); })();
   });
   void app.whenReady().then(ready).catch(error => { dialog.showErrorBox('ClassMemo 无法启动', error instanceof Error ? error.message : '请检查应用安装。'); quitting = true; app.quit(); });
