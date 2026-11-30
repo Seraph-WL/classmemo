@@ -15,7 +15,6 @@ export function restartBlocker(dirty: boolean, busy: boolean, audio: string, tas
 function updateFailure(error: unknown, installing: boolean) {
   const message = String(error);
   if (/sha512|checksum|signature|code ?sign|签名|ShipIt/i.test(message)) return '安装包校验或签名验证失败。请重新检查更新，或从正式发布页获取安装包。';
-  if (/404|NO_PUBLISHED_VERSIONS|CHANNEL_FILE_NOT_FOUND/i.test(message)) return '发布页尚未提供此平台和架构的更新清单。';
   if (/ENOSPC|space left/i.test(message)) return '磁盘空间不足。请释放空间后重试。';
   return installing ? '安装程序未能完成更新。可以重新检查更新，或从正式发布页下载安装包。'
     : '更新服务未能完成请求。请检查网络后重试，或查看正式发布页。';
@@ -23,14 +22,14 @@ function updateFailure(error: unknown, installing: boolean) {
 
 export class DesktopUpdates {
   private state: DesktopUpdate;
+  private lastCheckAt?: number;
   private timer?: ReturnType<typeof setTimeout>;
 
   startAutomaticChecks() {
     if (!this.engine || this.timer) return;
     const tick = () => {
-      if (['idle', 'current', 'error'].includes(this.state.phase)) {
-        this.state = { current: this.current, phase: 'checking' };
-        void this.check().catch(error => this.fail(error));
+      if (['idle', 'current', 'error', 'unpublished'].includes(this.state.phase) || (this.preview && this.state.phase === 'available')) {
+        void this.handle('check');
       }
       this.timer = setTimeout(tick, 6 * 60 * 60_000);
       this.timer.unref();
@@ -49,12 +48,12 @@ export class DesktopUpdates {
   constructor(private readonly current: string, private readonly engine: UpdateEngine | undefined,
     private readonly artifactSuffix: string, private readonly prepareInstall: () => Promise<string | undefined>,
     private readonly lockWorkspace: (locked: boolean) => void,
-    private readonly notifyReady?: (version: string) => void) {
+    private readonly notifyVersion?: (version: string) => void, private readonly preview = false) {
     this.state = engine ? { current, phase: 'idle' } :
       { current, phase: 'unsupported', detail: '此版本请从发布页下载更新。' };
     if (!engine) return;
     engine.autoDownload = false;
-    engine.autoInstallOnAppQuit = true;
+    engine.autoInstallOnAppQuit = !this.preview;
     engine.allowPrerelease = false;
     engine.allowDowngrade = false;
     engine.on('download-progress', progress => {
@@ -72,8 +71,12 @@ export class DesktopUpdates {
     const installing = this.installing;
     const wasPrepared = installing || this.state.phase === 'ready';
     if (installing) this.lockWorkspace(false);
-    this.state = { current: this.current, phase: 'error', detail: updateFailure(error, installing) };
-    if (wasPrepared) this.notifyReady?.('');
+    const code = (error as NodeJS.ErrnoException | null)?.code;
+    const missingFeed = this.state.phase === 'checking' &&
+      (code === 'ERR_UPDATER_NO_PUBLISHED_VERSIONS' || code === 'ERR_UPDATER_CHANNEL_FILE_NOT_FOUND');
+    this.state = missingFeed ? { current: this.current, phase: 'unpublished' } :
+      { current: this.current, phase: 'error', detail: updateFailure(error, installing) };
+    if (wasPrepared || (this.preview && missingFeed)) this.notifyVersion?.('');
   }
 
   private async check() {
@@ -81,6 +84,7 @@ export class DesktopUpdates {
     if (!result) throw Error('更新服务未启用。');
     if (!result.isUpdateAvailable) {
       this.state = { current: this.current, phase: 'current' };
+      if (this.preview) this.notifyVersion?.('');
       return;
     }
     const { version, files } = result.updateInfo;
@@ -91,22 +95,28 @@ export class DesktopUpdates {
       return;
     }
     this.state = { current: this.current, phase: 'available', version };
-    await this.handle('download');
+    if (this.preview) this.notifyVersion?.(version);
+    else await this.handle('download');
+  }
+
+  private snapshot(): DesktopUpdate {
+    return { ...this.state, preview: this.preview, lastCheckAt: this.lastCheckAt };
   }
 
   async handle(action: UpdateAction): Promise<DesktopUpdate> {
     if (!['status', 'check', 'download', 'install'].includes(action)) throw Error('更新操作无效。');
-    if (action === 'status' || !this.engine || ['checking', 'downloading', 'installing'].includes(this.state.phase)) return this.state;
+    if (action === 'status' || !this.engine || ['checking', 'downloading', 'installing'].includes(this.state.phase)) return this.snapshot();
     if (action === 'check' && this.state.phase !== 'ready') {
+      this.lastCheckAt = Date.now();
       this.state = { current: this.current, phase: 'checking' };
       void this.check().catch(error => this.fail(error));
-    } else if (action === 'download' && this.state.phase === 'available') {
+    } else if (action === 'download' && !this.preview && this.state.phase === 'available') {
       const version = this.state.version;
       this.state = { current: this.current, phase: 'downloading', version, percent: 0 };
       void this.engine.downloadUpdate().then(() => {
         if (this.state.phase !== 'downloading' || this.state.version !== version) return;
         this.state = { current: this.current, phase: 'ready', version };
-        if (version) this.notifyReady?.(version);
+        if (version) this.notifyVersion?.(version);
       }).catch(error => this.fail(error));
     } else if (action === 'install' && this.state.phase === 'ready') {
       this.state = { ...this.state, phase: 'installing', detail: undefined };
@@ -123,6 +133,6 @@ export class DesktopUpdates {
         this.fail(error);
       }
     }
-    return this.state;
+    return this.snapshot();
   }
 }

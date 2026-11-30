@@ -1,9 +1,16 @@
-import { beforeEach, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
+import { runInNewContext } from 'node:vm';
+import { beforeAll, beforeEach, expect, it } from 'vitest';
 import type { ClassroomSnapshot } from '@classmemo/shared';
 import { renderPresentation } from './presentation';
 
 const base: ClassroomSnapshot = { kind: 'classroom', view: 'teacher', title: '一起解题', className: '三年一班' };
 let root: HTMLElement;
+beforeAll(() => {
+  const source = execFileSync(process.execPath, [resolve('scripts/prepare-workstation.mjs'), '--print-room-art'], { encoding: 'utf8' });
+  globalThis.ClassMemoRoomDrawing = runInNewContext(source);
+});
 beforeEach(() => { root = document.createElement('main'); });
 
 it('shows classroom and seat names literally in both camera directions', () => {
@@ -21,6 +28,27 @@ it('shows classroom and seat names literally in both camera directions', () => {
 it('makes an empty seating plan understandable', () => {
   renderPresentation(root, base);
   expect(root.textContent).toContain('暂无学生入座');
+});
+it('redraws a changed character or room margin even when the roster has stayed put', () => {
+  const snapshot = { ...base, students: [{ id: 'one', name: '安安', seat: '0-0' }] };
+  renderPresentation(root, { ...snapshot, scenery: { sideSpace: 0, teacherIcon: 'bun' } });
+  const width = root.querySelector('.room-plan')?.getAttribute('viewBox'), teacher = root.querySelector('.t-in')?.innerHTML;
+  renderPresentation(root, { ...snapshot, scenery: { sideSpace: 260, teacherIcon: 'swoop' } });
+  expect(root.querySelector('.room-plan')?.getAttribute('viewBox')).not.toBe(width);
+  expect(root.querySelector('.t-in')?.innerHTML).not.toBe(teacher);
+});
+it('draws native classroom furniture and public names without loading teacher panels or state', () => {
+  renderPresentation(root, { ...base, scenery: { sideSpace: 400, teacherIcon: 'swoop' },
+    seating: { rows: 1, desks: [1, 2], side: { l: 0, r: 0 } },
+    students: [{ id: '课堂 学生', name: '阿依古丽·艾合买提', seat: '0-2' }] });
+  const scene = root.querySelector('.room-plan')!;
+  expect(scene.querySelectorAll('[data-seat]')).toHaveLength(3);
+  expect(scene.querySelectorAll('.vacant-seat')).toHaveLength(2);
+  expect(scene.querySelector('#gDeskTop stop')?.getAttribute('stop-color')).toBe('#ffffff');
+  expect(scene.querySelector('#gFloor')).toBeTruthy();
+  expect(scene.querySelector('.wall-board, [data-sact], [data-act]')).toBeNull();
+  expect(scene.querySelector('.occupied-seat title')?.textContent).toBe('阿依古丽·艾合买提');
+  expect(scene.querySelector('.occupied-seat .lbl')?.textContent).toBe('阿依古…');
 });
 it('preserves the student and edited card text, then clears the screen completely', () => {
   for (const kind of ['birthday', 'praise'] as const) {

@@ -16,6 +16,13 @@ describe('public classroom snapshot', () => {
     expect(project({ ...input, kind: 'timer' })).toEqual({ ...base, kind: 'timer', message: '祝福', secondsRemaining: 60 });
     expect(project({ ...input, kind: 'blank' })).toEqual({ kind: 'blank', className: '', title: '', view: 'student' });
   });
+  it('allows only bounded scene spacing and an artwork choice, and only for the classroom scene', () => {
+    const scenery = { sideSpace: 260, teacherIcon: 'swoop', teacherName: 'PRIVATE', duties: ['PRIVATE'] };
+    expect(project({ ...base, scenery }).scenery).toEqual({ sideSpace: 260, teacherIcon: 'swoop' });
+    expect(project({ ...base, scenery, kind: 'timer' }).scenery).toBeUndefined();
+    expect(() => project({ ...base, scenery: { ...scenery, sideSpace: -10 } })).toThrow();
+    expect(() => project({ ...base, scenery: { ...scenery, teacherIcon: 'name' } })).toThrow();
+  });
   it('rejects malformed inputs and oversized rosters before copying them', () => {
     for (const value of [null, [], { ...base, kind: 'student-record' }, { ...base, view: 'private' }, { ...base, className: {} }, { ...base, students: [null] }, { ...base, students: Array(201).fill({ id: 'a', name: '林', seat: '' }) }]) {
       expect(() => project(value)).toThrow();

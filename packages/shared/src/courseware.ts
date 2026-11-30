@@ -66,9 +66,12 @@ export interface DesktopUpdate {
     | 'ready'
     | 'installing'
     | 'error'
+    | 'unpublished'
     | 'unsupported';
   version?: string;
   percent?: number;
+  preview?: boolean;
+  lastCheckAt?: number;
   detail?: string;
 }
 export type UpdateAction = 'status' | 'check' | 'download' | 'install';

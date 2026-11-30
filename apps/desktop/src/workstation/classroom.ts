@@ -1,5 +1,5 @@
 import { registerSlideProjector } from './slide-projector';
-import { roomCorners } from './room-corners';
+import { compactRoomCorners } from './room-corners';
 import { sanitizeClassroomSnapshot, type ClassroomSnapshot, type DesktopBridge } from '@classmemo/shared';
 import { errorMessage } from '../api';
 import type { Upstream } from './runtime';
@@ -15,11 +15,7 @@ const displayIcon = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none"
 export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void {
   const ui = u.UI, restore: (() => void)[] = [];
   if (u.ART) {
-    u.ART.compactCorners = (l: Upstream, top: number, span: number) => {
-      const book = Math.min(170, span * .25);
-      const cleaning = Math.max(book + 88, Math.min(370, span * .64));
-      return roomCorners((l.WT + l.gx0) / 2, top + book, top + cleaning, l.flip, !!l.duty);
-    };
+    u.ART.compactCorners = compactRoomCorners;
     restore.push(() => { delete u.ART.compactCorners; });
   }
   let open = false, revision = 0, publicClassId: string | undefined;

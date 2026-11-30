@@ -11,6 +11,7 @@ export interface ClassroomSnapshot {
   figures?: string[];
   students?: Array<{ id: string; name: string; seat: string }>;
   seating?: RoomSeating;
+  scenery?: { sideSpace: number; teacherIcon: 'bun' | 'swoop' };
   secondsRemaining?: number;
   celebrating?: boolean;
 }
@@ -49,6 +50,12 @@ export function sanitizeClassroomSnapshot(input: unknown): ClassroomSnapshot {
       const student = record(item);
       return { id: text(student.id, 128), name: text(student.name, 80), seat: text(student.seat, 24) };
     });
+  }
+  if (kind === 'classroom' && source.scenery !== undefined) {
+    const shape = record(source.scenery);
+    if (typeof shape.sideSpace !== 'number' || !Number.isInteger(shape.sideSpace) || shape.sideSpace < 0 || shape.sideSpace > 1000 ||
+        (shape.teacherIcon !== 'bun' && shape.teacherIcon !== 'swoop')) throw Error('教室外观无效。');
+    result.scenery = { sideSpace: shape.sideSpace, teacherIcon: shape.teacherIcon };
   }
   if (kind === 'classroom' && source.seating !== undefined) {
     const shape = record(source.seating), side = record(shape.side);

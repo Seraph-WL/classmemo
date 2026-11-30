@@ -66,6 +66,29 @@ try {
   assert.deepEqual(Object.keys(enrollment.snapshot.students[0]).sort(), ['id', 'mark', 'name', 'no', 'version']);
   await openRep();
   await terminal.waitForFunction(() => document.querySelector('#sync').textContent.includes('已连接'));
+  const terminalWindow = await rep.browserWindow(terminal);
+  await terminalWindow.evaluate(win => { win.setContentSize(440,680); win.show(); win.focus(); });
+  await terminalWindow.dispose();
+  await terminal.waitForFunction(() => innerWidth === 440);
+  const roster = terminal.getByRole('group', { name:'本班作业名单' });
+  await roster.scrollIntoViewIfNeeded();
+  await roster.focus();
+  const formTop = await terminal.evaluate(() => scrollY);
+  assert(await roster.evaluate(n => n.scrollHeight > n.clientHeight));
+  await terminal.keyboard.press('PageDown');
+  await terminal.waitForFunction(() => document.querySelector('.cm-hw-members').scrollTop > 0);
+  const bounds = await roster.boundingBox();
+  await terminal.mouse.move(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
+  const atEnd = () => roster.evaluate(n => n.scrollHeight-n.scrollTop-n.clientHeight <= 2);
+  const deadline = Date.now()+4000;
+  while (!(await atEnd()) && Date.now()<deadline) {
+    await terminal.mouse.wheel(0,3000);
+    await terminal.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+  }
+  assert(await atEnd(), 'terminal roster did not scroll to its last student');
+  await terminal.mouse.wheel(0,800);
+  await terminal.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+  assert.equal(await terminal.evaluate(() => scrollY), formTop, 'reaching the end of the terminal roster should keep registration actions in place');
   await terminal.evaluate(() => {
     const write = Storage.prototype.setItem;
     window.restoreHomeworkStorage = () => { Storage.prototype.setItem = write; };

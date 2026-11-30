@@ -4,11 +4,11 @@
 :root {
   color-scheme: light;
   font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
-  color: #30312d;
-  background: #faf7ef;
-  --ink: #30312d;
+  color: #171717;
+  background: #f5f5f4;
+  --ink: #171717;
   --orange: #d96740;
-  --line: #cfc7b6;
+  --line: #dededb;
 }
 * { box-sizing: border-box; }
 body, h1, h2, p { margin: 0; }
@@ -19,7 +19,7 @@ body, h1, h2, p { margin: 0; }
   flex-direction: column;
   gap: clamp(12px, 2vh, 25px);
 }
-#presentation[data-mode="classroom"] { height: 100vh; }
+#presentation[data-mode="classroom"] { height: 100vh; padding: clamp(8px, 1.4vh, 16px) clamp(10px, 2vw, 38px); gap: 5px; }
 #presentation[data-mode="blank"] { background: #22231f; }
 .scene-header, .room, .card, .timer-board { width: 100%; max-width: 1680px; margin-inline: auto; }
 .scene-header {
@@ -32,7 +32,7 @@ body, h1, h2, p { margin: 0; }
 }
 .identity { min-width: 0; display: flex; align-items: center; gap: clamp(10px, 1.3vw, 22px); }
 .wordmark { display: flex; gap: 8px; align-items: center; font: 750 1.15em/1.2 system-ui, sans-serif; letter-spacing: -.05em; }
-.wordmark::before { content: ''; background: var(--orange); width: .45em; height: .9em; clip-path: polygon(0 0,100% 0,100% 100%,50% 76%,0 100%); }
+.wordmark img { width: 1.4em; height: 1.4em; object-fit: contain; }
 .class-label { padding-left: clamp(10px, 1.3vw, 22px); border-left: 1px solid var(--line); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mode-label { color: #66665c; white-space: nowrap; }
 #exit-projection-fullscreen {
@@ -48,10 +48,9 @@ body:has(#exit-projection-fullscreen:not([hidden])) .scene-header { padding-righ
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid #b5ad9a;
-  border-radius: 16px;
-  background: #f1ece1;
-  box-shadow: 0 3px 0 #d9d1c2;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fbfbfa;
 }
 .chalkboard {
   position: relative;
@@ -59,29 +58,29 @@ body:has(#exit-projection-fullscreen:not([hidden])) .scene-header { padding-righ
   max-height: 44%;
   overflow: auto;
   text-align: center;
-  padding: clamp(12px, 2.1vh, 34px) 4% clamp(14px, 2.1vh, 32px);
-  border: 6px solid #d7c7a9;
-  border-bottom-width: 8px;
-  background: #363b35;
-  color: #fff9e9;
-  box-shadow: inset 0 0 0 1px #535950, 0 3px 3px #79715f33;
+  padding: clamp(5px, 1vh, 12px) 4%;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
   z-index: 1;
 }
-.chalkboard::after { content: ''; position: absolute; bottom: 0; right: 6%; width: 30px; height: 4px; border-radius: 2px; background: #efe8cf; box-shadow: 36px 0 0 -1px #dc946e; }
 .chalkboard h1, .card h1, .recipient, .timer-board h1, .card-message, .board-message, .timer-board p { overflow-wrap: anywhere; white-space: pre-wrap; }
-.chalkboard h1 { font-size: clamp(22px, 3.3vw, 62px); line-height: 1.18; font-weight: 720; letter-spacing: .04em; }
-.board-message { margin-top: 5px; color: #eee7d4; font-size: clamp(15px, 1.6vw, 30px); }
+.chalkboard h1 { font-size: clamp(22px, 2.4vw, 46px); line-height: 1.18; font-weight: 700; }
+.board-message { margin-top: 5px; font-size: clamp(15px, 1.6vw, 30px); }
 
 .room-floor {
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   min-height: 0;
   flex: 1;
-  padding: clamp(3px, .9vh, 14px) clamp(2px, 2vw, 25px);
-  background-color: #f5f0e5;
-  background-image: repeating-linear-gradient(0deg, transparent 0 49px, #e6dfd1 50px, transparent 51px);
+  background-color: #f5f5f4;
 }
 .room-plan { display: block; width: 100%; height: 100%; min-height: 0; }
+.room-plan .lbl { font-size: 21px; font-weight: 730; fill: #171717; stroke: #fff; stroke-width: 4; stroke-linejoin: round; paint-order: stroke; }
+.room-plan .zone-lbl { font-size: 14px; font-weight: 600; fill: #565955; stroke: white; stroke-width: 2.5; paint-order: stroke; }
+.room-plan .wm { font-size: 9px; fill: #777b77; }
+.room-plan .plate { font-size: 12px; fill: #41453f; }
+.room-plan .add { display: none; }
 .empty-room { font-size: clamp(24px, 3vw, 50px); color: #726e62; }
 .card, .timer-board {
   flex: 1;
@@ -150,19 +149,19 @@ body:has(#exit-projection-fullscreen:not([hidden])) .scene-header { padding-righ
   align-content: center;
   gap: clamp(12px, 2vh, 32px);
   padding: 6%;
-  border: 6px solid #d2c3a6;
+  border: 6px solid #dcdddf;
   border-radius: 16px;
-  background: #343933;
-  color: #fff7e7;
+  background: #303a35;
+  color: #f7f8f4;
   text-align: center;
 }
 .timer-board h1 { font-size: clamp(24px, 3.5vw, 68px); font-weight: 600; }
 .timer-board p { font-size: clamp(16px, 2vw, 42px); color: #dfd9c8; }
-.clock { color: #ffcf9f; font: 650 clamp(58px, 12vw, 235px)/1.12 system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.045em; }
+.timer-board .clock { color: #ffd76e; font: 650 clamp(58px, 12vw, 235px)/1.12 system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.045em; }
 @media (max-width: 680px) {
   .card { grid-template-columns: minmax(120px, .68fr) minmax(0, 1.2fr); padding: 6%; column-gap: 5%; }
   .card-copy { padding-left: 12px; }
-  .clock { font-size: 14vw; }
+  .timer-board .clock { font-size: 14vw; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -170,14 +169,11 @@ body:has(#exit-projection-fullscreen:not([hidden])) .scene-header { padding-righ
 .room-options { flex: none; display: flex; align-items: flex-start; max-height: 28%; overflow-y: auto; }
 .room-options:has(details) { border-top: 1px solid var(--line); }
 .room-names { flex: 1; min-width: 0; }
-.room-zoom { display: none; }
-@media (max-width: 680px) {
-  .room-options { border-top: 1px solid var(--line); }
-  .room-zoom { display: block; min-height: 44px; margin-left: auto; flex: none; border: 0; padding: 8px 14px; color: inherit; background: transparent; font: inherit; cursor: pointer; }
-  .room-zoom:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
-  .room-floor.zoomed { display: block; overflow: auto; }
-  .zoomed .room-plan { width: max(100%, var(--plan-width)); height: max(100%, var(--plan-height)); }
-}
+.room-options { border-top: 1px solid var(--line); }
+.room-zoom { display: block; min-height: 44px; margin-left: auto; flex: none; border: 0; padding: 8px 14px; color: inherit; background: transparent; font: inherit; cursor: pointer; }
+.room-zoom:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.room-floor.zoomed { display: block; overflow: auto; }
+.zoomed .room-plan { width: max(100%, var(--plan-width)); height: max(100%, var(--plan-height)); }
 .room-names summary { min-height: 44px; padding: 11px 16px; cursor: pointer; font-weight: 600; }
 .room-names summary:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 .room-names ul { margin: 0; padding: 0 32px 12px; overflow-wrap: anywhere; }
@@ -191,14 +187,15 @@ body:has(#exit-projection-fullscreen:not([hidden])) .scene-header { padding-righ
   .class-label { white-space: normal; overflow-wrap: anywhere; }
 }
 @media (prefers-color-scheme: dark) {
-  :root { color-scheme: dark; color: #f4eee4; background: #202521; --ink: #b1cfbc; --orange: #ffa27d; --line: #586159; }
+  :root { color-scheme: dark; color: #edefeb; background: #202322; --ink: #edefeb; --orange: #ffa27d; --line: #4a514b; }
+  .wordmark img { filter: brightness(0) invert(.91); }
   .mode-label, .empty-room { color: #c8c9be; }
-  .room, .card, .lesson-slide { background: #2c342e; }
+  .room, .card, .lesson-slide { background: #2a2e2b; }
   .room, .card, .card.birthday { border-color: var(--line); box-shadow: none; }
   .card { border-top: 6px solid var(--ink); }
   .card.birthday { border-top-color: var(--orange); }
-  .room-floor { background-color: #333d35; background-image: repeating-linear-gradient(0deg, transparent 0 49px, #434d43 50px, transparent 51px); }
-  .chalkboard, .timer-board { border-color: #827761; background: #252c26; }
+  .room-floor { background-color: #242725; }
+  .timer-board { border-color: #626967; background: #252c26; }
   .card h1 { color: #d8c9b0; }
   .card-copy { border-color: #746f60; }
   .portrait { box-shadow: 4px 5px 0 #504e42; }

@@ -74,7 +74,11 @@ try {
         await section.click();
         if (['shortcuts', 'update'].includes(key)) {
           await page.locator('.cm-preferences').waitFor();
-          if (key === 'update') await page.getByText(/当前版本 /).waitFor();
+          if (key === 'update') {
+            const installed = await page.evaluate(() => window.classmemo.updateDesktop('status'));
+            const versionLabel = (installed.preview ? '本地体验版 ' : '当前版本 ') + installed.current;
+            await page.getByText(versionLabel, { exact: true }).waitFor();
+          }
           if (width === 1440 && colorScheme === 'light') await page.locator('#setBody').screenshot({path:join(evidence, key + '.png')});
         }
         results.push({ colorScheme, width, route: 'settings/' + key, ...await page.evaluate(measurePage) });

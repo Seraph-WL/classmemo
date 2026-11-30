@@ -98,7 +98,7 @@ macOS 使用 Xcode Command Line Tools，Windows 使用 MSVC Rust 工具链与 Vi
 - `CLASSMEMO_DATA_DIR` 可指定独立数据目录，适合开发和测试。正式版默认放入 Electron `userData/workspace`。
 - `CLASSMEMO_WORKER_BINARY` 仅用于开发时指定 worker；打包版固定使用随包二进制。`CLASSMEMO_FFMPEG` 由主进程指向随包解码器。
 - 发布按目标平台分别安装依赖和构建，不能将 Linux FFmpeg / Rust 二进制放入 Windows 或 macOS 包。
-- `scripts/prepare-resources.mjs` 在打包时收集实际依赖的许可和版本。Actions 的 Desktop packages 仅手动构建和上传产物，Quality 检查桌面、Rust、手机和真实 Electron 端到端流程。
+- `scripts/prepare-resources.mjs` 在打包时收集实际依赖的许可和版本。Actions 的 Desktop packages 默认只生成供体验的构建产物。在与桌面版本一致的正式标签上运行并勾选发布后，四个平台产物均通过校验且两种 macOS 构建具备 Developer ID 签名时，流程将安装包、差分文件和更新清单一起发布到 GitHub Releases。Quality 检查桌面、Rust、手机和真实 Electron 端到端流程。
 - `scripts/prepare-workstation.mjs` 从校验过的上游原件生成本地 CSS、脚本和 HTML 容器，开发和构建前自动执行；不需要联网加载界面资源。固定源文件、版本校验和修改记录位于 `third_party/workstation-teacher/`。
 
 ## 手机开发

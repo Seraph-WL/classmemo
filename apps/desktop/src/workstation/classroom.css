@@ -5,7 +5,6 @@
   .cm-fullscreen-room span { display: none; }
 }
 @media (max-width: 880px) {
-  #app .class-page .top-tools:has(.cm-fullscreen-room) { right: 16px; }
   .cm-fullscreen-room { margin-left: auto; }
 }
 .cm-classroom-entry[data-open="true"]::after { content: ''; position: absolute; top: 3px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: #cd6441; }

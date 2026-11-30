@@ -1,9 +1,14 @@
 # Build reviewable Electron installers on their native host architecture.
-# This workflow only uploads Actions artifacts; publishing is a separate decision.
+# Enable publication explicitly on the matching version tag to release all updater feeds together.
 name: Desktop packages
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: '从对应版本标签发布正式更新（默认仅打包）'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -55,6 +60,12 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check release tag against desktop version
+        if: inputs.publish
+        run: |
+          version=$(node -p "require('./apps/desktop/package.json').version")
+          [[ "$GITHUB_REF" == "refs/tags/v$version" && "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+
       - name: Set up Node 24
         uses: actions/setup-node@v7
         with:
@@ -94,6 +105,7 @@ jobs:
 
       - name: Package installers for this platform
         env:
+          PUBLISH_RELEASE: ${{ inputs.publish }}
           CSC_LINK: ${{ runner.os == 'macOS' && secrets.MAC_CSC_LINK || runner.os == 'Windows' && secrets.WIN_CSC_LINK || '' }}
           CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.MAC_CSC_KEY_PASSWORD || runner.os == 'Windows' && secrets.WIN_CSC_KEY_PASSWORD || '' }}
           APPLE_ID: ${{ runner.os == 'macOS' && secrets.APPLE_ID || '' }}
@@ -110,7 +122,23 @@ jobs:
             if [[ -z "${!key}" ]]; then unset "$key"; fi
           done
           if [[ -n "${CSC_LINK:-}" ]]; then export CSC_IDENTITY_AUTO_DISCOVERY=true; fi
-          npm run package -w @classmemo/desktop -- ${{ matrix.builder }}
+          flags=()
+          if [[ "$RUNNER_OS" == "macOS" && -z "${CSC_LINK:-}" ]]; then
+            if [[ "$PUBLISH_RELEASE" == "true" ]]; then
+              echo "::error::Official macOS updates require a Developer ID signing identity."
+              exit 1
+            fi
+            flags+=(-c.mac.identity=- -c.extraMetadata.classmemoBuild=preview)
+          fi
+          npm run package -w @classmemo/desktop -- ${{ matrix.builder }} "${flags[@]}"
+
+      - name: Verify macOS distribution identity
+        if: inputs.publish && runner.os == 'macOS'
+        run: |
+          apps=(release/mac*/[Cc]lass[Mm]emo.app)
+          [[ ${#apps[@]} -eq 1 ]]
+          codesign --verify --deep --strict "${apps[0]}"
+          codesign --display --verbose=4 "${apps[0]}" 2>&1 | grep '^Authority=Developer ID Application:'
 
       - name: Verify update metadata and installer checksums
         run: node scripts/verify-update-feed.mjs
@@ -130,3 +158,47 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
+
+  publish:
+    name: Publish desktop update
+    needs: package
+    if: inputs.publish
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Assemble verified installers and feeds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          npm ci --ignore-scripts
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern "ClassMemo-*-$GITHUB_RUN_NUMBER" --dir "$RUNNER_TEMP/packages"
+          node scripts/verify-update-feed.mjs --assemble "$RUNNER_TEMP/packages" "$RUNNER_TEMP/publish" "$GITHUB_RUN_NUMBER"
+      - name: Publish the complete release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$GITHUB_REF_NAME
+          repo=$GITHUB_REPOSITORY
+          stage=$RUNNER_TEMP/publish
+          if draft=$(gh release view "$tag" --repo "$repo" --json isDraft --jq .isDraft); then
+            if [[ "$draft" != true ]]; then
+              echo "::error::A public release already exists at $tag."
+              exit 1
+            fi
+          else
+            gh release create "$tag" --repo "$repo" --verify-tag --generate-notes --title "ClassMemo $tag" --draft
+          fi
+          # Resume an interrupted upload to this tag. Public artifacts are never replaced.
+          gh release upload "$tag" "$stage/"* --repo "$repo" --clobber
+          gh release view "$tag" --repo "$repo" --json assets --jq '.assets[].name' | LC_ALL=C sort > "$RUNNER_TEMP/remote-assets"
+          find "$stage" -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort > "$RUNNER_TEMP/local-assets"
+          diff -u "$RUNNER_TEMP/local-assets" "$RUNNER_TEMP/remote-assets"
+          gh release edit "$tag" --repo "$repo" --draft=false

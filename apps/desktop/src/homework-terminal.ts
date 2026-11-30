@@ -79,6 +79,7 @@ async function run() {
     node('message').textContent = writeError || msg;
     writeError = '';
   });
+  controls.root.querySelector<HTMLElement>('.cm-hw-members')!.tabIndex = 0;
   node('roster').append(controls.root);
   function draw() {
     node('title').textContent = state.snapshot.title;

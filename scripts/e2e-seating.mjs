@@ -21,6 +21,7 @@ try {
   const flush = () => page.evaluate(() => window.classmemoWorkbench.flush());
   const setup = page.locator('#wBlank');
   await setup.locator('#wClass').fill('五列一班、五列二班');
+  await setup.getByText('调整课桌布局', { exact: true }).click();
   await setup.getByLabel('每排座位列数').selectOption('5');
   assert(await setup.getByRole('heading', { name:'逐桌拼桌' }).isVisible());
   await setup.getByLabel('第 1 桌列').selectOption('1');

@@ -61,6 +61,17 @@ try {
   }, { family, rank });
   await flush();
   const teacherBounds = await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds());
+  async function sceneSignature(target) {
+    return target.evaluate(() => {
+      const svg = document.querySelector('.scene-svg');
+      const gradients = ['gWall', 'gFloor', 'gDeskTop', 'gChair', 'gChalk'].map(id => svg.querySelector('#' + id).outerHTML);
+      const seats = [...svg.querySelectorAll('[data-seat]')].map(seat => [
+        seat.dataset.seat, seat.querySelector('.desk-g')?.innerHTML,
+        seat.querySelector('.stu')?.getAttribute('transform'), seat.querySelector('.stu-in')?.innerHTML,
+      ]);
+      return { viewBox: svg.getAttribute('viewBox'), gradients, seats, teacher: svg.querySelector('.t-in')?.innerHTML };
+    });
+  }
   async function verifyCorners(target, privateRoom, flipped) {
     const regions = await target.evaluate(({ privateRoom }) => {
       const svg = document.querySelector(privateRoom ? '#stage .scene-svg' : '.room-plan');
@@ -100,6 +111,7 @@ try {
     .map(w => ({ public: /\/classroom\.html$/.test(w.webContents.getURL()), full: w.isFullScreen() })));
   assert.deepEqual((await nativeMode()).filter(w => w.full), [{ public: true, full: true }]);
   await verifyCorners(fullscreen, false, false);
+  assert.deepEqual(await sceneSignature(fullscreen), await sceneSignature(page), 'public and private views draw the same room, desks and figures');
   await capture(fullscreen, 'classroom-fullscreen-corners');
   await leaveFull.click();
   await leaveFull.waitFor({ state: 'hidden' });
@@ -107,6 +119,13 @@ try {
   await page.locator('[data-act="view-flip"]').click();
   await fullscreen.getByText('老师视角').waitFor();
   await verifyCorners(fullscreen, false, true);
+  assert.deepEqual(await sceneSignature(fullscreen), await sceneSignature(page), 'teacher viewpoint uses the same scene rotation on both displays');
+  await capture(page, 'workbench-compact-teacher');
+  await capture(fullscreen, 'classroom-compact-teacher');
+  for (const target of [page, fullscreen]) await target.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await capture(page, 'workbench-compact-dark');
+  await capture(fullscreen, 'classroom-compact-dark');
+  for (const target of [page, fullscreen]) await target.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await page.getByRole('button', { name: '全屏投屏', exact: true }).click();
   await leaveFull.waitFor();
   assert.equal(application.windows().length, 2);
@@ -126,7 +145,8 @@ try {
   await viewer.evaluate(() => { window.publicSnapshots = []; window.classmemoPresentation.subscribe(s => window.publicSnapshots.push(s)); });
   await viewer.waitForFunction(() => window.publicSnapshots.length);
   const snapshot = () => viewer.evaluate(() => window.publicSnapshots.at(-1));
-  assert.deepEqual(await viewer.evaluate(() => [typeof window.classmemo, typeof window.require, Object.keys(window.classmemoPresentation)]), ['undefined', 'undefined', ['subscribe']]);
+  assert.deepEqual(await sceneSignature(viewer), await sceneSignature(page));
+  assert.deepEqual(await viewer.evaluate(() => [typeof window.classmemo, typeof window.require, typeof window.S, typeof window.UI, Object.keys(window.classmemoPresentation)]), ['undefined', 'undefined', 'undefined', 'undefined', ['subscribe']]);
   const url = await page.evaluate(async () => {
     const a = await window.classmemo.importImage('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==', '测试图片');
     const url = window.classmemo.attachmentUrl(a.id), image = new Image(); image.src = url; await image.decode(); return url;

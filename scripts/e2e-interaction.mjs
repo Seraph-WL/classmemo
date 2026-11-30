@@ -93,7 +93,11 @@ try {
   assert.equal(await page.getByLabel('记录内容',{exact:true}).inputValue(),'未保存的观察'.repeat(40));
   const main = page.locator('.classmemo-tools-content');
   assert.equal(await main.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(32, 35, 34)');
-  assert.equal(await page.evaluate(()=>document.getAnimations().filter(a=>a.playState==='running' && a.effect?.getTiming().duration>1).length),0);
+  const activeAnimations = await page.evaluate(() => document.getAnimations()
+    .filter(animation => animation.playState === 'running' && animation.effect?.getTiming().duration > 1)
+    .map(animation => ({ name: animation.animationName || animation.transitionProperty || animation.id,
+      target: animation.effect?.target?.className, duration: animation.effect?.getTiming().duration })));
+  assert.deepEqual(activeAnimations, [], 'reduced motion should suppress transitions after reactivating the window');
   await setSize(720,640); await frame('04-dark-draft');
   await page.getByRole('dialog').getByRole('button',{name:'关闭',exact:true}).last().click();
   await page.getByRole('button',{name:'放弃修改',exact:true}).click();

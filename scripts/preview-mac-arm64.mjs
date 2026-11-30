@@ -9,6 +9,8 @@ if (process.platform !== 'darwin' || process.arch !== 'arm64') {
 const root = fileURLToPath(new URL('..', import.meta.url));
 const options = { cwd: root, stdio: 'inherit' };
 execFileSync('npm', ['run', 'build'], options);
-execFileSync('npm', ['run', 'package', '-w', '@classmemo/desktop', '--', '--mac', '--arm64', '--dir',
-  '-c.mac.identity=-', '-c.electronDist=' + join(root, 'node_modules', 'electron', 'dist')], options);
+execFileSync('npm', ['run', 'package', '-w', '@classmemo/desktop', '--', '--mac', 'zip', '--arm64',
+  '-c.mac.identity=-', '-c.extraMetadata.classmemoBuild=preview', '-c.electronDist=' + join(root, 'node_modules', 'electron', 'dist')], options);
+// A directory-only macOS build omits app-update.yml. The ZIP target also produces a directly runnable app.
+execFileSync(process.execPath, ['scripts/verify-update-feed.mjs', '--preview'], options);
 console.log('可直接打开 ' + join(root, 'release', 'mac-arm64', 'classmemo.app'));

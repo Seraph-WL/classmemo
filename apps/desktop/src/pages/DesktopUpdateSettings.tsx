@@ -8,8 +8,9 @@ import { Button, InlineError, Panel } from '../components/ui';
 
 const releases = 'https://github.com/Seraph-WL/classmemo/releases/latest';
 const labels: Record<DesktopUpdate['phase'], string> = {
-  idle: '工作台会在后台检查并下载正式更新。', checking: '正在检查更新…', current: '已是最新正式版本。',
+  idle: '工作台会在后台检查并下载正式更新。', checking: '正在检查更新…', current: '当前没有更高版本。',
   available: '有新版本可下载。', downloading: '正在下载安装包…', ready: '更新已准备好，正常退出应用时安装。也可以现在重启。',
+  unpublished: '此平台暂未发布更新包，工作台会继续自动检查。',
   installing: '正在准备重启安装…', error: '更新未完成。', unsupported: '当前运行方式支持手动更新。',
 };
 
@@ -47,18 +48,24 @@ export function DesktopUpdateSettings() {
     } finally { if (mounted.current) setBusy(false); }
   };
   const active = busy || phase === 'checking' || phase === 'downloading' || phase === 'installing';
-  const checkable = phase && ['idle', 'current', 'error', 'checking'].includes(phase);
+  const checkable = phase && ['idle', 'current', 'error', 'unpublished', 'checking'].includes(phase);
+  const description = phase === 'idle' && status?.preview ? '会自动检查正式版。首次换用正式版时，请从发布页安装。' :
+    phase === 'available' && status?.preview ? '正式版已发布。安装后，后续版本会自动下载。' :
+    phase ? status?.detail || labels[phase] : error ? '' : '正在读取更新状态…';
   const progress = status?.percent ?? 0;
   return <div className="cm-preferences"><Panel title="桌面更新" className="cm-pref-card">
     <div className="cm-update-product">
       <img width="46" height="46" src={brandIcon} alt=""/>
-      <div><strong>ClassMemo</strong><small>{status ? '当前版本 ' + status.current : '正在读取版本…'}</small></div>
+      <div><strong>ClassMemo</strong><small>{status ? (status.preview ? '本地体验版 ' : '当前版本 ') + status.current : '正在读取版本…'}</small></div>
     </div>
     <div className="cm-update-state">
       <div role="status">
         {status?.version && ['available','downloading','ready','installing'].includes(status.phase) &&
           <strong>新版本 {status.version}</strong>}
-        <p>{phase ? status?.detail || labels[phase] : error ? '' : '正在读取更新状态…'}</p>
+        <p>{description}</p>
+        {status?.lastCheckAt && <small>上次检查 {new Date(status.lastCheckAt).toLocaleString('zh-CN', {
+          month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
+        })}</small>}
       </div>
       {phase === 'downloading' && <div className="cm-download-progress">
         <progress value={progress} max={100} aria-label="下载进度"/><span>{progress}%</span>
@@ -67,10 +74,10 @@ export function DesktopUpdateSettings() {
       <div className="cm-pref-actions">
         {(checkable || (!status && error)) && <Button tone="primary" icon={RefreshCw}
           disabled={active} busy={phase === 'checking'} onClick={() => void act('check')}>{phase === 'error' ? '重新检查' : '检查更新'}</Button>}
-        {phase === 'available' && <Button tone="primary" icon={Download} disabled={active} onClick={() => void act('download')}>下载更新</Button>}
+        {phase === 'available' && !status?.preview && <Button tone="primary" icon={Download} disabled={active} onClick={() => void act('download')}>下载更新</Button>}
         {phase === 'ready' && <Button tone="primary" icon={RotateCw} disabled={active} onClick={() => void act('install')}>重启并安装</Button>}
-        <Button tone={phase === 'unsupported' ? 'default' : 'ghost'} icon={ExternalLink} disabled={phase === 'installing'}
-          onClick={() => void bridge().openExternal(releases).catch(e => setError(errorMessage(e)))}>查看发布记录</Button>
+        <Button tone={status?.preview && phase === 'available' ? 'primary' : phase === 'unsupported' ? 'default' : 'ghost'} icon={ExternalLink} disabled={phase === 'installing'}
+          onClick={() => void bridge().openExternal(releases).catch(e => setError(errorMessage(e)))}>{phase === 'available' && status?.preview ? '下载正式版' : '查看发布记录'}</Button>
       </div>
     </div>
   </Panel></div>;

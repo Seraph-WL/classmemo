@@ -263,7 +263,8 @@ async function ready() {
       return restartBlocker(hasUnsavedChanges, printing || worker.hasPendingRequests, audio.state, tasks, syncPromise ? 'syncing' : sync.status);
     }, locked => {
       if (window && !window.isDestroyed()) window.setEnabled(!locked);
-    }, version => send({ type: 'desktop.update-ready', version }));
+    }, version => send({ type: 'desktop.update-version', version }),
+    app.isPackaged && JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8')).classmemoBuild === 'preview');
   updates.startAutomaticChecks();
   ipcMain.handle('classmemo:update-desktop', (event, action) => {
     trusted(event, true);

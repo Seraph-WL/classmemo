@@ -5,10 +5,15 @@ export function enterWorkspace(element: HTMLElement | null) {
   const previous = element.getAnimations().find(animation => animation.id === 'workspace-navigation');
   const from = previous ? getComputedStyle(element).opacity : '.68';
   previous?.cancel();
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  element.animate([{opacity: from}, {opacity: 1}], {
+  const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (preference.matches) return;
+  const animation = element.animate([{opacity: from}, {opacity: 1}], {
     id: 'workspace-navigation', duration: 155, easing: 'cubic-bezier(.2,.8,.2,1)',
   });
+  const stop = () => { if (preference.matches) animation.cancel(); };
+  const cleanup = () => preference.removeEventListener('change', stop);
+  preference.addEventListener('change', stop);
+  void animation.finished.then(cleanup, cleanup);
 }
 
 export function installNotices(ui: Upstream) {

@@ -50,6 +50,8 @@ export function roomSnapshot(u: Upstream, title = '我们的教室'): ClassroomS
   const seats = u.seatMapOf(cls, layout).of;
   return sanitizeClassroomSnapshot({ kind: 'classroom', className: cls?.name ?? '', view: classroomView(u), title,
     seating: cls ? roomSeating(layout) : undefined,
+    scenery: Number.isInteger(u.Cls?.extra) ? { sideSpace: u.Cls.extra,
+      teacherIcon: u.S.settings?.teacher?.gender === 'M' ? 'swoop' : 'bun' } : undefined,
     students: (cls?.students ?? []).map(s => ({ id: s.id, name: s.name, seat: seats[s.id] ?? '' })) });
 }
 

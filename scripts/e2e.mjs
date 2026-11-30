@@ -18,3 +18,7 @@ await import('./e2e-workstation-layout.mjs');
 await import('./e2e-presentation-terminal-ux.mjs');
 
 await import('./e2e-resource-profile.mjs');
+
+await import('./e2e-welcome.mjs');
+
+await import('./e2e-pane-scrolling.mjs');

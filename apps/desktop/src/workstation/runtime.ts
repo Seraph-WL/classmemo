@@ -1,3 +1,5 @@
+import { nativeReadingPanes } from './pane-scroll';
+import './pane-scroll.css';
 import { enterWorkspace, installNotices, restoreReadingPosition } from "./interaction";
 import { version as desktopVersion } from "../../package.json";
 import licenseText from "../../../../LICENSE?raw";
@@ -8,6 +10,7 @@ import { decorateWrongQuestions, installAssessmentTools } from "./assessment-too
 import { installHomework } from "./homework";
 import { installClassroom } from "./classroom";
 import { installSeating } from "./seating";
+import { installWelcome } from "./welcome";
 import { installBrand } from "./brand";
 import { hasWorkspaceDirty, setWorkspaceDirty } from "./dirty";
 
@@ -396,12 +399,13 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   }
   // A delayed bank search otherwise navigates back after the teacher has already opened a paper.
   const restoreNotices = installNotices(upstream.UI);
+  const panes = nativeReadingPanes(upstream);
   const positions = new Map<string, number>();
   let visiblePage = '';
   let cancelRestore = () => {};
   const navigate = upstream.UI.go;
   upstream.UI.go = function (page: string, ...options: unknown[]) {
-    cancelRestore();
+    cancelRestore(); panes.remember();
     const location = options[0] as { sec?: string; id?: string } | undefined;
     const key = JSON.stringify([page, upstream.S?.settings?.cur, location?.sec, location?.id]);
     const previous = document.querySelector<HTMLElement>("#main > .page");
@@ -416,16 +420,17 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       if (upstream.UI.page === "qpaper") clearTimeout(upstream.QP?.t);
     }
     const result = navigate.call(this, page, ...options);
+    panes.refresh();
     const viewport = document.querySelector<HTMLElement>("#main > .page");
     if (viewport && positions.has(key)) cancelRestore = restoreReadingPosition(viewport, positions.get(key)!);
     if (changedPage) enterWorkspace(document.getElementById("main"));
     return result;
   };
-  let preparedVersion = '';
-  function showPreparedVersion() {
+  let updateVersion = '';
+  function showUpdateVersion() {
     const link = document.querySelector<HTMLElement>('#app .side-foot [data-page="settings"]');
     if (!link) return;
-    if (!preparedVersion) {
+    if (!updateVersion) {
       if (link.hasAttribute('data-update-ready')) {
         delete link.dataset.updateReady;
         link.removeAttribute('aria-label');
@@ -434,14 +439,15 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       return;
     }
     link.dataset.updateReady = 'true';
-    link.title = '设置 · 新版本已准备好';
-    link.setAttribute('aria-label', '设置，新版本已准备好');
+    link.title = '设置 · 有新版本 ' + updateVersion;
+    link.setAttribute('aria-label', '设置，有新版本 ' + updateVersion);
   }
   void bridge.updateDesktop?.('status').then(status => {
-    if (status.phase === 'ready' && status.version) { preparedVersion = status.version; showPreparedVersion(); }
+    if ((status.phase === 'ready' || (status.preview && status.phase === 'available')) && status.version) { updateVersion = status.version; showUpdateVersion(); }
   }).catch(() => {});
   const shell = upstream.UI.shell;
   upstream.UI.shell = function () {
+    panes.remember();
     const docked = document.querySelector<HTMLElement>("#app > #classmemo-tools");
     if (docked) document.body.append(docked);
     shell.apply(this, arguments);
@@ -463,7 +469,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     }
     const foot = document.querySelector("#app .side-foot");
     foot?.querySelector(".sign")?.remove();
-    showPreparedVersion();
+    showUpdateVersion();
     if (foot && nav) {
       const scroll = document.createElement("div"); scroll.className = "cm-side-scroll";
       nav.before(scroll);
@@ -771,7 +777,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   };
   window.addEventListener("beforeunload", beforeUnload);
   const unsubscribe = bridge.subscribe((event) => {
-    if (event.type === "desktop.update-ready" && typeof event.version === "string") { preparedVersion = event.version; showPreparedVersion(); }
+    if (event.type === "desktop.update-version" && typeof event.version === "string") { updateVersion = event.version; showUpdateVersion(); }
     if (event.type === "entity.changed" || event.type === "legacy.imported" || event.type === "sync.completed") {
       externalGeneration++; externalPending = true; scheduleRefresh(); renderStatus();
     }
@@ -801,14 +807,9 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   const restoreAssessment = installAssessmentTools(upstream);
   const restoreHomework = installHomework(upstream, bridge, () => queue.flush());
   const restoreClassroom = installClassroom(upstream, bridge);
+  const restoreWelcome = installWelcome(upstream);
   const restoreSeating = installSeating(upstream);
   upstream.boot();
-  const welcome = document.getElementById("welcome");
-  if (welcome) {
-    const info = welcome.querySelector(".muted");
-    if (info?.textContent?.includes("浏览器")) info.textContent = "教学数据保存在本机数据库，模型与多设备同步可在进入后配置。";
-
-  }
   renderStatus();
   async function refresh() {
     await ai?.refresh();
@@ -851,7 +852,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       studentDrawer = undefined;
     },
     dispose: () => {
-      disposed = true; cancelRestore(); restoreNotices(); restoreSeating(); restoreAssessment(); restoreHomework(); restoreClassroom(); upstream.UI.go = navigate; restoreBrand(); clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
+      disposed = true; cancelRestore(); panes.dispose(); restoreNotices(); restoreSeating(); restoreWelcome(); restoreAssessment(); restoreHomework(); restoreClassroom(); upstream.UI.go = navigate; restoreBrand(); clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
       window.open = oldOpen; window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("input", changedInput, true); document.removeEventListener("change", changedInput, true); document.removeEventListener("focusout", scheduleRefresh);
       setWorkspaceDirty(bridge, dirtySource, false); setWorkspaceDirty(bridge, editSource, false);

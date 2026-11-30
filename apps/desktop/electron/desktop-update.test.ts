@@ -4,13 +4,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { DesktopUpdates, restartBlocker } from './desktop-update';
 
 const release = { isUpdateAvailable: true, updateInfo: { version: '1.1.0', files: [{ url: 'ClassMemo-1.1.0-mac-arm64.zip', sha512: 'hash' }] } };
-function setup(guard = vi.fn<() => Promise<string | undefined>>().mockResolvedValue(undefined)) {
+function setup(guard = vi.fn<() => Promise<string | undefined>>().mockResolvedValue(undefined), preview = false) {
   const engine = Object.assign(new EventEmitter(), {
     autoDownload: true, autoInstallOnAppQuit: true, allowPrerelease: true, allowDowngrade: true,
     checkForUpdates: vi.fn(async () => release), downloadUpdate: vi.fn(async () => []), quitAndInstall: vi.fn(),
   });
   const lock = vi.fn();
-  const api = new DesktopUpdates('1.0.0', engine as unknown as AppUpdater, '-arm64.zip', guard, lock);
+  const api = new DesktopUpdates('1.0.0', engine as unknown as AppUpdater, '-arm64.zip', guard, lock, undefined, preview);
   return { engine, api, lock };
 }
 describe('desktop updates', () => {
@@ -39,6 +39,29 @@ describe('desktop updates', () => {
       await vi.advanceTimersByTimeAsync(6 * 60 * 60_000);
       expect(engine.checkForUpdates).toHaveBeenCalledTimes(1);
     } finally { api.stopAutomaticChecks(); vi.useRealTimers(); }
+  });
+  it('keeps checking after a missing release manifest, and records real checks', async () => {
+    vi.useFakeTimers();
+    const { api, engine } = setup();
+    try {
+      engine.checkForUpdates.mockRejectedValueOnce(Object.assign(Error('no manifest'), { code: 'ERR_UPDATER_CHANNEL_FILE_NOT_FOUND' }));
+      expect((await api.handle('status')).lastCheckAt).toBeUndefined();
+      api.startAutomaticChecks();
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(await api.handle('status')).toMatchObject({ phase: 'unpublished', lastCheckAt: Date.now() });
+      await vi.advanceTimersByTimeAsync(6 * 60 * 60_000);
+      expect(await api.handle('status')).toMatchObject({ phase: 'ready', lastCheckAt: Date.now() });
+    } finally { api.stopAutomaticChecks(); vi.useRealTimers(); }
+  });
+  it('discovers formal releases from a local Mac preview without scheduling a native replacement', async () => {
+    const { api, engine } = setup(undefined, true);
+    await api.handle('check');
+    const result = await api.handle('download');
+    expect(result).toMatchObject({ phase: 'available', preview: true, version: release.updateInfo.version });
+    expect(engine.autoInstallOnAppQuit).toBe(false);
+    expect(engine.downloadUpdate).not.toHaveBeenCalled();
+    await api.handle('install');
+    expect(engine.quitAndInstall).not.toHaveBeenCalled();
   });
   it('retains the download when work is in progress and unlocks when native install fails', async () => {
     const guard = vi.fn<() => Promise<string | undefined>>().mockResolvedValueOnce('请保存草稿。').mockResolvedValueOnce(undefined);

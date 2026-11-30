@@ -57,7 +57,34 @@ body:has(#app[data-workspace-page]) :is(#drawerHost, #modalHost) { visibility: h
 #app .side-foot .nav { display: flex; align-items: center; gap: 2px; }
 #app .side-foot .nav > a { min-width: 0; flex: 1; }
 #app .side-foot .cm-utility { width: 32px; height: 32px; flex: none; padding: 0; justify-content: center; color: var(--ink2); }
-#app .top-tools { right: 16px; }
+/* Reserve real layout space for both groups as the sidebar and daily rail change width. */
+#app .class-page {
+  container: classroom / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: max-content max-content;
+  align-content: start;
+  align-items: start;
+  gap: 7px 12px;
+  padding: 12px 16px 0;
+}
+#app .class-page #clsBar, #app .class-page .top-tools {
+  position: static;
+  grid-row: 1;
+  min-width: 0;
+  max-width: 100% !important;
+}
+#app .class-page #clsBar { grid-column: 1; overflow-x: auto; scrollbar-width: none; }
+#app .class-page .top-tools { grid-column: 2; }
+@container classroom (max-width: 835px) {
+  #app .class-page #clsBar, #app .class-page .top-tools { grid-column: 1 / -1; }
+  #app .class-page .top-tools {
+    grid-row: 2; gap: 5px; overflow-x: auto; overscroll-behavior-inline: contain;
+    scrollbar-width: thin; padding: 1px 0 3px;
+  }
+  #app .class-page .top-tools > * { flex: none; }
+  #app .class-page .stage { top: 46px; }
+}
 #app .page-head { flex-wrap: wrap; row-gap: 10px; }
 #app .page-head > div { max-width: 100%; }
 #app .set-layout { grid-template-columns: 160px minmax(0, 1fr); }
@@ -72,9 +99,6 @@ body:has(#app[data-workspace-page]) :is(#drawerHost, #modalHost) { visibility: h
   #app .set-nav { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 }
 @media (max-width: 880px) {
-  #app .class-page .top-tools { top: 54px; left: 16px; right: auto; gap: 5px; }
-  #app .class-page #clsBar { max-width: calc(100% - 32px) !important; }
-  #app .class-page .stage { top: 42px; }
   #app .class-page .dock { max-width: calc(100% - 12px); }
   #app .class-page .dock .seg button { padding-inline: 9px; }
   #app .page { padding: 18px 16px 28px; }

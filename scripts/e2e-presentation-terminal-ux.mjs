@@ -58,19 +58,25 @@ async function frameTimes(page, name, scrollSelector, external) {
     }
     requestAnimationFrame(step);
   }), scrollSelector);
-  if (external) await external();
-  report[name] = await result;
+  const [measurement] = await Promise.all([result, external?.()]);
+  report[name] = measurement;
   if (scrollSelector) assert(report[name].movementPx > 0, name + ' must actually scroll');
 }
 async function tap(page, selector) {
   const target = page.locator(selector).first();
-  await target.scrollIntoViewIfNeeded();
-  const box = await target.boundingBox();
-  assert(box.width >= 40 && box.height >= 43, selector + ' touch target');
   const cdp = await page.context().newCDPSession(page);
   try {
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width/2, y: box.y + box.height/2 }] });
+    await target.scrollIntoViewIfNeeded();
+    const point = await target.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      if (box.width < 40 || box.height < 43) throw Error('Touch target is too small.');
+      const x = (Math.max(box.left, 0) + Math.min(box.right, innerWidth)) / 2;
+      const y = (Math.max(box.top, 0) + Math.min(box.bottom, innerHeight)) / 2;
+      if (!el.contains(document.elementFromPoint(x, y))) throw Error('Touch point missed ' + el.outerHTML);
+      return { x, y };
+    });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   } finally { await cdp.detach(); }
 }
@@ -131,7 +137,9 @@ try {
   assert.equal(await update(room), false);
   await teacher.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ filePath, canceled: false }); }, grant);
   await main.evaluate(scope => window.classmemo.homeworkGrant('issue', scope), scope);
-  assert.equal(JSON.parse(await readFile(grant)).snapshot.students.length, students.length);
+  const enrolled = JSON.parse(await readFile(grant)).snapshot.students;
+  assert.equal(enrolled.length, students.length);
+  assert.deepEqual(enrolled.filter(student => student.mark), [], 'fresh grant contains no registered students');
   ({ application: rep, displayServer: repDisplay } = await launchDesktop(root, join(data, 'rep'), [grant]));
   const terminal = await rep.firstWindow();
   terminal.on('pageerror', e => errors.push(e.message));
@@ -163,20 +171,32 @@ try {
   }), 'all lines of the long name must stay inside the student button');
   await shot(terminal, 'terminal-long-dark-375');
   await frameTimes(terminal, 'terminalLongRosterScroll375', '.cm-hw-members');
+  const selectedIds = () => terminal.locator('[data-sid][aria-pressed="true"]').evaluateAll(buttons => buttons.map(button => button.dataset.sid));
   await frameTimes(terminal, 'terminalTouchSelectionAndWrite375', null, async () => {
+    assert.deepEqual(await selectedIds(), [], 'focus, refresh, resize and scroll must leave the roster unselected');
     await tap(terminal, '[data-sid="ux-1"]');
     await terminal.waitForFunction(() => document.querySelector('[data-sid="ux-1"]').getAttribute('aria-pressed') === 'true');
     const submit = terminal.locator('[data-set]').getByRole('button', { name: '已交', exact: true });
-    await submit.scrollIntoViewIfNeeded();
+    assert.deepEqual(await selectedIds(), ['ux-1'], 'only the intended student may be submitted');
     await tap(terminal, '[data-set] button:first-of-type');
     await terminal.waitForFunction(() => document.querySelector('[data-sid="ux-1"] [data-mark="ok"]'));
     assert(await submit.isDisabled());
+    assert.deepEqual(await selectedIds(), [], 'submitted selection must be cleared before tapping again');
     await tap(terminal, '[data-set] button:first-of-type');
   });
   await terminal.waitForFunction(() => document.querySelector('#sync').textContent.includes('待同步 0'));
+  const markedIds = await terminal.locator('[data-sid]:has([data-mark="ok"])').evaluateAll(buttons => buttons.map(button => button.dataset.sid));
+  assert.deepEqual(markedIds, ['ux-1'], 'the acknowledged roster must contain only the submitted student');
   await main.waitForFunction(({assignmentId}) => window.hwById(assignmentId)?.st?.['ux-1'] === 'ok', scope);
   const marks = await main.evaluate(({assignmentId}) => window.hwById(assignmentId).st, scope);
   assert.deepEqual(marks, { 'ux-1': 'ok' });
+  const stored = await main.evaluate(async ({ assignmentId }) => {
+    const rows = await window.classmemo.request('entity.list', {
+      kind: 'workstation', filters: { collection: '__hwStatus', homeworkId: assignmentId },
+    });
+    return rows.items.map(row => ({ id: row.data.value.sid, status: row.data.value.status, revision: row.revision }));
+  }, scope);
+  assert.deepEqual(stored, [{ id: 'ux-1', status: 'ok', revision: 1 }], 'the teacher must persist exactly one registration');
   await teacher.evaluate(({dialog}) => { dialog.showMessageBox = async () => ({ response: 1 }); });
   await main.evaluate(scope => window.classmemo.homeworkGrant('revoke', scope), scope);
   await terminal.waitForFunction(() => document.querySelector('#sync').dataset.state === 'revoked');

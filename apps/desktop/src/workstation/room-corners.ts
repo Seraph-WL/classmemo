@@ -22,3 +22,9 @@ function corner(name: string, art: string, x: number, y: number, rotated: boolea
 export function roomCorners(x: number, bookY: number, cleaningY: number, rotated = false, duty = false) {
   return corner('图书角', library, x, bookY, rotated, false) + corner('卫生角', cleaning, x, cleaningY, rotated, duty);
 }
+
+export function compactRoomCorners(l: { WT: number; gx0: number; flip: boolean; duty?: unknown }, top: number, span: number) {
+  const book = Math.min(170, span * .25);
+  const cleaning = Math.max(book + 88, Math.min(370, span * .64));
+  return roomCorners((l.WT + l.gx0) / 2, top + book, top + cleaning, l.flip, !!l.duty);
+}

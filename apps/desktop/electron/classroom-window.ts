@@ -49,7 +49,7 @@ export class ClassroomWindow {
     isolated.setPermissionCheckHandler(() => false);
     const window = new BrowserWindow({
       ...(mode === 'fullscreen' ? windowedBounds(projectorDisplay(teacherBounds).workArea) : { width: 1280, height: 800 }),
-      minWidth: 360, minHeight: 400, show: false, backgroundColor: nativeTheme.shouldUseDarkColors ? '#202521' : '#faf7ef',
+      minWidth: 360, minHeight: 400, show: false, backgroundColor: nativeTheme.shouldUseDarkColors ? '#202322' : '#f5f5f4',
       title: 'ClassMemo · 课堂展示', autoHideMenuBar: true, icon: join(__dirname, '../../resources/icon.png'),
       webPreferences: { session: isolated, preload: join(__dirname, '../preload/classroom.cjs'),
         contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false },

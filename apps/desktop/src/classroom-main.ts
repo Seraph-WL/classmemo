@@ -1,5 +1,6 @@
 import type { ClassroomPresentationBridge } from '@classmemo/shared';
 import { renderPresentation } from './workstation/presentation';
+import { updateRoomClock } from './workstation/public-room';
 import 'katex/dist/katex.min.css';
 import './workstation/presentation.css';
 
@@ -9,4 +10,5 @@ declare global {
 
 const root = document.getElementById('presentation')!;
 const unsubscribe = window.classmemoPresentation?.subscribe(snapshot => renderPresentation(root, snapshot));
-if (unsubscribe) window.addEventListener('pagehide', unsubscribe, { once: true });
+const clock = window.setInterval(() => updateRoomClock(root), 30_000);
+window.addEventListener('pagehide', () => { unsubscribe?.(); window.clearInterval(clock); }, { once: true });

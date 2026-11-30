@@ -21,6 +21,8 @@ import { AssessmentDetail } from "../pages/Assessments";
 import { TodosPage } from "../pages/Todos";
 import { SettingsSection, type DesktopSection } from "../pages/Settings";
 import panelStyles from "./tools.css?inline";
+import paneStyles from "./pane-scroll.css?inline";
+import { embeddedReadingPanes, PaneScrollMemory } from "./pane-scroll";
 import styles from "../styles.css?inline";
 import selectStyles from "../select.css?inline";
 import mathStyles from "katex/dist/katex.min.css?inline";
@@ -103,10 +105,12 @@ function Tools({ controller, host, onClose, gradedQuestions }: { gradedQuestions
   const replay = useRef<(() => void) | null>(null);
   const section = useRef<HTMLElement>(null);
   const scrollPositions = useRef(new Map<string, number>());
+  const panePositions = useRef(new PaneScrollMemory());
   const positionKey = JSON.stringify([app.route.page, app.route.id, app.route.action, app.route.query, app.selectedClassId, app.route.studentId]);
   useLayoutEffect(() => {
     const viewport = section.current;
     if (!open || !viewport) return;
+    const releasePanes = embeddedReadingPanes(viewport, app.route.page, positionKey, panePositions.current);
     const cancel = restoreReadingPosition(viewport, scrollPositions.current.get(positionKey) || 0);
     const remember = () => {
       const positions = scrollPositions.current;
@@ -114,7 +118,7 @@ function Tools({ controller, host, onClose, gradedQuestions }: { gradedQuestions
       positions.set(positionKey, viewport.scrollTop);
     };
     viewport.addEventListener("scroll", remember, { passive: true });
-    return () => { cancel(); viewport.removeEventListener("scroll", remember); };
+    return () => { releasePanes?.(); cancel(); viewport.removeEventListener("scroll", remember); };
   }, [positionKey, open]);
   const priorFocus = useRef<HTMLElement | null>(null);
   const route = useRef(app.route);
@@ -285,7 +289,7 @@ export function mountTools(controller: ToolsController, onClose: ReturnTo, grade
   document.body.append(host);
   const shadow = host.attachShadow({ mode: "open" });
   const style = document.createElement("style");
-  style.textContent = styles + mathStyles + panelStyles + selectStyles;
+  style.textContent = styles + mathStyles + panelStyles + selectStyles + paneStyles;
   const container = document.createElement("div"); container.className = "cm-tools-root"; shadow.append(style, container);
   const root = createRoot(container);
   root.render(<ToolsErrorBoundary><AppProvider initialRoute={{ page: "records" }}><Tools gradedQuestions={gradedQuestions} controller={controller} host={host} onClose={onClose} /></AppProvider></ToolsErrorBoundary>);
