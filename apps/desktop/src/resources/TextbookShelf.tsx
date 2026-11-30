@@ -330,7 +330,8 @@ export function TextbookShelf({
                 .map(tile)}
             </div>
             <Pagination
-              page={current}
+              label="教材书架分页"
+              page={page}
               total={filtered.length}
               pageSize={pageSize}
               onChange={setPage}

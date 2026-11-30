@@ -1,3 +1,4 @@
+@import "./components/pagination.css";
 /* ClassMemo tools render inside the classroom's ShadowRoot. The classroom
    supplies --font, --bg, --panel, --side, --fill, --fill2, --line, --line2,
    --ink and --ink2 through the host. Keep the host transparent when closed. */
@@ -1022,19 +1023,6 @@ input[type="checkbox"] {
   background: var(--fill);
   border-color: var(--line2);
   color: var(--ink);
-}
-.pagination {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 17px 22px;
-  border-top: 1px solid var(--line);
-  font-size: 11px;
-  color: var(--muted);
-}
-.pagination .button-group {
-  gap: 5px;
 }
 .inline-error {
   display: flex;

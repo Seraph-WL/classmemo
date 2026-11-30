@@ -2,6 +2,8 @@ import { expect, it } from "vitest";
 import { taxonomyRepo, type TaxonomyTopic, type TaxonomyQuestion } from "@classmemo/shared";
 import { taxonomyPick } from "./taxonomy-picks";
 import { figureImage } from "./taxonomy-figures";
+import { matchingRangeTopics } from "./taxonomy-range";
+import { defaultSelection } from "./model";
 
 const sample: TaxonomyTopic = { id: "topic", name: "示例", stage: "初中", grade: "八年级", volume: "上册",
   chapter: "第一章", domain: "数学", description: "说明", mastery: [], standards: [], prerequisites: [] };
@@ -20,5 +22,22 @@ it("renders only supported static shapes in upstream figures", () => {
   expect(figureImage(svg('<circle cx="1" cy="3" r="1"/>')).width).toBe(80);
   for (const child of ['<image href="https://example.com"/>', '<text onclick="bad()">a</text>', '<path fill="url(https://example.com)"/>']) {
     expect(() => figureImage(svg(child))).toThrow();
+  }
+});
+
+it("ranks exact knowledge points before related names and chapter matches in the teaching stage", () => {
+  const topics: TaxonomyTopic[] = [
+    { ...sample, id: "chapter", name: "平方差公式", chapter: "八上 第十六章 整式的乘法 16.3" },
+    { ...sample, id: "partial", name: "因式分解的应用" },
+    { ...sample, id: "exact", name: "因式分解" },
+    { ...sample, id: "senior", name: "因式分解", stage: "高中" },
+  ];
+  const range = { ...defaultSelection, knowledgePoints: ["因式分解"], chapter: "第十章 整式的乘法" };
+  const hits = matchingRangeTopics(topics, "math", range);
+  expect(hits.map(m => m.topic.id)).toEqual(["exact", "partial", "chapter"]);
+  expect(hits.at(-1)?.reason).toContain(range.chapter);
+  expect(matchingRangeTopics(topics, "physics", range)).toEqual([]);
+  for (const chapter of ["", "第十六章", "八上", "必修第一册"]) {
+    expect(matchingRangeTopics(topics, "math", { ...defaultSelection, chapter })).toEqual([]);
   }
 });

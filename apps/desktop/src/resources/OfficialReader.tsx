@@ -1,16 +1,19 @@
 import { useState } from "react";
 import { workstationId } from "@classmemo/shared";
 import { bridge } from "../api";
-import { Button, Dialog, Field, InlineError, Loading } from "../components/ui";
+import { Button, Dialog, Field, InlineError, Loading, Pagination } from "../components/ui";
 import { useOperation, useResource } from "../hooks";
 import {
   paperSources as papers,
   paperSections as sections,
 } from "./paper-sources";
 import fuzhouCrops from "./exam-crops.json";
+import regionalCrops from "./regional-crops.json";
 import mathCrops from "./high-math-crops.json";
 const crops = [
-  ...fuzhouCrops.map((c) => ({ ...c, left: 0, right: 1000, explanation: "" })),
+  ...[...fuzhouCrops, ...regionalCrops].map((c) => ({
+    ...c, left: 0, right: 1000, explanation: "",
+  })),
   ...mathCrops,
 ];
 import type { PickedQuestion } from "./shelf";
@@ -76,10 +79,10 @@ export function OfficialReader({
   const [answerMode, setAnswerMode] = useState(false),
     [answerPage, setAnswerPage] = useState(section.answerStart);
   const op = useOperation();
-  async function readPage(pageNumber: number) {
+  async function readPage(pageNumber: number, attachmentId = id) {
     const read = bridge().previewResourcePage;
     if (!read) throw Error("PDF 阅读服务不可用。");
-    return read(id, pageNumber);
+    return read(attachmentId, pageNumber);
   }
   const scan = useResource(
     "official-crop:" + id + ":" + page,
@@ -87,8 +90,15 @@ export function OfficialReader({
     { refreshOnWorkspaceChange: false },
   );
   const solution = useResource(
-    "official-answers:" + id + ":" + answerMode + ":" + answerPage,
-    async () => answerMode ? readPage(answerPage) : undefined,
+    "official-answers:" + (section.answerFileId ?? id) + ":" + answerMode + ":" + answerPage,
+    async () => {
+      if (!answerMode) return;
+      if (!section.answerFileId) return readPage(answerPage);
+      const download = bridge().downloadOfficialPaper;
+      if (!download) throw Error("独立答案下载服务不可用。");
+      const file = await download(section.answerFileId);
+      return readPage(answerPage, file.id);
+    },
     { refreshOnWorkspaceChange: false },
   );
   const indexed = crops.filter(
@@ -140,7 +150,9 @@ export function OfficialReader({
       " · PDF 第 " +
       page +
       " 页" +
-      (doc.hasAnswers
+      (section.answerFileId
+        ? " · 官方参考答案另册"
+        : doc.hasAnswers
         ? " · 参考答案始于第 " + section.answerStart + " 页"
         : " · " + doc.format) +
       "\n" +
@@ -185,29 +197,17 @@ export function OfficialReader({
       title={
         doc.stage === "高中"
           ? doc.title
-          : doc.year + " 福建中考 · " + section.subject
+          : doc.year + " " + doc.edition + " · " + section.subject
       }
       subtitle={doc.publisher + " · " + doc.format}
       onClose={onClose}
       busy={op.busy}
     >
       <div className="form-grid">
-        <Field label="试题页">
-          <select
-            value={page}
-            onChange={(e) => changePage(Number(e.target.value))}
-          >
-            {Array.from(
-              { length: section.answerStart - section.questionStart + 1 },
-              (_, i) => section.questionStart + i,
-            ).map((p) => (
-              <option key={p} value={p}>
-                原卷第 {p} 页
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="按题定位">
+        <Pagination label="试题页" unit="页" firstNumber={section.questionStart}
+          page={page - section.questionStart} total={section.questionEnd - section.questionStart + 1} pageSize={1}
+          onChange={index => changePage(section.questionStart + index)}/>
+        {indexed.length > 0 && <Field label="按题定位">
           <select
             value=""
             onChange={(e) => {
@@ -230,7 +230,7 @@ export function OfficialReader({
               </option>
             ))}
           </select>
-        </Field>
+        </Field>}
       </div>
       {doc.hasAnswers && (
         <details
@@ -240,21 +240,9 @@ export function OfficialReader({
           <summary>查看本卷官方参考答案</summary>
           {answerMode && (
             <>
-              <Field label="答案页">
-                <select
-                  value={answerPage}
-                  onChange={(e) => setAnswerPage(Number(e.target.value))}
-                >
-                  {Array.from(
-                    { length: section.lastPage - section.answerStart + 1 },
-                    (_, i) => section.answerStart + i,
-                  ).map((p) => (
-                    <option key={p} value={p}>
-                      第 {p} 页
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              <Pagination label="答案页" unit="页" firstNumber={section.answerStart}
+                page={answerPage - section.answerStart} total={section.lastPage - section.answerStart + 1} pageSize={1}
+                onChange={index => setAnswerPage(section.answerStart + index)}/>
               {solution.loading ? (
                 <Loading />
               ) : (

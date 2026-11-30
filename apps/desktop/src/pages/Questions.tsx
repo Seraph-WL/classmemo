@@ -219,7 +219,7 @@ export function QuestionsPage({ reviewOnly = false }: { reviewOnly?: boolean } =
       )}
       <Pagination
         page={page}
-        total={questions.data?.total || 0}
+        total={questions.data?.total}
         pageSize={20}
         onChange={setPage}
       />

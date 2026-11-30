@@ -1,0 +1,30 @@
+[
+  {
+    "id": "sd-gk-2024-phys-excerpt",
+    "title": "2024 山东等级考物理 · 试题分析样稿",
+    "year": 2024,
+    "subjects": [
+      "物理"
+    ],
+    "region": "山东",
+    "sourceUrl": "https://www.sdzk.cn/NewsInfo.aspx?NewsID=6936",
+    "pdfUrl": "https://www.sdzk.cn/Floadup/file/20250623/6388626789249873232486455.pdf",
+    "sha256": "71d219d47be21545fe1731b5728612f552e017aee15b5678727a07debe71d2a0",
+    "bytes": 282209,
+    "pages": 1
+  },
+  {
+    "id": "sd-gk-2024-politics-excerpt",
+    "title": "2024 山东等级考思想政治 · 试题分析样稿",
+    "year": 2024,
+    "subjects": [
+      "思想政治"
+    ],
+    "region": "山东",
+    "sourceUrl": "https://www.sdzk.cn/NewsInfo.aspx?NewsID=6936",
+    "pdfUrl": "https://www.sdzk.cn/Floadup/file/20250623/6388626788757792235883023.pdf",
+    "sha256": "a99e73f3a6eb0bf5875ac95f71b9bd52edbff88491439ad69dfe183842928039",
+    "bytes": 9025262,
+    "pages": 1
+  }
+]

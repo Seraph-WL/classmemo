@@ -244,7 +244,7 @@ export function PapersPage() {
         )}
         <Pagination
           page={page}
-          total={papers.data?.total || 0}
+          total={papers.data?.total}
           pageSize={20}
           onChange={setPage}
         />
@@ -583,7 +583,7 @@ function QuestionPicker({
       )}
       <Pagination
         page={page}
-        total={questions.data?.total || 0}
+        total={questions.data?.total}
         pageSize={20}
         onChange={setPage}
       />

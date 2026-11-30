@@ -1,0 +1,32 @@
+cm-workstation-pager { display: block; min-width: 0; }
+.pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-width: 0;
+  padding: 12px clamp(6px, 2%, 18px);
+  border-top: 1px solid var(--line);
+  color: var(--ink2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pagination-summary { margin-inline-end: auto; }
+.pagination-pages, .pagination-jump { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.pagination button, .pagination input {
+  box-sizing: border-box;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  background: var(--panel);
+  color: var(--ink);
+}
+.pagination button { display: inline-grid; place-items: center; min-width: 32px; padding: 0 7px; cursor: pointer; }
+.pagination button:hover:enabled { background: var(--fill); }
+.pagination button[aria-current="page"] { border-color: var(--ink2); background: var(--fill2); font-weight: 700; }
+.pagination button:disabled { opacity: .4; cursor: default; }
+.pagination :is(button,input):focus-visible { outline: 2px solid var(--ink2); outline-offset: 1px; }
+.pagination svg { width: 16px; height: 16px; }
+.pagination-gap { padding: 0 2px; }
+.pagination .pagination-jump input { min-height: 32px; width: 5ch; min-width: 48px; padding: 0 4px; text-align: center; }

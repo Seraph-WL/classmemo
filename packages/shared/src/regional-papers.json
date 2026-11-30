@@ -1,0 +1,540 @@
+[
+  {
+    "id": "fj-2019-general",
+    "title": "2019 福建中考七科试卷及答案合订本",
+    "year": 2019,
+    "region": "福建",
+    "publisher": "泉州市教育局",
+    "grade": "九年级",
+    "volume": "合订本",
+    "sourceUrl": "https://jyj.quanzhou.gov.cn/wsbs/bgxz/202003/t20200313_2101837.htm",
+    "pdfUrl": "https://jyj.quanzhou.gov.cn/wsbs/bgxz/202003/W020200313413509995877.pdf",
+    "bytes": 143249671,
+    "sha256": "e5e9d786620b9b44dfb6205aca5f6690fa191435d3de025676abbad4a0339f7e",
+    "sections": [
+      {
+        "subject": "语文",
+        "questionStart": 2,
+        "questionEnd": 6,
+        "answerStart": 6,
+        "lastPage": 7
+      },
+      {
+        "subject": "数学",
+        "questionStart": 8,
+        "questionEnd": 11,
+        "answerStart": 11,
+        "lastPage": 16
+      },
+      {
+        "subject": "英语",
+        "questionStart": 17,
+        "questionEnd": 25,
+        "answerStart": 25,
+        "lastPage": 26
+      },
+      {
+        "subject": "物理",
+        "questionStart": 26,
+        "questionEnd": 31,
+        "answerStart": 32,
+        "lastPage": 33
+      },
+      {
+        "subject": "化学",
+        "questionStart": 34,
+        "questionEnd": 38,
+        "answerStart": 38,
+        "lastPage": 39
+      },
+      {
+        "subject": "历史",
+        "questionStart": 39,
+        "questionEnd": 43,
+        "answerStart": 44,
+        "lastPage": 45
+      },
+      {
+        "subject": "道德与法治",
+        "questionStart": 45,
+        "questionEnd": 50,
+        "answerStart": 50,
+        "lastPage": 51
+      }
+    ],
+    "supplements": []
+  },
+  {
+    "id": "fj-2019-geo-bio",
+    "title": "2019 福建中考地理、生物试卷及答案合订本",
+    "year": 2019,
+    "region": "福建",
+    "publisher": "泉州市教育局",
+    "grade": "八年级",
+    "volume": "合订本",
+    "sourceUrl": "https://jyj.quanzhou.gov.cn/wsbs/bgxz/202003/t20200313_2101839.htm",
+    "pdfUrl": "https://jyj.quanzhou.gov.cn/wsbs/bgxz/202003/W020200313413928588416.pdf",
+    "bytes": 32072730,
+    "sha256": "b5884c981c7c12cb9cf87c55425270ce23da7430b0b58888392650b9dfbc73b1",
+    "sections": [
+      {
+        "subject": "地理",
+        "questionStart": 2,
+        "questionEnd": 6,
+        "answerStart": 6,
+        "lastPage": 7
+      },
+      {
+        "subject": "生物",
+        "questionStart": 7,
+        "questionEnd": 12,
+        "answerStart": 12,
+        "lastPage": 13
+      }
+    ],
+    "supplements": []
+  },
+  {
+    "id": "fj-2020-general",
+    "title": "2020 福建中考七科试卷及答案合订本",
+    "year": 2020,
+    "region": "福建",
+    "publisher": "泉州市教育局",
+    "grade": "九年级",
+    "volume": "合订本",
+    "sourceUrl": "https://jyj.quanzhou.gov.cn/wsbs/bgxz/202007/t20200720_2390009.htm",
+    "pdfUrl": "https://jyj.quanzhou.gov.cn/wsbs/bgxz/202007/W020200720463267194267.pdf",
+    "bytes": 98114827,
+    "sha256": "cd85a096ca230ebe4d8210206062e0a9186377e6bddcf8031b27ff20db8ea76d",
+    "sections": [
+      {
+        "subject": "语文",
+        "questionStart": 2,
+        "questionEnd": 6,
+        "answerStart": 7,
+        "lastPage": 8
+      },
+      {
+        "subject": "数学",
+        "questionStart": 8,
+        "questionEnd": 12,
+        "answerStart": 12,
+        "lastPage": 16
+      },
+      {
+        "subject": "英语",
+        "questionStart": 16,
+        "questionEnd": 25,
+        "answerStart": 25,
+        "lastPage": 26
+      },
+      {
+        "subject": "物理",
+        "questionStart": 27,
+        "questionEnd": 33,
+        "answerStart": 33,
+        "lastPage": 34
+      },
+      {
+        "subject": "化学",
+        "questionStart": 35,
+        "questionEnd": 39,
+        "answerStart": 39,
+        "lastPage": 40
+      },
+      {
+        "subject": "历史",
+        "questionStart": 40,
+        "questionEnd": 45,
+        "answerStart": 45,
+        "lastPage": 46
+      },
+      {
+        "subject": "道德与法治",
+        "questionStart": 47,
+        "questionEnd": 51,
+        "answerStart": 51,
+        "lastPage": 52
+      }
+    ],
+    "supplements": []
+  },
+  {
+    "id": "fj-2020-geo-bio",
+    "title": "2020 福建中考地理、生物试卷及答案合订本",
+    "year": 2020,
+    "region": "福建",
+    "publisher": "福州市教育局",
+    "grade": "八年级",
+    "volume": "合订本",
+    "sourceUrl": "https://jyj.fuzhou.gov.cn/zwgk/cswz/fzygzz/zlxz/202007/t20200720_3373762.htm",
+    "pdfUrl": "https://jyj.fuzhou.gov.cn/zwgk/cswz/fzygzz/zlxz/202007/P020200720687135494045.pdf",
+    "bytes": 27913325,
+    "sha256": "5c1561b5254db4a85c5b5dc9fadd7c9c72aaaedd98f021facc0bc52f61250bd3",
+    "sections": [
+      {
+        "subject": "地理",
+        "questionStart": 2,
+        "questionEnd": 6,
+        "answerStart": 6,
+        "lastPage": 7
+      },
+      {
+        "subject": "生物",
+        "questionStart": 7,
+        "questionEnd": 11,
+        "answerStart": 11,
+        "lastPage": 12
+      }
+    ],
+    "supplements": []
+  },
+  {
+    "id": "fj-2021-general",
+    "title": "2021 福建中考语文、数学、英语、物理、化学试卷及答案合订本",
+    "year": 2021,
+    "region": "福建",
+    "publisher": "福州市教育局",
+    "grade": "九年级",
+    "volume": "合订本",
+    "sourceUrl": "https://www.fuzhou.gov.cn/zgfzzt/jy/zdjy/202106/t20210627_4128932.htm",
+    "pdfUrl": "https://www.fuzhou.gov.cn/zgfzzt/jy/zdjy/202106/P020210627507332575864.pdf",
+    "bytes": 27603976,
+    "sha256": "8bf7ed23df85ecb7f9e1e2185c45dd0da70d00d23cb0c09aa094b5440c88ab3a",
+    "sections": [
+      {
+        "subject": "语文",
+        "questionStart": 2,
+        "questionEnd": 6,
+        "answerStart": 6,
+        "lastPage": 8
+      },
+      {
+        "subject": "数学",
+        "questionStart": 8,
+        "questionEnd": 11,
+        "answerStart": 11,
+        "lastPage": 15
+      },
+      {
+        "subject": "英语",
+        "questionStart": 15,
+        "questionEnd": 23,
+        "answerStart": 23,
+        "lastPage": 24
+      },
+      {
+        "subject": "物理",
+        "questionStart": 24,
+        "questionEnd": 29,
+        "answerStart": 29,
+        "lastPage": 31
+      },
+      {
+        "subject": "化学",
+        "questionStart": 32,
+        "questionEnd": 35,
+        "answerStart": 35,
+        "lastPage": 36
+      }
+    ],
+    "supplements": []
+  },
+  {
+    "id": "fj-2021-humanities",
+    "title": "2021 福建中考历史、道德与法治、体育与健康试卷及答案合订本",
+    "year": 2021,
+    "region": "福建",
+    "publisher": "福州市教育局",
+    "grade": "九年级",
+    "volume": "合订本",
+    "sourceUrl": "https://www.fuzhou.gov.cn/zgfzzt/jy/zdjy/202106/t20210627_4128932.htm",
+    "pdfUrl": "https://www.fuzhou.gov.cn/zgfzzt/jy/zdjy/202106/P020210627507335166622.pdf",
+    "bytes": 14184691,
+    "sha256": "947f5d93bdcef7c0d3c7fbb557a2a091300db4ce7b8924d0bb7d5656b024edb6",
+    "sections": [
+      {
+        "subject": "历史",
+        "questionStart": 1,
+        "questionEnd": 6,
+        "answerStart": 6,
+        "lastPage": 7
+      },
+      {
+        "subject": "道德与法治",
+        "questionStart": 8,
+        "questionEnd": 12,
+        "answerStart": 12,
+        "lastPage": 13
+      },
+      {
+        "subject": "体育与健康",
+        "questionStart": 13,
+        "questionEnd": 14,
+        "answerStart": 14,
+        "lastPage": 14
+      }
+    ],
+    "supplements": []
+  },
+  {
+    "id": "fj-2021-geo-bio",
+    "title": "2021 福建中考地理、生物试卷及答案合订本",
+    "year": 2021,
+    "region": "福建",
+    "publisher": "福州市教育局",
+    "grade": "八年级",
+    "volume": "合订本",
+    "sourceUrl": "https://jyj.fuzhou.gov.cn/zwgk/cswz/fzygzz/zlxz/202106/t20210627_4128945.htm",
+    "pdfUrl": "https://jyj.fuzhou.gov.cn/zwgk/cswz/fzygzz/zlxz/202106/P020210627667700194220.pdf",
+    "bytes": 40264971,
+    "sha256": "893ea1b03f5fa7233c7e93ad09a70b7032fabdc67cc168175dc2ad2fe9862294",
+    "sections": [
+      {
+        "subject": "地理",
+        "questionStart": 2,
+        "questionEnd": 7,
+        "answerStart": 8,
+        "lastPage": 8
+      },
+      {
+        "subject": "生物",
+        "questionStart": 9,
+        "questionEnd": 13,
+        "answerStart": 13,
+        "lastPage": 14
+      }
+    ],
+    "supplements": []
+  },
+  {
+    "id": "jx-2025-chinese",
+    "title": "2025 江西中考语文试题卷",
+    "year": 2025,
+    "region": "江西",
+    "publisher": "景德镇市人民政府",
+    "grade": "九年级",
+    "volume": "单科卷",
+    "sourceUrl": "https://jdz.gov.cn/zwzx/ztbd/ggqsydw/gzdt/t1031780.shtml",
+    "pdfUrl": "https://jdz.gov.cn/zwzx/ztbd/ggqsydw/gzdt/P020250620341230298611.pdf",
+    "bytes": 13327098,
+    "sha256": "c2e7c3feb7864a497184bbaf5e5fad532f1dfa3f1d11a6bff5b31ff65a705cdd",
+    "sections": [
+      {
+        "subject": "语文",
+        "questionStart": 1,
+        "questionEnd": 6,
+        "answerStart": 1,
+        "lastPage": 2,
+        "answerFileId": "jx-2025-chinese-answer"
+      }
+    ],
+    "supplements": [
+      {
+        "id": "jx-2025-chinese-answer",
+        "title": "2025 江西中考语文试题卷答案",
+        "kind": "answer",
+        "subject": "语文",
+        "pdfUrl": "https://jdz.gov.cn/zwzx/ztbd/ggqsydw/gzdt/P020250620341231192872.pdf",
+        "bytes": 2149433,
+        "sha256": "55577b3092f96e8d7c6bbf26644bb23359e86a8294c2f3b541d875fa2f67f5ce"
+      }
+    ]
+  },
+  {
+    "id": "jx-2025-math",
+    "title": "2025 江西中考数学试题卷",
+    "year": 2025,
+    "region": "江西",
+    "publisher": "景德镇市人民政府",
+    "grade": "九年级",
+    "volume": "单科卷",
+    "sourceUrl": "https://jdz.gov.cn/zwzx/ztbd/ggqsydw/gzdt/t1031780.shtml",
+    "pdfUrl": "https://jdz.gov.cn/zwzx/ztbd/ggqsydw/gzdt/P020250620341232336229.pdf",
+    "bytes": 5634055,
+    "sha256": "ab21f14747df6a212b003940be3b1a510c22686d9f242f5c1c68a39af696eee3",
+    "sections": [
+      {
+        "subject": "数学",
+        "questionStart": 1,
+        "questionEnd": 6,
+        "answerStart": 1,
+        "lastPage": 9,
+        "answerFileId": "jx-2025-math-answer"
+      }
+    ],
+    "supplements": [
+      {
+        "id": "jx-2025-math-answer",
+        "title": "2025 江西中考数学试题卷答案",
+        "kind": "answer",
+        "subject": "数学",
+        "pdfUrl": "https://jdz.gov.cn/zwzx/ztbd/ggqsydw/gzdt/P020250620341232662260.pdf",
+        "bytes": 4959860,
+        "sha256": "55f3aa32fc44e7e9bfc34e9240c6bc234262d953680466d38a45f259b17e1411"
+      }
+    ]
+  },
+  {
+    "id": "jx-2025-english",
+    "title": "2025 江西中考英语试题卷",
+    "year": 2025,
+    "region": "江西",
+    "publisher": "景德镇市人民政府",
+    "grade": "九年级",
+    "volume": "单科卷",
+    "sourceUrl": "https://jdz.gov.cn/zwzx/ztbd/ggqsydw/gzdt/t1031780.shtml",
+    "pdfUrl": "https://jdz.gov.cn/zwzx/ztbd/ggqsydw/gzdt/P020250620341231475065.pdf",
+    "bytes": 10327787,
+    "sha256": "cfbd110eeeb319cbbce0ecb4bef8b8337ccb69030e3fe9ab30bdccfd361dd7ee",
+    "sections": [
+      {
+        "subject": "英语",
+        "questionStart": 1,
+        "questionEnd": 8,
+        "answerStart": 1,
+        "lastPage": 1,
+        "answerFileId": "jx-2025-english-answer"
+      }
+    ],
+    "supplements": [
+      {
+        "id": "jx-2025-english-answer",
+        "title": "2025 江西中考英语试题卷答案",
+        "kind": "answer",
+        "subject": "英语",
+        "pdfUrl": "https://jdz.gov.cn/zwzx/ztbd/ggqsydw/gzdt/P020250620341232117903.pdf",
+        "bytes": 648090,
+        "sha256": "8280c29de7dc0544206bd99377b41ac354ebc7812abd8c6d4ec2c65814775720"
+      },
+      {
+        "id": "jx-2025-english-transcript",
+        "title": "2025 江西中考英语听力材料",
+        "kind": "transcript",
+        "subject": "英语",
+        "pdfUrl": "https://jdz.gov.cn/zwzx/ztbd/ggqsydw/gzdt/P020250620341231867300.pdf",
+        "bytes": 2384166,
+        "sha256": "0c306df9f843ad2a49b5add46ace37c2138d9a08f8a7f1f2ef85d2a864a83eff"
+      }
+    ]
+  },
+  {
+    "id": "jx-2025-physics",
+    "title": "2025 江西中考物理试题卷",
+    "year": 2025,
+    "region": "江西",
+    "publisher": "景德镇市人民政府",
+    "grade": "九年级",
+    "volume": "单科卷",
+    "sourceUrl": "https://jdz.gov.cn/zwzx/ztbd/ggqsydw/gzdt/t1031780.shtml",
+    "pdfUrl": "https://jdz.gov.cn/zwzx/ztbd/ggqsydw/gzdt/P020250620341232969704.pdf",
+    "bytes": 5914719,
+    "sha256": "9a63768046e90a08dce2ca4fd585f284c80f3859c1fe20d8b35860e74604b8aa",
+    "sections": [
+      {
+        "subject": "物理",
+        "questionStart": 1,
+        "questionEnd": 5,
+        "answerStart": 1,
+        "lastPage": 2,
+        "answerFileId": "jx-2025-physics-answer"
+      }
+    ],
+    "supplements": [
+      {
+        "id": "jx-2025-physics-answer",
+        "title": "2025 江西中考物理试题卷答案",
+        "kind": "answer",
+        "subject": "物理",
+        "pdfUrl": "https://jdz.gov.cn/zwzx/ztbd/ggqsydw/gzdt/P020250620341233286271.pdf",
+        "bytes": 1028333,
+        "sha256": "641c77f50c23901c8c4ecd4a01338be902a2497d6203b920cad886f9130ec040"
+      }
+    ]
+  },
+  {
+    "id": "jx-2025-chemistry",
+    "title": "2025 江西中考化学试题卷",
+    "year": 2025,
+    "region": "江西",
+    "publisher": "景德镇市人民政府",
+    "grade": "九年级",
+    "volume": "单科卷",
+    "sourceUrl": "https://jdz.gov.cn/zwzx/ztbd/ggqsydw/gzdt/t1031780.shtml",
+    "pdfUrl": "https://jdz.gov.cn/zwzx/ztbd/ggqsydw/gzdt/P020250620341233507204.pdf",
+    "bytes": 4743563,
+    "sha256": "586b4660eafb0fc9e56fec0f6ea6a7fcb92b838d4233b30630d4cce90298eaad",
+    "sections": [
+      {
+        "subject": "化学",
+        "questionStart": 1,
+        "questionEnd": 5,
+        "answerStart": 1,
+        "lastPage": 2,
+        "answerFileId": "jx-2025-chemistry-answer"
+      }
+    ],
+    "supplements": [
+      {
+        "id": "jx-2025-chemistry-answer",
+        "title": "2025 江西中考化学试题卷答案",
+        "kind": "answer",
+        "subject": "化学",
+        "pdfUrl": "https://jdz.gov.cn/zwzx/ztbd/ggqsydw/gzdt/P020250620341233765859.pdf",
+        "bytes": 860360,
+        "sha256": "d4ca6e19ae53bb9503184fa164f950f97f33273c915b1fada72cd97934da619a"
+      }
+    ]
+  },
+  {
+    "id": "jx-2025-civics-history",
+    "title": "2025 江西中考道德与法治、历史试题卷",
+    "year": 2025,
+    "region": "江西",
+    "publisher": "景德镇市人民政府",
+    "grade": "九年级",
+    "volume": "合卷",
+    "sourceUrl": "https://jdz.gov.cn/zwzx/ztbd/ggqsydw/gzdt/t1031780.shtml",
+    "pdfUrl": "https://jdz.gov.cn/zwzx/ztbd/ggqsydw/gzdt/P020250620341234001397.pdf",
+    "bytes": 11681744,
+    "sha256": "602dc3e441ef45f683f0f54a33bd5099534c4fc94d8c337a4401dcf229765b7f",
+    "sections": [
+      {
+        "subject": "道德与法治",
+        "questionStart": 1,
+        "questionEnd": 5,
+        "answerStart": 1,
+        "lastPage": 2,
+        "answerFileId": "jx-2025-civics-history-answer-civics"
+      },
+      {
+        "subject": "历史",
+        "questionStart": 6,
+        "questionEnd": 10,
+        "answerStart": 1,
+        "lastPage": 2,
+        "answerFileId": "jx-2025-civics-history-answer-history"
+      }
+    ],
+    "supplements": [
+      {
+        "id": "jx-2025-civics-history-answer-civics",
+        "title": "2025 江西中考道德与法治试题卷答案",
+        "kind": "answer",
+        "subject": "道德与法治",
+        "pdfUrl": "https://jdz.gov.cn/zwzx/ztbd/ggqsydw/gzdt/P020250620341234415721.pdf",
+        "bytes": 1984862,
+        "sha256": "17976004f9c97421d345461e4d187c32f3120ef677b6be25860be777d377bf27"
+      },
+      {
+        "id": "jx-2025-civics-history-answer-history",
+        "title": "2025 江西中考历史试题卷答案",
+        "kind": "answer",
+        "subject": "历史",
+        "pdfUrl": "https://jdz.gov.cn/zwzx/ztbd/ggqsydw/gzdt/P020250620342906506309.pdf",
+        "bytes": 1318458,
+        "sha256": "f93fb15fcbadd887cad2e9e28f9c5a18b6bfd2a0cbeb1c127c3d28de9472688a"
+      }
+    ]
+  }
+]

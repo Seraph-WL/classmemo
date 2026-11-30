@@ -9,8 +9,6 @@ import {
 } from "react";
 import {
   AlertCircle,
-  ArrowLeft,
-  ArrowRight,
   Check,
   ChevronRight,
   LoaderCircle,
@@ -225,41 +223,7 @@ export function SearchField({
     </div>
   );
 }
-export function Pagination({
-  page,
-  total,
-  pageSize = 30,
-  onChange,
-}: {
-  page: number;
-  total: number;
-  pageSize?: number;
-  onChange: (page: number) => void;
-}) {
-  if (!total) return null;
-  const pages = Math.max(1, Math.ceil(total / pageSize));
-  return (
-    <div className="pagination">
-      <span>
-        共 {total} 项 · 第 {page + 1} / {pages} 页
-      </span>
-      <div className="button-group">
-        <IconButton
-          icon={ArrowLeft}
-          label="上一页"
-          disabled={page <= 0}
-          onClick={() => onChange(page - 1)}
-        />
-        <IconButton
-          icon={ArrowRight}
-          label="下一页"
-          disabled={page + 1 >= pages}
-          onClick={() => onChange(page + 1)}
-        />
-      </div>
-    </div>
-  );
-}
+export { Pagination } from "./Pagination";
 export function Tabs<T extends string>({
   options,
   value,

@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { taxonomySubjects, type TaxonomySubject, type TaxonomyTopic } from "@classmemo/shared";
+import { ExamArchive } from "./ExamArchive";
 import { TaxonomyExplorer } from "./TaxonomyExplorer";
 import { bridge } from "../api";
 import { useOperation } from "../hooks";
@@ -37,6 +38,7 @@ export function QuestionStudio({
   onSaved: () => void;
   onTopic: (topic: TaxonomyTopic) => void;
 }) {
+  const sourceInput = useRef<HTMLSelectElement>(null);
   const [all, setAll] = useState(false),
     [selected, setSelected] = useState(""),
     [year, setYear] = useState(""),
@@ -140,14 +142,6 @@ export function QuestionStudio({
       onSaved();
     }
   };
-  const official = sections
-    .filter(
-      (s) =>
-        s.subject === subject &&
-        papers.find((p) => p.id === s.source)?.stage === stage,
-    )
-    .slice()
-    .sort((a, b) => b.source.localeCompare(a.source));
   async function readSet(item: (typeof datasets)[number]) {
     if (id !== item.id) setSource(item.id);
     if (sets[item.id]) return;
@@ -168,10 +162,28 @@ export function QuestionStudio({
     setPdf({ id: local.data.value.attachmentIds[0], section });
   }
   return (
+    <>
+    {stage !== "小学" && <ExamArchive key={stage + subject} selection={selection}
+      hasLocal={paperId => library.some(row => row.data.key === paperId && row.data.value.attachmentIds.length > 0)}
+      onRead={async item => {
+        const section = sections.find(s => s.source === item.id && s.subject === subject);
+        if (!section) throw Error("这份试卷暂无本学科的阅读页。");
+        await openOfficial(item, section);
+      }}
+      onDataset={async (item, archiveYear) => {
+        await readSet(item);
+        setYear(archiveYear); setQuery(""); setPage(0);
+        sourceInput.current?.focus();
+      }}
+      onPractice={suggestedGraph && taxonomySubjects[suggestedGraph] === subject ? () => {
+        setSource("taxonomy-" + suggestedGraph);
+        sourceInput.current?.focus();
+      } : undefined}
+    />}
     <Panel padded title="选题与组卷">
       <div className="form-grid">
         <Field label="题集">
-          <select value={id || ""} onChange={(e) => setSource(e.target.value)}>
+          <select ref={sourceInput} value={id || ""} onChange={(e) => setSource(e.target.value)}>
             {!options.length && <option value="">该科目暂无题集</option>}
             {options.map((p) => (
               <option key={p.id} value={p.id}>
@@ -206,37 +218,6 @@ export function QuestionStudio({
               读取本学科高考真题
             </Button>
           )}
-        </div>
-      )}
-      {!graph && !!official.length && (
-        <div className="resource-card">
-          <h3>
-            {stage === "高中"
-              ? "高考数学 · 试卷正文"
-              : "福建中考 · " + subject + "原卷及答案"}
-          </h3>
-          <p>
-            {stage === "高中"
-              ? "deekur/gaokaomath 汇编 · 按需下载 PDF。题图可截取，解析可随选题填写。"
-              : "福州市教育局发布的整卷，可按页打开并截取单题。"}
-          </p>
-          <div className="button-group">
-            {official.map((section) => {
-              const item = papers.find((p) => p.id === section.source)!;
-              return (
-                <Button
-                  small
-                  key={item.id}
-                  disabled={op.busy}
-                  onClick={() => void op.run(() => openOfficial(item, section))}
-                >
-                  {item.stage === "高中"
-                    ? item.year + " " + item.volume + " · " + item.format
-                    : item.year + " 年原卷"}
-                </Button>
-              );
-            })}
-          </div>
         </div>
       )}
       {dataset && (
@@ -318,7 +299,8 @@ export function QuestionStudio({
           ))}
           {!results.length && <p>没有匹配的题目。</p>}
           <Pagination
-            page={current}
+            label="题集分页"
+            page={page}
             total={results.length}
             pageSize={3}
             onChange={setPage}
@@ -374,5 +356,6 @@ export function QuestionStudio({
         />
       )}
     </Panel>
+    </>
   );
 }

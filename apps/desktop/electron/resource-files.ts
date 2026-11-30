@@ -11,12 +11,22 @@ import { sharePending } from "./resource-flight";
 import { isAttachmentId } from "./security";
 import type { WorkerClient } from "./worker-client";
 import officialPapers from "../../../packages/shared/src/official-papers.json";
+import regionalPapers from "../../../packages/shared/src/regional-papers.json";
 
+import excerpts from "../../../packages/shared/src/exam-excerpts.json";
 import highMath from "../../../packages/shared/src/high-math-papers.json";
 import mainlandTextbooks from "../../../packages/shared/src/mainland-textbooks.json";
 import curriculumFiles from "../../../packages/shared/src/curriculum-downloads.json";
 
-const downloadableFiles = [...officialPapers, ...curriculumFiles, ...mainlandTextbooks, ...highMath];
+const downloadableFiles = [
+  ...officialPapers,
+  ...regionalPapers,
+  ...regionalPapers.flatMap((p) => p.supplements),
+  ...curriculumFiles,
+  ...mainlandTextbooks,
+  ...highMath,
+  ...excerpts,
+];
 const pendingFiles = new WeakMap<WorkerClient, Map<string, Promise<Attachment>>>();
 
 export async function downloadOfficialPaper(worker: WorkerClient, id: unknown) {
@@ -46,20 +56,42 @@ async function downloadFile(worker: WorkerClient, paper: (typeof downloadableFil
       return local;
   }
   const folder = await mkdtemp(join(tmpdir(), "classmemo-resource-"));
-  const timer = new AbortController();
-  let idle = setTimeout(() => timer.abort(), 90_000);
+  const path = join(folder, paper.title + ".pdf");
   try {
-    const response = await net.fetch(paper.pdfUrl, {
+    const urls = [paper.pdfUrl];
+    const math = highMath.find(entry => entry.id === paper.id);
+    if (math) {
+      const pathAtCommit = new URL(math.sourceUrl).pathname.split("/blob/")[1];
+      const refEnd = pathAtCommit.indexOf("/");
+      const objectPath = "deekur/gaokaomath@" + pathAtCommit.slice(0, refEnd) + pathAtCommit.slice(refEnd);
+      urls.push("https://gcore.jsdelivr.net/gh/" + objectPath, "https://cdn.jsdelivr.net/gh/" + objectPath,
+        "https://raw.githubusercontent.com/deekur/gaokaomath/" + pathAtCommit);
+    }
+    const sources = [...new Set(urls)];
+    for (const [index, url] of sources.entries()) {
+      try { await fetchVerifiedPdf(url, path, paper); break; }
+      catch (error) { if (index === sources.length - 1) throw error; }
+    }
+    return await worker.request<Attachment>("attachments.import", { path });
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
+async function fetchVerifiedPdf(url: string, path: string, paper: { bytes: number; sha256: string }) {
+  const timer = new AbortController();
+  let idle = setTimeout(() => timer.abort(), 30_000);
+  try {
+    const response = await net.fetch(url, {
       redirect: "error",
       credentials: "omit",
-      ...(new URL(paper.pdfUrl).hostname === "api.github.com"
+      ...(new URL(url).hostname === "api.github.com"
         ? { headers: { Accept: "application/vnd.github.raw+json" } }
         : {}),
       signal: timer.signal,
     });
     if (!response.ok || !response.body)
       throw new Error("发布方暂时无法提供文件，可打开来源页查看。");
-    const path = join(folder, paper.title + ".pdf");
     let size = 0;
     const hash = createHash("sha256");
     const check = new Transform({
@@ -80,10 +112,8 @@ async function downloadFile(worker: WorkerClient, paper: (typeof downloadableFil
     );
     if (size !== paper.bytes || hash.digest("hex") !== paper.sha256)
       throw new Error("发布文件校验失败，请前往来源页重新核对。");
-    return await worker.request<Attachment>("attachments.import", { path });
   } finally {
     clearTimeout(idle);
-    await rm(folder, { recursive: true, force: true }).catch(() => {});
   }
 }
 

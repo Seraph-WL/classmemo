@@ -199,3 +199,49 @@ it("keeps update checks and attributed, versioned links accessible before downlo
   expect(screen.getByRole("link", { name: "题源 · xiaoyang111222" }).getAttribute("href")).toMatch(/blob\/pinned\/data\/questions\/physics\.json$/);
   expect(screen.getByRole("link", { name: /署名非商业许可/ }).getAttribute("href")).toBe("https://creativecommons.org/licenses/by-nc/4.0/");
 });
+
+it("uses the teacher's knowledge points for supplementary practice and lets them choose another topic", async () => {
+  const status = { installed: true, commit: "pinned", version: "v2026.11.27" };
+  const base = { stage: "初中", grade: "七年级", chapter: "有理数", domain: "数与代数",
+    volume: "上册", description: "说明", mastery: [], standards: [], prerequisites: [] };
+  const topics = ["绝对值", "相反数"].map((name, i) => ({ ...base, id: "t" + i, name }));
+  const questions = topics.map(t => ({ id: t.id + "_q1", topicId: t.id, stem: t.name + "练习",
+    figures: [], type: "fill", difficulty: "easy", answer: "1", explanation: "解析" }));
+  api.taxonomy.mockImplementation(async (_key, action) => action === "status" ? status : { ...status, topics, questions });
+  const props = { subject: "math" as const, basket: [], choose: vi.fn(), onTopic: vi.fn() };
+  const view = render(<TaxonomyExplorer {...props} selection={defaultSelection} />);
+  const picker = await screen.findByLabelText("知识图谱知识点");
+  expect(picker).toHaveProperty("value", "");
+  expect(screen.queryByRole("button", { name: "选入题篮" })).toBeNull();
+  view.rerender(<TaxonomyExplorer {...props} selection={{ ...defaultSelection, knowledgePoints: ["相反数"] }} />);
+  expect(picker).toHaveProperty("value", "t1");
+  expect(screen.getByText("备课知识点 · 相反数")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "选入题篮" }));
+  expect(props.choose).toHaveBeenCalledWith(expect.objectContaining({
+    data: expect.objectContaining({ stem: "相反数练习", source: expect.stringContaining("AI 诊断练习") }),
+  }));
+  fireEvent.change(picker, { target: { value: "t0" } });
+  expect(screen.getByRole("heading", { name: "绝对值练习" })).toBeTruthy();
+  expect(screen.queryByText("备课知识点 · 相反数")).toBeNull();
+});
+
+it("finds older PDFs by subject, year, region and title and keeps the practice basket when exploring related knowledge", async () => {
+  api.taxonomy.mockResolvedValue({installed:false, version:"v2026.11.27"});
+  const selection = {...defaultSelection, stage:"高中" as const, subject:"数学"};
+  render(<ResourceCatalog selection={selection} library={[]} {...callbacks}/>);
+  const archive = within(screen.getByRole("heading", {name:"历年高考目录"}).closest(".panel")! as HTMLElement);
+  expect(archive.getByRole("navigation",{name:"历年试卷分页"})).toBeTruthy();
+  fireEvent.change(archive.getByLabelText("阅读方式"),{target:{value:"local"}});
+  fireEvent.change(archive.getByLabelText("考试年份"),{target:{value:"2023"}});
+  fireEvent.change(archive.getByLabelText("考试地区"),{target:{value:"广东"}});
+  fireEvent.change(archive.getByLabelText("查找试卷"),{target:{value:"新高考一卷"}});
+  expect(archive.getByRole("button",{name:"下载并阅读"})).toBeTruthy();
+  expect(archive.queryByText("真题研究转录")).toBeNull();
+  fireEvent.change(archive.getByLabelText("查找试卷"),{target:{value:"不存在的卷名"}});
+  expect(archive.getByText("当前条件下没有收录的试卷。")).toBeTruthy();
+  fireEvent.click(archive.getByRole("button",{name:"清除筛选"}));
+  fireEvent.click(screen.getAllByRole("button",{name:"选入题篮"})[0]);
+  fireEvent.click(archive.getByRole("button",{name:"按本学科知识点找练习"}));
+  await screen.findByRole("heading",{name:"数学知识点与诊断练习"});
+  expect(screen.getByText("已选 1 题")).toBeTruthy();
+});

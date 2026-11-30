@@ -242,7 +242,7 @@ export function TodosPage() {
         )}
         <Pagination
           page={page}
-          total={todos.data?.total || 0}
+          total={todos.data?.total}
           onChange={setPage}
         />
       </Panel>

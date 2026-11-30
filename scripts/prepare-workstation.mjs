@@ -23,6 +23,27 @@ function replaceUnique(input, marker, value) {
   if (first === -1 || first !== input.lastIndexOf(marker)) throw new Error(`Missing or ambiguous upstream marker: ${marker}`);
   return input.slice(0, first) + value + input.slice(first + marker.length);
 }
+// Each list already owns its sorting, filters and selection. Only replace its
+// incremental slice with the desktop pager after the upstream filter has run.
+for (const [marker, call] of [
+  ["    var usedN = all.filter(", "UI.cmPaginate('qbank', list, 30, f)"],
+  ["  var types = QT.filter(function (t) { return S.qb.some(", "UI.cmPaginate('qpaper', list, 40, [p.id, f])"],
+  ["  h += '<div class=\"qw-items\">'", "UI.cmPaginate('qwrong', items, 12, [QW.cid, QW.pid, QW.range])"],
+  ["    h += '<div class=\"panel\"><div class=\"panel-title\">调课与停课记录", "UI.cmPaginate('timetable', chg, 10, '')"],
+]) {
+  script = replaceUnique(script, marker, `    var cmPage = ${call};\n` + marker);
+}
+for (const marker of ['list.slice(0, QB.n)', 'list.slice(0, QP.bn || 40)', 'items.slice(0, QW.n)', 'chg.slice(0, TT.allChg ? 200 : 10)']) {
+  script = replaceUnique(script, marker, 'cmPage.rows');
+}
+for (const marker of [
+  `(list.length > QB.n ? '<button class="btn btn-light" style="align-self:center" data-act="qb-more">再显示 30 道（还有 ' + (list.length - QB.n) + ' 道）</button>' : '')`,
+  `(list.length > (QP.bn || 40) ? '<button class="btn btn-sm btn-light" style="margin:4px auto 10px;display:flex" data-act="qp-bmore">再显示 40 道</button>' : '')`,
+  `(items.length > QW.n ? '<button class="btn btn-light" style="align-self:center" data-act="qw-more">再看 12 道（共 ' + items.length + ' 道有人错）</button>' : '')`,
+  `(chg.length > 10 && !TT.allChg ? '<button class="btn btn-xs btn-ghost" data-act="chg-all" style="margin-top:6px">显示全部 ' + chg.length + ' 条</button>' : '')`,
+]) script = replaceUnique(script, marker, 'cmPage.footer');
+script = replaceUnique(script, "全选这 ' + Math.min(list.length, QB.n)", "全选本页 ' + cmPage.rows.length");
+script = replaceUnique(script, `class="qw-rk num">' + (k + 1)`, `class="qw-rk num">' + (cmPage.offset + k + 1)`);
 // Route only the four classroom drawing calls. Their surrounding transforms,
 // hit rectangles, z-order and event handlers still belong to the pinned scene.
 for (const [wrapper, call] of [

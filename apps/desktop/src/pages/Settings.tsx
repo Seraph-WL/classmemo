@@ -1682,7 +1682,7 @@ function DataSettings() {
             )}
             <Pagination
               page={page}
-              total={trash.data?.total || 0}
+              total={trash.data?.total}
               pageSize={20}
               onChange={setPage}
             />

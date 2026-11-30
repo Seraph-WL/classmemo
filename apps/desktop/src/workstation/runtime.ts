@@ -7,6 +7,7 @@ import licenseText from "../../../../LICENSE?raw";
 import type { DesktopBridge, ProviderProfile, Task, WorkbenchState } from "@classmemo/shared";
 import { errorMessage } from "../api";
 import type { Route } from "../app-context";
+import { installWorkstationPagination } from "./pagination";
 import { decorateWrongQuestions, installAssessmentTools } from "./assessment-tools";
 import { installHomework } from "./homework";
 import { installClassroom } from "./classroom";
@@ -762,7 +763,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   const changedInput = (event: Event) => {
     const element = event.target;
     if (!(element instanceof HTMLElement) || element.getRootNode() !== document ||
-      !element.matches("input,textarea,select,[contenteditable=true]") ||
+      element.closest("cm-workstation-pager") || !element.matches("input,textarea,select,[contenteditable=true]") ||
       element.matches('[type="search"], [type="file"], #gsearch, [data-inp$="-search"], [data-inp$="-filter"]')) return;
     const revision = queue.status.revision;
     queueMicrotask(() => {
@@ -821,6 +822,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     }
   });
   const restoreBrand = installBrand(upstream);
+  const restorePagination = installWorkstationPagination(upstream);
   const restoreAssessment = installAssessmentTools(upstream);
   const restoreHomework = installHomework(upstream, bridge, () => queue.flush());
   const restoreClassroom = installClassroom(upstream, bridge);
@@ -869,7 +871,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       studentDrawer = undefined;
     },
     dispose: () => {
-      disposed = true; cancelRestore(); panes.dispose(); sidebar.dispose(); restoreNotices(); restoreSeating(); restoreWelcome(); restoreAssessment(); restoreHomework(); restoreClassroom(); upstream.UI.go = navigate; restoreBrand(); clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
+      disposed = true; cancelRestore(); panes.dispose(); sidebar.dispose(); restoreNotices(); restoreSeating(); restoreWelcome(); restorePagination(); restoreAssessment(); restoreHomework(); restoreClassroom(); upstream.UI.go = navigate; restoreBrand(); clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
       window.open = oldOpen; window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("input", changedInput, true); document.removeEventListener("change", changedInput, true); document.removeEventListener("focusout", scheduleRefresh);
       setWorkspaceDirty(bridge, dirtySource, false); setWorkspaceDirty(bridge, editSource, false);

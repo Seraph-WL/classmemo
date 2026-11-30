@@ -208,7 +208,7 @@ export function AssessmentsPage() {
         )}
         <Pagination
           page={page}
-          total={assessments.data?.total || 0}
+          total={assessments.data?.total}
           pageSize={20}
           onChange={setPage}
         />
@@ -527,7 +527,7 @@ export function AssessmentDetail({
       )}
       <Pagination
         page={page}
-        total={scores.data?.total || 0}
+        total={scores.data?.total}
         onChange={setPage}
       />
       {editor && (

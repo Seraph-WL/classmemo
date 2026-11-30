@@ -345,7 +345,7 @@ export function StudentsPage() {
             )}
             <Pagination
               page={page}
-              total={students.data?.total || 0}
+              total={students.data?.total}
               onChange={setPage}
             />
           </Panel>
@@ -987,7 +987,7 @@ export function StudentProfile({
                 )}
                 <Pagination
                   page={page}
-                  total={events.data?.total || 0}
+                  total={events.data?.total}
                   pageSize={20}
                   onChange={setPage}
                 />
@@ -1031,7 +1031,7 @@ export function StudentProfile({
                 )}
                 <Pagination
                   page={page}
-                  total={todos.data?.total || 0}
+                  total={todos.data?.total}
                   pageSize={20}
                   onChange={setPage}
                 />
@@ -1090,7 +1090,7 @@ export function StudentProfile({
                 )}
                 <Pagination
                   page={page}
-                  total={scores.data?.total || 0}
+                  total={scores.data?.total}
                   pageSize={20}
                   onChange={setPage}
                 />

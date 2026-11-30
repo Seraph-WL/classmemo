@@ -1,6 +1,6 @@
 import { matchesResourceText } from "./textbook-model";
 import { BankImport } from "./BankImport";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type {
   Attachment,
   Entity,
@@ -88,7 +88,6 @@ export function PdfReader({
 }) {
   const [page, setPage] = useState(1);
   const extract = useOperation();
-  const [jump, setJump] = useState("");
   const result = useResource(
     "resource-pdf:" + id + ":" + page,
     async () => {
@@ -101,48 +100,14 @@ export function PdfReader({
   const currentPage = result.data?.page === page ? result.data : undefined;
   return (
     <>
-      <div className="button-group">
-        <Button
-          small
-          disabled={page <= 1 || result.loading}
-          onClick={() => setPage(page - 1)}
-        >
-          上一页
-        </Button>
-        <span>
-          第 {page} 页{result.data && " / " + result.data.total + " 页"}
-        </span>
-        <Button
-          small
-          disabled={!result.data || result.loading || page >= result.data.total}
-          onClick={() => setPage(page + 1)}
-        >
-          下一页
-        </Button>
-        <input
-          aria-label="跳转页码"
-          type="number"
-          min={1}
-          max={result.data?.total}
-          value={jump}
-          placeholder="页码"
-          style={{ width: 78 }}
-          onChange={(e) => setJump(e.target.value)}
-        />
-        <Button
-          small
-          disabled={
-            result.loading ||
-            !result.data ||
-            !Number.isInteger(Number(jump)) ||
-            Number(jump) < 1 ||
-            Number(jump) > result.data.total
-          }
-          onClick={() => setPage(Number(jump))}
-        >
-          跳转
-        </Button>
-      </div>
+      <Pagination
+        label="PDF 分页"
+        unit="页"
+        page={page - 1}
+        pageSize={1}
+        total={result.data?.total}
+        onChange={index => setPage(index + 1)}
+      />
       {result.loading ? (
         <Loading label="正在读取本地原件…" />
       ) : (
@@ -491,6 +456,9 @@ export function Library({
   const [intake, setIntake] = useState<ResourceIntake>();
   const [query, setQuery] = useState("");
   const [mine, setMine] = useState(true);
+  const [page, setPage] = useState(0);
+  const pageSize = 8;
+  useEffect(() => setPage(0), [query, mine, selection.stage, selection.subject]);
   const items = library.filter(
     ({ data: { value: r } }) =>
       (!mine ||
@@ -639,7 +607,7 @@ export function Library({
       {!items.length && (
         <p>此范围内尚无本地资料。导入教材或整卷，或在资源目录中选择练习包。</p>
       )}
-      {items.map((row) => {
+      {items.slice(page * pageSize, (page + 1) * pageSize).map((row) => {
         const r = row.data.value;
         return (
           <article className="resource-card" key={row.id}>
@@ -712,6 +680,7 @@ export function Library({
           </article>
         );
       })}
+      <Pagination label="本地资料分页" page={page} total={items.length} pageSize={pageSize} onChange={setPage} />
       <InlineError error={op.error} />
       {edit && (
         <ImportResource

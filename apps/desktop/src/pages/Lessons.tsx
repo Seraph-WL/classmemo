@@ -303,7 +303,7 @@ export function LessonsPage() {
             )}
             <Pagination
               page={page}
-              total={lessons.data?.total || 0}
+              total={lessons.data?.total}
               onChange={setPage}
             />
           </>

@@ -193,7 +193,7 @@ export function RangeLinks({
       <Pagination
         page={page}
         pageSize={12}
-        total={items.data?.total || 0}
+        total={items.data?.total}
         onChange={setPage}
       />
       {kind === "lesson" && (
