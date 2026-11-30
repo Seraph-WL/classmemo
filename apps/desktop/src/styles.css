@@ -494,6 +494,11 @@ svg {
 .panel-header .subtle {
   font-size: 11px;
 }
+.panel.padded > .panel-header {
+  padding: 0 0 16px;
+}
+.panel-header { flex-wrap: wrap; }
+.panel-header > h2 { min-width: 0; overflow-wrap: anywhere; }
 .panel-body {
   padding: 0 23px 23px;
 }

@@ -1,9 +1,9 @@
-import { automaticDeskLayout, deskAt, MAX_SEAT_COLUMNS, packDesks, resizeDesks, seatColumns, validDeskSizes, type RoomSeating } from '@classmemo/shared';
+import { automaticDeskLayout, deskAt, desksInRow, MAX_SEAT_COLUMNS, mixedSeatKeys, packDesks, resizeDesks, seatColumns, seatOffset, seatingMetrics, validDeskRows, validDeskSizes, type DeskRows, type RoomSeating } from '@classmemo/shared';
 import type { Upstream } from './runtime';
 import './seating.css';
 
-type Layout = { per: number; rows: number; groups: number; auto: boolean; side: { l: number; r: number }; order: string; deskSizes?: number[] };
-type Resolved = Layout & { cols: number; cap: number; added: number; deskIndex?: (col: number) => number };
+type Layout = { per: number; rows: number; groups: number; auto: boolean; side: { l: number; r: number }; order: string; deskSizes?: number[]; deskRows?: DeskRows };
+type Resolved = Layout & { cols: number; cap: number; added: number; deskIndex?: (col: number, row: number) => number };
 type Student = { id: string; name: string; no?: string };
 type Roster = { id: string; layout: Layout; students: Student[]; seats?: Record<string, string> };
 type SeatState = { layout: Layout; positions: Record<string, string> };
@@ -11,7 +11,7 @@ type SeatHistoryEntry = { kind: 'classmemo-seating'; before: SeatState; after: S
 
 export function roomSeating(lay?: Resolved): RoomSeating | undefined {
   if (!lay?.groups || !lay.rows) return;
-  return { desks: lay.deskSizes ?? Array(lay.groups).fill(lay.per), rows: lay.rows, side: { ...lay.side } };
+  return { desks: lay.deskSizes ?? Array(lay.groups).fill(lay.per), rows: lay.rows, side: { ...lay.side }, ...(lay.deskRows && { deskRows: lay.deskRows }) };
 }
 
 const range = (max: number, min = 1) => Array.from({ length: Math.max(0, max - min + 1) }, (_, i) => min + i);
@@ -30,25 +30,29 @@ function gridCount(roster: Roster, target: Layout, pins = roster.seats) {
   return roster.students.length - wings.size;
 }
 
-function renderControls(root: HTMLElement, draft: Layout, u: Upstream, count: number, full: boolean, current?: Roster) {
+function renderControls(root: HTMLElement, draft: Layout, u: Upstream, count: number, full: boolean, current?: Roster, row?: number) {
   const pins = current ? retainedSeats(u, current, draft) : {};
   const layout: Resolved = u.deskLayout(draft, current && draft.deskSizes ? gridCount(current, draft, pins) : count);
   const desks = roomSeating(layout)!.desks;
   const total = seatColumns(desks);
-  const detailsOpen = root.querySelector('details')?.open;
+  if (row !== undefined && row >= layout.rows) row = undefined;
+  const active = row === undefined ? desks : desksInRow(desks, draft.deskRows, row);
   const choices = (max: number, value: number, suffix = '', min = 1) => range(max, min).map(i => option(i, value, i + suffix)).join('');
-  const mixed = desks.join(',') !== packDesks(total, draft.per).join(',');
-  const per = select('per', '每张桌子', (mixed ? '<option value="mixed" selected disabled>按桌列混排</option>' : '') +
-    [1, 2, 3].map(i => option(i, mixed ? 0 : draft.per, ['单人桌', '双人桌', '三人桌'][i - 1])).join(''));
+  const mixed = !!draft.deskRows || desks.join(',') !== packDesks(total, draft.per).join(',');
+  const per = select('per', '每张桌子', (mixed ? '<option value="mixed" selected disabled>混合拼桌</option>' : '') +
+    [1, 2, 3].map(i => option(i, mixed ? 0 : draft.per, ['统一单人桌', '统一双人桌', '统一三人桌'][i - 1])).join(''));
   const columns = select('columns', '每排座位列数', option('auto', draft.auto ? 'auto' : '', '按人数自动') +
     choices(MAX_SEAT_COLUMNS, draft.auto ? 0 : total, ' 列'));
   let html = '<div class="cm-seat-fields">' + columns + per + '</div>';
-  if (!draft.auto) {
-    html += '<details class="cm-seat-mixed"' + (detailsOpen ? ' open' : '') + '><summary>按桌列混排 · ' +
-      desks.join(' + ') + '</summary><div class="cm-seat-desks">' +
-      desks.map((size, i) => select('desk-' + i, '第 ' + (i + 1) + ' 桌列', choices(Math.min(3, MAX_SEAT_COLUMNS - total + size), size, ' 人'))).join('') +
-      '</div></details>';
-  }
+  const scope = select('scope', '调整范围', option('default', row === undefined ? 'default' : '', '默认排') +
+    range(Math.min(200, layout.rows)).map(i => option(i - 1, row ?? -1, '第 ' + i + ' 排' + (draft.deskRows?.[i - 1] ? ' · 已单独设置' : ''))).join(''));
+  const sizes = active.map((size, i) => select('desk-' + i, '第 ' + (i + 1) + ' 桌列',
+    choices(Math.min(3, MAX_SEAT_COLUMNS - seatColumns(active) + size), size, ' 人'))).join('');
+  const groupCount = select('groups', '桌组列数', choices(active.length + MAX_SEAT_COLUMNS - seatColumns(active), active.length, ' 组'));
+  html += '<section class="cm-seat-mixed" aria-label="逐桌拼桌"><h3>逐桌拼桌</h3><div class="cm-seat-fields">' + scope + groupCount + '</div>' +
+    '<div class="cm-seat-desks">' + sizes + '</div>' +
+    (row !== undefined && draft.deskRows?.[row] ? '<button type="button" class="btn btn-sm btn-light" data-seat-reset-row>本排沿用默认</button>' : '') +
+    '<div class="hint">可把同一排分成单人、双人和三人桌。选择具体排可单独调整。</div></section>';
   if (full) {
     html += '<div class="cm-seat-fields">' +
       (!draft.auto ? select('rows', '前后排数', choices(Math.max(12, draft.rows), draft.rows, ' 排')) : '') +
@@ -58,11 +62,10 @@ function renderControls(root: HTMLElement, draft: Layout, u: Upstream, count: nu
     const occupied = current ? u.seatAssign({ students: current.students, seats: pins }, layout).m :
       Object.fromEntries((u.seatKeys(layout) as string[]).slice(0, count).map(k => [k, true]));
     html = '<div class="cf-lay"><div class="cf-ctl">' + html + '</div><div class="cf-prev">' +
-      preview(layout, occupied, u.viewFlip()) + '<div class="hint">' + layout.rows + ' 排 × ' + total + ' 座 · 学生 ' + count + ' 人</div>' +
-      (layout.added ? '<div class="cf-tip">名单超过设定容量，已补足到 ' + layout.rows + ' 排。</div>' : '') +
-      (current ? '<div class="hint">改行列会保留仍可用的座位。更改入座顺序会按学号重排。</div>' : '') + '</div></div>';
-  } else {
-    html += '<div class="hint">每排 ' + total + ' 个座位，分 ' + desks.length + ' 桌列。各班可单独调整。</div>';
+      preview(layout, occupied, u.viewFlip(), row) + '<div class="hint">' + layout.rows + ' 排 · ' +
+      (layout.cap + draft.side.l + draft.side.r) + ' 座 · 学生 ' + count + ' 人</div>' +
+      (layout.added ? '<div class="cf-tip">已按名单补足到 ' + layout.rows + ' 排。</div>' : '') +
+      (current ? '<div class="hint">撤掉座位上的学生会补到空位。更改入座顺序会按学号重排。</div>' : '') + '</div></div>';
   }
   // Keep native select elements alive across preview updates so the workstation can
   // retain keyboard focus and protect a teacher's unsaved layout draft.
@@ -80,43 +83,97 @@ function renderControls(root: HTMLElement, draft: Layout, u: Upstream, count: nu
     const el = event.target as HTMLSelectElement, key = el.dataset.seatField;
     if (!key) return;
     const value = Number(el.value);
-    if (key === 'per') {
+    const manual = () => {
+      if (draft.auto) { draft.auto = false; if (full) draft.rows = layout.rows; }
+      draft.deskSizes ??= [...desks];
+    };
+    if (key === 'scope') {
+      row = el.value === 'default' ? undefined : value;
+    } else if (key === 'per') {
       draft.per = value;
       if (!draft.auto) draft.deskSizes = packDesks(total, value);
+      delete draft.deskRows;
     } else if (key === 'columns') {
-      draft.auto = el.value === 'auto';
-      if (draft.auto) delete draft.deskSizes;
-      else draft.deskSizes = resizeDesks(desks, value, draft.per);
-    } else if (key.startsWith('desk-')) {
-      draft.deskSizes = [...desks];
-      draft.deskSizes[Number(key.slice(5))] = value;
-    } else if (key === 'rows') draft.rows = value;
-    else if (key === 'order') draft.order = el.value;
+      if (el.value === 'auto') {
+        draft.auto = true; delete draft.deskSizes; delete draft.deskRows;
+      } else {
+        manual();
+        draft.deskSizes = resizeDesks(desks, value, draft.per);
+        for (const [r, sizes] of Object.entries(draft.deskRows ?? {})) draft.deskRows![r] = resizeDesks(sizes, value, draft.per);
+      }
+    } else if (key === 'groups' || key.startsWith('desk-')) {
+      manual();
+      const next = [...active];
+      if (key === 'groups') {
+        next.splice(value);
+        while (next.length < value) {
+          const space = MAX_SEAT_COLUMNS - seatColumns(next) - (value - next.length - 1);
+          next.push(Math.min(draft.per, space));
+        }
+      } else next[Number(key.slice(5))] = value;
+      if (row === undefined) draft.deskSizes = next;
+      else {
+        draft.rows = Math.max(draft.rows, row + 1);
+        (draft.deskRows ??= {})[row] = next;
+      }
+    } else if (key === 'rows') {
+      draft.rows = value;
+      for (const r of Object.keys(draft.deskRows ?? {})) if (Number(r) >= value) delete draft.deskRows![r];
+    } else if (key === 'order') draft.order = el.value;
     else if (key === 'l' || key === 'r') draft.side[key] = value;
     if (draft.deskSizes) draft.groups = draft.deskSizes.length;
-    renderControls(root, draft, u, count, full, current);
+    for (const [r, sizes] of Object.entries(draft.deskRows ?? {})) if (sizes.join(',') === draft.deskSizes?.join(',')) delete draft.deskRows![r];
+    if (!Object.keys(draft.deskRows ?? {}).length) delete draft.deskRows;
+    renderControls(root, draft, u, count, full, current, row);
     root.querySelector<HTMLElement>('[data-seat-field="' + key + '"]')?.focus();
+  };
+  root.onclick = event => {
+    const el = (event.target as Element).closest<HTMLElement>('[data-seat-row], [data-seat-reset-row]');
+    if (!el) return;
+    if (el.hasAttribute('data-seat-reset-row') && row !== undefined && draft.deskRows) {
+      delete draft.deskRows[row];
+      if (!Object.keys(draft.deskRows).length) delete draft.deskRows;
+    } else if (el.dataset.seatRow !== undefined) row = Number(el.dataset.seatRow);
+    renderControls(root, draft, u, count, full, current, row);
+    root.querySelector<HTMLSelectElement>('[data-seat-field="desk-0"]')?.focus();
   };
 }
 
-function preview(layout: Resolved, occupied: Record<string, unknown>, flip: boolean) {
-  const desks = roomSeating(layout)!.desks;
+function preview(layout: Resolved, occupied: Record<string, unknown>, flip: boolean, selected?: number) {
+  const { desks, deskRows } = roomSeating(layout)!;
+  const { tracks } = seatingMetrics(desks, deskRows, layout.rows);
   const dot = (key: string) => '<i class="' + (occupied[key] ? 'on' : '') + '"></i>';
-  const side = (prefix: 'L' | 'R', count: number) => '<span class="mini-side">' + range(count, 1).map(i => dot(prefix + (prefix === 'L' ? count - i : i - 1))).join('') + '</span>';
-  let cells = '';
-  for (let r = 0; r < layout.rows; r++) {
+  const side = (prefix: 'L' | 'R', count: number) => '<span class="mini-side">' + range(count).map(i => dot(prefix + (prefix === 'L' ? count - i : i - 1))).join('') + '</span>';
+  const rows = range(layout.rows, 1).map(i => {
     let column = 0;
-    cells += desks.map(size => Array.from({ length: size }, () => dot(r + '-' + column++)).join('')).join('<span></span>');
-  }
-  const tracks = desks.map(size => 'repeat(' + size + ', minmax(3px,14px))').join(' minmax(2px,8px) ');
-  return '<div class="mini-room' + (flip ? ' flip' : '') + '"><div class="podium-row">' + side('L', layout.side.l) +
-    '<div class="podium">讲台</div>' + side('R', layout.side.r) + '</div><div class="mini-class" style="grid-template-columns:' + tracks + '">' + cells + '</div></div>';
+    const groups = desksInRow(desks, deskRows, i - 1).map(size => '<span>' + range(size).map(() => dot((i - 1) + '-' + column++)).join('') + '</span>').join('');
+    return '<button type="button" class="cm-seat-preview-row" aria-label="调整第 ' + i + ' 排" aria-pressed="' + (selected === i - 1) +
+      '" data-seat-row="' + (i - 1) + '" style="grid-template-columns:' + tracks.map(width => width + 'fr').join(' ') + '">' + groups + '</button>';
+  }).join('');
+  return '<div class="mini-room cm-seat-preview' + (flip ? ' flip' : '') + '"><div class="podium-row">' + side('L', layout.side.l) +
+    '<div class="podium">讲台</div>' + side('R', layout.side.r) + '</div><div class="cm-seat-preview-rows">' + rows + '</div></div>';
 }
 
 function retainedSeats(u: Upstream, current: Roster, next: Layout) {
-  const previous = u.seatAssign(current, u.clsLayout(current)).of as Record<string, string>;
-  if (next.order === u.normLayout(current.layout).order) return previous;
-  return Object.fromEntries(Object.entries(previous).filter(([, key]) => /^[LR]/.test(key)));
+  const old = u.clsLayout(current) as Resolved;
+  const previous = u.seatAssign(current, old).of as Record<string, string>;
+  const target = u.deskLayout(next, gridCount(current, next, previous)) as Resolved;
+  const before = roomSeating(old)!, after = roomSeating(target)!;
+  const pins: Record<string, string> = {};
+  for (const [id, key] of Object.entries(previous)) {
+    if (/^[LR]/.test(key)) { pins[id] = key; continue; }
+    if (next.order !== old.order) continue;
+    const [row, column] = key.split('-').map(Number);
+    if (row >= target.rows) continue;
+    const a = desksInRow(before.desks, before.deskRows, row), b = desksInRow(after.desks, after.deskRows, row);
+    if (a.length !== b.length) {
+      if (column < seatColumns(b)) pins[id] = key;
+    } else {
+      const group = deskAt(a, column), offset = column - seatColumns(a.slice(0, group));
+      if (offset < b[group]) pins[id] = row + '-' + (seatColumns(b.slice(0, group)) + offset);
+    }
+  }
+  return pins;
 }
 
 export function installSeating(u: Upstream) {
@@ -148,55 +205,85 @@ export function installSeating(u: Upstream) {
     if (!base.auto && validDeskSizes(input?.deskSizes)) {
       base.deskSizes = [...input.deskSizes]; base.groups = base.deskSizes.length;
       base.rows = Math.min(200, Math.max(1, Math.floor(input.rows) || base.rows));
+      if (validDeskRows(input.deskRows, base.rows) && Object.keys(input.deskRows).length)
+        base.deskRows = Object.fromEntries(Object.entries(input.deskRows).sort(([a], [b]) => +a - +b).map(([r, sizes]) => [r, [...sizes]]));
     }
     return base;
   });
   hook(u, 'deskLayout', original => (raw: Layout, count: number) => {
     const lo: Layout = u.normLayout(raw);
     if (!lo.deskSizes) return original(raw, count);
-    const desks = lo.deskSizes, cols = seatColumns(desks);
-    const rows = Math.max(lo.rows, Math.ceil(count / cols));
-    return { ...lo, rows, cols, cap: rows * cols, added: rows - lo.rows, deskIndex: (column: number) => deskAt(desks, column) };
+    const desks = lo.deskSizes;
+    const { capacity, columns, tracks } = seatingMetrics(desks, lo.deskRows, lo.rows);
+    const added = Math.max(0, Math.ceil((count - capacity) / seatColumns(desks)));
+    return { ...lo, groups: Math.max(tracks.length, added ? desks.length : 0), rows: lo.rows + added, cols: columns, cap: capacity + added * seatColumns(desks), added,
+      deskIndex: (column: number, row: number) => deskAt(desksInRow(desks, lo.deskRows, row), column) };
   });
   hook(u, 'clsLayout', original => (c?: Roster) => c && validDeskSizes(c.layout?.deskSizes)
     ? u.deskLayout(c.layout, gridCount(c, c.layout)) : original(c));
   hook(u, 'sameGrid', original => (a: Layout, b: Layout) => {
     const first: Layout = u.normLayout(a), second: Layout = u.normLayout(b);
     return original(first, second) && (first.deskSizes ?? []).join(',') === (second.deskSizes ?? []).join(',') &&
-      first.side.l === second.side.l && first.side.r === second.side.r;
+      JSON.stringify(first.deskRows) === JSON.stringify(second.deskRows) && first.side.l === second.side.l && first.side.r === second.side.r;
   });
-  hook(u, 'seatKeys', original => (layout: Resolved) => {
-    if (!layout.deskSizes || layout.order !== 'col') return original(layout);
-    const keys: string[] = [];
-    let start = 0;
-    for (const width of layout.deskSizes) {
-      for (let row = 0; row < layout.rows; row++) {
-        for (let i = 0; i < width; i++) keys.push(row + '-' + (start + i));
-      }
-      start += width;
-    }
-    return keys;
-  });
+  hook(u, 'seatKeys', original => (layout: Resolved) => layout.deskSizes
+    ? mixedSeatKeys(layout.deskSizes, layout.deskRows, layout.rows, layout.order) : original(layout));
   hook(u.ART, 'layout', original => (rows, pairs, extra, per, side, flip) => {
-    const desks = u.Cls?.lay?.deskSizes as number[] | undefined;
-    if (!desks) return original(rows, pairs, extra, per, side, flip);
-    const L = original(rows, desks.length, extra, seatColumns(desks) / desks.length, side, flip);
-    L.seatX = (column: number) => L.gx0 + column * L.DW + deskAt(desks, column) * L.AISLE;
+    const resolved = u.Cls?.lay as Resolved | undefined;
+    if (!resolved?.deskSizes) return original(rows, pairs, extra, per, side, flip);
+    const desks = resolved.deskSizes;
+    const { tracks } = seatingMetrics(desks, resolved.deskRows, rows);
+    const L = original(rows, tracks.length, extra, seatColumns(tracks) / tracks.length, side, flip);
+    L.seatX = (column: number, row = 0) => L.gx0 + seatOffset(desksInRow(desks, resolved.deskRows, row), tracks, column, L.DW, L.AISLE);
     return L;
   });
   hook(u.ART, 'scene', original => data => {
-    const desks = u.Cls?.lay?.deskSizes;
-    return original(desks ? { ...data, pairs: seatColumns(desks), per: 1 } : data);
+    const resolved = u.Cls?.lay as Resolved | undefined;
+    if (!resolved?.deskSizes) return original(data);
+    const desks = resolved.deskSizes;
+    const rowColumns = range(resolved.rows).map(r => seatColumns(desksInRow(desks, resolved.deskRows, r - 1)));
+    return original({ ...data, pairs: resolved.cols, per: 1, rowColumns });
   });
   hook(u, 'layoutText', original => (c: Roster) => {
     if (!validDeskSizes(c.layout?.deskSizes)) return original(c);
     const lay = u.clsLayout(c);
-    return lay.rows + ' 排 × ' + lay.cols + ' 座 · 桌列 ' + lay.deskSizes.join(' + ');
+    return lay.rows + ' 排 · ' + lay.cap + ' 座 · ' + (lay.deskRows ? '逐桌混排' : lay.deskSizes.join(' + '));
   });
   hook(u, 'renderCfLayout', () => () => {
     const box = document.getElementById('cfLayout');
     if (box) renderControls(box, u.CF.lo, u, u.cfCount(), true, u.CF.cid ? u.clsById(u.CF.cid) : undefined);
   });
+  let editor: { draft: Layout; classId: string; before: SeatState } | undefined;
+  hook(u, 'renderDock', original => (...args) => {
+    const result = original(...args);
+    if (u.Cls?.mode === 'seat') {
+      const button = document.querySelector<HTMLButtonElement>('#dock [data-act="cls-edit"]');
+      if (button) { button.dataset.act = 'cm-seat-layout'; button.textContent = '拼桌与列数'; }
+    }
+    return result;
+  });
+  u.UI.act['cm-seat-layout'] = () => {
+    const c = u.curCls() as Roster | undefined;
+    if (!c) return;
+    editor = { draft: u.normLayout(c.layout), classId: c.id, before: stateOf(c) };
+    u.UI.modal({ title: '拼桌与列数', wide: true, noFocus: true,
+      body: '<div id="cmSeatLayout"></div>',
+      foot: '<button class="btn btn-light" data-act="modal-close">取消</button><button class="btn btn-dark" data-act="cm-seat-save">保存座位布局</button>' });
+    const root = document.getElementById('cmSeatLayout');
+    if (root) renderControls(root, editor.draft, u, c.students.length, true, c);
+  };
+  u.UI.act['cm-seat-save'] = () => {
+    const c = u.curCls() as Roster | undefined;
+    if (!c || !editor || c.id !== editor.classId || !unchanged(editor.before, stateOf(c))) {
+      u.UI.toast('班级座位已有变更，请重新打开拼桌设置。'); return;
+    }
+    if (u.sameGrid(c.layout, editor.draft)) { editor = undefined; u.UI.closeModal(); return; }
+    const seats = retainedSeats(u, c, editor.draft);
+    startUndo(c); c.layout = u.normLayout(editor.draft); c.seats = seats;
+    u.save(); editor = undefined; u.UI.closeModal(); u.Cls.sel = null; u.Cls.view.fit = true;
+    u.drawScene(); u.renderDock(); u.UI.toast('已保存桌椅排列');
+  };
+  undo.push(() => { delete u.UI.act['cm-seat-layout']; delete u.UI.act['cm-seat-save']; });
   hook(u.UI.act, 'cf-save', original => (...args) => {
     const c = u.CF.cid && u.clsById(u.CF.cid);
     // Stage the old effective positions until the vendor accepts the class form and saves it.

@@ -1,5 +1,52 @@
 export const MAX_SEAT_COLUMNS = 24;
-export type RoomSeating = { desks: number[]; rows: number; side: { l: number; r: number } };
+export type DeskRows = Record<string, number[]>;
+export type RoomSeating = { desks: number[]; deskRows?: DeskRows; rows: number; side: { l: number; r: number } };
+
+export function validDeskRows(value: unknown, rows: number): value is DeskRows {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  return Object.entries(value).every(([row, desks]) =>
+    /^(0|[1-9]\d{0,2})$/.test(row) && Number(row) < rows && Number(row) < 200 && validDeskSizes(desks));
+}
+
+export function desksInRow(desks: number[], overrides: DeskRows | undefined, row: number) {
+  return overrides?.[row] ?? desks;
+}
+
+export function seatingMetrics(desks: number[], overrides: DeskRows | undefined, rows: number) {
+  const tracks: number[] = [];
+  let capacity = 0, columns = seatColumns(desks);
+  for (let row = 0; row < rows; row++) {
+    const sizes = desksInRow(desks, overrides, row);
+    const width = seatColumns(sizes);
+    capacity += width;
+    columns = Math.max(columns, width);
+    sizes.forEach((size, index) => { tracks[index] = Math.max(tracks[index] ?? 0, size); });
+  }
+  return { tracks, columns, capacity };
+}
+
+// Centre each group in its desk column even if other rows join a different number of seats.
+export function seatOffset(desks: number[], tracks: number[], column: number, width: number, aisle: number) {
+  const group = deskAt(desks, column);
+  const previousSeats = seatColumns(desks.slice(0, group));
+  const trackStart = seatColumns(tracks.slice(0, group));
+  return (trackStart + (tracks[group] - desks[group]) / 2 + column - previousSeats) * width + group * aisle;
+}
+
+export function mixedSeatKeys(desks: number[], overrides: DeskRows | undefined, rows: number, order: string) {
+  const keys: string[] = [];
+  const groups: string[][] = [];
+  for (let row = 0; row < rows; row++) {
+    const sizes = desksInRow(desks, overrides, row);
+    let column = 0;
+    sizes.forEach((width, group) => {
+      const destination = order === 'col' ? (groups[group] ??= []) : keys;
+      for (let i = 0; i < width; i++) destination.push(row + '-' + column++);
+    });
+  }
+  return order === 'col' ? groups.flat() : keys;
+}
+
 
 export function validDeskSizes(value: unknown): value is number[] {
   return Array.isArray(value) && value.length > 0 && value.length <= MAX_SEAT_COLUMNS &&

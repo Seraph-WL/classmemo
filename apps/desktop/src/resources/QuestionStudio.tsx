@@ -95,6 +95,8 @@ export function QuestionStudio({
   const pack = packs.find((p) => p.id === id),
     dataset = datasetList.find((p) => p.id === id);
   const graph = graphSubjects.find(key => id === "taxonomy-" + key);
+  const suggestedGraph = graphSubjects.find(key => taxonomySubjects[key] === subject) || graphSubjects[0];
+  const suggestedDataset = stage === "高中" && !dataset ? datasetList[0] : undefined;
   const rows = pack ? practiceRows(pack) : sets[id] || [];
   const selectedYear = dataset && Object.hasOwn(dataset.years, year) ? year : "";
   const results = rows.filter(
@@ -190,9 +192,22 @@ export function QuestionStudio({
           浏览全部学段与科目
         </label>
       </div>
-      {graph ? <TaxonomyExplorer key={graph} subject={graph} selection={selection} basket={basket} choose={choose} onTopic={onTopic} /> :
-        graphSubjects.length > 0 && <Button small onClick={() => setSource("taxonomy-" + (graphSubjects.find(k => taxonomySubjects[k] === subject) || graphSubjects[0]))}>
-          浏览知识点与诊断练习</Button>}
+      {graph ? (
+        <TaxonomyExplorer key={graph} subject={graph} selection={selection} basket={basket} choose={choose} onTopic={onTopic} />
+      ) : (suggestedGraph || suggestedDataset) && (
+        <div className="button-group">
+          {suggestedGraph && (
+            <Button small onClick={() => setSource("taxonomy-" + suggestedGraph)}>
+              浏览知识点与诊断练习
+            </Button>
+          )}
+          {suggestedDataset && (
+            <Button small disabled={op.busy} onClick={() => void op.run(() => readSet(suggestedDataset))}>
+              读取本学科高考真题
+            </Button>
+          )}
+        </div>
+      )}
       {!graph && !!official.length && (
         <div className="resource-card">
           <h3>
@@ -222,17 +237,6 @@ export function QuestionStudio({
               );
             })}
           </div>
-        </div>
-      )}
-      {stage === "高中" && !graph && !dataset && datasetList[0] && (
-        <div className="button-group">
-          <Button
-            small
-            disabled={op.busy}
-            onClick={() => void op.run(() => readSet(datasetList[0]))}
-          >
-            读取本学科高考真题
-          </Button>
         </div>
       )}
       {dataset && (

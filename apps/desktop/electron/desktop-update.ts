@@ -51,7 +51,7 @@ export class DesktopUpdates {
     private readonly lockWorkspace: (locked: boolean) => void,
     private readonly notifyReady?: (version: string) => void) {
     this.state = engine ? { current, phase: 'idle' } :
-      { current, phase: 'unsupported', detail: '当前运行方式支持从正式发布页获取安装包。应用内更新需要安装版或 AppImage。' };
+      { current, phase: 'unsupported', detail: '此版本请从发布页下载更新。' };
     if (!engine) return;
     engine.autoDownload = false;
     engine.autoInstallOnAppQuit = true;

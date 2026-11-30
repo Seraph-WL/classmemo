@@ -13,6 +13,9 @@ files:
   - dist/**
   - resources/*.png
   - package.json
+  # The renderer already bundles these UI libraries. Their notices ship in resources/licenses.
+  - "!**/node_modules/{lucide-react,react,react-dom,scheduler}/**/*"
+  - "!**/node_modules/**/*.{map,d.ts,d.mts,d.cts}"
 fileAssociations:
   - ext: cmhomework
     name: ClassMemo 课代表作业登记

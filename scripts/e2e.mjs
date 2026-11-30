@@ -16,3 +16,5 @@ await import('./e2e-fn-templates.mjs');
 await import('./e2e-interaction.mjs');
 await import('./e2e-workstation-layout.mjs');
 await import('./e2e-presentation-terminal-ux.mjs');
+
+await import('./e2e-resource-profile.mjs');

@@ -33,7 +33,7 @@ const bridge: DesktopBridge = {
   attachmentUrl: id => `classmemo://attachment/${encodeURIComponent(id)}`,
   openExternal: url => ipcRenderer.invoke('classmemo:open-external', url),
   setUnsavedChanges: dirty => ipcRenderer.send('classmemo:dirty', dirty === true),
-  presentClassroom: snapshot => ipcRenderer.invoke('classmemo:present-classroom', snapshot),
+  presentClassroom: (snapshot, mode) => ipcRenderer.invoke('classmemo:present-classroom', snapshot, mode),
   updateClassroom: snapshot => ipcRenderer.invoke('classmemo:update-classroom', snapshot),
   closeClassroom: () => ipcRenderer.invoke('classmemo:close-classroom'),
   subscribeClassroom: listener => {

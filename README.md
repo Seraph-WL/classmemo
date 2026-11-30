@@ -80,6 +80,7 @@ macOS 使用 Xcode Command Line Tools，Windows 使用 MSVC Rust 工具链与 Vi
 | --- | --- |
 | `npm run dev` | 完整桌面开发启动 |
 | `npm run build` | 类型检查、release Rust worker、生产前端与 Electron 代码 |
+| `npm run preview:mac-arm64` | 在 Apple 芯片 Mac 上刷新可双击运行的 `release/mac-arm64/classmemo.app` |
 | `npm run package` | 构建当前平台安装包，输出到 `release/`，不自动发布 |
 | `npm run build:ui` | 只构建 Electron 与 React，供已有 worker 联调 |
 | `npm run build:worker` | 构建 debug worker |

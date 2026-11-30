@@ -35,7 +35,7 @@ try {
   await page.locator('#stage .scene-svg').waitFor();
   await page.evaluate(()=>window.classmemoWorkbench.flush());
   await settings(page,'shortcuts');
-  await page.getByRole('heading',{name:'Fn 按住录音'}).waitFor();
+  if (process.platform === 'darwin') await page.getByRole('heading',{name:'Fn 按住录音'}).waitFor();
   const state=await page.evaluate(()=>window.classmemo.getFnHold());
   if(process.platform==='darwin') {
     assert(state.supported && state.enabled);

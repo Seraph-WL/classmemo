@@ -60,6 +60,62 @@ try {
     return { sid: s.id, name: s.name, peerName: cls.students[1].name, cid: cls.id, className: cls.name, points: window.S.points.length };
   }, { family, rank });
   await flush();
+  const teacherBounds = await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds());
+  async function verifyCorners(target, privateRoom, flipped) {
+    const regions = await target.evaluate(({ privateRoom }) => {
+      const svg = document.querySelector(privateRoom ? '#stage .scene-svg' : '.room-plan');
+      const seats = [...svg.querySelectorAll('[data-seat]')];
+      const bounds = svg.getBoundingClientRect();
+      const frame = (privateRoom ? document.querySelector('#stage') : document.querySelector('.room-floor')).getBoundingClientRect();
+      return ['图书角', '卫生角'].map(label => {
+        const shape = svg.querySelector('[data-room-corner="' + label + '"]') ||
+          [...svg.querySelectorAll('text.zone-lbl')].find(el => el.textContent === label);
+        const r = shape?.getBoundingClientRect();
+        return r && { left: r.x + r.width / 2 < bounds.x + bounds.width / 2,
+          visible: r.x >= frame.x - 1 && r.right <= frame.right + 1 && r.bottom > frame.y && r.y < frame.bottom,
+          seats: seats.length, overlapsSeat: seats.some(seat => {
+            const b = seat.getBoundingClientRect(); return r.x < b.right && r.right > b.x && r.y < b.bottom && r.bottom > b.y;
+          }) };
+      });
+    }, { privateRoom });
+    for (const region of regions) {
+      assert(region?.visible && region.seats > 0, 'both furnishings are in the visible classroom');
+      assert.equal(region.left, !flipped);
+      assert.equal(region.overlapsSeat, false, 'furniture stays outside seat hit targets');
+    }
+  }
+  await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1000, 720));
+  await page.locator('#stage [data-room-corner="图书角"]').waitFor();
+  await verifyCorners(page, true, false);
+  await capture(page, 'workbench-compact-corners');
+  await page.locator('[data-act="view-flip"]').click();
+  await verifyCorners(page, true, true);
+  await page.locator('[data-act="view-flip"]').click();
+  const openedFull = application.waitForEvent('window');
+  await page.getByRole('button', { name: '全屏投屏', exact: true }).click();
+  const fullscreen = await openedFull;
+  const leaveFull = fullscreen.getByRole('button', { name: '退出全屏', exact: true });
+  await leaveFull.waitFor();
+  const nativeMode = () => application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()
+    .map(w => ({ public: /\/classroom\.html$/.test(w.webContents.getURL()), full: w.isFullScreen() })));
+  assert.deepEqual((await nativeMode()).filter(w => w.full), [{ public: true, full: true }]);
+  await verifyCorners(fullscreen, false, false);
+  await capture(fullscreen, 'classroom-fullscreen-corners');
+  await leaveFull.click();
+  await leaveFull.waitFor({ state: 'hidden' });
+  assert((await nativeMode()).every(w => !w.full));
+  await page.locator('[data-act="view-flip"]').click();
+  await fullscreen.getByText('老师视角').waitFor();
+  await verifyCorners(fullscreen, false, true);
+  await page.getByRole('button', { name: '全屏投屏', exact: true }).click();
+  await leaveFull.waitFor();
+  assert.equal(application.windows().length, 2);
+  await fullscreen.keyboard.press('Escape');
+  await leaveFull.waitFor({ state: 'hidden' });
+  await fullscreen.close();
+  await page.locator('[data-act="cm-classroom"][data-open="false"]').waitFor();
+  await page.locator('[data-act="view-flip"]').click();
+  await application.evaluate(({ BrowserWindow }, bounds) => BrowserWindow.getAllWindows()[0].setBounds(bounds), teacherBounds);
   await capture(page, 'workbench');
   await controls();
   await panel.locator('[name="topic"]').fill('合作讨论');

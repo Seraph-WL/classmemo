@@ -1,5 +1,6 @@
 import katex from 'katex';
-import { splitMath, characterFigure, characterSvg, deskAt, seatColumns, type ClassroomSnapshot } from '@classmemo/shared';
+import { roomCorners } from './room-corners';
+import { splitMath, characterFigure, characterSvg, desksInRow, seatingMetrics, seatOffset, seatColumns, type ClassroomSnapshot } from '@classmemo/shared';
 
 const svgNS = 'http://www.w3.org/2000/svg';
 
@@ -22,10 +23,11 @@ type Seat = { row: number; column: number; side?: 'L' | 'R' };
 function seatPositions(students: Student[], layout?: ClassroomSnapshot['seating']) {
   const occupied = new Set<string>();
   let columns = 0;
+  const columnsIn = (row: number) => layout ? seatColumns(desksInRow(layout.desks, layout.deskRows, row)) : columns;
   const positions = students.map(({ seat }): Seat | undefined => {
     if (occupied.has(seat)) return;
     const grid = /^(0|[1-9]\d{0,2})-(0|[1-9]\d?)$/.exec(seat);
-    if (grid && +grid[1] < (layout?.rows ?? 200) && +grid[2] < (layout ? seatColumns(layout.desks) : 12)) {
+    if (grid && +grid[1] < (layout?.rows ?? 200) && +grid[2] < (layout ? columnsIn(+grid[1]) : 12)) {
       occupied.add(seat);
       columns = Math.max(columns, +grid[2] + 1);
       return { row: +grid[1], column: +grid[2] };
@@ -36,12 +38,13 @@ function seatPositions(students: Student[], layout?: ClassroomSnapshot['seating'
       return { side: side[1] as 'L' | 'R', row: 0, column: +side[2] };
     }
   });
-  if (layout) columns = seatColumns(layout.desks);
+  if (layout) columns = seatingMetrics(layout.desks, layout.deskRows, layout.rows).columns;
   else if (!columns) columns = Math.min(8, Math.max(2, Math.ceil(Math.sqrt(students.length))));
   let cursor = 0;
   const seats = positions.map(position => {
     if (position) return position;
-    while (occupied.has(Math.floor(cursor / columns) + '-' + cursor % columns)) cursor++;
+    while (cursor % columns >= columnsIn(Math.floor(cursor / columns)) ||
+      occupied.has(Math.floor(cursor / columns) + '-' + cursor % columns)) cursor++;
     const row = Math.floor(cursor / columns), column = cursor++ % columns;
     return { row, column } as Seat;
   });
@@ -76,13 +79,14 @@ function seating(snapshot: ClassroomSnapshot) {
   const layout = snapshot.seating;
   const { columns, seats } = seatPositions(students, layout);
   const rows = Math.max(layout?.rows ?? 1, ...seats.filter(s => !s.side).map(s => s.row + 1));
-  const groupGap = (column: number) => (layout ? deskAt(layout.desks, column) : Math.floor(column / 2)) * 24;
-  const gridWidth = columns * 92 + groupGap(columns - 1);
+  const tracks = layout ? seatingMetrics(layout.desks, layout.deskRows, rows).tracks : undefined;
+  const gridWidth = tracks ? seatColumns(tracks) * 92 + (tracks.length - 1) * 24 : columns * 92 + Math.floor((columns - 1) / 2) * 24;
   const wings = Math.max(layout?.side.l ?? 0, layout?.side.r ?? 0, ...seats.filter(s => s.side).map(s => s.column + 1));
-  const width = Math.max(490, gridWidth + 60, wings * 188 + 220);
+  const width = Math.max(490, gridWidth + 172, wings * 188 + 392);
   const endMargin = 52, pitch = 90, height = endMargin * 2 + rows * pitch;
   const scene = svgElement('svg', { viewBox: `0 0 ${width} ${height}`, class: 'room-plan', role: 'img', 'aria-label': '班级座位图',
     style: `--plan-width:${width}px;--plan-height:${height}px` });
+  scene.innerHTML = roomCorners(teacherView ? width - 44 : 44, height * (teacherView ? .7 : .3), height * (teacherView ? .3 : .7));
   const podiumY = teacherView ? height - endMargin : endMargin;
   const podium = svgElement('g', { transform: `translate(${width / 2} ${podiumY})` });
   podium.innerHTML = '<rect x="-84" y="2" width="168" height="32" rx="9" fill="#d6c8b2"/>' +
@@ -92,7 +96,10 @@ function seating(snapshot: ClassroomSnapshot) {
   scene.append(podium);
 
   function drawSeat(seat: Seat, student?: Student) {
-    let x = (width - gridWidth) / 2 + seat.column * 92 + groupGap(seat.column) + 46;
+    const offset = layout && tracks && !seat.side
+      ? seatOffset(desksInRow(layout.desks, layout.deskRows, seat.row), tracks, seat.column, 92, 24)
+      : seat.column * 92 + Math.floor(seat.column / 2) * 24;
+    let x = (width - gridWidth) / 2 + offset + 46;
     let y = endMargin + (seat.row + 1) * pitch;
     if (seat.side) {
       x = width / 2 + (seat.side === 'L' ? -1 : 1) * (139 + seat.column * 94);
@@ -104,7 +111,7 @@ function seating(snapshot: ClassroomSnapshot) {
   seats.forEach((seat, index) => drawSeat(seat, students[index]));
   if (layout) {
     const occupied = new Set(seats.map(s => s.side ? s.side + s.column : s.row + '-' + s.column));
-    for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) {
+    for (let row = 0; row < rows; row++) for (let column = 0; column < seatColumns(desksInRow(layout.desks, layout.deskRows, row)); column++) {
       if (!occupied.has(row + '-' + column)) drawSeat({ row, column });
     }
     for (const side of ['L', 'R'] as const) for (let column = 0; column < layout.side[side === 'L' ? 'l' : 'r']; column++) {

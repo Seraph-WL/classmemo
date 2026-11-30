@@ -23,7 +23,11 @@ function measurePage() {
   const rgb = color => color.match(/[\d.]+/g)?.map(Number);
   const lowContrast = [];
   let overflow = 0;
-  for (const container of document.querySelectorAll('#app .page, #app .class-page, #app #rail')) {
+  const containers = [...document.querySelectorAll('#app .page, #app .class-page, #app #rail')];
+  for (const host of document.querySelectorAll('[data-desktop-settings], #app > #classmemo-tools')) {
+    if (host.shadowRoot) containers.push(...host.shadowRoot.querySelectorAll('.cm-preferences, .classmemo-tools-content'));
+  }
+  for (const container of containers) {
     if (!container.clientWidth) continue;
     overflow = Math.max(overflow, container.scrollWidth - container.clientWidth);
     for (const el of Array.from(container.querySelectorAll('h1,h2,h3,button,b,.btn,td,th,.set-item')).slice(0, 650)) {
@@ -53,6 +57,7 @@ try {
   await page.locator('#stage .scene-svg').waitFor();
   await page.evaluate(() => window.classmemoWorkbench.flush());
   const pages = await page.evaluate(() => Object.keys(window.UI.pages)), results = [];
+  await mkdir(evidence, { recursive: true });
   for (const colorScheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     for (const width of [720, 1440]) {
@@ -62,9 +67,40 @@ try {
         await page.evaluate(id => window.UI.go(id), route);
         results.push({ colorScheme, width, route, ...await page.evaluate(measurePage) });
       }
+      await page.evaluate(() => window.UI.go('settings'));
+      const sections = page.locator('#app .set-nav [data-s]');
+      for (const section of await sections.all()) {
+        const key = await section.getAttribute('data-s');
+        await section.click();
+        if (['shortcuts', 'update'].includes(key)) {
+          await page.locator('.cm-preferences').waitFor();
+          if (key === 'update') await page.getByText(/当前版本 /).waitFor();
+          if (width === 1440 && colorScheme === 'light') await page.locator('#setBody').screenshot({path:join(evidence, key + '.png')});
+        }
+        results.push({ colorScheme, width, route: 'settings/' + key, ...await page.evaluate(measurePage) });
+      }
+      for (const homeroom of [true, false]) {
+        await page.evaluate(hr => {
+          const cls = window.S.classes.find(c => window.isHr(c.id) === hr && c.students.length);
+          const student = cls.students[0], name = student.name;
+          student.name = '长姓名布局检查·阿依古丽';
+          window.openStudent(student.id);
+          student.name = name;
+        }, homeroom);
+        const fits = await page.locator('.dr-hero').evaluate(hero => {
+          const identity = hero.children[1].getBoundingClientRect();
+          const actions = hero.querySelector('.dr-tools').getBoundingClientRect();
+          const close = hero.querySelector('.modal-x').getBoundingClientRect();
+          const name = hero.querySelector('.dr-name').getBoundingClientRect();
+          return actions.top >= identity.bottom + 5 && name.right <= close.left &&
+            hero.scrollWidth <= hero.clientWidth + 1;
+        });
+        assert.ok(fits, 'profile heading and actions overlap at ' + width);
+        if (width === 720 && homeroom && colorScheme === 'light') await page.locator('.dr-hero').screenshot({path:join(evidence,'student-actions.png')});
+        await page.evaluate(() => window.UI.closeDrawer());
+      }
     }
   }
-  await mkdir(evidence, { recursive: true });
   await writeFile(join(evidence, 'page-audit.json'), JSON.stringify(results, null, 2));
   assert.deepEqual(results.filter(r => r.overflow > 4 || r.lowContrast.length), []);
   console.log('Verified overflow and sampled label contrast in ' + results.length + ' workbench page states.');

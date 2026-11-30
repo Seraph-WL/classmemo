@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import brandIcon from '../../../../assets/brand/icon.svg';
 import { Download, ExternalLink, RefreshCw, RotateCw } from 'lucide-react';
 import type { DesktopUpdate, UpdateAction } from '@classmemo/shared';
 import { bridge, errorMessage } from '../api';
@@ -46,16 +47,31 @@ export function DesktopUpdateSettings() {
     } finally { if (mounted.current) setBusy(false); }
   };
   const active = busy || phase === 'checking' || phase === 'downloading' || phase === 'installing';
-  return <Panel padded title="桌面更新">
-    {status && <p>当前版本 {status.current}{status.version && <> · 新版本 {status.version}</>}</p>}
-    <p role="status">{phase ? status?.detail || labels[phase] : error ? '' : '正在读取更新状态…'}</p>
-    {phase === 'downloading' && <p><progress value={status?.percent ?? 0} max={100} aria-label="下载进度" /> {status?.percent ?? 0}%</p>}
-    {error && <InlineError error={error} />}
-    <div className="button-row">
-      {phase && phase !== 'unsupported' && phase !== 'ready' && <Button icon={RefreshCw} disabled={active} onClick={() => void act('check')}>检查更新</Button>}
-      {phase === 'available' && <Button tone="primary" icon={Download} disabled={active} onClick={() => void act('download')}>下载更新</Button>}
-      {phase === 'ready' && <Button tone="primary" icon={RotateCw} disabled={active} onClick={() => void act('install')}>重启并安装</Button>}
-      <Button icon={ExternalLink} disabled={phase === 'installing'} onClick={() => void bridge().openExternal(releases).catch(e => setError(errorMessage(e)))}>正式发布页</Button>
+  const checkable = phase && ['idle', 'current', 'error', 'checking'].includes(phase);
+  const progress = status?.percent ?? 0;
+  return <div className="cm-preferences"><Panel title="桌面更新" className="cm-pref-card">
+    <div className="cm-update-product">
+      <img width="46" height="46" src={brandIcon} alt=""/>
+      <div><strong>ClassMemo</strong><small>{status ? '当前版本 ' + status.current : '正在读取版本…'}</small></div>
     </div>
-  </Panel>;
+    <div className="cm-update-state">
+      <div role="status">
+        {status?.version && ['available','downloading','ready','installing'].includes(status.phase) &&
+          <strong>新版本 {status.version}</strong>}
+        <p>{phase ? status?.detail || labels[phase] : error ? '' : '正在读取更新状态…'}</p>
+      </div>
+      {phase === 'downloading' && <div className="cm-download-progress">
+        <progress value={progress} max={100} aria-label="下载进度"/><span>{progress}%</span>
+      </div>}
+      <InlineError error={error} />
+      <div className="cm-pref-actions">
+        {(checkable || (!status && error)) && <Button tone="primary" icon={RefreshCw}
+          disabled={active} busy={phase === 'checking'} onClick={() => void act('check')}>{phase === 'error' ? '重新检查' : '检查更新'}</Button>}
+        {phase === 'available' && <Button tone="primary" icon={Download} disabled={active} onClick={() => void act('download')}>下载更新</Button>}
+        {phase === 'ready' && <Button tone="primary" icon={RotateCw} disabled={active} onClick={() => void act('install')}>重启并安装</Button>}
+        <Button tone={phase === 'unsupported' ? 'default' : 'ghost'} icon={ExternalLink} disabled={phase === 'installing'}
+          onClick={() => void bridge().openExternal(releases).catch(e => setError(errorMessage(e)))}>查看发布记录</Button>
+      </div>
+    </div>
+  </Panel></div>;
 }

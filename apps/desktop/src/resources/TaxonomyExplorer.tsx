@@ -68,6 +68,11 @@ export function TaxonomyExplorer({ subject, selection, basket, choose, onTopic }
   const questions = useMemo(() => data?.questions?.filter(q => q.topicId === topic?.id) || [], [data?.questions, topic?.id]);
   const current = Math.min(page, Math.max(0, Math.ceil(questions.length / 3) - 1));
   function selectTopic(id: string) { setSelected(id); setPage(0); }
+  function openLink(event: React.MouseEvent<HTMLAnchorElement>) {
+    event.preventDefault();
+    const url = event.currentTarget.href;
+    void op.run(() => bridge().openExternal(url));
+  }
   return <section className="resource-card taxonomy-explorer" aria-label="学科知识点与诊断练习"
     onCopy={event => {
       const text = window.getSelection()?.toString();
@@ -76,25 +81,33 @@ export function TaxonomyExplorer({ subject, selection, basket, choose, onTopic }
       event.clipboardData.setData("text/plain", text + "\n\n" + taxonomyRepo + "/tree/" + data.commit +
         " · " + data.version + " · CC BY-NC 4.0 · " + taxonomyLicense);
     }}>
-    <h3>{label}知识点与诊断练习</h3>
-    <p>AI 编写，使用前请核对题目与答案。</p>
-    {!data?.questions && (checkingLocal ? <p role="status">正在读取本机记录…</p> :
-      <Button disabled={op.busy} onClick={() => void op.run(() => act("load"))}>
-        {op.busy ? "正在读取…" : data?.installed ? "读取本机" + label + "知识点与题目" : "下载" + label + "知识点与题目"}
-      </Button>)}
-    <details className="taxonomy-source"><summary>来源与许可</summary>
-      <p>xiaoyang111222/cn-math-taxonomy · {data?.version || "上游正式版"} · CC BY-NC 4.0</p>
-      <p>上游未经教师审核。可署名用于非商业教学，商业使用需向作者取得授权。题型与配图会转为本机题库格式。</p>
-      <div className="button-group">
-        <Button small disabled={op.busy} onClick={() => void op.run(() => act("check"))}>检查数据更新</Button>
-        {data?.available && <Button small disabled={op.busy} onClick={() => void op.run(() => act("update"))}>使用 {data.available}</Button>}
-        {data?.previous && <Button small disabled={op.busy} onClick={() => void op.run(() => act("rollback"))}>切换到 {data.previous}</Button>}
-        {data?.commit && <Button small tone="ghost" onClick={() => void op.run(() => bridge().openExternal(
-          taxonomyRepo + "/blob/" + data.commit + "/data/questions/" + subject + ".json"))}>{label}题源</Button>}
-        <Button small tone="ghost" onClick={() => void op.run(() => bridge().openExternal(taxonomyRepo + "/releases"))}>上游发布记录</Button>
-        <Button small tone="ghost" onClick={() => void op.run(() => bridge().openExternal(taxonomyLicense))}>许可全文</Button>
+    <div className="taxonomy-heading">
+      <div>
+        <h3>{label}知识点与诊断练习</h3>
+        <p>AI 编写，使用前请核对。</p>
       </div>
-    </details>
+      <div className="button-group">
+        {!data?.questions && (checkingLocal ? <p role="status">正在读取本机记录…</p> :
+          <Button small tone="primary" disabled={op.busy} onClick={() => void op.run(() => act("load"))}>
+            {op.busy ? "正在读取…" : data?.installed ? "读取本机" + label + "知识点与题目" : "下载" + label + "知识点与题目"}
+          </Button>)}
+        <Button small disabled={op.busy || checkingLocal} onClick={() => void op.run(() => act("check"))}>
+          检查数据更新
+        </Button>
+        {data?.available && <Button small disabled={op.busy} onClick={() => void op.run(() => act("update"))}>
+          使用 {data.available}
+        </Button>}
+        {data?.previous && <Button small disabled={op.busy} onClick={() => void op.run(() => act("rollback"))}>
+          切换到 {data.previous}
+        </Button>}
+      </div>
+    </div>
+    <div className="taxonomy-source">
+      <a href={data?.commit ? taxonomyRepo + "/blob/" + data.commit + "/data/questions/" + subject + ".json" : taxonomyRepo}
+        onClick={openLink}>题源 · xiaoyang111222</a>
+      <a href={taxonomyLicense} onClick={openLink} aria-label="CC BY-NC 4.0 署名非商业许可">CC BY-NC 4.0</a>
+      {data?.version && <span>{data.version}</span>}
+    </div>
     {!!notice && <p role="status">{notice}</p>}<InlineError error={op.error}/>
     {data?.topics && <>
       <p>{label}共 {data.topics.length} 个知识点 · {data.questions?.length} 道诊断练习 · 已存本机</p>
@@ -108,8 +121,9 @@ export function TaxonomyExplorer({ subject, selection, basket, choose, onTopic }
       <label className="checkbox-label"><input type="checkbox" checked={allStages}
         onChange={e => { setAllStages(e.target.checked); setPage(0); }} />查看{label}全部学段</label>
       {topic ? <>
-        <h4>{topic.name}</h4><p>{topic.chapter}</p><p>{topic.description}</p>
+        <h4>{topic.name}</h4><p>{topic.chapter}</p>
         <details><summary>掌握标准与先修知识点</summary>
+          <p>{topic.description}</p>
           <ul>{topic.mastery.map(m => <li key={m}>{m}</li>)}</ul>
           <p>{topic.standards.length ? "上游课标映射　" + topic.standards.join("、") : "上游未提供课标映射。"}</p>
           {topic.prerequisites.length ? <div className="button-group">{topic.prerequisites.map(p => {

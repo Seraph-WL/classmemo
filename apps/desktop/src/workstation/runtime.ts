@@ -673,14 +673,18 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       const heading = document.createElement("h2"); heading.textContent = "ClassMemo";
       const version = document.createElement("p"); version.textContent = "桌面版 " + desktopVersion;
       const description = document.createElement("p");
-      description.textContent = "本版本由 SeraphWei 基于赛博老爸的「教师班主任工作台」独立开发，为非官方非商业衍生版。ClassMemo 整合了课堂记录、学科资源、模型与语音、独立投屏和加密同步。";
-      const license = document.createElement("details");
-      const summary = document.createElement("summary"); summary.textContent = "查看完整许可";
+      description.textContent = "基于赛博老爸的「教师班主任工作台」独立开发，供非商业使用。";
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = "作者、修改说明与许可";
+      const changes = document.createElement("p");
+      changes.textContent = "ClassMemo 由 SeraphWei 维护，增加了课堂记录、模型与语音、学科资源、独立投屏和加密同步。原作者未参与、认可或赞助本版本。";
       const terms = document.createElement("pre"); terms.textContent = licenseText;
-      license.append(summary, terms);
-      panel.append(heading, version, description, license);
-      if (credit) panel.append(credit);
-      if (signature) panel.append(signature);
+      details.append(summary, changes);
+      if (credit) details.append(credit);
+      if (signature) details.append(signature);
+      details.append(terms);
+      panel.append(heading, version, description, details);
       target.replaceChildren(panel);
     }
   };

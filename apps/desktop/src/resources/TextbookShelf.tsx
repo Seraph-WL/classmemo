@@ -126,12 +126,12 @@ export function TextbookShelf({
     [grade, setGrade] = useState(""),
     [edition, setEdition] = useState(""),
     [access, setAccess] = useState("");
-  const [region, setRegion] = useState(false),
+  const [region, setRegion] = useState("内地"),
     [page, setPage] = useState(0),
     [pending, setPending] = useState("");
   const op = useOperation();
   const platform = useOperation();
-  const books = region ? otherRegion : localBooks;
+  const books = region === "香港" ? otherRegion : localBooks;
   const scoped = books.filter(
     (b) =>
       all || (b.stage === selection.stage && b.subject === selection.subject),
@@ -159,11 +159,11 @@ export function TextbookShelf({
       file.subject === selection.subject && file.stage === selection.stage,
   );
   const local = (book: BookEntry) => findLocalBook(book, library);
-  function clearFilters() {
+  function changeRegion(next: string) {
+    setRegion(next);
     setGrade("");
     setEdition("");
     setAccess("");
-    setQuery("");
     setPage(0);
   }
   async function read(book: BookEntry) {
@@ -221,38 +221,7 @@ export function TextbookShelf({
   }
   return (
     <div className="textbook-shelf">
-      {owned.length > 0 && (
-        <Panel padded title="本机教材">
-          <div className="books-owned">
-            {owned.map((row) => (
-              <div key={row.id}>
-                <div>
-                  <strong>{row.data.value.title}</strong>
-                  <p>{row.data.value.source} · 离线可读</p>
-                </div>
-                <Button small onClick={() => onRead({ row })}>
-                  阅读本机教材
-                </Button>
-              </div>
-            ))}
-          </div>
-        </Panel>
-      )}
-      <Panel
-        padded
-        title={region ? "其他地区教材" : "内地教材"}
-        action={
-          <Button
-            small
-            onClick={() => {
-              setRegion(!region);
-              clearFilters();
-            }}
-          >
-            {region ? "返回内地教材" : "其他地区教材"}
-          </Button>
-        }
-      >
+      <Panel padded title="教材目录">
         <div className="book-search">
           <Field label="查找教材">
             <input
@@ -279,8 +248,14 @@ export function TextbookShelf({
           </label>
         </div>
         <details className="book-filters">
-          <summary>筛选年级、教材版本和阅读方式</summary>
+          <summary>筛选教材</summary>
           <div className="form-grid">
+            <Field label="教材地区">
+              <select value={region} onChange={event => changeRegion(event.target.value)}>
+                <option>内地</option>
+                <option>香港</option>
+              </select>
+            </Field>
             <Field label="书架年级">
               <select
                 value={grade}
@@ -326,8 +301,26 @@ export function TextbookShelf({
             </Field>
           </div>
         </details>
+        {owned.length > 0 && (
+          <section aria-label="本机教材">
+            <h3 className="shelf-subhead">本机教材</h3>
+            <div className="books-owned">
+              {owned.map((row) => (
+                <div key={row.id}>
+                  <div>
+                    <strong>{row.data.value.title}</strong>
+                    <p>{row.data.value.source} · 离线可读</p>
+                  </div>
+                  <Button small onClick={() => onRead({ row })}>
+                    阅读本机教材
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
         <p className="book-count">
-          {[all ? "全部学段学科" : selection.stage + " · " + selection.subject, filtered.length + " 册"].join(" · ")}
+          {[all ? "全部学段学科" : selection.stage + " · " + selection.subject, region !== "内地" && region, filtered.length + " 册"].filter(Boolean).join(" · ")}
         </p>
         {filtered.length ? (
           <>
@@ -347,7 +340,7 @@ export function TextbookShelf({
           <p>当前条件下没有收录的教材。可调整筛选或跨学段学科查找。</p>
         )}
       </Panel>
-      {!region && (
+      {region === "内地" && (
         <Panel padded title="国家中小学智慧教育平台">
           <p>
             平台提供多版本教材目录，阅读正文需使用国家智慧教育平台账号登录。

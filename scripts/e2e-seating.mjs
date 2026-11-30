@@ -22,7 +22,7 @@ try {
   const setup = page.locator('#wBlank');
   await setup.locator('#wClass').fill('五列一班、五列二班');
   await setup.getByLabel('每排座位列数').selectOption('5');
-  await setup.locator('summary').click();
+  assert(await setup.getByRole('heading', { name:'逐桌拼桌' }).isVisible());
   await setup.getByLabel('第 1 桌列').selectOption('1');
   await setup.getByLabel('第 2 桌列').selectOption('3');
   assert.equal(await setup.getByLabel('每排座位列数').inputValue(), '5');
@@ -40,7 +40,6 @@ try {
   assert.equal(await form.getByLabel('前后排数').inputValue(), '2');
   assert.equal(await form.getByLabel('讲台右侧加座').inputValue(), '0');
   if (process.env.CLASSMEMO_SEATING_EVIDENCE) {
-    await form.locator('summary').click();
     await page.screenshot({path:join(process.env.CLASSMEMO_SEATING_EVIDENCE, 'seating-settings.png')});
   }
   await act('cf-save');
@@ -72,7 +71,44 @@ try {
     await page.screenshot({path:join(process.env.CLASSMEMO_SEATING_EVIDENCE, 'seating-workbench.png')});
     await viewer.screenshot({path:join(process.env.CLASSMEMO_SEATING_EVIDENCE, 'seating-projector.png')});
   }
+  const editSeats = () => page.getByRole('button', {name:'拼桌与列数',exact:true}).click();
+  const editForm = page.locator('#cmSeatLayout');
+  await editSeats();
+  assert(await editForm.getByLabel('第 1 桌列').isVisible());
+  await editForm.getByRole('button', {name:'调整第 2 排'}).click();
+  await editForm.getByLabel('第 1 桌列').selectOption('2');
+  await act('cm-seat-save');
+  assert.deepEqual(await page.evaluate(() => window.curCls().layout.deskRows), {'1':[2,3,1]});
+  assert.equal(await stage.locator('.seat').count(), 12);
+  assert.equal(await seat('0-5').count(), 0, 'shorter first row has no phantom chair');
+  assert.equal(await seat('1-5').getAttribute('data-sid'), ids[1], 'keeps the pupil at the unchanged third desk');
+  await viewer.locator('.room-plan [data-seat="1-5"] title').waitFor({state:'attached'});
+  assert.equal(await viewer.locator('.room-plan [data-seat="1-5"] title').textContent(), '林二');
+  assert.equal(await viewer.locator('.room-plan [data-seat="0-5"]').count(), 0);
+  if (process.env.CLASSMEMO_SEATING_EVIDENCE) {
+    await editSeats();
+    await editForm.getByLabel('调整范围').selectOption('1');
+    await page.screenshot({path:join(process.env.CLASSMEMO_SEATING_EVIDENCE,'seating-individual-desks.png')});
+    const main = await application.browserWindow(page);
+    const initial = await main.evaluate(win => win.getSize());
+    await main.evaluate(win => win.setSize(750, 660));
+    await page.waitForFunction(() => window.innerWidth < 810);
+    await editForm.getByLabel('桌组列数').scrollIntoViewIfNeeded();
+    assert(await editForm.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await page.screenshot({path:join(process.env.CLASSMEMO_SEATING_EVIDENCE,'seating-individual-narrow.png')});
+    await main.evaluate((win, size) => win.setSize(size[0], size[1]), initial);
+    await main.dispose();
+    await act('cm-seat-save');
+    await viewer.screenshot({path:join(process.env.CLASSMEMO_SEATING_EVIDENCE,'seating-individual-projection.png')});
+  }
   await act('view-flip');
+  assert.equal(await stage.locator('.seat').count(),12);
+  assert.equal(await seat('0-5').count(),0);
+  assert.equal(await seat('1-5').getAttribute('data-sid'), ids[1]);
+  await viewer.getByText('老师视角').waitFor();
+  await act('seat-undo');
+  assert.equal(await seat('1-4').getAttribute('data-sid'), ids[1]);
+
   assert((await x())[1] < (await x())[0]);
   await viewer.getByText('老师视角').waitFor();
   assert.equal(await seat('1-4').getAttribute('data-sid'),ids[1]);
@@ -127,8 +163,37 @@ try {
   assert.equal(await seat('0-2').getAttribute('data-sid'), ids[2]);
   const classes = await page.evaluate(async () => (await window.classmemo.request('entity.list',{kind:'class'})).items);
   assert.deepEqual(classes.map(c => c.data.seatColumns).sort(),[3,5]);
+  await page.locator('[data-act="cls-mode"][data-mode="seat"]').click();
+  await editSeats();
+  await editForm.getByLabel('调整范围').selectOption('1');
+  await editForm.getByLabel('第 1 桌列').selectOption('2');
+  await act('cm-seat-save'); await flush(); await page.reload(); await stage.locator('.scene-svg').waitFor();
+  const restored = await page.evaluate(() => window.curCls().layout.deskRows);
+  assert.deepEqual(restored, {'1':[2,2]});
+  assert.equal(await seat('1-3').getAttribute('data-sid'), added);
+  assert.equal(await seat('0-3').count(),0);
+  await page.locator('[data-act="cls-mode"][data-mode="seat"]').click();
+  await editSeats();
+  await editForm.getByLabel('调整范围').selectOption('1');
+  await editForm.getByLabel('桌组列数').selectOption('1');
+  await act('cm-seat-save');
+  assert.equal(await seat('1-2').count(), 0);
+  assert.equal(await stage.locator('.seat.has').count(), 3);
+  await editSeats();
+  await editForm.getByLabel('调整范围').selectOption('1');
+  await editForm.getByRole('button', {name:'本排沿用默认'}).click();
+  await act('cm-seat-save');
+  assert.equal(await page.evaluate(() => window.curCls().layout.deskRows), undefined);
+  await act('seat-undo');
+  assert.deepEqual(await page.evaluate(() => window.curCls().layout.deskRows), {'1':[2]});
+  await editSeats();
+  await editForm.getByLabel('每排座位列数').selectOption('1');
+  await editForm.getByLabel('前后排数').selectOption('1');
+  await act('cm-seat-save');
+  assert.equal(await stage.locator('.seat.has').count(), 3, 'new rows absorb the roster after shrinking capacity');
+  assert.equal(await page.evaluate(() => window.curCls().layout.rows),3);
   assert.deepEqual(errors, []);
-  console.log('Verified mixed 1/3/1 desks, exact widths, vacancies, row resizing, side seats, viewpoint/projector geometry, enrollment, transfer, removal and SQLite reload.');
+  console.log('Verified independent rows and desk capacities, desk-column changes and reset, retained seat assignments, empty seats, capacity growth, both classroom views and projection, undo, enrollment, transfer, removal and SQLite reload.');
 } finally {
   await closeDesktop(application,displayServer);
   await rm(data,{recursive:true,force:true});

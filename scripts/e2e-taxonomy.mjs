@@ -48,8 +48,7 @@ try {
   await boot();
   await page.getByRole("button", { name: "下载数学知识点与题目" }).click();
   await page.getByText(/880 个知识点.*3667 道诊断练习/).waitFor({ timeout: 160000 });
-  await page.locator(".taxonomy-source summary").focus();
-  await page.keyboard.press("Enter");
+  await page.getByRole("link", { name: "题源 · xiaoyang111222" }).waitFor();
   await page.getByRole("button", { name: "检查数据更新" }).click();
   await page.getByRole("status").filter({hasText:/最新正式版|发现新版/}).waitFor({timeout:45000});
   await chooseDiagram();

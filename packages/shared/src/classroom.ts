@@ -1,4 +1,4 @@
-import { validDeskSizes, type RoomSeating } from './seating';
+import { validDeskRows, validDeskSizes, type RoomSeating } from './seating';
 
 export interface ClassroomSnapshot {
   kind: 'classroom' | 'praise' | 'birthday' | 'timer' | 'slide' | 'blank';
@@ -58,6 +58,10 @@ export function sanitizeClassroomSnapshot(input: unknown): ClassroomSnapshot {
       throw Error('座位布局无效。');
     }
     result.seating = { desks: [...shape.desks], rows: shape.rows, side: { l: side.l, r: side.r } };
+    if (shape.deskRows !== undefined) {
+      if (!validDeskRows(shape.deskRows, shape.rows)) throw Error('逐排桌组无效。');
+      result.seating.deskRows = Object.fromEntries(Object.entries(shape.deskRows).map(([row, desks]) => [row, [...desks]]));
+    }
   }
   if (kind === 'praise' || kind === 'birthday') {
     if (source.studentName !== undefined) result.studentName = text(source.studentName, 80);

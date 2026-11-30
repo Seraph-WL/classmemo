@@ -145,29 +145,98 @@ export async function extensionWrite<T>(
   };
 }
 
-export async function loadSelectionRecord() {
-  return request<Extension<ResourceSelection> | null>("entity.get", {
-    id: await workstationId("extension", settingsCollection, "current"),
+interface BrowseFilters {
+  stage?: Stage;
+  subject?: string;
+}
+export interface ResourcePreference {
+  browse: BrowseFilters;
+  range?: ResourceSelection;
+}
+export interface TeachingProfile {
+  key: string;
+  stage: Stage;
+  subject: string;
+  grade: string;
+}
+export interface ResourceProfile {
+  teacher: TeachingProfile;
+  preference: ResourcePreference;
+  revision: number;
+  value: ResourceSelection;
+}
+
+function gradeForStage(stage: Stage, raw: string) {
+  const value = raw.trim().replace(/^小学/, "");
+  if (grades[stage].includes(value)) return value;
+  const junior = ["初一", "初二", "初三"].indexOf(value);
+  if (stage === "初中" && junior >= 0) return grades[stage][junior];
+  return grades[stage][0];
+}
+
+export function teachingSubject(stage: Stage, subject: string) {
+  const aliases: Record<string, string> = {
+    道法: "道德与法治", 政治: stage === "高中" ? "思想政治" : "道德与法治",
+    体育: "体育与健康", 生物学: "生物", 信息: stage === "高中" ? "信息技术" : "信息科技",
+  };
+  return aliases[subject] || subject || defaultSelection.subject;
+}
+
+export function browseFilters(teacher: TeachingProfile, stage: Stage, subject: string): BrowseFilters {
+  return {
+    ...(stage !== teacher.stage && { stage }),
+    ...(subject !== teacher.subject && { subject }),
+  };
+}
+
+export function resourceRange(teacher: TeachingProfile, preference: ResourcePreference): ResourceSelection {
+  const stage = preference.browse.stage || teacher.stage;
+  const subject = preference.browse.subject || teacher.subject;
+  const range = preference.range;
+  if (range?.stage === stage && range.subject === subject) return range;
+  return {
+    ...defaultSelection,
+    stage, subject,
+    grade: stage === teacher.stage ? teacher.grade : grades[stage][0],
+    volume: stage === "高中" ? "必修第一册" : "上册",
+  };
+}
+
+async function readSetting<T>(key: string): Promise<T | undefined> {
+  const id = await workstationId("extension", "settings", key);
+  const row = await request<Extension<T> | null>("entity.get", { id });
+  return row && !row.deletedAt ? row.data.value : undefined;
+}
+
+export async function loadResourceProfile(): Promise<ResourceProfile> {
+  const [identity, school, rawStage, rawGrade] = await Promise.all([
+    readSetting<{ name?: string; subject?: string }>("teacher"),
+    readSetting<string>("school"), readSetting<string>("stage"), readSetting<string>("grade"),
+  ]);
+  const stage = stages.find(item => item === rawStage) || defaultSelection.stage;
+  const teacher: TeachingProfile = {
+    key: await workstationId("teacher-resources", school?.trim() || "", identity?.name?.trim() || ""),
+    stage,
+    grade: gradeForStage(stage, rawGrade || ""),
+    subject: teachingSubject(stage, identity?.subject?.trim() || ""),
+  };
+  const row = await request<Extension<ResourcePreference> | null>("entity.get", {
+    id: await workstationId("extension", settingsCollection, teacher.key),
   });
+  const preference = row && !row.deletedAt ? row.data.value : { browse: {} };
+  return { teacher, preference, value: resourceRange(teacher, preference), revision: row?.revision || 0 };
 }
+
 export async function loadResourceSelection(): Promise<ResourceSelection> {
-  const row = await loadSelectionRecord();
-  return row && !row.deletedAt
-    ? { ...defaultSelection, ...row.data.value }
-    : { ...defaultSelection };
+  return (await loadResourceProfile()).value;
 }
-export async function saveResourceSelection(
-  value: ResourceSelection,
-  revision: number,
-) {
-  const op = await extensionWrite(
-    settingsCollection,
-    "current",
-    value,
-    revision,
-  );
-  return request<Extension<ResourceSelection>>("entity.put", op.params);
+
+export async function saveResourcePreference(profile: ResourceProfile, preference: ResourcePreference): Promise<ResourceProfile> {
+  const op = await extensionWrite(settingsCollection, profile.teacher.key, preference, profile.revision);
+  const row = await request<Extension<ResourcePreference>>("entity.put", op.params);
+  return { ...profile, preference, value: resourceRange(profile.teacher, preference), revision: row.revision };
 }
+
 export async function listResources(): Promise<Extension<LibraryResource>[]> {
   const records: Extension<LibraryResource>[] = [];
   for (let offset = 0; ; offset += 100) {
@@ -254,23 +323,4 @@ export async function installPractice(pack: {
       resource,
     ],
   });
-}
-
-export async function loadTeacher() {
-  const id = await workstationId("extension", "settings", "teacher");
-  return request<Extension<{
-    name?: string;
-    gender?: string;
-    subject?: string;
-  }> | null>("entity.get", { id });
-}
-export async function setTeacherSubject(subject: string) {
-  const previous = await loadTeacher();
-  const op = await extensionWrite(
-    "settings",
-    "teacher",
-    { ...(previous?.data.value || { name: "老师", gender: "F" }), subject },
-    previous?.revision || 0,
-  );
-  return request("entity.put", op.params);
 }

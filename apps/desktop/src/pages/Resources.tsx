@@ -18,14 +18,13 @@ import { ResourceCatalog } from "../resources/Catalog";
 import { Library, DocumentFiles, type LocalReader } from "../resources/Library";
 import { RangeLinks } from "../resources/RangeLinks";
 import {
-  defaultSelection,
+  browseFilters,
   grades,
   listResources,
-  loadSelectionRecord,
-  loadTeacher,
+  loadResourceProfile,
   rangeLabel,
-  saveResourceSelection,
-  setTeacherSubject,
+  saveResourcePreference,
+  type ResourceProfile,
   stages,
   subjects,
   type ResourceSelection,
@@ -64,54 +63,40 @@ export function ResourcesPage({
     });
   }
   const library = useResource("teaching-resources", listResources);
-  const stored = useResource("teaching-profile", async () => {
-    const [row, teacher] = await Promise.all([
-      loadSelectionRecord(),
-      loadTeacher(),
-    ]);
-    const raw = !row?.deletedAt && row?.data.value;
-    return {
-      revision: row?.revision || 0,
-      value: raw
-        ? { ...defaultSelection, ...raw }
-        : {
-            ...defaultSelection,
-            subject: teacher?.data.value.subject || defaultSelection.subject,
-          },
-      teacher: teacher?.data.value.subject || "数学",
-    };
-  });
+  const stored = useResource("teaching-profile", loadResourceProfile);
   const [tab, setTab] = useState<(typeof sections)[number]["id"]>(
     app.route.action === "exam-range" ? "links" : "catalog",
   );
   const [selection, setSelection] = useState<ResourceSelection>();
-  const [saved, setSaved] = useState<ResourceSelection>();
-  const [revision, setRevision] = useState(0);
+  const [profile, setProfile] = useState<ResourceProfile>();
   const [expanded, setExpanded] = useState(app.route.action === "exam-range");
   const op = useOperation();
-  const dirty = JSON.stringify(selection) !== JSON.stringify(saved);
+  const dirty = !!selection && JSON.stringify(selection) !== JSON.stringify(profile?.value);
   useDirty(dirty);
   useEffect(() => {
-    if (
-      stored.data &&
-      (!selection || (!dirty && stored.data.revision > revision))
-    ) {
-      setSelection(stored.data.value);
-      setSaved(stored.data.value);
-      setRevision(stored.data.revision);
+    const next = stored.data;
+    if (!next) return;
+    const differentTeacher = next.teacher.key !== profile?.teacher.key;
+    if (differentTeacher || (!dirty && (
+      next.revision > (profile?.revision ?? -1) ||
+      JSON.stringify(next.teacher) !== JSON.stringify(profile?.teacher)
+    ))) {
+      setProfile(next);
+      setSelection(next.value);
+      if (differentTeacher) setReader(undefined);
     }
-  }, [stored.data, selection, dirty, revision]);
+  }, [stored.data, profile, dirty]);
   const persist = async () => {
-    if (!selection) throw new Error("教学范围尚未加载。");
-    if (!dirty && revision) return selection;
-    const row = await saveResourceSelection(selection, revision);
-    flushSync(() => {
-      setSaved(selection);
-      setRevision(row.revision);
+    if (!profile || !selection) throw new Error("教学范围尚未加载。");
+    if (!dirty) return selection;
+    const updated = await saveResourcePreference(profile, {
+      browse: browseFilters(profile.teacher, selection.stage, selection.subject),
+      range: selection,
     });
+    flushSync(() => setProfile(updated));
     return selection;
   };
-  if (!selection)
+  if (!selection || !profile)
     return stored.error ? (
       <InlineError error={stored.error} retry={stored.reload} />
     ) : (
@@ -129,6 +114,19 @@ export function ResourcesPage({
       questionIds: [],
       lessonId: undefined,
     });
+  const browse = (stage: Stage, subject: string) => op.run(async () => {
+    if (dirty && !(await app.confirm({
+      title: "切换教学范围？",
+      message: "当前范围有尚未保存的编辑。切换后将载入所选学段和学科的范围。",
+      confirmLabel: "放弃编辑并切换",
+    }))) return;
+    const updated = await saveResourcePreference(profile, {
+      ...profile.preference,
+      browse: browseFilters(profile.teacher, stage, subject),
+    });
+    setProfile(updated);
+    setSelection(updated.value);
+  });
   const scopes = [
     ...new Set([selection.subject, ...subjects[selection.stage]]),
   ];
@@ -153,7 +151,7 @@ export function ResourcesPage({
           }
         />
       )}
-      <div hidden={!!reader}>
+      <div hidden={!!reader} key={profile.teacher.key}>
         <style>{sheet}</style>
         <PageHeader
           title="学科资源中心"
@@ -190,16 +188,13 @@ export function ResourcesPage({
             <Field label="学段">
               <select
                 value={selection.stage}
+                disabled={op.busy}
                 onChange={(e) => {
                   const stage = e.target.value as Stage;
-                  changeBook({
-                    stage,
-                    grade: grades[stage][0],
-                    volume: stage === "高中" ? "必修第一册" : "上册",
-                    subject: subjects[stage].includes(selection.subject)
-                      ? selection.subject
-                      : "数学",
-                  });
+                  const subject = subjects[stage].includes(selection.subject)
+                    ? selection.subject
+                    : stage === profile.teacher.stage ? profile.teacher.subject : subjects[stage][0];
+                  void browse(stage, subject);
                 }}
               >
                 {stages.map((s) => (
@@ -210,7 +205,8 @@ export function ResourcesPage({
             <Field label="学科">
               <select
                 value={selection.subject}
-                onChange={(e) => changeBook({ subject: e.target.value })}
+                disabled={op.busy}
+                onChange={(e) => void browse(selection.stage, e.target.value)}
               >
                 {scopes.map((s) => (
                   <option key={s}>{s}</option>
@@ -308,32 +304,23 @@ export function ResourcesPage({
               <div>
                 <strong>{rangeLabel(selection)}</strong>
                 <p>
-                  我的任教学科 · {stored.data?.teacher || "数学"}　｜　已选{" "}
+                  任教 · {profile.teacher.stage}{profile.teacher.subject}　｜　已选{" "}
                   {selection.resourceIds.length} 份资料、
                   {selection.questionIds.length} 道题
                   {selection.lessonId ? "、1 节课" : ""}
                 </p>
               </div>
               <div className="button-group">
-                {stored.data?.teacher !== selection.subject && (
-                  <Button
-                    small
-                    busy={op.busy}
-                    onClick={() =>
-                      void op.run(async () => {
-                        await setTeacherSubject(selection.subject);
-                        stored.reload();
-                        return true;
-                      }, "任教学科已更新")
-                    }
-                  >
-                    设为任教学科
+                {(profile.preference.browse.stage || profile.preference.browse.subject) && (
+                  <Button small disabled={op.busy}
+                    onClick={() => void browse(profile.teacher.stage, profile.teacher.subject)}>
+                    跟随任教设置
                   </Button>
                 )}
                 <Button
                   small
                   icon={Save}
-                  disabled={op.busy || (!dirty && !!revision)}
+                  disabled={op.busy || !dirty}
                   onClick={() => void op.run(persist, "教学范围已保存")}
                 >
                   保存教学范围

@@ -45,7 +45,7 @@ export interface DesktopBridge {
   attachmentUrl(id: string): string;
   openExternal(url: string): Promise<void>;
   setUnsavedChanges?(dirty: boolean): void;
-  presentClassroom?(snapshot: ClassroomSnapshot): Promise<void>;
+  presentClassroom?(snapshot: ClassroomSnapshot, mode?: 'windowed' | 'fullscreen'): Promise<void>;
   updateClassroom?(snapshot: ClassroomSnapshot): Promise<boolean>;
   closeClassroom?(): Promise<void>;
   subscribeClassroom?(listener: (open: boolean) => void): () => void;

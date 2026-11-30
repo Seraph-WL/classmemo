@@ -103,3 +103,23 @@ body > .toast {
 .toast:has(details) button { flex: none; padding-inline: 5px; text-decoration: underline; color: inherit; }
 .side-foot [data-update-ready] .ico { position: relative; }
 .side-foot [data-update-ready] .ico::after { content: ''; position: absolute; top: -1px; right: -1px; width: 6px; height: 6px; border-radius: 50%; background: var(--green); outline: 2px solid var(--side); }
+
+/* Both the homeroom and subject-teacher profiles use this header. */
+.drawer .dr-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px 16px;
+  align-items: center;
+  padding: 20px clamp(16px, 3vw, 28px) 14px;
+  max-block-size: 48dvh;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+.drawer .dr-hero > .ava { width: 64px; height: 64px; }
+.drawer .dr-hero > div:nth-child(2) { padding-inline-end: 34px; }
+.drawer .dr-name, .drawer .dr-hero .tags { flex-wrap: wrap; }
+.drawer .dr-hero :is(.tag,.ctag) { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+.drawer .dr-tools { grid-column: 1 / -1; position: static; flex-wrap: wrap; align-items: center; gap: 7px; }
+.drawer .dr-tools .modal-x { position: absolute; inset: 16px 16px auto auto; }
+.drawer > .tabs { flex: none; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.drawer > .tabs button { flex-shrink: 0; }

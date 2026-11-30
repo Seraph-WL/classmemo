@@ -1,6 +1,6 @@
 import type { Entity, EntityKind } from './domain';
 import { MARK_COLLECTION, markData, isMark } from './homework';
-import { automaticDeskLayout, packDesks, seatColumns, validDeskSizes } from './seating';
+import { automaticDeskLayout, packDesks, seatColumns, validDeskRows, validDeskSizes } from './seating';
 
 /** The upstream application deliberately permits additional JSON fields. */
 export type WorkbenchState = Record<string, any>;
@@ -76,7 +76,10 @@ const upstreamType: Record<string, string> = { single: 'choice', multiple: 'mult
 const difficulty = ['easy', 'medium', 'hard'];
 const numberOr = (value: unknown, fallback: number): number => typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 function layoutColumns(layout: JsonObject | undefined, count: number, fallback: number) {
-  if (validDeskSizes(layout?.deskSizes)) return seatColumns(layout.deskSizes);
+  if (validDeskSizes(layout?.deskSizes)) {
+    const widths = validDeskRows(layout.deskRows, layout.rows) ? Object.values(layout.deskRows).map(seatColumns) : [];
+    return Math.max(seatColumns(layout.deskSizes), ...widths);
+  }
   if (layout && layout.auto !== false) {
     const per = [1, 2, 3].includes(layout.per) ? layout.per : 2;
     return automaticDeskLayout(count, per).groups * per;

@@ -367,7 +367,7 @@ function LessonEditor({
       !original ||
       !(await app.confirm({
         title: "删除这节课程？",
-        message: "课程将移入回收站，可在设置中恢复。",
+        message: "课程将移入回收站，可在「设置 → 数据与备份」恢复。",
         confirmLabel: "删除课程",
         danger: true,
       }))

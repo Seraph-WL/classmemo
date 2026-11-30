@@ -35,6 +35,13 @@ body, h1, h2, p { margin: 0; }
 .wordmark::before { content: ''; background: var(--orange); width: .45em; height: .9em; clip-path: polygon(0 0,100% 0,100% 100%,50% 76%,0 100%); }
 .class-label { padding-left: clamp(10px, 1.3vw, 22px); border-left: 1px solid var(--line); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mode-label { color: #66665c; white-space: nowrap; }
+#exit-projection-fullscreen {
+  position: fixed; z-index: 2; right: clamp(12px, 3vw, 50px); top: 8px;
+  min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px;
+  color: var(--ink); background: Canvas; font: inherit; font-size: 13px; cursor: pointer;
+}
+body:has(#exit-projection-fullscreen:not([hidden])) .scene-header { padding-right: 96px; }
+#presentation[data-mode="blank"] + #exit-projection-fullscreen { display: none; }
 .room {
   display: flex;
   flex-direction: column;

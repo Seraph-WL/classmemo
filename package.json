@@ -21,6 +21,7 @@
     "test:rust": "node scripts/cargo.mjs test --workspace",
     "test:e2e": "node scripts/e2e.mjs",
     "package": "npm run build && npm run package -w @classmemo/desktop",
+    "preview:mac-arm64": "node scripts/preview-mac-arm64.mjs",
     "mobile": "npm --prefix apps/mobile start"
   },
   "devDependencies": {

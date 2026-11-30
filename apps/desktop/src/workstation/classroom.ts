@@ -1,4 +1,5 @@
 import { registerSlideProjector } from './slide-projector';
+import { roomCorners } from './room-corners';
 import { sanitizeClassroomSnapshot, type ClassroomSnapshot, type DesktopBridge } from '@classmemo/shared';
 import { errorMessage } from '../api';
 import type { Upstream } from './runtime';
@@ -8,10 +9,19 @@ import { classroomView, escapeMarkup as esc, preferences, roomSnapshot, studentC
 const labels = { slide: '教学课件', classroom: '班级座位', birthday: '生日祝福', praise: '课堂表扬', timer: '课堂计时', blank: '空白屏' };
 type Timer = { end: number; label: string };
 const remaining = (t?: Timer | null) => t ? Math.max(0, Math.ceil((t.end - Date.now()) / 1000)) : 0;
-const displayIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>';
+const toolsIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 8h9m4 0h3M4 16h3m4 0h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg>';
+const displayIcon = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>';
 
 export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void {
   const ui = u.UI, restore: (() => void)[] = [];
+  if (u.ART) {
+    u.ART.compactCorners = (l: Upstream, top: number, span: number) => {
+      const book = Math.min(170, span * .25);
+      const cleaning = Math.max(book + 88, Math.min(370, span * .64));
+      return roomCorners((l.WT + l.gx0) / 2, top + book, top + cleaning, l.flip, !!l.duty);
+    };
+    restore.push(() => { delete u.ART.compactCorners; });
+  }
   let open = false, revision = 0, publicClassId: string | undefined;
   let pendingOpen: symbol | undefined;
   let selected: ClassroomSnapshot | undefined, publishedTimer: Timer | undefined;
@@ -76,7 +86,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     if (!open) { revision++; pendingOpen = undefined; selected = undefined; publishedTimer = undefined; }
     status();
   });
-  async function publish(input: ClassroomSnapshot) {
+  async function publish(input: ClassroomSnapshot, mode?: 'fullscreen' | 'windowed') {
     if (!bridge.presentClassroom) throw Error('当前环境无法打开课堂展示。');
     const snapshot = sanitizeClassroomSnapshot(input), previous = selected, previousTimer = publishedTimer;
     const ticket = ++revision, attempt = Symbol();
@@ -84,7 +94,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     if (snapshot.kind === 'classroom') publicClassId = u.curCls()?.id;
     selected = snapshot;
     publishedTimer = snapshot.kind === 'timer' ? u.Cls.timer : undefined;
-    try { await bridge.presentClassroom(snapshot); }
+    try { await bridge.presentClassroom(snapshot, mode); }
     catch (error) {
       if (revision === ticket) { selected = previous; publishedTimer = previousTimer; }
       throw error;
@@ -122,7 +132,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     const pref = (key: keyof typeof prefs, label: string) => '<label class="chk"><input type="checkbox" data-pref="' + key + '"' + (prefs[key] ? ' checked' : '') + '>' + label + '</label>';
     ui.modal({ title: '课堂工具', cls: 'cm-modal cm-controls', noFocus: true, foot: false,
       body: '<section class="cm-group"><header><h3>课堂展示</h3><span data-status></span></header><input class="inp" name="topic" aria-label="公开课题" maxlength="120" placeholder="公开课题（可选）" value="' + esc(selected?.kind === 'classroom' && selected.title !== '我们的教室' ? selected.title : '') + '"><div class="cm-buttons">' +
-        button('room', '展示班级座位', true) + button('blank', '清空展示') + button('close', '关闭展示') + '</div><p class="cm-hint">将展示窗口移到扩展屏，或仅共享这个窗口。镜像整个桌面也会显示老师的工作窗口。</p></section>' +
+        button('room', '窗口投屏', true) + button('blank', '清空展示') + button('close', '关闭展示') + '</div><p class="cm-hint">窗口投屏适合拖动或共享。课堂右上角可全屏投屏，优先使用扩展屏。按 Esc 返回窗口。</p></section>' +
         '<section class="cm-group"><header><h3>课堂计时</h3><output data-clock></output></header><div class="cm-timer"><label><input id="timerMin" class="inp" type="number" min="1" max="120" value="3" aria-label="计时分钟"> 分钟</label>' +
         '<input id="timerLabel" class="inp" maxlength="100" placeholder="用途（可选）" aria-label="计时用途">' + button('start', '开始') + '</div><div class="cm-buttons">' +
         button('timer', '展示计时') + button('stop', '结束计时') + '</div></section>' +
@@ -130,7 +140,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
         '<section class="cm-group"><h3>课堂偏好</h3><div class="cm-prefs">' + pref('birthdays', '显示生日提醒') + pref('pointByDefault', '记录表现时默认加 1 分') + pref('motion', '展示贺卡时使用轻动效') + '</div></section>',
       mount(host: HTMLElement) {
         const bind = (key: string, fn: () => void | Promise<void>) => { action(host, key).onclick = async () => { try { await fn(); } catch (e) { ui.toast(errorMessage(e)); } }; };
-        bind('room', () => publish(roomSnapshot(u, host.querySelector<HTMLInputElement>('[name="topic"]')!.value.trim() || '我们的教室')));
+        bind('room', () => publish(roomSnapshot(u, host.querySelector<HTMLInputElement>('[name="topic"]')!.value.trim() || '我们的教室'), 'windowed'));
         bind('blank', blank);
         bind('close', async () => { await bridge.closeClassroom?.(); });
         bind('start', () => { ui.act['timer-go'](action(host, 'start')); status(); });
@@ -152,6 +162,10 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
   }
   const guarded = (fn: () => void) => { try { fn(); } catch (e) { ui.toast(errorMessage(e)); } };
   addAction('cm-classroom', controls); addAction('cm-live', controls);
+  addAction('cm-fullscreen-room', () => guarded(() => {
+    const title = selected?.kind === 'classroom' && publicClassId === u.curCls()?.id ? selected.title : undefined;
+    void publish(roomSnapshot(u, title), 'fullscreen').catch(e => ui.toast(errorMessage(e)));
+  }));
   addAction('cm-praise', el => guarded(() => feedbackDialog(u, publish, el.dataset.sid)));
   hook(ui.act, 'pt-quick', () => (el: HTMLElement) => guarded(() => feedbackDialog(u, publish, el.dataset.sid)));
   hook(ui.act, 'pick-good', () => (el: HTMLElement) => { ui.act['pick-close'](); guarded(() => feedbackDialog(u, publish, el.dataset.sid, '回答问题')); });
@@ -187,7 +201,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
   });
   hook(ui.pages.class, 'render', old => (...args) => {
     old(...args);
-    document.querySelector('.class-page .top-tools')?.insertAdjacentHTML('beforeend', '<button class="btn btn-light cm-classroom-entry" data-act="cm-classroom">' + displayIcon + '</button>');
+    document.querySelector('.class-page .top-tools')?.insertAdjacentHTML('beforeend', '<button class="btn btn-light cm-classroom-entry" data-act="cm-classroom">' + toolsIcon + '</button><button class="btn btn-light cm-fullscreen-room" data-act="cm-fullscreen-room" aria-label="全屏投屏" title="打开独立学生投屏，Esc 退出全屏">' + displayIcon + '<span>全屏投屏</span></button>');
     status();
   });
   hook(u, 'drawScene', old => (...args) => {

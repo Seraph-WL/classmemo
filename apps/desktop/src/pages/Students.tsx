@@ -102,7 +102,7 @@ export function StudentsPage() {
       !(await app.confirm({
         title: `删除学生“${item.data.name}”？`,
         message:
-          "学生会移入回收站，已有记录和观察仍保留。可在设置的数据管理中恢复。",
+          "学生会移入回收站，已有记录和观察仍保留。可在「设置 → 数据与备份」恢复。",
         confirmLabel: "删除学生",
         danger: true,
       }))

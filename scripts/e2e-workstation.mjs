@@ -297,6 +297,7 @@ try {
   assert.equal(await endpoint.inputValue(), 'https://example.test/classroom');
   await page.locator('[data-act="set-sec"][data-s="about"]').click();
   await leaveSettings.getByRole('button', {name:'放弃修改并离开'}).click();
+  await page.getByText('作者、修改说明与许可', {exact:true}).click();
   await page.getByText('Developed by @赛博老爸', {exact:true}).waitFor();
 
   const draft = await api('entity.put', {kind:'question', data:{stem:'待校对算术题', type:'short', answer:'5', reviewed:false}});

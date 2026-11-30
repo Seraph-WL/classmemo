@@ -173,3 +173,29 @@ it("names the download by subject and automatically reads a previously installed
   expect(api.taxonomy.mock.calls).toEqual([["math", "status"], ["math", "load"]]);
   expect(screen.queryByRole("button", { name: /下载/ })).toBeNull();
 });
+
+it("keeps a single catalogue heading and offers regional collections inside the filters", () => {
+  render(<TextbookShelf selection={defaultSelection} library={[]} {...callbacks} />);
+  expect(screen.getByRole("heading", { name: "教材目录" })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "内地教材" })).toBeNull();
+  fireEvent.click(screen.getByText("筛选教材"));
+  const region = screen.getByLabelText("教材地区");
+  expect(region).toHaveProperty("value", "内地");
+  fireEvent.change(region, { target: { value: "香港" } });
+  fireEvent.click(screen.getByRole("checkbox", { name: "跨学段学科查找" }));
+  expect(screen.getByRole("heading", { name: "教材目录" })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "国家中小学智慧教育平台" })).toBeNull();
+  expect(screen.getAllByText(/香港教育局|学斯教育/).length).toBeGreaterThan(0);
+});
+
+it("keeps update checks and attributed, versioned links accessible before downloading", async () => {
+  const status = { version: "v2026.11.27", commit: "pinned", installed: false };
+  api.taxonomy.mockImplementation(async (_key, action) =>
+    action === "check" ? { ...status, available: "v2026.11.28" } : status);
+  render(<TaxonomyExplorer subject="physics" selection={defaultSelection} basket={[]} choose={vi.fn()} onTopic={vi.fn()} />);
+  await screen.findByRole("button", { name: "下载物理知识点与题目" });
+  fireEvent.click(screen.getByRole("button", { name: "检查数据更新" }));
+  await screen.findByRole("button", { name: "使用 v2026.11.28" });
+  expect(screen.getByRole("link", { name: "题源 · xiaoyang111222" }).getAttribute("href")).toMatch(/blob\/pinned\/data\/questions\/physics\.json$/);
+  expect(screen.getByRole("link", { name: /署名非商业许可/ }).getAttribute("href")).toBe("https://creativecommons.org/licenses/by-nc/4.0/");
+});

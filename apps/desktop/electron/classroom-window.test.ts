@@ -8,6 +8,12 @@ class TestWindow extends EventEmitter {
     mainFrame: { url: 'file:///classroom.html' }, send: vi.fn(), setWindowOpenHandler: vi.fn(),
   });
   destroyed = false;
+  full = false;
+  bounds = { x: 0, y: 0, width: 1000, height: 700 };
+  getBounds = () => this.bounds;
+  setBounds = vi.fn(bounds => { this.bounds = bounds; });
+  isFullScreen = () => this.full;
+  setFullScreen = vi.fn((value: boolean) => { this.full = value; this.emit(value ? 'enter-full-screen' : 'leave-full-screen'); });
   isDestroyed() { return this.destroyed; }
   destroy() { this.destroyed = true; this.emit('closed'); }
   finish!: () => void;
@@ -16,12 +22,18 @@ class TestWindow extends EventEmitter {
   isVisible = vi.fn(() => true);
   isMinimized = vi.fn(() => false);
   restore = vi.fn();
+  focus = vi.fn();
   show = vi.fn();
   removeMenu = vi.fn();
 }
 const windows: TestWindow[] = [];
+const displays = [0, 1, 2].map(i => ({ id: i, internal: i === 0, workArea: { x: i * 1600, y: 0, width: 1600, height: 900 } }));
 vi.mock('electron', () => ({
-  BrowserWindow: class { constructor() { const win = new TestWindow(); windows.push(win); return win; } },
+  BrowserWindow: class { constructor(options: Electron.BrowserWindowConstructorOptions) { const win = new TestWindow(); Object.assign(win.bounds, options); windows.push(win); return win; } },
+  screen: {
+    getPrimaryDisplay: () => displays[0], getAllDisplays: () => displays,
+    getDisplayMatching: ({ x }: Electron.Rectangle) => displays.find(d => x >= d.workArea.x && x < d.workArea.x + d.workArea.width) || displays[0],
+  },
   nativeTheme: { shouldUseDarkColors: false },
   session: { fromPartition: () => ({ setPermissionRequestHandler: vi.fn(), setPermissionCheckHandler: vi.fn() }) },
 }));
@@ -111,4 +123,23 @@ it('reveals a hidden or minimized viewer on a new presentation while background 
   await viewer.present(base);
   expect(win.show).toHaveBeenCalledTimes(1);
   expect(win.restore).toHaveBeenCalledTimes(1);
+});
+
+it('uses another display for fullscreen, reuses a manually placed projector and preserves its mode on content updates', async () => {
+  const opening = viewer.present(base, 'fullscreen', displays[0].workArea);
+  const win = windows[0]; win.finish(); await opening;
+  expect(win.bounds.x).toBeGreaterThanOrEqual(displays[1].workArea.x);
+  expect(win.full).toBe(true);
+  await viewer.present(base, 'windowed', displays[0].workArea);
+  expect(win.full).toBe(false);
+  win.bounds = displays[2].workArea;
+  await viewer.present(base, 'fullscreen', displays[0].workArea);
+  await viewer.present({ ...base, title: '下一项' });
+  expect(windows).toHaveLength(1);
+  expect(win.bounds.x).toBe(displays[2].workArea.x);
+  expect(win.full).toBe(true);
+  viewer.leaveFullscreen({ sender: {}, senderFrame: {} } as Electron.IpcMainEvent);
+  expect(win.full).toBe(true);
+  viewer.leaveFullscreen({ sender: win.webContents, senderFrame: win.webContents.mainFrame } as unknown as Electron.IpcMainEvent);
+  expect(win.full).toBe(false);
 });

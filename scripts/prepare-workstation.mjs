@@ -33,6 +33,9 @@ for (const [wrapper, call] of [
   script = replaceUnique(script, prefix + call, prefix + 'ART.' + call);
 }
 // Adapt only these checked vendor strings. Keep the pinned file byte-for-byte intact.
+const narrowCorners = script.match(/    if \(zl < 130\) \{\n      \/\/ 窄布局：书架缩在左后[\s\S]*?(?=    \} else \{\n      \/\/ —— 左侧上：图书角)/)?.[0];
+if (!narrowCorners) throw Error('Cannot locate the narrow classroom furniture.');
+script = replaceUnique(script, narrowCorners, '    if (zl < 130 || zh < 310) {\n      s += ART.compactCorners(L, y0, zh);\n');
 // Delegate edits to existing answer keys before the vendor can recalculate grades by position.
 const editKeyStart = "    if (p.items.length !== items.length) UI.toast('题数变了";
 const editKeyEnd = "  } else {\n    var nb = 0; if (QK.view === 'tbl'";
@@ -49,10 +52,15 @@ script = replaceUnique(script, '(gs.some(Boolean) ?', '(QM.unk.some(function (u)
 script = replaceUnique(script, '都按建议对应</button>', '确认已选对应</button>');
 // The same seat geometry drives desks, their shadows and pointer hit areas in either viewpoint.
 script = replaceUnique(script, 'var L = layout(data.rows, data.pairs,', 'var L = ART.layout(data.rows, data.pairs,');
+script = replaceUnique(script, "k < cols; k++) gridKeys.push(r + '-' + k)", "k < (data.rowColumns ? data.rowColumns[r] : cols); k++) gridKeys.push(r + '-' + k)");
+script = replaceUnique(script, 'k = cols - 1; k >= 0; k--) rowF', 'k = (data.rowColumns ? data.rowColumns[r] : cols) - 1; k >= 0; k--) rowF');
+script = replaceUnique(script, 'k < cols; k++) rowS', 'k < (data.rowColumns ? data.rowColumns[r] : cols); k++) rowS');
+script = replaceUnique(script, 'x = L.seatX(+q[1]);', 'x = L.seatX(+q[1], +q[0]);');
 script = replaceUnique(script, '已保存，其他同学已按学号重新入座', '已保存桌椅排列');
 for (const expression of ['Math.floor(+p[1] / (lay.per || 1))', "Math.floor(+k.split('-')[1] / lay.per)"]) {
   const column = expression.includes('split') ? "+k.split('-')[1]" : '+p[1]';
-  script = replaceUnique(script, expression, '(lay.deskIndex ? lay.deskIndex(' + column + ') : ' + expression + ')');
+  const row = expression.includes('split') ? "+k.split('-')[0]" : '+p[0]';
+  script = replaceUnique(script, expression, '(lay.deskIndex ? lay.deskIndex(' + column + ',' + row + ') : ' + expression + ')');
 }
 script = replaceUnique(script, '>回答得好 +1</button>', '>记录回答表现</button>');
 script = replaceUnique(script, 'title="让 AI 写一段生日祝福"', 'title="制作生日贺卡"');

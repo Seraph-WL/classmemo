@@ -368,14 +368,15 @@ async function ready() {
       window.webContents.send('classmemo:classroom-open', open);
     }
   });
-  ipcMain.handle('classmemo:present-classroom', (event, snapshot) => {
+  ipcMain.handle('classmemo:present-classroom', (event, snapshot, mode) => {
     trusted(event);
     if (quitting) throw new Error('ClassMemo 正在退出。');
-    return classroom!.present(snapshot);
+    return classroom!.present(snapshot, mode, window?.getBounds());
   });
   ipcMain.handle('classmemo:update-classroom', (event, snapshot) => { trusted(event); return classroom!.update(snapshot); });
   ipcMain.handle('classmemo:close-classroom', event => { trusted(event); classroom!.close(); });
   ipcMain.on('classmemo:classroom-initial', event => classroom!.requestSnapshot(event));
+  ipcMain.on('classmemo:classroom-leave-fullscreen', event => classroom!.leaveFullscreen(event));
   bootWindow();
   const icon = nativeImage.createFromPath(join(__dirname, '../../resources/tray.png'));
   if (process.platform === 'darwin') icon.setTemplateImage(true);

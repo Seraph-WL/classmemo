@@ -1,4 +1,4 @@
-import { BrowserWindow, session, nativeTheme, type IpcMainEvent } from 'electron';
+import { BrowserWindow, session, nativeTheme, screen, type IpcMainEvent, type Rectangle } from 'electron';
 import { join } from 'node:path';
 import { sanitizeClassroomSnapshot, type ClassroomSnapshot } from '@classmemo/shared';
 
@@ -7,6 +7,21 @@ interface Viewer {
   snapshot: ClassroomSnapshot;
   ready: Promise<void>;
   loaded: boolean;
+  mode?: 'windowed' | 'fullscreen';
+  teacherBounds?: Rectangle;
+  enteringFullscreen?: boolean;
+}
+
+function projectorDisplay(teacherBounds?: Rectangle, currentBounds?: Rectangle) {
+  const teacher = teacherBounds ? screen.getDisplayMatching(teacherBounds) : screen.getPrimaryDisplay();
+  const others = screen.getAllDisplays().filter(display => display.id !== teacher.id);
+  const current = currentBounds && screen.getDisplayMatching(currentBounds);
+  return others.find(d => d.id === current?.id) ?? others.find(d => !d.internal) ?? others[0] ?? teacher;
+}
+
+function windowedBounds(area: Rectangle) {
+  const width = Math.min(1280, area.width), height = Math.min(800, area.height);
+  return { x: area.x + Math.round((area.width - width) / 2), y: area.y + Math.round((area.height - height) / 2), width, height };
 }
 
 export class ClassroomWindow {
@@ -14,13 +29,16 @@ export class ClassroomWindow {
 
   constructor(private readonly url: string, private readonly changed: (open: boolean) => void) {}
 
-  async present(input: unknown): Promise<void> {
+  async present(input: unknown, mode?: 'windowed' | 'fullscreen', teacherBounds?: Rectangle): Promise<void> {
     const snapshot = sanitizeClassroomSnapshot(input);
+    if (mode !== undefined && mode !== 'windowed' && mode !== 'fullscreen') throw Error('投屏窗口模式无效。');
     if (this.current) {
       const viewer = this.current;
+      if (mode) { viewer.mode = mode; viewer.teacherBounds = teacherBounds; }
       if (viewer.loaded) {
         if (viewer.window.isMinimized()) viewer.window.restore();
         if (!viewer.window.isVisible()) viewer.window.show();
+        if (mode) this.applyMode(viewer);
       }
       return this.replaceSnapshot(viewer, snapshot);
     }
@@ -30,12 +48,13 @@ export class ClassroomWindow {
     isolated.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
     isolated.setPermissionCheckHandler(() => false);
     const window = new BrowserWindow({
-      width: 1280, height: 800, minWidth: 360, minHeight: 400, show: false, backgroundColor: nativeTheme.shouldUseDarkColors ? '#202521' : '#faf7ef',
+      ...(mode === 'fullscreen' ? windowedBounds(projectorDisplay(teacherBounds).workArea) : { width: 1280, height: 800 }),
+      minWidth: 360, minHeight: 400, show: false, backgroundColor: nativeTheme.shouldUseDarkColors ? '#202521' : '#faf7ef',
       title: 'ClassMemo · 课堂展示', autoHideMenuBar: true, icon: join(__dirname, '../../resources/icon.png'),
       webPreferences: { session: isolated, preload: join(__dirname, '../preload/classroom.cjs'),
         contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false },
     });
-    const viewer: Viewer = { window, snapshot, ready: Promise.resolve(), loaded: false };
+    const viewer: Viewer = { window, snapshot, ready: Promise.resolve(), loaded: false, mode, teacherBounds };
     this.current = viewer;
     window.removeMenu();
     const contents = window.webContents;
@@ -53,8 +72,19 @@ export class ClassroomWindow {
       if (input.type !== 'keyDown' || input.isAutoRepeat) return;
       if (input.key === 'F11' || (input.key === 'Escape' && window.isFullScreen())) {
         event.preventDefault();
-        window.setFullScreen(!window.isFullScreen());
+        viewer.mode = window.isFullScreen() ? 'windowed' : 'fullscreen';
+        window.setFullScreen(viewer.mode === 'fullscreen');
       }
+    });
+    window.on('enter-full-screen', () => {
+      const cancelled = viewer.enteringFullscreen && viewer.mode === 'windowed';
+      viewer.enteringFullscreen = false;
+      contents.send('classmemo:classroom-fullscreen', true);
+      if (cancelled) window.setFullScreen(false);
+    });
+    window.on('leave-full-screen', () => {
+      viewer.mode = 'windowed';
+      contents.send('classmemo:classroom-fullscreen', false);
     });
     contents.on('render-process-gone', () => this.closeViewer(viewer));
     window.on('closed', () => {
@@ -80,6 +110,22 @@ export class ClassroomWindow {
     return viewer.ready;
   }
 
+  private applyMode(viewer: Viewer) {
+    const win = viewer.window;
+    if (viewer.mode === 'windowed') {
+      if (win.isFullScreen()) win.setFullScreen(false);
+    } else if (viewer.mode === 'fullscreen') {
+      const bounds = win.getBounds();
+      const target = projectorDisplay(viewer.teacherBounds, bounds);
+      if (!win.isFullScreen() && !viewer.enteringFullscreen) {
+        if (screen.getDisplayMatching(bounds).id !== target.id) win.setBounds(windowedBounds(target.workArea));
+        viewer.enteringFullscreen = true;
+        win.setFullScreen(true);
+      }
+      if (viewer.teacherBounds && screen.getDisplayMatching(viewer.teacherBounds).id === target.id) win.focus();
+    }
+  }
+
   private async load(viewer: Viewer) {
     try {
       await viewer.window.loadURL(this.url);
@@ -87,6 +133,7 @@ export class ClassroomWindow {
       viewer.loaded = true;
       this.send(viewer);
       viewer.window.show();
+      this.applyMode(viewer);
       this.changed(true);
     } catch (error) {
       this.closeViewer(viewer);
@@ -94,11 +141,25 @@ export class ClassroomWindow {
     }
   }
 
-  requestSnapshot(event: IpcMainEvent) {
+  private senderViewer(event: IpcMainEvent) {
     const viewer = this.current;
     if (!viewer || viewer.window.isDestroyed()) return;
     const contents = viewer.window.webContents;
-    if (event.sender === contents && event.senderFrame === contents.mainFrame && event.senderFrame.url === this.url) this.send(viewer);
+    if (event.sender === contents && event.senderFrame === contents.mainFrame && event.senderFrame.url === this.url) return viewer;
+  }
+
+  requestSnapshot(event: IpcMainEvent) {
+    const viewer = this.senderViewer(event);
+    if (!viewer) return;
+    if (viewer.window.isFullScreen()) viewer.window.webContents.send('classmemo:classroom-fullscreen', true);
+    this.send(viewer);
+  }
+
+  leaveFullscreen(event: IpcMainEvent) {
+    const viewer = this.senderViewer(event);
+    if (!viewer) return;
+    viewer.mode = 'windowed';
+    this.applyMode(viewer);
   }
 
   private send(viewer: Viewer) {

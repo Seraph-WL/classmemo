@@ -80,7 +80,7 @@ export function TodosPage() {
     if (
       !(await app.confirm({
         title: "删除这项待办？",
-        message: "待办将移入回收站，可在设置中恢复。",
+        message: "待办将移入回收站，可在「设置 → 数据与备份」恢复。",
         confirmLabel: "删除待办",
         danger: true,
       }))
