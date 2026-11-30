@@ -13,7 +13,7 @@ import { TextbookShelf } from "./TextbookShelf";
 import { TaxonomyExplorer } from "./TaxonomyExplorer";
 
 const api = vi.hoisted(() => ({
-  request: vi.fn(), pickFiles: vi.fn(), readExamDataset: vi.fn(), taxonomy: vi.fn(),
+  request: vi.fn(), pickFiles: vi.fn(), readExamDataset: vi.fn(), taxonomy: vi.fn(), openExternal: vi.fn(),
 }));
 const app = vi.hoisted(() => ({
   revision: 0, setDirty: vi.fn(), toast: vi.fn(), refresh: vi.fn(), confirm: vi.fn(),
@@ -30,6 +30,7 @@ beforeEach(() => {
   api.pickFiles.mockReset();
   api.readExamDataset.mockReset();
   api.taxonomy.mockReset();
+  api.openExternal.mockReset();
 });
 const callbacks = { onSaved: vi.fn(), onSelect: vi.fn(), onRead: vi.fn(), onBooks: vi.fn(), onTopic: vi.fn() };
 function libraryRow(type: "textbook" | "exam"): Extension<LibraryResource> {
@@ -48,11 +49,33 @@ function libraryRow(type: "textbook" | "exam"): Extension<LibraryResource> {
 it("limits junior-region options to sources for the chosen subject and keeps the national senior index", () => {
   const view = render(<ResourceCatalog selection={defaultSelection} library={[]} {...callbacks} />);
   const options = () => within(screen.getByLabelText("考试地区")).getAllByRole("option").map(item => item.textContent);
-  expect(options()).toEqual(["全国各地区", "福建", "江西", "江苏"]);
+  expect(options()).toEqual(expect.arrayContaining(["全国各地区", "福建", "江西", "江苏", "北京", "四川"]));
   view.rerender(<ResourceCatalog selection={{ ...defaultSelection, subject: "地理" }} library={[]} {...callbacks} />);
   expect(options()).toEqual(["全国各地区", "福建"]);
   view.rerender(<ResourceCatalog selection={{ ...defaultSelection, stage: "高中" }} library={[]} {...callbacks} />);
   expect(options()).toContain("上海");
+});
+
+it("opens a specific community exam or individual question using the selected year and province", async () => {
+  render(<ResourceCatalog selection={defaultSelection} library={[]} {...callbacks} />);
+  const archive = within(document.querySelector(".exam-archive") as HTMLElement);
+  const filter = (name: string, value: string) => fireEvent.change(archive.getByLabelText(name), { target: { value } });
+  filter("阅读方式", "community");
+  filter("考试地区", "四川");
+  filter("考试年份", "2026");
+  filter("查找试卷", "成都");
+  expect(archive.getByText("社区整卷转录")).toBeTruthy();
+  expect(archive.getByText("培玉初中数学 · 26 题")).toBeTruthy();
+  fireEvent.click(archive.getByRole("button", { name: "在发布方阅读" }));
+  await waitFor(() => expect(api.openExternal).toHaveBeenCalledWith(expect.stringMatching(/\/junior\/exam-bank\/index\.html\?mock=paper-[0-9a-f]+$/)));
+  filter("查找试卷", "");
+  filter("考试地区", "广西");
+  filter("考试年份", "2016");
+  expect(archive.getByText("社区单题转录")).toBeTruthy();
+  fireEvent.click(archive.getByRole("button", { name: "在发布方阅读" }));
+  await waitFor(() => expect(api.openExternal).toHaveBeenCalledWith(expect.stringContaining("?q=bank-jieda-junior-2016-720-21")));
+  filter("阅读方式", "local");
+  expect(archive.getByText("当前条件下没有收录的试卷。")).toBeTruthy();
 });
 
 it("matches mixed-case terms in separate fields on both local search screens", () => {

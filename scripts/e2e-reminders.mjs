@@ -1,5 +1,5 @@
 // Exercise the real packaged settings, scheduler, SQLite, and notification click route.
-// Substitute only the OS delivery boundary so the suite does not change notification permissions.
+// Capture OS delivery and settings launches so the suite leaves the user's notification settings alone.
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -11,8 +11,15 @@ const data = await mkdtemp(join(tmpdir(), 'cm-reminders-'));
 let app, display, page;
 async function launch() {
   ({ application: app, displayServer: display } = await launchDesktop(root, data));
-  await app.evaluate(({ Notification }) => {
+  await app.evaluate(({ Notification, shell }) => {
     globalThis.capturedReminders = [];
+    globalThis.openedSettings = [];
+    globalThis.notificationInitializations = 0;
+    if (process.platform === 'darwin') Notification.isSupported = () => {
+      globalThis.notificationInitializations++;
+      return true;
+    };
+    shell.openExternal = async url => { globalThis.openedSettings.push(url); };
     Notification.prototype.show = function () {
       globalThis.capturedReminders.push(this);
       this.emit('show');
@@ -48,6 +55,33 @@ try {
     const todos = page.getByRole('checkbox', { name: '待办到期提醒' });
     const lessons = page.getByRole('checkbox', { name: '课前提醒' });
     assert.equal(await todos.isChecked(), false);
+    const { platform, packaged } = await app.evaluate(({ app }) => ({ platform: process.platform, packaged: app.isPackaged }));
+    const openSettingsButton = page.getByRole('button', { name: '打开系统通知设置' });
+    if (platform === 'darwin' || platform === 'win32') {
+      await openSettingsButton.click();
+      await page.getByText('调整权限后，可在这里发送测试提醒。').waitFor();
+      const pane = 'x-apple.systempreferences:com.apple.Notifications-Settings.extension';
+      const target = platform === 'win32' ? 'ms-settings:notifications' : packaged ? pane + '?id=app.classmemo.desktop' : pane;
+      // A supplied argument cannot change the dedicated bridge's destination.
+      await page.evaluate(() => window.classmemo.openReminderSettings('https://example.org'));
+      await assert.rejects(page.evaluate(target => window.classmemo.openExternal(target), target), /HTTPS/);
+      assert.deepEqual(await app.evaluate(() => globalThis.openedSettings), [target, target]);
+    } else {
+      assert.equal(await openSettingsButton.count(), 0);
+      await assert.rejects(page.evaluate(() => window.classmemo.openReminderSettings()), /手动打开/);
+      assert.deepEqual(await app.evaluate(() => globalThis.openedSettings), []);
+    }
+    if (platform === 'darwin') {
+      assert.equal(await app.evaluate(() => globalThis.notificationInitializations), 0);
+      await todos.check();
+      await page.getByText(/如果之前选过「不允许」/).waitFor();
+      await lessons.check();
+      await todos.uncheck();
+      await lessons.uncheck();
+      await page.getByText(/首次开启下方任一提醒/).waitFor();
+      assert.equal(await app.evaluate(() => globalThis.notificationInitializations), 1);
+      assert.equal(await app.evaluate(() => globalThis.capturedReminders.length), 0);
+    }
     await page.getByRole('button', { name: '发送测试提醒' }).click();
     await waitForNotice('ClassMemo 测试提醒');
     const id = await page.evaluate(async () => {

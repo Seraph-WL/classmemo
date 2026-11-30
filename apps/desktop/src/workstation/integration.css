@@ -58,10 +58,20 @@ body:has(#app[data-workspace-page]) :is(#drawerHost, #modalHost) { visibility: h
 #app .side-foot .nav > a { min-width: 0; flex: 1; }
 #app .side-foot .cm-utility { width: 32px; height: 32px; flex: none; padding: 0; justify-content: center; color: var(--ink2); }
 /* Reserve real layout space for both groups as the sidebar and daily rail change width. */
+#app.with-rail:not(.rail-open) { grid-template-columns: var(--side-w) minmax(0, 1fr); }
+#app.with-rail:not(.rail-open) > #rail { display: none; }
+#app .class-page > .rail-toggle {
+  display: inline-flex; grid-area: 1 / 3; justify-self: end; z-index: 6; padding-inline: 10px;
+}
+#app .class-page > .rail-toggle:focus-visible { outline: 2px solid var(--ink2); outline-offset: 2px; }
+@media (max-width: 1280px) {
+  /* Leave the switch exposed while the narrow overview overlays the classroom. */
+  #app.with-rail.rail-open > #rail { top: 54px; padding-top: 16px; border-top-left-radius: 12px; }
+}
 #app .class-page {
   container: classroom / inline-size;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   grid-template-rows: max-content max-content;
   align-content: start;
   align-items: start;
@@ -76,10 +86,10 @@ body:has(#app[data-workspace-page]) :is(#drawerHost, #modalHost) { visibility: h
 }
 #app .class-page #clsBar { grid-column: 1; overflow-x: auto; scrollbar-width: none; }
 #app .class-page .top-tools { grid-column: 2; }
-@container classroom (max-width: 835px) {
-  #app .class-page #clsBar, #app .class-page .top-tools { grid-column: 1 / -1; }
+@container classroom (max-width: 940px) {
+  #app .class-page #clsBar { grid-column: 1 / 3; }
   #app .class-page .top-tools {
-    grid-row: 2; gap: 5px; overflow-x: auto; overscroll-behavior-inline: contain;
+    grid-column: 1 / -1; grid-row: 2; gap: 5px; overflow-x: auto; overscroll-behavior-inline: contain;
     scrollbar-width: thin; padding: 1px 0 3px;
   }
   #app .class-page .top-tools > * { flex: none; }

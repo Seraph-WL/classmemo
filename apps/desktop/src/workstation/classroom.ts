@@ -1,4 +1,5 @@
 import { registerSlideProjector } from './slide-projector';
+import { classroomDailyRail } from './daily-rail';
 import { compactRoomCorners, dutyCard } from './room-corners';
 import { sanitizeClassroomSnapshot, type ClassroomSnapshot, type DesktopBridge } from '@classmemo/shared';
 import { errorMessage } from '../api';
@@ -114,7 +115,14 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
   }
   restore.push(registerSlideProjector(publish));
   function update(snapshot: ClassroomSnapshot) {
-    if ((!open && !pendingOpen) || !bridge.updateClassroom || JSON.stringify(snapshot) === JSON.stringify(selected)) return;
+    if ((!open && !pendingOpen) || !bridge.updateClassroom) return;
+    // The teacher's available stage width can change while teaching. Keep the
+    // projected room's margins until its class, seating layout or viewpoint changes.
+    if (snapshot.scenery && selected?.scenery && publicClassId === u.curCls()?.id &&
+        snapshot.view === selected.view && JSON.stringify(snapshot.seating) === JSON.stringify(selected.seating)) {
+      snapshot.scenery.sideSpace = selected.scenery.sideSpace;
+    }
+    if (JSON.stringify(snapshot) === JSON.stringify(selected)) return;
     const previous = selected, ticket = ++revision;
     selected = snapshot;
     status();
@@ -223,8 +231,12 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
         rows.map(r => '<div class="cm-history-row">' + historyRow(r) + '</div>').join('') + '</section>');
     }
   });
+  const dailyRail = classroomDailyRail(() => ui.pages.class.resize?.());
+  restore.push(dailyRail.dispose);
+  hook(ui.act, 'toggle-rail', () => dailyRail.toggle);
   hook(ui.pages.class, 'render', old => (...args) => {
     old(...args);
+    dailyRail.mount();
     document.querySelector('.class-page .top-tools')?.insertAdjacentHTML('beforeend', '<button class="btn btn-light cm-classroom-entry" data-act="cm-classroom">' + toolsIcon + '</button><button class="btn btn-light cm-fullscreen-room" data-act="cm-fullscreen-room" aria-label="全屏投屏" title="打开独立学生投屏，Esc 退出全屏">' + displayIcon + '<span>全屏投屏</span></button>');
     status();
   });

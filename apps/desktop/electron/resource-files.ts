@@ -69,8 +69,13 @@ async function downloadFile(worker: WorkerClient, paper: (typeof downloadableFil
     }
     const sources = [...new Set(urls)];
     for (const [index, url] of sources.entries()) {
-      try { await fetchVerifiedPdf(url, path, paper); break; }
-      catch (error) { if (index === sources.length - 1) throw error; }
+      try {
+        await fetchVerifiedPdf(url, path, paper);
+        break;
+      } catch (error) {
+        if (index === sources.length - 1) throw error;
+        await rm(path, { force: true });
+      }
     }
     return await worker.request<Attachment>("attachments.import", { path });
   } finally {

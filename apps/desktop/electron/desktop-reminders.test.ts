@@ -1,12 +1,12 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { workbenchToEntities, type Entity, type ListParams } from '@classmemo/shared';
-import { DesktopReminders, type DesktopReminderNotification } from './desktop-reminders';
+import { DesktopReminders, openReminderSettings, type DesktopReminderNotification } from './desktop-reminders';
 import { WorkerClient } from './worker-client';
 
 const prefs={todos:true,lessons:false,todoTime:'08:00',leadMinutes:10};
@@ -43,6 +43,57 @@ async function scheduleRows() {
   return [...projected.values()].map(x=>row(x.id,x.kind,x.data));
 }
 async function tick(app:DesktopReminders,stamp:string) { now=new Date(stamp); await app.check(); expect((await app.getState()).error).toBeUndefined(); }
+
+describe('native notification settings', () => {
+  it.each(['todos', 'lessons'] as const)('initializes on the first saved %s opt-in without posting a test notification', async kind => {
+    const off = { ...prefs, todos: false, lessons: false };
+    const enabled = { ...off, [kind]: true };
+    const initialize = vi.fn(() => {
+      const saved = JSON.parse(readFileSync(join(folder, 'desktop-reminders.json'), 'utf8'));
+      expect(saved.preferences).toEqual(enabled);
+      return true;
+    });
+    const notify = vi.fn();
+    const app = new DesktopReminders({ dataDir: folder, worker: memory([]), supported: true, initializeNotifications: initialize, notify });
+    instances.push(app);
+    app.start();
+    await app.getState();
+    await app.configure(off);
+    await expect(app.configure({ ...enabled, todoTime: '25:00' })).rejects.toThrow();
+    expect(initialize).not.toHaveBeenCalled();
+    expect((await app.configure(enabled)).error).toBeUndefined();
+    await app.configure({ ...enabled, todos: true, lessons: true, leadMinutes: 15 });
+    await app.configure(off);
+    await app.configure(enabled);
+    await app.check();
+    expect(initialize).toHaveBeenCalledTimes(1);
+    expect(notify).not.toHaveBeenCalled();
+  });
+  it('keeps a saved opt-in with a recovery action when notification initialization fails', async () => {
+    const app = new DesktopReminders({ dataDir: folder, worker: memory([]), supported: true,
+      initializeNotifications: () => false, notify: vi.fn() });
+    instances.push(app);
+    const state = await app.configure(prefs);
+    expect(state.error).toContain('请打开系统通知设置');
+    expect(state.preferences.todos).toBe(true);
+  });
+  it('selects only the system notification pane and the packaged Mac app identifier', async () => {
+    const launch = vi.fn(async (_url: string) => {});
+    await openReminderSettings('darwin', true, launch);
+    await openReminderSettings('darwin', false, launch);
+    await openReminderSettings('win32', true, launch);
+    await expect(openReminderSettings('linux', true, launch)).rejects.toThrow('手动打开');
+    expect(launch.mock.calls.flat()).toEqual([
+      'x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=app.classmemo.desktop',
+      'x-apple.systempreferences:com.apple.Notifications-Settings.extension',
+      'ms-settings:notifications',
+    ]);
+  });
+  it('gives a manual fallback when the system settings app cannot launch', async () => {
+    await expect(openReminderSettings('win32', true, async () => { throw Error('launch failed'); }))
+      .rejects.toThrow('请按上方路径手动打开');
+  });
+});
 
 describe('desktop reminder scheduler',()=>{
   it('starts disabled, accepts wake checks without a window, validates persisted settings',async()=>{

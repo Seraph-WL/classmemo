@@ -101,6 +101,14 @@
 }
 .teaching-resources :is(.resource-row, .resource-summary, .books-owned) div > :is(strong, h3) + p { margin-top: 4px; }
 .teaching-resources .resource-row .badge + h3 { margin-top: 6px; }
+.teaching-resources .exam-source-note { margin-top: 4px; }
+.teaching-resources .exam-source-note > summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+}
+.teaching-resources .exam-source-note[open] > :not(summary) { margin-top: 6px; }
 .teaching-resources .resource-candidates {
   max-height: 220px;
   overflow: auto;

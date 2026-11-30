@@ -46,6 +46,65 @@ async function labelsVisible(expected) {
   }
 }
 async function toggle(name) { await side.getByRole('button',{name,exact:true}).click(); }
+function overview(open) { return page.getByRole('button', {name: open ? '收起今日概况' : '展开今日概况', exact:true}); }
+async function verifyDailyRail() {
+  await viewport(1360);
+  const rail = page.locator('#rail'), stage = page.locator('#stage'), scene = page.locator('#stageInner');
+  await overview(true).waitFor();
+  const railWidth = (await rail.boundingBox()).width;
+  const stageWidth = (await stage.boundingBox()).width;
+  const transform = await scene.evaluate(el => el.style.transform);
+  await rail.locator('#todoNew').fill('下节课的待办草稿');
+  await overview(true).press('Enter');
+  assert.equal(await overview(false).getAttribute('aria-expanded'), 'false');
+  assert.equal(await rail.isVisible(), false);
+  assert.equal((await stage.boundingBox()).width, stageWidth + railWidth);
+  assert.notEqual(await scene.evaluate(el => el.style.transform), transform);
+  await overview(false).press('Space');
+  assert.equal(await rail.locator('#todoNew').inputValue(), '下节课的待办草稿');
+  assert.equal((await stage.boundingBox()).width, stageWidth);
+  await rail.locator('#todoNew').fill('');
+  await overview(true).click();
+  await side.locator('[data-page="students"]').click();
+  await side.locator('[data-page="class"]').click();
+  assert.equal(await overview(false).getAttribute('aria-expanded'), 'false');
+
+  await viewport(750);
+  const compactWidth = (await stage.boundingBox()).width;
+  await overview(false).click();
+  assert.equal((await stage.boundingBox()).width, compactWidth);
+  const panel = await rail.boundingBox(), control = await overview(true).boundingBox();
+  assert(panel.y >= control.y + control.height, 'the flyout leaves its close button in view');
+  assert(await rail.evaluate(el => el === document.activeElement));
+  await page.keyboard.press('Escape');
+  assert(await overview(false).evaluate(el => el === document.activeElement));
+  await overview(false).click();
+  result.push({description:'daily overview dock, keyboard, draft and narrow flyout', stageWidth, railWidth, compactWidth});
+
+  await viewport(1360);
+  await overview(false).waitFor();
+  // A private layout change must not change the live student window.
+  await page.locator('[data-act="cm-classroom"]').click();
+  const opening = application.waitForEvent('window');
+  await page.getByRole('button', {name:'窗口投屏'}).click();
+  const viewer = await opening;
+  const heading = viewer.getByRole('heading', {name:'我们的教室'});
+  await heading.waitFor();
+  await viewer.evaluate(() => {
+    window.railCheckSnapshots = [];
+    window.classmemoPresentation.subscribe(snapshot => window.railCheckSnapshots.push(snapshot.scenery?.sideSpace));
+  });
+  await viewer.waitForFunction(() => window.railCheckSnapshots.length);
+  const publicSpaces = await viewer.evaluate(() => window.railCheckSnapshots.slice());
+  await page.locator('#modalHost [data-act="modal-close"]').click();
+  await overview(false).click();
+  await overview(true).click();
+  assert(await heading.isVisible());
+  assert.deepEqual(await viewer.evaluate(() => window.railCheckSnapshots), publicSpaces);
+  assert.equal(await viewer.locator('#rail, .rail-toggle, #todoNew').count(), 0);
+  await viewer.close();
+  await viewport(1200);
+}
 try {
   await open(); await viewport(1200);
   await page.locator('[data-m="demo"]').click(); await page.locator('[data-act="w-go"]').click();
@@ -73,9 +132,15 @@ try {
   await page.locator('#app > #classmemo-tools').waitFor(); await drag(-140); await widthIs(64,'embedded tools');
   await viewport(1200); await widthIs(269,'wide preference restored');
   await drag(-19); await widthIs(250,'width before restart');
+  await side.locator('[data-page="class"]').click();
+  await verifyDailyRail();
   await page.evaluate(()=>window.classmemoWorkbench.flush()); await windowHandle.dispose();
   await closeDesktop(application,displayServer); application=undefined; displayServer=undefined;
   await open(); await viewport(1200); await widthIs(250,'restart restores width');
+  await side.locator('[data-page="class"]').click();
+  await overview(true).waitFor();
+  await viewport(1360); await overview(false).waitFor();
+  await viewport(750); await overview(true).click();
   await viewport(750); await widthIs(64,'restart restores compact mode'); await labelsVisible(false);
   const touch=await page.context().newCDPSession(page);
   const b=await separator.boundingBox(), x=Math.round(b.x+b.width/2), y=Math.round(b.y+b.height/2);

@@ -14,7 +14,7 @@ import { registerShortcuts } from './shortcuts';
 import { createFnHold } from './fn-hold';
 import { powerMonitor, systemPreferences } from 'electron';
 import { DesktopUpdates, restartBlocker } from './desktop-update';
-import { DesktopReminders } from './desktop-reminders';
+import { DesktopReminders, openReminderSettings } from './desktop-reminders';
 import type { SyncStatus, Task } from '@classmemo/shared';
 import { assertExternalUrl, assertRendererRequest, isAttachmentId, isTrustedSender } from './security';
 import { saveCourseware } from './courseware';
@@ -272,19 +272,28 @@ async function ready() {
   const dataDir = process.env.CLASSMEMO_DATA_DIR || join(app.getPath('userData'), 'workspace');
   await mkdir(dataDir, { recursive: true });
   worker = new WorkerClient({ command: nativeWorkerPath(), dataDir, env: { ...process.env, ...(ffmpegPath ? { CLASSMEMO_FFMPEG: ffmpegPath.replace('app.asar', 'app.asar.unpacked') } : {}) } });
-  reminders = new DesktopReminders({ dataDir, worker, supported: Notification.isSupported(), notify: notice => {
-    return postNotice(notice.title, notice.body, () => {
+  // On macOS isSupported() creates Electron's notification presenter, which requests
+  // OS authorization. Opening the app or inspecting settings must not prompt.
+  const supportsReminders = process.platform === 'darwin' || Notification.isSupported();
+  reminders = new DesktopReminders({
+    dataDir, worker, supported: supportsReminders,
+    initializeNotifications: process.platform === 'darwin' ? () => Notification.isSupported() : undefined,
+    notify: notice => postNotice(notice.title, notice.body, () => {
       if (quitting || updates?.installing) return;
       showWindow();
       send({ type: 'reminders.open', kind: notice.kind, id: notice.id });
-    });
-  } });
+    }),
+  });
   ipcMain.handle('classmemo:reminders-get', async event => {
     trusted(event);
     const state = await reminders!.getState();
     return { ...state, error: notificationError || state.error };
   });
   ipcMain.handle('classmemo:reminders-set', (event, preferences) => { trusted(event); return reminders!.configure(preferences); });
+  ipcMain.handle('classmemo:reminders-open-settings', event => {
+    trusted(event);
+    return openReminderSettings(process.platform, app.isPackaged, url => shell.openExternal(url));
+  });
   ipcMain.handle('classmemo:reminders-test', event => {
     trusted(event);
     return postNotice('ClassMemo 测试提醒', '你可以在这台电脑上接收待办和课前提醒。');

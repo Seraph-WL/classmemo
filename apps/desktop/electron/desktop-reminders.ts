@@ -5,8 +5,24 @@ import { entitiesToWorkbench, workstationId, workbenchRawId, WORKBENCH_NAMESPACE
   type Entity, type ListParams, type ListResult, type DesktopReminderPreferences, type DesktopReminderState } from '@classmemo/shared';
 
 export interface DesktopReminderNotification { kind:'todos'|'lessons'; title:string; body:string; id?:string }
+
+export async function openReminderSettings(platform: NodeJS.Platform, packaged: boolean, openExternal: (url: string) => Promise<void>) {
+  let url: string;
+  if (platform === 'darwin') {
+    const pane = 'x-apple.systempreferences:com.apple.Notifications-Settings.extension';
+    url = packaged ? pane + '?id=app.classmemo.desktop' : pane;
+  } else if (platform === 'win32') {
+    url = 'ms-settings:notifications';
+  } else {
+    throw Error('请手动打开桌面环境的通知设置。');
+  }
+  try { await openExternal(url); }
+  catch { throw Error('无法打开系统通知设置，请按上方路径手动打开。'); }
+}
+
 interface Options {
   dataDir:string; supported:boolean;
+  initializeNotifications?: () => boolean;
   worker:{ request<T>(method:string, params?:Record<string,unknown>):Promise<T> };
   notify:(message:DesktopReminderNotification)=>void|Promise<void>;
   now?:()=>Date;
@@ -106,6 +122,7 @@ async function lessonReminders(worker:Options['worker'], now:Date, lead:number) 
 export class DesktopReminders {
   private data?:Store;
   private error?:string;
+  private initializedOnEnable = false;
   private closed=false;
   private task:Promise<unknown>=Promise.resolve();
   private checking?:Promise<void>;
@@ -145,6 +162,15 @@ export class DesktopReminders {
     const next=validate(preferences);
     if (!this.options.supported && (next.todos || next.lessons)) throw Error('此系统不支持桌面提醒。');
     const saved=await this.load(); await this.save({...saved, preferences:next}); this.error=undefined;
+    const enabling = !saved.preferences.todos && !saved.preferences.lessons && (next.todos || next.lessons);
+    if (enabling && !this.initializedOnEnable && this.options.initializeNotifications) {
+      this.initializedOnEnable = true;
+      try {
+        if (!this.options.initializeNotifications()) throw Error();
+      } catch {
+        this.error = '提醒设置已保存，系统通知未能启动。请打开系统通知设置后再发送测试提醒。';
+      }
+    }
     void this.check(); return this.state();
   }); }
   start():void {

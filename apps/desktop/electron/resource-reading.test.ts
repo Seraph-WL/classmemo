@@ -30,6 +30,14 @@ vi.mock("../../../packages/shared/src/official-papers.json", () => ({
   }],
 }));
 
+vi.mock("../../../packages/shared/src/high-math-papers.json", () => ({
+  default: [{ id: "math-fixture", title: "数学卷", bytes: 29,
+    sha256: "fc62496f6fdbfe6b2fd0fc255d5e4b818fcaeb2ed166a7a4fb17cc18b6f86f66",
+    pdfUrl: "https://api.github.com/repos/deekur/gaokaomath/git/blobs/fixture",
+    sourceUrl: "https://github.com/deekur/gaokaomath/blob/commit/paper.pdf",
+  }],
+}));
+
 const content = '[{"stem":"甲","answer":"A"}]';
 const digest = createHash("sha256").update(content).digest("hex");
 const dataset = () => readExamDataset("dataset-fixture");
@@ -91,4 +99,18 @@ it("downloads and imports a selected original only once across concurrent reader
   ])).toEqual([saved, saved]);
   expect(fetchFile).toHaveBeenCalledTimes(1);
   expect(request.mock.calls.filter(([method]) => method === "attachments.import")).toHaveLength(1);
+});
+
+
+it("uses the verified math mirror after an incomplete response created a partial file", async () => {
+  fetchFile.mockResolvedValueOnce(new Response("partial"));
+  const request = vi.fn(async (method: string, params: { path?: string }) => {
+    if (method === "attachments.list") return [];
+    expect(method).toBe("attachments.import");
+    expect(await readFile(params.path!, "utf8")).toBe(content);
+    return { id: "verified-mirror" };
+  });
+  await expect(downloadOfficialPaper({ request } as unknown as WorkerClient, "math-fixture"))
+    .resolves.toEqual({ id: "verified-mirror" });
+  expect(fetchFile).toHaveBeenCalledTimes(2);
 });

@@ -110,3 +110,11 @@ React Native、Expo、react-native-sherpa-onnx 等模块的版本与上游许可
 ## cn-math-taxonomy 教学资源
 
 教师可按学科从 xiaoyang111222/cn-math-taxonomy 取得知识点、先修关系和 AI 诊断练习。安装包包含版本及文件校验索引；题目、解析与图谱由教师选用时下载。ClassMemo 将题型映射为本机题库格式，附图入库时转换为 PNG。数据采用 CC BY-NC 4.0，商业使用须向作者取得单独授权。题目与参考答案未经上游教师审核。[项目与作者声明](https://github.com/xiaoyang111222/cn-math-taxonomy) · [许可条款](https://creativecommons.org/licenses/by-nc/4.0/)
+
+## 社区历年试题来源
+
+中考数学目录链接至培玉初中数学发布的逐题转录及整卷作答页，题干、插图和解析由发布方提供。[初中真题库](https://peiyu-edu.github.io/junior/exam-bank/index.html)
+
+高考目录保存文件名、年份、卷别、来源版本和阅读链接。单击社区入口会前往对应版本的具体文件。物理整理者 deekur 对汇编、排版说明等采用 CC BY-NC 4.0，原题版权归命题方或出版方。既有数学整理版采用 CC BY 4.0，作者对题面的权属作了同样说明。[物理整理说明](https://github.com/deekur/gaokaophysics/tree/5f5a32aeac0ab3fc61fb762e8be8d2b2f8b09219) · [数学整理说明](https://github.com/deekur/gaokaomath/tree/cb52f662f3d4a30d724cc1e52516bc4fef352ae1)
+
+qingshuo 的目录与说明采用 MIT，Copyright (c) 2026 China Gaokao Papers Collection contributors，许可及免责条款见本文 MIT 全文。此次采用的试卷文件均标记为授权待核。Zaxaerith 整理的英语、语文资料亦未给出试题商用再发布许可。[逐卷记录](https://github.com/qingshuo/China-Gaokao-Papers-Collection/blob/b33ea3dd5427afa963a944808d3a6c0183fc454e/data/exams.csv) · [第三方资料归属](https://github.com/qingshuo/China-Gaokao-Papers-Collection/blob/b33ea3dd5427afa963a944808d3a6c0183fc454e/THIRD-PARTY-NOTICES.md) · [语文整理](https://github.com/Zaxaerith/GaokaoCHN/tree/6bcdca74ef2f23d3ace9b9f0242d8ab4a1ff161a) · [英语整理](https://github.com/Zaxaerith/GaokaoENG/tree/6c87200f1ecbadc1b248ddf9347825c33ebfd888)

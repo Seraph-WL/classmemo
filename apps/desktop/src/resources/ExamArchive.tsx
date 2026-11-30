@@ -13,24 +13,12 @@ import {
 import { clampPage } from "../components/Pagination";
 import { paperSources, type PaperSource } from "./paper-sources";
 import type { ResourceSelection } from "./model";
-import examIndex from "./exam-index.json";
+import { nationalEntries, type IndexEntry } from "./national-exams";
 import datasets from "../../../../packages/shared/src/exam-datasets.json";
+// Links from peiyu-edu/peiyu-edu.github.io at 7b147e8779478feb02c83ff083fdf9e1dbeb4084.
+// The publisher hosts the questions and solutions.
+import juniorCommunity from "./junior-community-exams.json";
 
-export type IndexEntry = {
-  year: number;
-  paper: string;
-  regions: string;
-  subject: string;
-  links: Record<string, string>;
-};
-export const nationalEntries = examIndex.map((row) => ({
-  ...row,
-  links: Object.fromEntries(
-    Object.entries(row.links).filter(
-      (entry): entry is [string, string] => typeof entry[1] === "string",
-    ),
-  ),
-}));
 export const regions =
   "北京 天津 河北 山西 内蒙古 辽宁 吉林 黑龙江 上海 江苏 浙江 安徽 福建 江西 山东 河南 湖北 湖南 广东 广西 海南 重庆 四川 贵州 云南 西藏 陕西 甘肃 青海 宁夏 新疆".split(
     " ",
@@ -70,6 +58,17 @@ export function ExternalButton({
   );
 }
 const outside = [
+  ...juniorCommunity.map(item => ({
+    community: true,
+    year: item.year,
+    region: item.region,
+    stage: "初中",
+    subject: ["数学"],
+    label: item.label,
+    publisher: ["培玉初中数学", item.count && `${item.count} 题`, item.note].filter(Boolean).join(" · "),
+    url: `https://peiyu-edu.github.io/junior/exam-bank/index.html?${item.paper ? "mock=" + item.paper : "q=" + item.question}`,
+    status: item.paper ? "社区整卷转录" : "社区单题转录",
+  })),
   {
     year: 2024,
     region: "江苏",
@@ -174,7 +173,7 @@ export function ExamArchive({
   const regionOptions =
     stage === "高中"
       ? regions
-      : [...new Set([...papers, ...articles].map((p) => p.region))];
+      : regions.filter(region => papers.some(p => p.region === region) || articles.some(a => a.region === region));
   const years = [
     ...new Set(
       [...papers, ...articles, ...entries]
@@ -190,7 +189,7 @@ export function ExamArchive({
   function inScope(y: number, location: string) {
     return (!year || y === year) && (!region || location.includes(region));
   }
-  if (source !== "external") {
+  if (source !== "external" && source !== "community") {
     for (const item of [...papers].sort((a, b) => b.year - a.year)) {
       if (
         inScope(item.year, item.region) &&
@@ -217,11 +216,12 @@ export function ExamArchive({
       }
   }
   if (source !== "local") {
-    for (const item of articles)
+    for (const item of [...articles].sort((a, b) => b.year - a.year))
       if (
+        (source !== "community" || ("community" in item && item.community)) &&
         inScope(item.year, item.region) &&
         include(
-          [item.year, item.label, item.region, item.publisher, subject].join(
+          [item.year, item.label, item.region, item.publisher, item.status, subject].join(
             " ",
           ),
         )
@@ -229,11 +229,12 @@ export function ExamArchive({
         rows.push({ kind: "article", item });
     for (const item of entries.slice().sort((a, b) => b.year - a.year))
       if (
+        (source !== "community" || item.community) &&
         inScope(item.year, item.regions + " " + item.paper) &&
         include(
-          [item.year, item.paper, item.regions, item.subject, subject].join(
-            " ",
-          ),
+          [item.year, item.paper, item.regions, item.subject, subject,
+            item.community?.publisher, item.community?.coverage,
+            item.community?.format, item.community && "社区"].join(" "),
         )
       )
         rows.push({ kind: "index", item });
@@ -299,6 +300,8 @@ export function ExamArchive({
             <option value="">全部来源</option>
             <option value="local">应用内阅读</option>
             <option value="external">外部来源</option>
+            {(entries.some(e => e.community) || articles.some(a => "community" in a && a.community)) &&
+              <option value="community">社区真题</option>}
           </select>
         </Field>
         <Field label="查找试卷">
@@ -396,28 +399,41 @@ export function ExamArchive({
           );
         }
         const e = row.item;
+        const otherLinks = [...new Set(Object.values(e.links))].map((url) => (
+          <ExternalButton key={url} url={url}>
+            {Object.keys(e.links).filter((label) => e.links[label] === url).join(" / ")}
+          </ExternalButton>
+        ));
         return (
           <div
             className="resource-row"
             key={e.year + e.paper + e.subject + e.regions}
           >
             <div>
-              <Badge>网站索引</Badge>
+              <Badge>{e.community?.coverage ?? "网站索引"}</Badge>
               <h3>
                 {e.paper.includes(String(e.year))
                   ? e.paper
                   : e.year + " " + e.paper + " · " + e.subject}
               </h3>
               <p>{e.regions || e.paper}</p>
+              {e.community && <p>
+                {e.community.publisher} · {e.community.format}
+                {e.community.pages && " · " + e.community.pages + " 页"}
+              </p>}
+              {e.community && (
+                <details className="exam-source-note">
+                  <summary>来源说明</summary>
+                  <p>{e.community.rights}</p>
+                  {otherLinks.length > 0 && <div className="button-group">{otherLinks}</div>}
+                </details>
+              )}
             </div>
             <div className="button-group">
-              {[...new Set(Object.values(e.links))].map((url) => (
-                <ExternalButton key={url} url={url}>
-                  {Object.keys(e.links)
-                    .filter((k) => e.links[k] === url)
-                    .join(" / ")}
-                </ExternalButton>
-              ))}
+              {e.community && <ExternalButton url={e.community.url}>
+                {e.community.format === "PDF" ? "在来源页看试卷" : "在来源页获取 " + e.community.format}
+              </ExternalButton>}
+              {!e.community && otherLinks}
             </div>
           </div>
         );
