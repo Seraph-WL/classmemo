@@ -30,6 +30,8 @@ export interface DesktopBridge {
   request<T = unknown>(method: RpcMethod, params?: Record<string, unknown>): Promise<T>;
   subscribe(listener: (event: AppEvent) => void): () => void;
   pickFiles(kind: 'audio' | 'image' | 'document' | 'question-bank' | 'pdf' | 'legacy'): Promise<Attachment[]>;
+  pickCornerFiles?(): Promise<{ files: Attachment[]; issues: string[] }>;
+  readCornerText?(id: string): Promise<string>;
   readQuestionBank?(id: string): Promise<string>;
   previewResourcePage?(id: string, page: number): Promise<{ page: number; total: number; image: string }>;
   readExamDataset?(id: string): Promise<string>;

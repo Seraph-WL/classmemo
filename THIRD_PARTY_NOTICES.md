@@ -16,6 +16,10 @@
 
 英语角可读取用户自行导入的 NCE 目录与 LRC 时间轴。播放器参考 NCE 的公开文件格式，教材及配套音频由用户提供。[iChochy/NCE 项目与版权说明](https://github.com/iChochy/NCE)
 
+## 课文选读与课堂阅读活动
+
+《匆匆》选录朱自清 1922 年原作的开篇排比句，《背影》选录 1925 年原作中交代奔丧与同行的一段，均按作者作品选读。可分别核对[《踪迹》所收《匆匆》](https://zh.wikisource.org/zh-hans/匆匆)和[《背影》原作](https://zh.wikisource.org/zh-hans/背影)。课堂提供的外部诵读、教材和英文原著由对应站点发布；ClassMemo 编写随读问题、名著导读、共读短文、英语情景对话与单元听读任务。
+
 ## 阅读角古籍数据
 
 《宋词三百首》和《论语》取自[诗泉所用的 chinese-poetry 数据版本](https://github.com/palemoky/chinese-poetry/tree/27094080669241a97ab04aabcdc061b16c4326ca)。本地副本保留题名、作者、篇章与正文，许可如下。

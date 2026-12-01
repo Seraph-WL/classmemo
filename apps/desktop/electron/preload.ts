@@ -10,6 +10,8 @@ const bridge: DesktopBridge = {
     return () => { ipcRenderer.removeListener('classmemo:event', callback); };
   },
   pickFiles: kind => ipcRenderer.invoke('classmemo:pick-files', kind),
+  pickCornerFiles: () => ipcRenderer.invoke('classmemo:pick-files', 'corner'),
+  readCornerText: id => ipcRenderer.invoke('classmemo:read-corner-text', id),
   readQuestionBank: id => ipcRenderer.invoke('classmemo:read-question-bank', id),
   previewResourcePage: (id, page) => ipcRenderer.invoke('classmemo:preview-resource-page', id, page),
   taxonomy: (subject, action, expectedVersion) => ipcRenderer.invoke('classmemo:taxonomy', subject, action, expectedVersion),

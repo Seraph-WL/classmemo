@@ -2,11 +2,11 @@ import { parentPort, workerData } from 'node:worker_threads';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-interface Input { path: string; extension: string; temporary: string; previewPage?: number; preferPageText?: boolean; }
+interface Input { path: string; extension: string; temporary: string; previewPage?: number; preferPageText?: boolean; reading?: boolean; }
 type Page = { number: number; imagePath: string } | { number: number; text: string };
 export interface ParsedDocument { text?: string; pages?: Page[]; warnings: string[]; preview?: { page: number; total: number; image: string }; }
 
-async function parse({ path, extension, temporary, previewPage, preferPageText }: Input): Promise<ParsedDocument> {
+async function parse({ path, extension, temporary, previewPage, preferPageText, reading }: Input): Promise<ParsedDocument> {
   if (extension !== '.pdf') {
     let text: string;
     const warnings: string[] = [];
@@ -15,7 +15,18 @@ async function parse({ path, extension, temporary, previewPage, preferPageText }
       const result = await mammoth.extractRawText({ path });
       text = result.value;
       warnings.push('Word 文档按文字提取；嵌入图片与复杂公式请转换为 PDF 后识别，并对照原文校对。');
+    } else if (reading) {
+      const bytes = await readFile(path);
+      const bom = bytes.subarray(0, 2).toString('hex');
+      const encoding = bom === 'fffe' ? 'utf-16le' : bom === 'feff' ? 'utf-16be' : 'utf-8';
+      try { text = new TextDecoder(encoding, { fatal: true }).decode(bytes); }
+      catch { text = new TextDecoder('gb18030').decode(bytes); }
     } else text = await readFile(path, 'utf8');
+    if (reading) {
+      if (!text.trim()) throw Error('原件没有文字可预览。可另存原件，或转换为 PDF 后加入。');
+      if (text.length > 2_000_000) throw Error('原件文字过长，可另存原件，或分篇后加入。');
+      return { text, warnings: [] };
+    }
     if (!text.trim()) throw new Error('没有可提取的文字，请将题目转换为 PDF 或图片后识别。');
     if (text.length > 180_000) throw new Error('单次识别最多 18 万字符，请拆分文档。原始文件已保存，未截断识别。');
     return { text, warnings };

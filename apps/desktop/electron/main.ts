@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, Notification, protocol, shell, Tray } from 'electron';
 import { existsSync, readFileSync } from 'node:fs';
 import { writeFile, mkdir, mkdtemp, rm, readFile, stat } from 'node:fs/promises';
-import { join, resolve, dirname } from 'node:path';
+import { join, resolve, dirname, basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import type { AppEvent, Attachment, Entity, PaperData, QuestionData } from '@classmemo/shared';
@@ -19,12 +19,12 @@ import { DesktopReminders, openReminderSettings } from './desktop-reminders';
 import type { SyncStatus, Task } from '@classmemo/shared';
 import { assertExternalUrl, assertRendererRequest, isAttachmentId, isTrustedSender } from './security';
 import { saveCourseware } from './courseware';
-import { validateDeck } from '@classmemo/shared';
+import { cornerExtensions, cornerFileFormat, validateDeck } from '@classmemo/shared';
 import { createPaperHtml } from './paper';
 import { manageTaxonomy } from './taxonomy-store';
 import { readExamDataset, openPublisherBook } from './resource-reading';
 import { downloadOfficialPaper, exportResourceFile } from './resource-files';
-import { recognizeDocument, previewResourcePdf } from './documents';
+import { recognizeDocument, previewResourcePdf, readCornerDocument } from './documents';
 import { managePaddleOcr } from './paddle-ocr';
 import { decodeImageDataUrl, guardedPrintDocument, MAX_IMAGE_BYTES } from './workstation-native';
 import ffmpegPath from 'ffmpeg-static';
@@ -382,16 +382,27 @@ async function ready() {
   ipcMain.handle('classmemo:pick-files', async (event, kind: string) => {
     trusted(event);
     const extensions: Record<string, string[]> = { audio: ['wav', 'mp3', 'm4a', 'aac', 'ogg', 'flac', 'webm', 'mp4'], image: ['png', 'jpg', 'jpeg', 'webp', 'bmp'], pdf: ['pdf'], 'question-bank': ['json','csv'], document: ['pdf', 'docx', 'txt', 'md', 'png', 'jpg', 'jpeg', 'webp'], legacy: ['db', 'sqlite', 'sqlite3'] };
-    if (!(kind in extensions)) throw new Error('文件类型无效。');
+    extensions.corner = cornerExtensions;
+    if (!Object.hasOwn(extensions, kind)) throw new Error('文件类型无效。');
     const result = await dialog.showOpenDialog(window!, { title: kind === 'legacy' ? '导入旧版 ClassMemo 数据库' : '选择教学资料', properties: ['openFile', ...(kind === 'legacy' ? [] : ['multiSelections' as const])], filters: [{ name: '支持的文件', extensions: extensions[kind] }] });
-    if (result.canceled) return [];
+    if (result.canceled) return kind === 'corner' ? { files: [], issues: [] } : [];
     const attachments: Attachment[] = [];
+    const issues: string[] = [];
     for (const path of result.filePaths) {
       if (kind === 'legacy') { const result = await worker.request('workspace.importLegacy', { path }); send({ type: 'legacy.imported', result }); }
+      else if (kind === 'corner') {
+        const name = basename(path);
+        if (!cornerFileFormat(name)) { issues.push(name + '：不支持此格式'); continue; }
+        try { attachments.push(await worker.request<Attachment>('attachments.import', { path })); }
+        catch (error) {
+          issues.push(name + (/256 MiB/.test(String(error)) ? '：文件超过 256 MiB' : '：未能复制文件，请检查文件是否可读和磁盘空间'));
+        }
+      }
       else attachments.push(await worker.request<Attachment>('attachments.import', { path }));
     }
-    return attachments;
+    return kind === 'corner' ? { files: attachments, issues } : attachments;
   });
+  ipcMain.handle('classmemo:read-corner-text', (event, id) => { trusted(event); return readCornerDocument(worker, id); });
   ipcMain.handle('classmemo:read-question-bank', async (event, id) => {
     trusted(event);
     if (typeof id !== 'string' || !isAttachmentId(id)) throw new Error('题库文件标识无效。');

@@ -7,9 +7,10 @@ import type { WorkerClient } from './worker-client';
 import type { ParsedDocument } from './document-worker';
 import { sharePending } from './resource-flight';
 import { localQuestionDrafts } from './local-question-drafts';
+import { isAttachmentId } from './security';
 
 let activeParsers = 0;
-function parseDocument(path: string, extension: string, temporary: string, options: { previewPage?: number; preferPageText?: boolean } = {}): Promise<ParsedDocument> {
+function parseDocument(path: string, extension: string, temporary: string, options: { previewPage?: number; preferPageText?: boolean; reading?: boolean } = {}): Promise<ParsedDocument> {
   return new Promise((resolve, reject) => {
     const thread = new Worker(join(__dirname, 'document-worker.cjs'), { workerData: { path, extension, temporary, ...options }, resourceLimits: { maxOldGenerationSizeMb: 512 } });
     let settled = false;
@@ -29,6 +30,20 @@ function parseDocument(path: string, extension: string, temporary: string, optio
 }
 
 type PagePreview = NonNullable<ParsedDocument['preview']>;
+export async function readCornerDocument(worker: WorkerClient, id: unknown): Promise<string> {
+  if (typeof id !== 'string' || !isAttachmentId(id)) throw Error('资料编号无效。');
+  const [file] = await worker.request<Attachment[]>('attachments.list', { ids: [id] });
+  const extension = extname(file?.name || '').toLowerCase();
+  if (!file || !['.txt', '.md', '.docx'].includes(extension)) throw Error('未找到可阅读的文字原件。');
+  if (file.size > (extension === '.docx' ? 60 : 8) * 1024 * 1024) throw Error('文字原件太大，可另存原件，或分篇后加入。');
+  const path = await worker.request<string>('internal.attachmentPath', { id });
+  if (activeParsers >= 2) throw Error('文档正在处理中，请稍后重试。');
+  activeParsers++;
+  try {
+    const parsed = await parseDocument(path, extension, '', { reading: true });
+    return parsed.text!;
+  } finally { activeParsers--; }
+}
 const previews = new WeakMap<WorkerClient, Map<string, Promise<PagePreview>>>();
 export async function previewResourcePdf(worker: WorkerClient, id: unknown, page: unknown) {
   if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(id) || typeof page !== 'number' || !Number.isSafeInteger(page) || page < 1) throw new Error('文档页码或编号无效。');

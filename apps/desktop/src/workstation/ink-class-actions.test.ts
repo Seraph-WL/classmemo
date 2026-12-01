@@ -119,6 +119,29 @@ it('finds anthology texts by line and resets the shelf after an empty search', (
   expect(document.querySelector('article')?.textContent).toContain('从这里读起');
 });
 
+it('filters classroom selections across poetry and prose and keeps the current school stage first', () => {
+  const u = scene();
+  u.S.settings.stage = '初中';
+  keyboard('Enter', '[data-sact="cm-room-book"]');
+  const filter = document.querySelector<HTMLButtonElement>('[data-curriculum-filter]')!;
+  const titles = () => [...document.querySelectorAll('.cm-reading-list b')].map(node => node.textContent);
+  const tab = (name: string) => document.querySelector<HTMLButtonElement>('[data-corner-tab="' + name + '"]')!.click();
+  const all = titles();
+  expect(filter.hidden).toBe(false);
+  filter.click();
+  expect(titles().length).toBeLessThan(all.length);
+  expect(titles()).toContain('静夜思');
+  expect(document.querySelector('article small')!.textContent).toContain('初中');
+  tab('文言文');
+  expect(titles()).toContain('诫子书');
+  expect(titles()).not.toContain('学而篇');
+  tab('名著导读');
+  expect(filter.hidden).toBe(true);
+  expect(titles()).toContain('西游记');
+  tab('古诗词'); filter.click();
+  expect(titles()).toEqual(all);
+});
+
 it('pairs each reading with a prompt and each English scene with a role-play task', () => {
   const u = scene();
   keyboard('Enter', '[data-sact="cm-room-book"]');
