@@ -244,6 +244,7 @@ export function PapersPage() {
         )}
         <Pagination
           page={page}
+          unit="份"
           total={papers.data?.total}
           pageSize={20}
           onChange={setPage}
@@ -583,6 +584,7 @@ function QuestionPicker({
       )}
       <Pagination
         page={page}
+        unit="道"
         total={questions.data?.total}
         pageSize={20}
         onChange={setPage}

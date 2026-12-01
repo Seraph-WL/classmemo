@@ -149,7 +149,8 @@ export function QuestionsScreen() {
       ListFooterComponent={
         <Pagination
           page={page}
-          total={questions.data?.total || 0}
+          unit="道"
+          total={questions.data?.total}
           size={20}
           onChange={setPage}
         />

@@ -39,13 +39,18 @@ async function showAcrossSubjects() {
 async function readPage(number) {
   const view = page.getByRole("region", { name: "本机原件阅读" });
   await view.getByAltText("原件第 1 页").waitFor({ timeout: 120000 });
-  await view.getByLabel("跳转页码").fill(String(number));
-  await view.getByRole("button", { name: "跳转", exact: true }).click();
+  const pager = view.getByRole("navigation");
+  const compact = pager.getByRole("textbox", { name: "当前页码" });
+  const input = await compact.isVisible() ? compact : pager.getByRole("textbox", { name: "跳转页码" });
+  await input.fill(String(number));
+  await input.press("Enter");
   const image = view.getByAltText("原件第 " + number + " 页");
   await image.waitFor();
   await image.evaluate((node) => node.decode());
   assert(await image.evaluate((node) => node.naturalWidth > 500));
-  assert.match(await view.innerText(), /82 页/);
+  assert.equal(await pager.locator(".pagination-summary").textContent(), "共 82 页");
+  if (await compact.isVisible()) assert.equal(await compact.inputValue(), String(number));
+  else assert.equal(await pager.getByRole("button", { name: "第 " + number + " 页", exact: true }).getAttribute("aria-current"), "page");
   assert.equal(await page.getByRole("dialog").count(), 0);
   return view;
 }

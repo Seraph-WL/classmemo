@@ -274,6 +274,7 @@ export function RecordsPage() {
         )}
         <Pagination
           page={page}
+          unit="条"
           total={records.data?.total}
           onChange={setPage}
         />
@@ -779,7 +780,7 @@ function ArchivedObservations({ recordId }: { recordId: string }) {
           </div>
         </article>
       ))}
-      <Pagination page={page} onChange={setPage} total={events.data?.total} pageSize={20} />
+      <Pagination page={page} onChange={setPage} unit="条" total={events.data?.total} pageSize={20} />
     </section>
   );
 }

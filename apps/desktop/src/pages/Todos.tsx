@@ -242,6 +242,7 @@ export function TodosPage() {
         )}
         <Pagination
           page={page}
+          unit="条"
           total={todos.data?.total}
           onChange={setPage}
         />

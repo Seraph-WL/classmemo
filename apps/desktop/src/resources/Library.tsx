@@ -71,6 +71,7 @@ function PackReader({ row, onClose }: { row: Row; onClose: () => void }) {
       <InlineError error={item.error} retry={item.reload} />
       <Pagination
         page={page}
+        unit="道"
         total={ids.length}
         pageSize={1}
         onChange={setPage}
@@ -680,7 +681,7 @@ export function Library({
           </article>
         );
       })}
-      <Pagination label="本地资料分页" page={page} total={items.length} pageSize={pageSize} onChange={setPage} />
+      <Pagination label="本地资料分页" page={page} unit="份" total={items.length} pageSize={pageSize} onChange={setPage} />
       <InlineError error={op.error} />
       {edit && (
         <ImportResource

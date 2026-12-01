@@ -1,32 +1,108 @@
 cm-workstation-pager { display: block; min-width: 0; }
+
+.pagination-shell {
+  container: classmemo-pager / inline-size;
+  width: 100%;
+  min-width: 0;
+}
+
 .pagination {
+  --pager-control: 32px;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   flex-wrap: wrap;
-  gap: 8px 12px;
+  gap: 8px 14px;
   min-width: 0;
-  padding: 12px clamp(6px, 2%, 18px);
-  border-top: 1px solid var(--line);
+  padding: 10px 8px;
+  border-block-start: 1px solid var(--line);
   color: var(--ink2);
-  font-size: 12px;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
   font-variant-numeric: tabular-nums;
 }
-.pagination-summary { margin-inline-end: auto; }
-.pagination-pages, .pagination-jump { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.pagination-summary { white-space: nowrap; }
+/* The workstation also mounts this component outside the tools' ShadowRoot. */
+.pagination .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.pagination-pages, .pagination-jump, .pagination-compact, .pagination-compact-current {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  white-space: nowrap;
+}
 .pagination button, .pagination input {
   box-sizing: border-box;
-  height: 32px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  height: var(--pager-control);
+  border: 1px solid transparent;
+  border-radius: 7px;
   font: inherit;
-  background: var(--panel);
   color: var(--ink);
+  background: transparent;
 }
-.pagination button { display: inline-grid; place-items: center; min-width: 32px; padding: 0 7px; cursor: pointer; }
-.pagination button:hover:enabled { background: var(--fill); }
-.pagination button[aria-current="page"] { border-color: var(--ink2); background: var(--fill2); font-weight: 700; }
-.pagination button:disabled { opacity: .4; cursor: default; }
-.pagination :is(button,input):focus-visible { outline: 2px solid var(--ink2); outline-offset: 1px; }
+.pagination button {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--pager-control);
+  padding-inline: 6px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.pagination button:is(.pagination-prev, .pagination-next) { color: var(--ink2); }
+.pagination button:disabled { opacity: .42; cursor: default; }
+@media (hover: hover) {
+  .pagination button:enabled:hover { background: var(--fill); color: var(--ink); }
+}
+.pagination button[aria-current="page"], .pagination button[aria-current="page"]:hover {
+  color: var(--on-action, #fff);
+  background: var(--ink);
+  font-weight: 650;
+}
+.pagination :is(button,input):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .pagination svg { width: 16px; height: 16px; }
-.pagination-gap { padding: 0 2px; }
-.pagination .pagination-jump input { min-height: 32px; width: 5ch; min-width: 48px; padding: 0 4px; text-align: center; }
+.pagination-gap { display: inline-grid; place-items: center; min-width: 22px; color: var(--ink2); }
+.pagination-jump { gap: 5px; }
+.pagination input {
+  width: 6ch;
+  min-width: var(--pager-control);
+  padding: 0 5px;
+  text-align: center;
+  background: var(--panel);
+  border-color: var(--line2);
+}
+.pagination input::placeholder { color: var(--ink2); }
+.pagination-compact { display: none; }
+.pagination-compact-total { margin-inline-start: 2px; }
+.pagination .pagination-current-input {
+  field-sizing: content;
+  width: auto;
+  max-width: 12ch;
+  font-weight: 600;
+}
+
+@media (pointer: coarse) {
+  .pagination { --pager-control: 44px; }
+}
+
+/* The question picker and the main list can share a screen at very different widths. */
+@container classmemo-pager (max-width: 36rem) {
+  .pagination[data-long] :is(.pagination-number, .pagination-gap, .pagination-jump) { display: none; }
+  .pagination[data-long] .pagination-compact { display: inline-flex; }
+}
+@container classmemo-pager (max-width: 22rem) {
+  .pagination { gap: 6px 10px; padding-inline: 2px; }
+  .pagination:not([data-pages="2"]) :is(.pagination-number, .pagination-gap) { display: none; }
+  .pagination:not([data-pages="2"]) .pagination-compact { display: inline-flex; }
+  .pagination-pages { min-width: 0; max-width: 100%; }
+  .pagination-compact { min-width: 0; flex-wrap: wrap; justify-content: center; row-gap: 2px; }
+}
+@media (forced-colors: active) {
+  .pagination button[aria-current="page"] { border-color: Highlight; }
+}

@@ -192,6 +192,7 @@ export function RangeLinks({
       )}
       <Pagination
         page={page}
+        unit={kind === "question" ? "道" : kind === "lesson" ? "节" : "场"}
         pageSize={12}
         total={items.data?.total}
         onChange={setPage}

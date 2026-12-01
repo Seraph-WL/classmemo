@@ -360,6 +360,7 @@ export function StudentsPage() {
             )}
             <Pagination
               page={page}
+              unit="人"
               total={students.data?.total}
               onChange={setPage}
             />
@@ -1007,6 +1008,7 @@ export function StudentProfile({
                 )}
                 <Pagination
                   page={page}
+                  unit="条"
                   total={events.data?.total}
                   pageSize={20}
                   onChange={setPage}
@@ -1051,6 +1053,7 @@ export function StudentProfile({
                 )}
                 <Pagination
                   page={page}
+                  unit="条"
                   total={todos.data?.total}
                   pageSize={20}
                   onChange={setPage}
@@ -1110,6 +1113,7 @@ export function StudentProfile({
                 )}
                 <Pagination
                   page={page}
+                  unit="条"
                   total={scores.data?.total}
                   pageSize={20}
                   onChange={setPage}

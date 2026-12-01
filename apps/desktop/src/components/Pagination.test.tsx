@@ -6,6 +6,46 @@ import { Pagination } from "./Pagination";
 
 afterEach(cleanup);
 
+it("shows the item count once and marks the active page of a short list", async () => {
+  function WrongQuestions() {
+    const [page, setPage] = useState(0);
+    return <Pagination page={page} total={17} pageSize={12} unit="道" onChange={setPage} />;
+  }
+  const user = userEvent.setup();
+  const { container } = render(<WrongQuestions />);
+  expect(container.querySelector(".pagination-summary")?.textContent).toBe("共 17 道");
+  expect(screen.queryByRole("textbox", { name: "跳转页码" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "下一页" }));
+  const last = screen.getByRole("button", { name: "第 2 页" });
+  expect(last.getAttribute("aria-current")).toBe("page");
+  expect(document.activeElement).toBe(last);
+  expect(screen.getByRole("status").textContent).toBe("第 2 页");
+});
+
+it("uses absolute PDF page numbers for the compact editor, numbered buttons and jump input", async () => {
+  function Section() {
+    const [page, setPage] = useState(0);
+    return <Pagination page={page} total={41} pageSize={1} firstNumber={80} unit="页" onChange={setPage} />;
+  }
+  const user = userEvent.setup();
+  const { container } = render(<Section />);
+  expect(container.querySelector(".pagination-summary")?.textContent).toBe("原件第 80–120 页");
+  const current = screen.getByRole("textbox", { name: "当前页码" }) as HTMLInputElement;
+  const pageButton = (n: number) => screen.getByRole("button", { name: `第 ${n} 页` });
+  await user.clear(current);
+  await user.type(current, "79{Enter}");
+  expect(current.getAttribute("aria-invalid")).toBe("true");
+  expect(pageButton(80).getAttribute("aria-current")).toBe("page");
+  await user.keyboard("{Escape}");
+  expect(current.value).toBe("80");
+  await user.clear(current);
+  await user.type(current, "102{Enter}");
+  expect(pageButton(102).getAttribute("aria-current")).toBe("page");
+  expect(current.value).toBe("102");
+  await user.type(screen.getByRole("textbox", { name: "跳转页码" }), "120{Enter}");
+  expect(pageButton(120).getAttribute("aria-current")).toBe("page");
+});
+
 it("jumps by keyboard, shows nearby numbers and both ends, and rejects invalid page numbers", async () => {
   function List() {
     const [page, setPage] = useState(0);

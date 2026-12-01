@@ -332,6 +332,7 @@ export function TextbookShelf({
             <Pagination
               label="教材书架分页"
               page={page}
+              unit="册"
               total={filtered.length}
               pageSize={pageSize}
               onChange={setPage}

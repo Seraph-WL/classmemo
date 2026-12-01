@@ -160,7 +160,7 @@ export function TaxonomyExplorer({ subject, selection, basket, choose, onTopic }
               <Button small disabled={!chosen && basket.length >= 100} onClick={() => choose(row)}>
                 {chosen ? "撤回选题" : "选入题篮"}</Button></div></div>} />;
         })}
-        <Pagination label="知识点练习分页" page={page} total={questions.length} pageSize={3} onChange={setPage}/>
+        <Pagination label="知识点练习分页" page={page} unit="道" total={questions.length} pageSize={3} onChange={setPage}/>
       </> : <p>{!topics.length ? "当前学段和搜索条件下没有知识点，可切换学段或修改搜索词。" :
         label === selection.subject && (selection.knowledgePoints.length || selection.chapter.trim())
           ? "未匹配到当前备课范围。选择或搜索知识点可查看诊断练习。"

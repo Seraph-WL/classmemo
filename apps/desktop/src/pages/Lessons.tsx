@@ -303,6 +303,7 @@ export function LessonsPage() {
             )}
             <Pagination
               page={page}
+              unit="节"
               total={lessons.data?.total}
               onChange={setPage}
             />

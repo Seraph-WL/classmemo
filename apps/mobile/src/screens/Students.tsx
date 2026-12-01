@@ -157,7 +157,8 @@ export function StudentsScreen() {
       ListFooterComponent={
         <Pagination
           page={page}
-          total={students.data?.total || 0}
+          unit="人"
+          total={students.data?.total}
           onChange={setPage}
         />
       }
@@ -253,7 +254,8 @@ export function ClassesSheet() {
         ListFooterComponent={
           <Pagination
             page={page}
-            total={classes.data?.total || 0}
+            unit="个班"
+            total={classes.data?.total}
             onChange={setPage}
           />
         }
@@ -685,7 +687,8 @@ export function StudentProfile({ id }: { id: string }) {
         ListFooterComponent={
           <Pagination
             page={page}
-            total={items.data?.total || 0}
+            unit="条"
+            total={items.data?.total}
             size={20}
             onChange={setPage}
           />

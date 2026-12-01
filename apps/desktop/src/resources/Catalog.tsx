@@ -140,7 +140,7 @@ export function ResourceCatalog({
             </div>
           );
         })}
-        {packs.length > 8 && <Pagination label="原创练习包分页" page={packPage} pageSize={8} total={packs.length} onChange={setPackPage} />}
+        {packs.length > 8 && <Pagination label="原创练习包分页" page={packPage} unit="套" pageSize={8} total={packs.length} onChange={setPackPage} />}
       </Panel>
       <InlineError error={op.error} />
       {op.busy && (

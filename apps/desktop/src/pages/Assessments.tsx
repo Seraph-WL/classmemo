@@ -208,6 +208,7 @@ export function AssessmentsPage() {
         )}
         <Pagination
           page={page}
+          unit="场"
           total={assessments.data?.total}
           pageSize={20}
           onChange={setPage}
@@ -528,6 +529,7 @@ export function AssessmentDetail({
       )}
       <Pagination
         page={page}
+        unit="条"
         total={scores.data?.total}
         onChange={setPage}
       />

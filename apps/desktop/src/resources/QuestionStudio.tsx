@@ -301,6 +301,7 @@ export function QuestionStudio({
           <Pagination
             label="题集分页"
             page={page}
+            unit="道"
             total={results.length}
             pageSize={3}
             onChange={setPage}

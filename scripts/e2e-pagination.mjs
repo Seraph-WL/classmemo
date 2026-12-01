@@ -32,13 +32,13 @@ try {
       kp: [longWord, '方程'], src: '导入 ' + longWord, img: 'illustration',
     });
     window.IMG.cache.illustration = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="220"><circle cx="400" cy="100" r="60" fill="steelblue"/></svg>');
-    const items = window.S.qb.slice(0, 16).map(q => ({ ...q, qid: q.id }));
+    const items = window.S.qb.slice(0, 17).map(q => ({ ...q, qid: q.id }));
     const paper = window.normPaper({ id: "pagination-paper", title: "分页练习".repeat(22), cids: [cls.id], items });
     window.S.papers = [paper];
     window.QP.pid = paper.id;
     window.S.marks = [window.normMark({
       pid: paper.id, cid: cls.id,
-      rows: { [cls.students[0].id]: { g: Array(16).fill(0), a: Array(16).fill("0") } },
+      rows: { [cls.students[0].id]: { g: items.map(() => 0), a: items.map(() => "0") } },
     })];
     window.S.changes = Array.from({ length: 211 }, (_, i) => ({
       id: "pagination-change-" + i, date: "2026-11-30", pid: "*", act: "cancel", note: "记录 " + i,
@@ -49,7 +49,21 @@ try {
   });
 
   const pager = label => page.getByRole("navigation", { name: label });
-  const go = (nav, n) => nav.getByRole("button", { name: "第 " + n + " 页", exact: true }).click();
+  const compactInput = nav => nav.getByRole("textbox", { name: "当前页码", exact: true });
+  async function go(nav, n) {
+    const input = compactInput(nav);
+    if (await input.isVisible()) {
+      await input.fill(String(n));
+      await input.press("Enter");
+    } else {
+      await nav.getByRole("button", { name: "第 " + n + " 页", exact: true }).click();
+    }
+  }
+  async function assertCurrent(nav, n) {
+    const input = compactInput(nav);
+    if (await input.isVisible()) assert.equal(await input.inputValue(), String(n));
+    else assert.equal(await nav.getByRole("button", { name: "第 " + n + " 页", exact: true }).getAttribute("aria-current"), "page");
+  }
   const win = await app.browserWindow(page);
   const bank = pager("题库分页");
   await bank.waitFor();
@@ -101,7 +115,7 @@ try {
   assert.equal(await scrollTop(), before, 'checking a question keeps the reading position');
   await middle.press('Space');
   await first.check();
-  const jump = bank.getByRole("textbox", { name: "跳转页码" });
+  const jump = await compactInput(bank).isVisible() ? compactInput(bank) : bank.getByRole("textbox", { name: "跳转页码" });
   await jump.fill("7");
   await jump.press("Enter");
   assert.equal(await page.locator(".q-list .q-card").count(), 1);
@@ -117,10 +131,10 @@ try {
   await page.waitForFunction(() => document.querySelector(".q-list .q-card")?.textContent.includes("分页练习 181"));
   await query.fill("");
   await bank.waitFor();
-  assert.equal(await bank.locator('[aria-current="page"]').textContent(), "1");
+  await assertCurrent(bank, 1);
   await go(bank, 7);
   await page.evaluate(() => { window.S.qb.pop(); window.UI.go("qbank"); });
-  assert.equal(await bank.locator('[aria-current="page"]').textContent(), "6");
+  await assertCurrent(bank, 6);
   assert.equal(await page.locator(".q-list .q-card").count(), 30);
 
   await page.evaluate(() => {
@@ -147,15 +161,21 @@ try {
   await go(picker, 5);
   assert(await picker.evaluate(nav => {
     const bounds = nav.getBoundingClientRect();
-    return Array.from(nav.querySelectorAll("button")).every(button => {
-      const rect = button.getBoundingClientRect();
+    return Array.from(nav.querySelectorAll("button, input")).filter(el => el.getClientRects().length).every(el => {
+      const rect = el.getBoundingClientRect();
       return rect.width >= 24 && rect.height >= 24 && rect.left >= bounds.left && rect.right <= bounds.right + 1;
     });
   }), "page controls should fit the narrow picker pane");
   assert.equal(await page.locator("#qpBank .qp-bq").count(), 20);
   await page.evaluate(() => window.UI.go("qwrong"));
-  await go(pager("错题分页"), 2);
-  assert.deepEqual(await page.locator(".qw-rk").allTextContents(), ["13", "14", "15", "16"]);
+  const wrong = pager("错题分页");
+  assert.equal(await wrong.locator(".pagination-summary").innerText(), "共 17 道");
+  assert(await wrong.getByRole("button", { name: "上一页" }).isDisabled());
+  await assertCurrent(wrong, 1);
+  await go(wrong, 2);
+  await assertCurrent(wrong, 2);
+  assert(await wrong.getByRole("button", { name: "下一页" }).isDisabled());
+  assert.deepEqual(await page.locator(".qw-rk").allTextContents(), ["13", "14", "15", "16", "17"]);
 
   await page.evaluate(() => window.UI.go("timetable"));
   await go(pager("调课记录分页"), 22);

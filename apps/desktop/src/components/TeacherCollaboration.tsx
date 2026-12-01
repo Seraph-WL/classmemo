@@ -96,7 +96,7 @@ export function CollaborationInbox({ studentId, allClasses = false }: { studentI
         </button>) : display.slice(start, start + 6).map(i => <button key={i.id} className="collab-message" onClick={() => setSelected(i.id)}>
           <span><strong>{i.studentName} · {i.status === "withdrawn" ? "已作废的课堂观察" : i.text}</strong><small>{allClasses && classLabel(i.classId)}{i.teacherName} · {i.subject} · {i.date}</small></span><Badge>{incomingStatus(i)}</Badge>
         </button>)}
-      {(count > 6 || page > 0) && <Pagination page={page} total={count} pageSize={6} onChange={setPage} />}
+      {(count > 6 || page > 0) && <Pagination page={page} unit="条" total={count} pageSize={6} onChange={setPage} />}
     </div>
     {connections && <TeacherConnections model={model} onClose={() => setConnections(false)} />}
     {item && <InboxDetail key={item.id} item={item} className={app.classes.find(c => c.id === item.classId)?.data.name} model={model} onClose={() => setSelected("")} />}

@@ -57,7 +57,10 @@ try {
   await field("学科").selectOption("历史");
   await select("2025", "江西");
   reader = await read("下载并阅读");
-  await reader.getByRole("button", { name: "第 6 页", exact: true }).waitFor();
+  const questionPages = reader.getByRole("navigation", { name: "试题页" });
+  const compact = questionPages.getByRole("textbox", { name: "当前页码" });
+  if (await compact.isVisible()) assert.equal(await compact.inputValue(), "6");
+  else assert.equal(await questionPages.getByRole("button", { name: "第 6 页", exact: true }).getAttribute("aria-current"), "page");
   await reader.getByText("查看本卷官方参考答案").click();
   await reader.getByAltText("官方参考答案页").waitFor();
   if (evidence)

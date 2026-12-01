@@ -220,6 +220,7 @@ export function QuestionsPage({ reviewOnly = false }: { reviewOnly?: boolean } =
       )}
       <Pagination
         page={page}
+        unit="道"
         total={questions.data?.total}
         pageSize={20}
         onChange={setPage}

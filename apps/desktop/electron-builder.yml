@@ -15,6 +15,7 @@ files:
   - package.json
   # The renderer already bundles these UI libraries. Their notices ship in resources/licenses.
   - "!**/node_modules/{lucide-react,react,react-dom,scheduler}/**/*"
+  - "!**/node_modules/@mantine/hooks/**/*"
   - "!**/node_modules/**/*.{map,d.ts,d.mts,d.cts}"
 fileAssociations:
   - ext: cmhomework

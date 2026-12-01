@@ -397,7 +397,8 @@ export function TodosSheet() {
         ListFooterComponent={
           <Pagination
             page={page}
-            total={todos.data?.total || 0}
+            unit="条"
+            total={todos.data?.total}
             onChange={setPage}
           />
         }

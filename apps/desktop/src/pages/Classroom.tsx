@@ -279,6 +279,7 @@ export function ClassroomPage() {
             )}
             <Pagination
               page={page}
+              unit="人"
               total={students.data?.total}
               pageSize={60}
               onChange={setPage}

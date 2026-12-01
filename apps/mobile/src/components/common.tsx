@@ -16,10 +16,9 @@ import {
 } from "react-native";
 import {
   AlertCircle,
-  ArrowLeft,
-  ArrowRight,
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   FileAudio,
   FileText,
@@ -102,19 +101,23 @@ export function IconButton({
   icon: Icon,
   label,
   onPress,
+  disabled = false,
 }: {
   icon: LucideIcon;
   label: string;
   onPress: () => void;
+  disabled?: boolean;
 }) {
   const { colors, ui } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       hitSlop={8}
       onPress={onPress}
-      style={ui.iconButton}
+      style={({ pressed }) => [ui.iconButton, { opacity: disabled ? 0.35 : pressed ? 0.72 : 1 }]}
     >
       <Icon size={19} color={colors.text} strokeWidth={1.65} />
     </Pressable>
@@ -345,38 +348,40 @@ export function Pagination({
   page,
   total,
   size = 25,
+  unit = "项",
   onChange,
 }: {
   page: number;
-  total: number;
+  total: number | undefined;
   size?: number;
+  unit?: string;
   onChange: (page: number) => void;
 }) {
-  const { ui } = useTheme();
-  if (!total) return null;
+  const { colors, ui } = useTheme();
+  const [lastTotal, setLastTotal] = useState(total);
+  useEffect(() => {
+    if (total === undefined) return;
+    setLastTotal(total);
+    const last = Math.max(0, Math.ceil(total / size) - 1);
+    if (page > last) onChange(last);
+  }, [page, total, size, onChange]);
+  const count = total ?? lastTotal;
+  if (!count) return null;
+  const pages = Math.ceil(count / size);
+  const current = Math.min(page + 1, pages);
   return (
-    <View style={[ui.row, ui.between, { paddingVertical: 16 }]}>
-      <Text style={ui.small}>
-        共 {total} 项 · {page + 1}/{Math.max(1, Math.ceil(total / size))}
-      </Text>
-      <View style={ui.row}>
-        <Button
-          small
-          disabled={page === 0}
-          icon={ArrowLeft}
-          onPress={() => onChange(page - 1)}
-        >
-          上一页
-        </Button>
-        <Button
-          small
-          disabled={(page + 1) * size >= total}
-          icon={ArrowRight}
-          onPress={() => onChange(page + 1)}
-        >
-          下一页
-        </Button>
-      </View>
+    <View style={[ui.row, ui.wrap, { justifyContent: "flex-end", paddingVertical: 8 }]}>
+      <Text style={ui.small}>共 {count} {unit}</Text>
+      {pages > 1 && (
+        <View style={[ui.row, { gap: 4, minHeight: 44 }]}>
+          <IconButton label="上一页" disabled={current === 1} icon={ChevronLeft} onPress={() => onChange(current - 2)} />
+          <Text accessibilityLiveRegion="polite" accessibilityLabel={`第 ${current} 页，共 ${pages} 页`}
+            style={[ui.text, { color: colors.ink, fontVariant: ["tabular-nums"] }]}>
+            第 {current} 页，共 {pages} 页
+          </Text>
+          <IconButton label="下一页" disabled={current === pages} icon={ChevronRight} onPress={() => onChange(current)} />
+        </View>
+      )}
     </View>
   );
 }
@@ -704,7 +709,8 @@ export function EntityPicker({
         ListFooterComponent={
           <Pagination
             page={page}
-            total={entities.data?.total || 0}
+            unit={kind === "student" ? "人" : "项"}
+            total={entities.data?.total}
             onChange={setPage}
           />
         }

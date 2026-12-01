@@ -1,6 +1,6 @@
 {
   "name": "@classmemo/desktop",
-  "version": "0.2.29",
+  "version": "0.2.30",
   "private": true,
   "description": "ClassMemo 教师工作台",
   "author": {
@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@classmemo/shared": "0.2.0",
+    "@mantine/hooks": "9.8.3",
     "@napi-rs/canvas": "^0.1.80",
     "@xmldom/xmldom": "^0.8.15",
     "electron-updater": "^6.8.11",

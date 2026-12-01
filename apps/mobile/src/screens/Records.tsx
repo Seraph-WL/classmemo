@@ -203,7 +203,8 @@ export function RecordsScreen() {
       ListFooterComponent={
         <Pagination
           page={page}
-          total={records.data?.total || 0}
+          unit="条"
+          total={records.data?.total}
           onChange={setPage}
         />
       }
@@ -557,7 +558,7 @@ function ArchivedObservations({ recordId }: { recordId: string }) {
           {!!event.data.tags?.length && <Text style={ui.small}>{event.data.tags.join(" · ")}</Text>}
         </View>
       ))}
-      <Pagination page={page} onChange={setPage} size={20} total={events.data?.total || 0} />
+      <Pagination page={page} onChange={setPage} size={20} unit="条" total={events.data?.total} />
     </Card>
   );
 }
