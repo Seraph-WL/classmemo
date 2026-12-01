@@ -230,6 +230,7 @@ function QuestionCard({ item }: { item: Entity<QuestionData> }) {
       <Text style={ui.text} numberOfLines={answer ? undefined : 5}>
         {item.data.stem}
       </Text>
+      {item.data.figureAttachmentIds?.filter(id => !item.data.answerFigureAttachmentIds?.includes(id)).map(id => <AttachmentBlock key={id} id={id} />)}
       {item.data.options?.map((option, index) => (
         <Text key={index} style={ui.small}>
           {String.fromCharCode(65 + index)}. {option}
@@ -245,6 +246,7 @@ function QuestionCard({ item }: { item: Entity<QuestionData> }) {
           <Text style={[ui.text, { color: colors.green }]}>
             答案：{item.data.answer}
           </Text>
+          {item.data.answerFigureAttachmentIds?.map(id => <AttachmentBlock key={id} id={id} />)}
           {item.data.explanation && (
             <Text style={ui.small}>{item.data.explanation}</Text>
           )}
@@ -431,7 +433,7 @@ function QuestionEditor({ original }: { original?: Entity<QuestionData> }) {
       {data.attachmentIds?.map((id) => (
         <View key={id} style={ui.stack}>
           <AttachmentBlock id={id} />
-          <Toggle
+          {data.answerFigureAttachmentIds?.includes(id) ? <Text style={ui.small}>参考答案图 · 仅教师可见</Text> : <Toggle
             label="作为试卷附图（确认不含答案）"
             value={data.figureAttachmentIds?.includes(id) || false}
             onChange={(checked) =>
@@ -442,7 +444,7 @@ function QuestionEditor({ original }: { original?: Entity<QuestionData> }) {
                   : data.figureAttachmentIds?.filter((value) => value !== id),
               })
             }
-          />
+          />}
         </View>
       ))}
       <ErrorNotice error={op.error} />

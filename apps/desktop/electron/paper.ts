@@ -1,34 +1,39 @@
 import katex from 'katex';
-import { taxonomyRepo, taxonomyLicense } from '@classmemo/shared';
+import { splitMath, taxonomyRepo, taxonomyLicense } from '@classmemo/shared';
 import type { Entity, PaperData, QuestionData } from '@classmemo/shared';
 
 export function escapeHtml(value: unknown): string {
   return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 }
 function richText(value: string | undefined): string {
-  return String(value ?? '').split(/(\$\$[\s\S]+?\$\$|\$[^\n$]+\$)/g).map(part => {
-    if (part.startsWith('$') && part.endsWith('$') && part.length > 2) {
-      const block = part.startsWith('$$');
-      return katex.renderToString(part.slice(block ? 2 : 1, block ? -2 : -1), { displayMode: block, throwOnError: false, trust: false, strict: 'ignore', output: 'htmlAndMathml' });
-    }
-    return escapeHtml(part).replace(/\n/g, '<br>');
-  }).join('');
+  return splitMath(value ?? '').map(part => part.math
+    ? katex.renderToString(part.text, { displayMode: part.display, throwOnError: false, trust: false, strict: 'ignore', output: 'htmlAndMathml' })
+    : escapeHtml(part.text).replace(/\n/g, '<br>')
+  ).join('');
 }
-export function createPaperHtml(paper: Entity<PaperData>, questions: Entity<QuestionData>[], answers = false, mathCss = ''): string {
-  const data = paper.data;
-  const byId = new Map(questions.map(question => [question.id, question.data]));
-  const total = data.items.reduce((sum, item) => sum + (Number.isFinite(item.points) ? item.points : 0), 0);
-  const attribution = new Set<string>();
-  const sections = data.items.map((item, index) => {
+export function exportablePaperQuestions(paper: Entity<PaperData>, questions: Entity<QuestionData>[]) {
+  const byId = new Map(questions.filter(q => q.kind === 'question' && !q.deletedAt).map(q => [q.id, q.data]));
+  return paper.data.items.map((item, index) => {
     const question = item.question ?? byId.get(item.questionId);
     if (!question) throw new Error(`第 ${index + 1} 题已不存在，请重新选择。`);
     if (question.reviewed === false || question.source === 'photo-inbox') throw new Error(`第 ${index + 1} 题尚未校对，请先在习题库确认题目后重新选入。`);
+    return { points: item.points, question };
+  });
+}
+export function createPaperHtml(paper: Entity<PaperData>, questions: Entity<QuestionData>[], answers = false, mathCss = ''): string {
+  const data = paper.data;
+  const total = data.items.reduce((sum, item) => sum + (Number.isFinite(item.points) ? item.points : 0), 0);
+  const attribution = new Set<string>();
+  const sections = exportablePaperQuestions(paper, questions).map(({ points, question }, index) => {
     if (question.externalSource?.repository === taxonomyRepo) {
       attribution.add(escapeHtml(question.externalSource.version));
     }
-    const images = (question.figureAttachmentIds ?? []).filter(id => /^[a-zA-Z0-9_-]{1,100}$/.test(id)).map(id => `<img class="source-image" src="classmemo://attachment/${id}" alt="题目附图">`).join('');
+    const answerIds = question.answerFigureAttachmentIds ?? [];
+    const figures = (ids: string[], alt: string) => [...new Set(ids)].filter(id => /^[a-zA-Z0-9_-]{1,128}$/.test(id))
+      .map(id => `<img class="source-image" src="classmemo://attachment/${id}" alt="${alt}">`).join('');
+    const images = figures((question.figureAttachmentIds ?? []).filter(id => !answerIds.includes(id)), '题目附图');
     const options = question.options?.length ? `<ol class="options">${question.options.map(option => `<li>${richText(option)}</li>`).join('')}</ol>` : '';
-    return `<section class="question"><div class="question-heading"><b>${index + 1}.</b><span>${item.points} 分</span></div><div>${richText(question.stem)}</div>${images}${options}${['short', 'essay'].includes(question.type) && !answers ? '<div class="answer-space"></div>' : ''}${answers ? `<div class="solution"><strong>参考答案</strong><p>${richText(question.answer)}</p>${question.explanation ? `<strong>解析</strong><p>${richText(question.explanation)}</p>` : ''}</div>` : ''}</section>`;
+    return `<section class="question"><div class="question-heading"><b>${index + 1}.</b><span>${points} 分</span></div><div>${richText(question.stem)}</div>${images}${options}${['short', 'essay'].includes(question.type) && !answers ? '<div class="answer-space"></div>' : ''}${answers ? `<div class="solution"><strong>参考答案</strong><p>${richText(question.answer)}</p>${figures(answerIds, '参考答案图')}${question.explanation ? `<strong>解析</strong><p>${richText(question.explanation)}</p>` : ''}</div>` : ''}</section>`;
   }).join('');
   const credit = attribution.size ? `<p>部分诊断练习来源于 xiaoyang111222/cn-math-taxonomy（${[...attribution].join('、')}），已转为试卷格式。<br>${taxonomyRepo}<br>CC BY-NC 4.0 · ${taxonomyLicense}</p>` : '';
   return `<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src classmemo: data:; style-src 'unsafe-inline' file:; font-src file: data:;"><title>${escapeHtml(data.title)}</title><style>${mathCss}

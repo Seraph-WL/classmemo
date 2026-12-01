@@ -3,7 +3,7 @@ import JSZip from 'jszip';
 import { createCanvas } from '@napi-rs/canvas';
 import { sanitizeClassroomSnapshot, splitMath } from '@classmemo/shared';
 import { createCourseware } from './courseware';
-import { exercisePage } from '../src/resources/courseware';
+import { exercisePages } from '../src/resources/courseware';
 
 describe('courseware', () => {
   it('embeds a classroom photo as JPEG in the PowerPoint archive', async () => {
@@ -15,7 +15,7 @@ describe('courseware', () => {
     expect(Array.from((await media!.async('uint8array')).slice(0, 3))).toEqual([255, 216, 255]);
   });
   it('exports a real editable PowerPoint equation and keeps the answer in presenter notes', async () => {
-    const page = exercisePage(
+    const [page] = exercisePages(
       {
         type: 'short',
         stem: '化简 $\\frac{x}{2}$。\n并说明理由。',
@@ -51,6 +51,14 @@ describe('courseware', () => {
         notes: page.notes,
       }),
     ).not.toHaveProperty('notes');
+  });
+  it('keeps all student figures across classroom exercise pages and excludes solution images', () => {
+    const pages = exercisePages({
+      type: 'essay', stem: '看图说明', answer: '', figureAttachmentIds: ['a', 'b', 'c', 'd', 'e', 'private'],
+      answerFigureAttachmentIds: ['private'],
+    }, 2);
+    expect(pages).toHaveLength(2);
+    expect(pages.flatMap(p => p.figureIds)).toEqual(['a', 'b', 'c', 'd', 'e']);
   });
   it('recognizes the same inline and display delimiters on the projection and in the file', () => {
     expect(

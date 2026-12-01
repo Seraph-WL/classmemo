@@ -48,6 +48,7 @@ import {
   Pagination,
   Panel,
   SearchField,
+  SelectValue,
 } from "../components/ui";
 
 export function PapersPage() {
@@ -601,19 +602,22 @@ export function PaperPreview({
   onClose: () => void;
 }) {
   const [answers, setAnswers] = useState(false);
+  const [format, setFormat] = useState<"pdf" | "pptx" | "print">("pdf");
   const op = useOperation();
   const app = useApp();
   const total = paper.data.items.reduce((sum, item) => sum + item.points, 0);
-  const exportPaper = async (format: "pdf" | "print") => {
+  const exportPaper = async () => {
     const result = await op.run(() =>
       bridge().exportPaper(paper.id, format, answers),
     );
     if (result && !result.cancelled)
-      app.toast(format === "pdf" ? "PDF 已导出" : "已打开系统打印");
+      app.toast(format === "pptx" ? "讲评课件已导出" : format === "pdf" ? "PDF 已导出" : "已打开系统打印");
   };
   return (
     <Dialog
       title="试卷预览"
+      subtitle={format === "pptx" ? (answers ? "每题后附上已保存的参考答案，长题自动续页。" : "每道题单独起页，长题自动续页。") : undefined}
+      busy={op.busy}
       wide
       onClose={onClose}
       footer={
@@ -622,24 +626,21 @@ export function PaperPreview({
             <input
               type="checkbox"
               checked={answers}
+              disabled={op.busy}
               onChange={(e) => setAnswers(e.target.checked)}
             />
-            显示与导出参考答案
+            {format === "pptx" ? "附参考答案页" : "含参考答案"}
           </label>
-          <Button
-            icon={Printer}
-            busy={op.busy}
-            onClick={() => void exportPaper("print")}
-          >
-            打印
-          </Button>
-          <Button
-            tone="primary"
-            icon={Download}
-            busy={op.busy}
-            onClick={() => void exportPaper("pdf")}
-          >
-            导出 PDF
+          <select aria-label="输出格式" value={format} disabled={op.busy}
+            onChange={event => setFormat(event.target.value as typeof format)}>
+            <SelectValue />
+            <option value="pdf">试卷 PDF</option>
+            <option value="pptx">讲评课件 PPTX</option>
+            <option value="print">系统打印</option>
+          </select>
+          <Button tone="primary" icon={format === "print" ? Printer : Download}
+            busy={op.busy} onClick={() => void exportPaper()}>
+            {format === "print" ? "打印" : "导出 " + format.toUpperCase()}
           </Button>
         </>
       }
@@ -672,7 +673,7 @@ export function PaperPreview({
                 />
               </div>
               <p className="field-hint">（{item.points} 分）</p>
-              {item.question?.figureAttachmentIds?.map(id => <img key={id} className="attachment-preview mt-sm" src={bridge().attachmentUrl(id)} alt="已确认的题目附图" />)}
+              {item.question?.figureAttachmentIds?.filter(id => !item.question?.answerFigureAttachmentIds?.includes(id)).map(id => <img key={id} className="attachment-preview mt-sm" src={bridge().attachmentUrl(id)} alt="已确认的题目附图" />)}
               {item.question?.options?.map((option, i) => (
                 <div className="subtle mt-sm" key={i}>
                   <MathText
@@ -682,7 +683,8 @@ export function PaperPreview({
               ))}
               {answers && item.question && (
                 <div className="question-answer">
-                  <MathText text={`答案：${item.question.answer}`} />
+                  {item.question.answer && <MathText text={`答案：${item.question.answer}`} />}
+                  {item.question.answerFigureAttachmentIds?.map(id => <img key={id} className="attachment-preview mt-sm" src={bridge().attachmentUrl(id)} alt="参考答案图" />)}
                   {item.question.explanation && (
                     <div className="subtle mt-sm">
                       <MathText text={`解析：${item.question.explanation}`} />

@@ -1,3 +1,4 @@
+import { PaperCrop, isCropSource, type CropLocation } from "../resources/PaperCrop";
 import { RangeSummary } from "../resources/RangeSummary";
 import { PackProgress, packSize, usePaddlePack } from "../components/PaddleOcrPack";
 import { useEffect, useRef, useState } from "react";
@@ -6,6 +7,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Crop,
   FileImage,
   FileText,
   ImagePlus,
@@ -268,7 +270,7 @@ export function QuestionCard({
         <MathText text={question.stem} />
       </h3>
       {figures}
-      {question.figureAttachmentIds?.map(id => <img key={id} src={bridge().attachmentUrl(id)} alt="试题附图" style={{maxWidth:"100%",height:"auto"}} />)}
+      {question.figureAttachmentIds?.filter(id => !question.answerFigureAttachmentIds?.includes(id)).map(id => <img key={id} src={bridge().attachmentUrl(id)} alt="试题附图" style={{maxWidth:"100%",height:"auto"}} />)}
       {question.options?.length ? (
         <div className="question-options">
           {question.options.map((option, optionIndex) => (
@@ -297,6 +299,7 @@ export function QuestionCard({
       {answer && (
         <div className="question-answer">
           <MathText text={`答案：${question.answer || "未填写"}`} />
+          {question.answerFigureAttachmentIds?.map((id, index) => <img key={id} className="question-answer-figure" src={bridge().attachmentUrl(id)} alt={'参考答案图 ' + (index + 1)} />)}
           {question.explanation && (
             <div className="subtle mt-sm">
               <MathText text={question.explanation} />
@@ -365,6 +368,10 @@ export function QuestionFields({
             placeholder="输入完整题干，或粘贴识别结果"
           />
         </Field>
+        {value.figureAttachmentIds?.some(id => !value.answerFigureAttachmentIds?.includes(id)) && <div className="full field-crop-images">
+          {value.figureAttachmentIds.filter(id => !value.answerFigureAttachmentIds?.includes(id)).map((id, i) =>
+            <img key={id} src={bridge().attachmentUrl(id)} alt={`学生卷题图 ${i + 1}`} />)}
+        </div>}
         {["single", "multiple"].includes(value.type) && (
           <Field
             label={`${prefix}选项`}
@@ -387,6 +394,9 @@ export function QuestionFields({
             style={{ minHeight: 75 }}
           />
         </Field>
+        {!!value.answerFigureAttachmentIds?.length && <div className="full field-crop-images">
+          {value.answerFigureAttachmentIds.map((id, i) => <img key={id} src={bridge().attachmentUrl(id)} alt={`教师参考答案图 ${i + 1}`} />)}
+        </div>}
         <Field label={`${prefix}解析`} className="full">
           <textarea
             value={value.explanation || ""}
@@ -451,7 +461,7 @@ function QuestionAttachments({ value, onChange }: { value: QuestionData; onChang
   const op = useOperation();
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [error, setError] = useState('');
-  const ids = [...new Set([...(value.attachmentIds || []), ...(value.figureAttachmentIds || [])])];
+  const ids = [...new Set([...(value.attachmentIds || []), ...(value.figureAttachmentIds || []), ...(value.answerFigureAttachmentIds || [])])];
   const key = ids.join(',');
   useEffect(() => {
     let live = true;
@@ -463,7 +473,33 @@ function QuestionAttachments({ value, onChange }: { value: QuestionData; onChang
     const files = await op.run(() => bridge().pickFiles('image'));
     if (files?.length) onChange({ ...value, attachmentIds: [...new Set([...(value.attachmentIds || []), ...files.map(file => file.id)])] });
   };
-  return <div className="mt"><div className="row between"><h3>原始材料与试卷附图</h3><Button small icon={ImagePlus} busy={op.busy} onClick={() => void add()}>添加图片</Button></div><p className="field-hint mt-sm">原件仅用于校对。只有明确勾选的附图会印入试卷，请先确认图片不含参考答案或解析。</p>{attachments.map(file => <div key={file.id} className="mt"><AttachmentView id={file.id} />{file.mimeType.startsWith('image/') && <label className="checkbox-label mt-sm"><input type="checkbox" checked={value.figureAttachmentIds?.includes(file.id) || false} onChange={event => onChange({ ...value, figureAttachmentIds: event.target.checked ? [...new Set([...(value.figureAttachmentIds || []), file.id])] : value.figureAttachmentIds?.filter(id => id !== file.id) })} />作为试卷附图：已确认图片不含答案</label>}</div>)}<InlineError error={error || op.error} /></div>;
+  const answers = value.answerFigureAttachmentIds || [];
+  return <div className="mt">
+    <div className="row between"><h3>原始材料与试卷附图</h3><Button small icon={ImagePlus} busy={op.busy} onClick={() => void add()}>添加图片</Button></div>
+    {!!ids.length && <details className="mt-sm" open={value.figureAttachmentIds?.length || answers.length ? undefined : true}>
+      <summary>查看原件与附图设置（{ids.length}）</summary>
+      <p className="field-hint mt-sm">原件供校对。勾选附图前，请确认其中没有答案或解析。</p>
+      {attachments.map(file => <div key={file.id} className="mt"><AttachmentView id={file.id} />
+        {answers.includes(file.id) ? <span className="field-hint">参考答案图 · 仅在答案中展示</span> :
+          file.mimeType.startsWith('image/') && <label className="checkbox-label mt-sm">
+            <input type="checkbox" checked={value.figureAttachmentIds?.includes(file.id) || false}
+              onChange={event => onChange({ ...value, figureAttachmentIds: event.target.checked
+                ? [...new Set([...(value.figureAttachmentIds || []), file.id])]
+                : value.figureAttachmentIds?.filter(id => id !== file.id) })} />
+            作为试卷附图：已确认图片不含答案
+          </label>}
+      </div>)}
+    </details>}
+    <InlineError error={error || op.error} />
+  </div>;
+}
+
+function reviewedText(question: QuestionData): QuestionData {
+  const visibleFigures = question.figureAttachmentIds?.filter(id => !question.answerFigureAttachmentIds?.includes(id));
+  const stem = question.stem.trim() || (visibleFigures?.length ? "原题见图" : "");
+  const answer = question.answer.trim() || (question.answerFigureAttachmentIds?.length ? "见参考答案图" : "");
+  if (!stem || !answer) throw Error("请为每道题补全题干和参考答案，可填写文字或截取原图。");
+  return { ...question, stem, answer, ...(visibleFigures ? { figureAttachmentIds: visibleFigures } : {}) };
 }
 
 function QuestionEditor({
@@ -483,9 +519,7 @@ function QuestionEditor({
   );
   const save = async () => {
     const result = await op.run(async () => {
-      if (!data.stem.trim()) throw new Error("请填写题干。");
-      if (!data.answer.trim())
-        throw new Error("请填写参考答案，便于后续组卷和批改。");
+      const reviewed = reviewedText(data);
       if (
         ["single", "multiple"].includes(data.type) &&
         (data.options?.filter(Boolean).length || 0) < 2
@@ -494,7 +528,7 @@ function QuestionEditor({
       return putEntity(
         "question",
         {
-          ...data,
+          ...reviewed,
           source: data.source === "photo-inbox" ? "照片手动校对" : data.source,
           options: data.options?.map((option) => option.trim()).filter(Boolean),
           reviewed: true,
@@ -537,6 +571,7 @@ function QuestionEditor({
 
 export interface ResourceIntake {
   initialDrafts?: QuestionData[];
+  sourcePage?: { file: Attachment; page: number; previewId: string };
   files: Attachment[];
   answerIds: string[];
   defaults: Partial<QuestionData>;
@@ -577,6 +612,15 @@ export function QuestionRecognition({ onClose, inbox, resource }: { onClose: () 
   const requiresOcr = (file: Attachment) => file.mimeType.startsWith("image/") || /\.(png|jpe?g|webp|bmp|gif)$/i.test(file.name) || scannedPdfs.includes(file.id);
   const needsPack = local && attachments.some(requiresOcr) && !pack.state?.installed;
   const [drafts, setDrafts] = useState<QuestionData[]>(resource?.initialDrafts || []);
+  const [crop, setCrop] = useState<CropLocation>();
+  const [lastCrop, setLastCrop] = useState<CropLocation>();
+  const sourcePage = resource?.sourcePage;
+  const cropFiles = attachments.filter(isCropSource).map(f => f.id === sourcePage?.previewId ? sourcePage.file : f);
+  function startCrop(id?: string) {
+    const wanted = id && id === sourcePage?.previewId ? sourcePage.file.id : id || lastCrop?.id;
+    const file = cropFiles.find(f => f.id === wanted) || cropFiles[0];
+    if (file) setCrop({ id: file.id, page: lastCrop?.id === file.id ? lastCrop.page : sourcePage?.file.id === file.id ? sourcePage.page : 1 });
+  }
   const [status, setStatus] = useState("");
   const [active, setActive] = useState(0);
   const op = useOperation();
@@ -648,16 +692,11 @@ export function QuestionRecognition({ onClose, inbox, resource }: { onClose: () 
   };
   const save = async () => {
     const result = await op.run(async () => {
-      if (
-        drafts.some(
-          (question) => !question.stem.trim() || !question.answer.trim(),
-        )
-      )
-        throw new Error("请为每道题补全题干和参考答案后再保存。");
-      if (resource) return resource.saveReviewed(drafts);
+      const reviewed = drafts.map(reviewedText);
+      if (resource) return resource.saveReviewed(reviewed);
       const remainingPhotos = (inbox?.data.attachmentIds || []).filter(id => !recognizedIds.includes(id));
       return request("entity.batch", {
-        operations: [...drafts.map((data) => ({
+        operations: [...reviewed.map((data) => ({
           method: "entity.put",
           params: { kind: "question", data: { ...data, source: data.source === "photo-inbox" ? "照片识别" : data.source, reviewed: true } },
         })), ...(inbox ? [remainingPhotos.length
@@ -670,9 +709,21 @@ export function QuestionRecognition({ onClose, inbox, resource }: { onClose: () 
       onClose();
     }
   };
+  if (crop) return <PaperCrop files={cropFiles} answerIds={resource?.answerIds || []} start={crop} number={drafts.length + 1}
+    onClose={() => setCrop(undefined)} onDone={(extracted, location) => {
+      const defaults = resource?.defaults || inbox?.data;
+      const draft = { ...blankQuestion(), subject: defaults?.subject, grade: defaults?.grade, teachingRange: defaults?.teachingRange,
+        knowledgePoints: defaults?.knowledgePoints || [], ...extracted,
+        source: [resource?.defaults.source, extracted.source].filter(Boolean).join(" · "),
+      };
+      setActive(drafts.length);
+      setDrafts(previous => [...previous, draft]);
+      setLastCrop(location);
+      setCrop(undefined);
+    }} />;
   return (
     <Dialog
-      title={drafts.length ? "校对识别结果" : "图片 / 文档识题"}
+      title={drafts.length ? (lastCrop ? "校对题目" : "校对识别结果") : "图片 / 文档识题"}
       subtitle="识别内容只作为草稿，校对确认后才会进入习题库。"
       wide
       busy={op.busy}
@@ -740,6 +791,7 @@ export function QuestionRecognition({ onClose, inbox, resource }: { onClose: () 
                 </button>
               ))}
             </div>
+            {cropFiles.length > 0 && <Button small icon={Crop} disabled={op.busy} onClick={() => startCrop()}>继续截题</Button>}
             <IconButton
               icon={Trash2}
               danger
@@ -783,6 +835,7 @@ export function QuestionRecognition({ onClose, inbox, resource }: { onClose: () 
             <div className="list-row" key={`${attachment.id}-${index}`}>
               <FileImage size={18} color="var(--muted)" />
               <span className="row-title grow">{attachment.name}</span>
+              {isCropSource(attachment) && <Button small icon={Crop} disabled={op.busy} onClick={() => startCrop(attachment.id)}>从原页截题</Button>}
               <IconButton
                 icon={Trash2}
                 disabled={op.busy}

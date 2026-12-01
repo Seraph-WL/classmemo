@@ -23,6 +23,8 @@ function replaceUnique(input, marker, value) {
   if (first === -1 || first !== input.lastIndexOf(marker)) throw new Error(`Missing or ambiguous upstream marker: ${marker}`);
   return input.slice(0, first) + value + input.slice(first + marker.length);
 }
+script = replaceUnique(script, "ICON.print + '打印</button><button class=\"btn btn-sm btn-light\" data-act=\"qp-pub\"",
+  "ICON.print + '打印与导出</button><button class=\"btn btn-sm btn-light\" data-act=\"qp-pub\"");
 // Optional student profile fields stay unrecorded until a teacher supplies them. Demo
 // records have explicit values of their own. Preserve those and all saved profiles.
 script = replaceUnique(script, 'function rosterParse(text) {', `function knownStudentGender(value) {
@@ -142,6 +144,61 @@ for (const marker of [
   `(items.length > QW.n ? '<button class="btn btn-light" style="align-self:center" data-act="qw-more">再看 12 道（共 ' + items.length + ' 道有人错）</button>' : '')`,
   `(chg.length > 10 && !TT.allChg ? '<button class="btn btn-xs btn-ghost" data-act="chg-all" style="margin-top:6px">显示全部 ' + chg.length + ' 条</button>' : '')`,
 ]) script = replaceUnique(script, marker, 'cmPage.footer');
+// Preserve ordered question crops and separate answer crops through the original editor, paper snapshots and print menu.
+script = replaceUnique(script, "  if (q.from) o.from = q.from;", `  for (const key of ['extraFigureKeys', 'answerFigureKeys']) {
+    if (Array.isArray(q[key]) && q[key].length) o[key] = q[key].filter(k => typeof k === 'string');
+  }
+  if (q.from) o.from = q.from;`);
+script = replaceUnique(script, "function qImgHTML(q) { if (!q.img) return ''; var u = IMG.url(q.img);",
+  `function cmImageKeys(q, answers) {
+    var privateKeys = Array.isArray(q.answerFigureKeys) ? q.answerFigureKeys : [];
+    var keys = answers ? privateKeys : [q.img].concat(q.extraFigureKeys || []).filter(k => !privateKeys.includes(k));
+    return Array.from(new Set(keys.filter(Boolean)));
+  }
+  function cmQuestionImages(q, answers) {
+    return cmImageKeys(q, answers).map(k => cmSingleImage(k, answers)).join('');
+  }
+  function qImgHTML(q) { return cmQuestionImages(q, false); }
+  function cmSingleImage(key, answers) { var u = esc(IMG.url(key));`);
+script = replaceUnique(script, `alt="题图">' : '<div class="q-img miss">`, `alt="' + (answers ? '参考答案图' : '题图') + '">' : '<div class="q-img miss">`);
+script = replaceUnique(script, "function qAnsHTML(q) {", "function qAnsHTML(q) { return cmAnswerText(q) + cmQuestionImages(q, true); }\nfunction cmAnswerText(q) {");
+script = replaceUnique(script, `function pImg(q) { var u = IMG.url(q.img); return u ? '<img src="' + u + '">' : ''; }`,
+  "function pImg(q) { return cmQuestionImages(q, false); }");
+script = replaceUnique(script, 'return isObj(q) && mathPlain(q.ans).length <= 12;', 'return !cmImageKeys(q, true).length && isObj(q) && mathPlain(q.ans).length <= 12;');
+script = replaceUnique(script, `mathHTML(x.q.ana) + '</div>' : '') + '</div>'; });`, `mathHTML(x.q.ana) + '</div>' : '') + cmQuestionImages(x.q, true) + '</div>'; });`);
+script = replaceUnique(script,
+  `(q.img ? '<div class="qe-img">' + qImgHTML(q) + '<button class="btn btn-xs btn-light" data-act="qe-img-del">' + ICON.trash + '去掉图片</button></div>' : '')`,
+  'cmEditImages(q, false)');
+script = replaceUnique(script, "  el.innerHTML = h;\n  mxPrevAll(el);\n}\nUI.act['qe-type']", `  if (cmImageChoice(q)) h += '<div class="field"><label for="cmChoiceKey">正确选项</label><input class="inp" id="cmChoiceKey" data-inp="qe-f" data-k="ans" value="' + esc(q.ans) + '" placeholder="如 B 或 AC"></div>';
+  if (cmImageKeys(q, true).length) h += '<div class="field"><label>参考答案图</label>' + cmEditImages(q, true) + '</div>';
+  el.innerHTML = h;
+  mxPrevAll(el);
+}
+UI.act['qe-type']`);
+script = replaceUnique(script, "UI.act['qe-img-del'] = function () { QE.q.img = ''; renderQE(); };",
+  `function cmImageChoice(q) {
+    return (q.type === 'choice' || q.type === 'multi') && cmImageKeys(q, false).length > 0 && !q.opts.some(o => String(o).trim());
+  }
+  function cmEditImages(q, answers) {
+    return cmImageKeys(q, answers).map((key, i) => '<div class="qe-img">' + cmSingleImage(key, answers)
+      + '<button type="button" class="btn btn-xs btn-light" data-act="qe-img-del" data-i="' + i + '" data-part="' + (answers ? 'answer' : 'question')
+      + '" aria-label="移除' + (answers ? '答案图' : '题图') + ' ' + (i + 1) + '">' + ICON.trash + '移除</button></div>').join('');
+  }
+  UI.act['qe-img-del'] = function (el) {
+    var answers = el.dataset.part === 'answer', keys = cmImageKeys(QE.q, answers);
+    keys.splice(Number(el.dataset.i), 1);
+    if (answers) QE.q.answerFigureKeys = keys;
+    else { QE.q.img = keys.shift() || ''; QE.q.extraFigureKeys = keys; }
+    renderQE();
+  };`);
+script = replaceUnique(script, 'if (q.opts.filter(Boolean).length < 2)', 'if (!cmImageChoice(q) && q.opts.filter(Boolean).length < 2)');
+script = replaceUnique(script, 'if (q.opts.some(function (o) { return !o; }))', 'if (!cmImageChoice(q) && q.opts.some(function (o) { return !o; }))');
+const usePrimaryImage = 'if (q.img) u[q.img] = 1;';
+const collectAllImages = 'cmImageKeys(q, false).concat(cmImageKeys(q, true)).forEach(k => { u[k] = 1; });';
+script = replaceUnique(script, `S.qb.forEach(function (q) { ${usePrimaryImage} }); S.papers.forEach(function (p) { p.items.forEach(function (q) { ${usePrimaryImage} }); });`,
+  `S.qb.forEach(function (q) { ${collectAllImages} }); S.papers.forEach(function (p) { p.items.forEach(function (q) { ${collectAllImages} }); });`);
+script = replaceUnique(script, '文件只在这台电脑的浏览器里读取，不会上传。Word 里的自动编号、上下标和公式（MathType、Word 自带公式）会转成文字，题目里的配图会挂到对应的题上；有文字的 PDF 直接读；扫描件和照片要用能看图的 AI 识别。Excel 第一行写表头：题型、题干、选项A…选项D、答案、解析、知识点、难度、分值。',
+  '扫描卷、照片或跨页题可在「识题与校对」中截题。已有知题资料、JSON 或 CSV 题库请选择「导入已有题库」。Excel 用第一行标明题干、选项、答案等列名。');
 // Keep the import table compact while allowing the teacher to read a complete question before importing.
 script = replaceUnique(script,
   `<div class="qi-stem' + (MX.has(q.stem) ? ' qi-stem-mx' : '') + '">' + (MX.has(q.stem) ? mathHTML(q.stem) : esc(qShort(q, 70))) + '</div>`,

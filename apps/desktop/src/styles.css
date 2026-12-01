@@ -1,5 +1,6 @@
 @import "./components/pagination.css";
 @import "./components/entity-search.css";
+@import "./resources/paper-crop.css";
 /* ClassMemo tools render inside the classroom's ShadowRoot. The classroom
    supplies --font, --bg, --panel, --side, --fill, --fill2, --line, --line2,
    --ink and --ink2 through the host. Keep the host transparent when closed. */

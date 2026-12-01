@@ -111,6 +111,7 @@ export function validateData(kind: string, value: unknown): Data {
     "studentIds",
     "attachmentIds",
     "figureAttachmentIds",
+    "answerFigureAttachmentIds",
     "summarySources",
     "wrongQuestionIds",
   ])

@@ -1,3 +1,4 @@
+import JSZip from "jszip";
 import { pinyin } from "pinyin-pro";
 import { launchDesktop, closeDesktop } from './fixtures/desktop-session.mjs';
 import assert from 'node:assert/strict';
@@ -385,7 +386,7 @@ try {
   assert.doesNotMatch(paperHtml, oldByline);
   assert.match(paperHtml, /并写出过程/);
   await page.locator('[data-act="qp-print-menu"]').click();
-  await page.getByRole('button', { name: '预览与导出 PDF', exact: true }).click();
+  await page.getByRole('button', { name: '预览与导出', exact: true }).click();
   const preview = page.getByRole('dialog', {name:'试卷预览', exact:true});
   await preview.getByText('端到端分数练习', {exact:true}).waitFor();
   assert(!(await preview.innerText()).includes('验收答案仅教师卷可见'));
@@ -396,6 +397,19 @@ try {
   assert.equal(paper.data.items[0].questionId, draft.id);
   assert.equal(paper.data.items[0].points, 10);
   assert.equal(paper.data.items[0].question.answer, '5，验收答案仅教师卷可见。');
+  await preview.getByRole('combobox', {name:'输出格式'}).selectOption('pptx');
+  const pptPath = join(data, '讲评.pptx');
+  await application.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }); }, pptPath);
+  await preview.getByRole('checkbox', {name:'附参考答案页'}).check();
+  await preview.getByRole('button', {name:'导出 PPTX'}).click();
+  await page.getByText('讲评课件已导出', {exact:true}).waitFor();
+  const ppt = await JSZip.loadAsync(await readFile(pptPath));
+  const exercise = await ppt.file('ppt/slides/slide1.xml').async('string');
+  assert.match(exercise, /<a14:m>/);
+  assert.doesNotMatch(exercise, /验收答案仅教师卷可见/);
+  assert.match(await ppt.file('ppt/slides/slide2.xml').async('string'), /验收答案仅教师卷可见/);
+  await preview.getByRole('checkbox').uncheck();
+  await preview.getByRole('combobox', {name:'输出格式'}).selectOption('pdf');
   const pdfPath = join(artifacts, 'student-paper.pdf');
   console.log('E2E: paper saved, generating actual PDF');
   await application.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }); }, pdfPath);

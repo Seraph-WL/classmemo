@@ -92,18 +92,17 @@ const scorePresent = (row: unknown) => Object.values(object(row)).some(value => 
 const examFull = (exam: JsonObject) => array(exam.parts).reduce((sum, part) => sum + Math.max(0, numberOr(part.full, 0)), 0) || 100;
 const link = (value: string | undefined, key: string): JsonObject => value ? { [key]: value } : {};
 
-function questionData(q: JsonObject, existing: JsonObject, state: WorkbenchState, previous: WorkbenchState): JsonObject {
-  const oldRaw = object(object(existing.upstream).value);
-  const previousQuestion = array(previous.qb).find(item => item.id === q.id)
-    || array(previous.papers).flatMap(paper => array(paper.items)).find(item => item.id === q.id);
-  const previousImage = attachmentIdFromUrl(object(previous.qimg)[oldRaw.img ?? previousQuestion?.img]);
-  const image = attachmentIdFromUrl(object(state.qimg)[q.img]);
-  const attachmentIds = [...new Set([...array(existing.attachmentIds), ...(image ? [image] : [])])];
-  const figureAttachmentIds = [...new Set([...array(existing.figureAttachmentIds).filter(id => id !== previousImage), ...(image ? [image] : [])])];
+function questionData(q: JsonObject, existing: JsonObject, state: WorkbenchState): JsonObject {
+  const imageId = (key: unknown) => attachmentIdFromUrl(object(state.qimg)[String(key || '')]);
+  const answerFigureAttachmentIds = array(q.answerFigureKeys).map(imageId).filter((id): id is string => !!id);
+  const figureAttachmentIds = [...new Set([q.img, ...array(q.extraFigureKeys)].map(imageId)
+    .filter((id): id is string => !!id && !answerFigureAttachmentIds.includes(id)))];
+  const attachmentIds = [...new Set([...array(existing.attachmentIds), ...figureAttachmentIds, ...answerFigureAttachmentIds])];
   return { ...existing, stem: text(q.stem) || '（图片题目）', type: questionType[text(q.type)] || 'short', answer: text(q.ans),
     options: array(q.opts), explanation: text(q.ana), subject: text(q.sub), knowledgePoints: array(q.kp),
     difficulty: difficulty[Math.max(0, Math.min(2, numberOr(q.diff, 2) - 1))], source: text(q.src), reviewed: true,
     ...(attachmentIds.length || has(existing, 'attachmentIds') ? { attachmentIds } : {}),
+    ...(answerFigureAttachmentIds.length || has(existing, 'answerFigureAttachmentIds') ? { answerFigureAttachmentIds } : {}),
     ...(figureAttachmentIds.length || has(existing, 'figureAttachmentIds') ? { figureAttachmentIds } : {}) };
 }
 
@@ -119,11 +118,20 @@ function readQuestion(data: JsonObject, fallback: JsonObject, id: string, state:
   }
   if (data.difficulty && (!hasRaw || has(raw, 'diff'))) result.diff = difficulty.indexOf(data.difficulty) + 1 || 2;
   // Source PDFs/photos can contain answers. Only explicitly confirmed figures enter papers.
-  const figures = array(data.figureAttachmentIds), first = figures[0];
-  const currentImage = attachmentIdFromUrl(object(state.qimg)[result.img]);
-  if (!first) result.img = '';
-  if (first && (!result.img || (currentImage && !figures.includes(currentImage)))) result.img = `attachment-${first}`;
-  if (first && result.img && !object(state.qimg)[result.img]) state.qimg[result.img] = `classmemo://attachment/${first}`;
+  const answers = array(data.answerFigureAttachmentIds).filter(validId);
+  const figures = array(data.figureAttachmentIds).filter(id => validId(id) && !answers.includes(id));
+  function imageKey(attachmentId: string, oldKey?: string): string {
+    const url = `classmemo://attachment/${attachmentId}`;
+    if (oldKey && state.qimg[oldKey] === url) return oldKey;
+    const key = `attachment-${attachmentId}`;
+    state.qimg[key] = url;
+    return key;
+  }
+  result.img = figures.length ? imageKey(figures[0], result.img) : '';
+  if (figures.length > 1) result.extraFigureKeys = figures.slice(1).map((id, i) => imageKey(id, raw.extraFigureKeys?.[i]));
+  else delete result.extraFigureKeys;
+  if (answers.length) result.answerFigureKeys = answers.map((id, i) => imageKey(id, raw.answerFigureKeys?.[i]));
+  else delete result.answerFigureKeys;
   return result;
 }
 
@@ -410,7 +418,7 @@ export async function workbenchToEntities(state: WorkbenchState, previous: Workb
     const q = object(raw); if (!q.id || !(q.stem || q.ans || q.img)) continue;
     const id = await resolve('question', q.id), base = existing.get(id);
     if (base && !base.deletedAt && base.data.reviewed !== true) throw new Error('未校对题目必须先在题目收件箱确认，不能直接写入已校对题库。');
-    add(id, 'question', { ...questionData(q, object(base?.data), state, previous), upstream: metadata('qb', String(q.id), q, index) });
+    add(id, 'question', { ...questionData(q, object(base?.data), state), upstream: metadata('qb', String(q.id), q, index) });
     mark('qb', index);
   }
   for (const [index, raw] of array(state.papers).entries()) {
@@ -420,7 +428,7 @@ export async function workbenchToEntities(state: WorkbenchState, previous: Workb
       const q = object(value), questionId = await resolve('question', q.qid || q.id, `${p.id}-item-${itemIndex}`);
       const oldItem = object(array(base.items).find(item => item.question?.upstream?.value?.id === q.id)
         || array(base.items).find(item => item.questionId === questionId));
-      items.push({ questionId, points: Math.max(0, numberOr(q.score, 5)), question: { ...questionData(q, object(oldItem.question), state, previous), upstream: metadata('paperItems', String(q.id || itemIndex), q, itemIndex) } });
+      items.push({ questionId, points: Math.max(0, numberOr(q.score, 5)), question: { ...questionData(q, object(oldItem.question || existing.get(questionId)?.data), state), upstream: metadata('paperItems', String(q.id || itemIndex), q, itemIndex) } });
     }
     const cids = array(p.cids).map(cid => classIds.get(String(cid))).filter(Boolean);
     add(id, 'paper', { ...base, title: text(p.title, '未命名试卷'), subject: text(p.sub), instructions: text(p.note), items,

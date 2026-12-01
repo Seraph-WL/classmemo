@@ -8,7 +8,7 @@ export interface CoursewareDocument {
   title: string;
   slides: CoursewareSlide[];
 }
-export function validateDeck(deck: CoursewareDocument) {
+export function validateDeck(deck: CoursewareDocument, maxSlides = 100) {
   if (
     !deck ||
     typeof deck.title !== 'string' ||
@@ -16,9 +16,9 @@ export function validateDeck(deck: CoursewareDocument) {
     deck.title.length > 120 ||
     !Array.isArray(deck.slides) ||
     !deck.slides.length ||
-    deck.slides.length > 100
+    deck.slides.length > maxSlides
   )
-    throw Error('请填写课件标题，页数应为 1–100 页。');
+    throw Error(`请填写课件标题，页数应为 1–${maxSlides} 页。`);
   for (const page of deck.slides) {
     if (
       !page ||

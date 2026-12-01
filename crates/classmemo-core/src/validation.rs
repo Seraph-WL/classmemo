@@ -190,6 +190,7 @@ pub fn entity(kind: &str, d: &Value) -> Result<()> {
         "studentIds",
         "attachmentIds",
         "figureAttachmentIds",
+        "answerFigureAttachmentIds",
         "summarySources",
         "wrongQuestionIds",
     ] {

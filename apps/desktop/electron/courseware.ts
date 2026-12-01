@@ -50,8 +50,9 @@ const escapeXmlText = (value: string) =>
 export async function createCourseware(
   deck: CoursewareDocument,
   readFigure: (id: string) => Promise<string>,
+  maxSlides = 100,
 ) {
-  validateDeck(deck);
+  validateDeck(deck, maxSlides);
   const presentation = new PptxGenJS();
   presentation.layout = 'LAYOUT_WIDE';
   presentation.title = deck.title;
@@ -97,11 +98,15 @@ export async function createCourseware(
       line: { color: 'C3D1CC', width: 1.2 },
     });
     const figures = page.figureIds || [];
-    slide.addText(rich(page.body), {
+    const shortCaption = figures.length > 0 && Array.from(page.body).length <= 30 && !page.body.includes('\n');
+    const figureTop = shortCaption && page.body ? 2.55 : 1.85;
+    const figureLeft = shortCaption ? 0.75 : 8;
+    const figureWidth = shortCaption ? 11.8 : 4.4;
+    if (page.body) slide.addText(rich(page.body), {
       x: 0.75,
       y: 1.85,
-      w: figures.length ? 7 : 11.8,
-      h: 4.8,
+      w: figures.length && !shortCaption ? 7 : 11.8,
+      h: shortCaption ? 0.7 : 4.8,
       fontSize: 25,
       color: '303530',
       valign: 'top',
@@ -110,13 +115,13 @@ export async function createCourseware(
     });
     for (const [i, id] of figures.entries()) {
       const data = await readFigure(id);
-      const cols = figures.length > 2 ? 2 : 1,
+      const cols = figures.length > (shortCaption ? 1 : 2) ? 2 : 1,
         rows = Math.ceil(figures.length / cols);
       const image = await loadImage(data);
       const canvas = createCanvas(image.width, image.height);
       canvas.getContext('2d').drawImage(image, 0, 0);
-      const cellWidth = 4.4 / cols,
-        cellHeight = 4.8 / rows;
+      const cellWidth = figureWidth / cols,
+        cellHeight = (6.65 - figureTop) / rows;
       const scale = Math.min(cellWidth / image.width, cellHeight / image.height);
       const w = image.width * scale,
         h = image.height * scale;
@@ -125,8 +130,8 @@ export async function createCourseware(
         data: /^data:image\/jpeg;/i.test(data) ? canvas.toDataURL('image/jpeg', 0.92) : canvas.toDataURL('image/png'),
         w,
         h,
-        x: 8 + (i % cols) * cellWidth + (cellWidth - w) / 2,
-        y: 1.85 + Math.floor(i / cols) * cellHeight + (cellHeight - h) / 2,
+        x: figureLeft + (i % cols) * cellWidth + (cellWidth - w) / 2,
+        y: figureTop + Math.floor(i / cols) * cellHeight + (cellHeight - h) / 2,
       });
     }
     slide.addText(String(index + 1) + ' / ' + deck.slides.length, {
@@ -181,6 +186,7 @@ export async function saveCourseware(
   deck: CoursewareDocument,
   readFigure: (id: string) => Promise<string>,
   format: CoursewareFormat = 'pptx',
+  maxSlides = 100,
 ) {
   const temporary = path + '.' + randomUUID() + '.tmp';
   try {
@@ -195,7 +201,7 @@ export async function saveCourseware(
         await writeFile(temporary, await renderCoursewarePdf(html), { flag: 'wx', mode: 0o600 });
       } finally { await rm(dir, { recursive: true, force: true }); }
     } else {
-      await writeFile(temporary, await createCourseware(deck, readFigure), { flag: 'wx', mode: 0o600 });
+      await writeFile(temporary, await createCourseware(deck, readFigure, maxSlides), { flag: 'wx', mode: 0o600 });
     }
     await rename(temporary, path);
   } finally {

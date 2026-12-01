@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import type { AppEvent, Attachment, Entity, PaperData, QuestionData } from '@classmemo/shared';
 import { HomeworkHost } from './homework-host';
+import { openZhitiLibrary } from './zhiti-library';
 import { DesktopTeacherCollaboration } from './teacher-collaboration';
 import { enrollmentPath, openHomeworkTerminal, terminalIPC } from './homework-terminal';
 import { ClassroomWindow } from './classroom-window';
@@ -21,6 +22,7 @@ import { assertExternalUrl, assertRendererRequest, isAttachmentId, isTrustedSend
 import { saveCourseware } from './courseware';
 import { cornerExtensions, cornerFileFormat, validateDeck } from '@classmemo/shared';
 import { createPaperHtml } from './paper';
+import { createPaperDeck, MAX_PAPER_SLIDES } from './paper-deck';
 import { manageTaxonomy } from './taxonomy-store';
 import { readExamDataset, openPublisherBook } from './resource-reading';
 import { downloadOfficialPaper, exportResourceFile } from './resource-files';
@@ -181,7 +183,7 @@ function bootWindow() {
   void window.loadURL(appUrl);
 }
 
-async function exportPaper(paperId: string, format: 'pdf' | 'print', answers: boolean) {
+async function exportPaper(paperId: string, format: 'pdf' | 'print' | 'pptx', answers: boolean) {
   const paper = await worker.request<Entity<PaperData> | null>('entity.get', { id: paperId });
   if (!paper || paper.kind !== 'paper') throw new Error('试卷不存在。');
   if (!paper.data.items.length) throw new Error('请先加入题目。');
@@ -190,6 +192,17 @@ async function exportPaper(paperId: string, format: 'pdf' | 'print', answers: bo
     if (item.question) continue;
     const entity = await worker.request<Entity<QuestionData> | null>('entity.get', { id: item.questionId });
     if (entity) questions.push(entity);
+  }
+  if (format === 'pptx') {
+    const deck = createPaperDeck(paper, questions, answers);
+    const safeTitle = Array.from(deck.title.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')).slice(0, 56).join('');
+    const target = await dialog.showSaveDialog(window!, {
+      title: '导出讲评课件', defaultPath: safeTitle + (answers ? '-含答案' : '-题目') + '.pptx',
+      filters: [{ name: 'PowerPoint 课件', extensions: ['pptx'] }],
+    });
+    if (target.canceled || !target.filePath) return { cancelled: true };
+    await saveCourseware(target.filePath, deck, readAttachmentDataUrl, 'pptx', MAX_PAPER_SLIDES);
+    return { cancelled: false, path: target.filePath };
   }
   let mathCss = '';
   try {
@@ -403,6 +416,19 @@ async function ready() {
     return kind === 'corner' ? { files: attachments, issues } : attachments;
   });
   ipcMain.handle('classmemo:read-corner-text', (event, id) => { trusted(event); return readCornerDocument(worker, id); });
+  let zhitiLibrary: Awaited<ReturnType<typeof openZhitiLibrary>> | undefined;
+  ipcMain.handle('classmemo:pick-zhiti-library', async event => {
+    trusted(event);
+    const picked = await dialog.showOpenDialog(window!, { title: '选择知题数据目录（StudySI数据）', properties: ['openDirectory'] });
+    if (picked.canceled || !picked.filePaths.length) return null;
+    zhitiLibrary = await openZhitiLibrary(picked.filePaths[0]);
+    return zhitiLibrary.catalog;
+  });
+  ipcMain.handle('classmemo:read-zhiti-question', async (event, token, key) => {
+    trusted(event);
+    if (!zhitiLibrary || token !== zhitiLibrary.catalog.token || typeof key !== 'string') throw Error('请重新选择知题数据目录。');
+    return zhitiLibrary.read(key, importImage);
+  });
   ipcMain.handle('classmemo:read-question-bank', async (event, id) => {
     trusted(event);
     if (typeof id !== 'string' || !isAttachmentId(id)) throw new Error('题库文件标识无效。');
@@ -428,7 +454,7 @@ async function ready() {
   });
   ipcMain.handle('classmemo:export-paper', async (event, paperId, format, answers) => {
     trusted(event);
-    if (typeof paperId !== 'string' || !['pdf', 'print'].includes(format) || typeof answers !== 'boolean') throw new Error('导出参数无效。');
+    if (typeof paperId !== 'string' || !['pdf', 'print', 'pptx'].includes(format) || typeof answers !== 'boolean') throw new Error('导出参数无效。');
     return exportPaper(paperId, format, answers);
   });
   ipcMain.handle('classmemo:import-image', async (event, dataUrl, name) => { trusted(event); return importImage(dataUrl, name); });

@@ -16,6 +16,8 @@ import { workbenchRawId, type Entity, type PaperData, type AssessmentData } from
 import { RecordingBar, RecordsPage } from "../pages/Records";
 import { QuestionsPage } from "../pages/Questions";
 import { PaperPreview } from "../pages/Papers";
+import { BankImport } from "../resources/BankImport";
+import { loadResourceSelection } from "../resources/model";
 import { ResourcesPage } from "../pages/Resources";
 import { CoursewarePage } from "../pages/Courseware";
 import { LessonsPage } from "../pages/Lessons";
@@ -99,6 +101,13 @@ function SelectedDocument({ page, id, onClose, gradedQuestions }: { gradedQuesti
   return <Dialog title={title} onClose={onClose}><InlineError error={item.error || "这条记录已不存在。"} retry={item.reload} /></Dialog>;
 }
 
+function WorkbenchBankImport({ onClose }: { onClose: () => void }) {
+  const range = useResource("bank-import-range", loadResourceSelection, { refreshOnWorkspaceChange: false });
+  if (range.data) return <BankImport selection={range.data} onClose={onClose} />;
+  return <Dialog title="导入题库" onClose={onClose}>{range.error
+    ? <InlineError error={range.error} retry={range.reload} /> : <Loading />}</Dialog>;
+}
+
 function Tools({ controller, host, onClose, gradedQuestions, todayAgenda }: { todayAgenda: GetAgenda; gradedQuestions: GradedQuestions; controller: ToolsController; host: HTMLElement; onClose: ReturnTo }) {
   const app = useApp();
   const [phase, setPhase] = useState<"open" | "returning" | "closed">("closed");
@@ -106,7 +115,8 @@ function Tools({ controller, host, onClose, gradedQuestions, todayAgenda }: { to
   const settingsSlot = useSettingsSlot();
   const behindTools = phase !== "closed";
   const sharing = app.route.page === "today" && app.route.action === "share-observation" && !!app.route.id;
-  const focused = sharing || (!!app.route.id && ["students", "assessments", "papers"].includes(app.route.page));
+  const importingBank = app.route.page === "questions" && app.route.action === "bank-import";
+  const focused = importingBank || sharing || (!!app.route.id && ["students", "assessments", "papers"].includes(app.route.page));
   const [search, setSearch] = useState(false);
   const [tasks, setTasks] = useState(false);
   const [requestId, setRequestId] = useState(0);
@@ -258,6 +268,7 @@ function Tools({ controller, host, onClose, gradedQuestions, todayAgenda }: { to
     : app.route.page === "today" ? <TodayPage todayAgenda={todayAgenda} />
     : app.route.page === "students" && app.route.id ? <StudentProfile id={app.route.id} onClose={() => void back()} />
     : app.route.page === "records" ? <RecordsPage />
+    : importingBank ? <WorkbenchBankImport onClose={() => setPhase("returning")} />
     : app.route.page === "questions" ? <QuestionsPage reviewOnly />
     : (app.route.page === "papers" || app.route.page === "assessments") && app.route.id
       ? <SelectedDocument gradedQuestions={gradedQuestions} page={app.route.page} id={app.route.id} onClose={() => void back()} />

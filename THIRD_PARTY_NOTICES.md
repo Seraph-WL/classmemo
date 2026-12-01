@@ -10,6 +10,10 @@
 
 桌面安装包的 `resources/licenses/` 同时包含上述许可、上游版本记录、修改说明和实际生产依赖清单。
 
+## 知题目录与试卷摘题
+
+ClassMemo 参考知题的跨页摘题、题面与答案分开校对和逐题讲评流程。目录导入按知题公开的数据结构在本地读取教师选择的 `papers` 和 `questions` 记录，转换到 ClassMemo 的题库、附件和试卷。知题由 oostart 按 MIT 许可发布。[上游版本](https://github.com/oostart/ZhiTi/tree/b83568522221caff1897cf517551a6fdab94ab6d) · [题目数据结构](https://github.com/oostart/ZhiTi/blob/b83568522221caff1897cf517551a6fdab94ab6d/src/types.ts) · [上游许可](https://github.com/oostart/ZhiTi/blob/b83568522221caff1897cf517551a6fdab94ab6d/LICENSE)
+
 ## 离线图片识别与英语听读
 
 用户选择下载中英文识别包时，ClassMemo 获取 PaddleOCR 的 PP-OCRv5 mobile 检测与识别模型、官方浏览器 SDK `@paddleocr/paddleocr-js` 0.4.2（含 OpenCV.js）及 ONNX Runtime Web 1.24.3。源文件按固定版本和 SHA-256 校验。PaddleOCR 项目采用 Apache-2.0，ONNX Runtime 采用 MIT。[PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) · [OpenCV](https://github.com/opencv/opencv) · [ONNX Runtime 许可](https://github.com/microsoft/onnxruntime/blob/v1.24.3/LICENSE)

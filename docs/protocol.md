@@ -41,7 +41,7 @@
 
 renderer 只能通过 `pickFiles(kind)` 获取原生选择后的附件。音频使用附件 ID 交给 audio.import；旧库选择后直接导入并返回空附件数组。附件访问使用 `classmemo://attachment/<id>`，主进程验证 ID 并从核心获取真实路径；不暴露通用文件协议。
 
-手机离线拍照保存为 `question` 草稿，`source='photo-inbox'`、`reviewed=false`，通过 attachmentIds 保留原件。两端可重新打开；校对保存用 entity.batch 原子创建正式题目并移除待识别草稿。组卷选择必须使用 `filters.reviewed=true`。question.attachmentIds 为校对来源，只有经教师明确勾选的 figureAttachmentIds 可以印入学生卷。
+手机离线拍照保存为 `question` 草稿，`source='photo-inbox'`、`reviewed=false`，通过 attachmentIds 保留原件。两端可重新打开；校对保存用 entity.batch 原子创建正式题目并移除待识别草稿。组卷选择必须使用 `filters.reviewed=true`。question.attachmentIds 保存校对来源。figureAttachmentIds 按题面顺序存储，answerFigureAttachmentIds 仅供查看答案或导出教师版。两组重叠时按答案图处理。
 
 `legacy.imported` 通知的 result 包含 imported、skipped、preservedCandidates、backupPath、warnings。界面立即展示报告，并在数据设置保留最近一次结果；材料缺失不能被当作无警告的完整迁移。
 

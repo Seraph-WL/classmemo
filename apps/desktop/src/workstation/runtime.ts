@@ -602,17 +602,22 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   if (renderImport) upstream.renderQI = function () {
     renderImport.apply(this, arguments);
     const source = upstream.QI;
-    const choices = document.querySelector("#qiBody .seg");
-    if (choices && source.tab === "file" && !source.text && !source.list.length && !source.busy && !source.files.length && !source.run) {
-      addTool(choices, "cm-review", "识题与校对");
+    const drop = document.querySelector("#qiBody #qiDrop");
+    if (drop && source.tab === "file" && !source.text && !source.list.length && !source.busy && !source.files.length && !source.run) {
+      const actions = document.createElement("div");
+      actions.className = "cm-import-formats";
+      addTool(actions, "cm-review", "识题与校对");
+      addTool(actions, "cm-bank-import", "导入已有题库");
+      drop.after(actions);
     }
   };
+  upstream.UI.act["cm-bank-import"] = () => { upstream.UI.closeModal(); open("questions", "bank-import"); };
   upstream.UI.act["cm-review"] = () => { upstream.UI.closeModal(); open("questions"); };
   const printMenu = upstream.UI.act["qp-print-menu"];
   if (printMenu) upstream.UI.act["qp-print-menu"] = function (button: HTMLElement) {
     printMenu.call(this, button);
     const menu = document.querySelector('[data-act="qp-print"]')?.parentElement;
-    if (menu) addTool(menu, "cm-export", "预览与导出 PDF");
+    if (menu) addTool(menu, "cm-export", "预览与导出");
   };
   upstream.UI.act["cm-resources"] = () => open("resources");
   upstream.UI.act["cm-courseware"] = () => open("courseware");

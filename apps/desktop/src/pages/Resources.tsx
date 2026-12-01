@@ -143,8 +143,8 @@ export function ResourcesPage({
           onClose={closeReader}
           onExtract={
             reader.onExtract
-              ? async (file, page) => {
-                  await reader.onExtract!(file, page);
+              ? async (file, page, original) => {
+                  await reader.onExtract!(file, page, original);
                   closeReader();
                 }
               : undefined

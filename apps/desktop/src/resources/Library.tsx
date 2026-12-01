@@ -141,7 +141,7 @@ export function PdfReader({
 
 export type LocalReader = {
   row: Row;
-  onExtract?: (file: Attachment, page: number) => Promise<void>;
+  onExtract?: (file: Attachment, page: number, original: Attachment) => Promise<void>;
 };
 export function DocumentFiles({
   row,
@@ -150,7 +150,7 @@ export function DocumentFiles({
 }: {
   row: Row;
   onClose: () => void;
-  onExtract?: (file: Attachment, page: number) => Promise<void>;
+  onExtract?: (file: Attachment, page: number, original: Attachment) => Promise<void>;
 }) {
   const op = useOperation();
   const files = useResource("resource-files:" + row.id, () =>
@@ -209,7 +209,7 @@ export function DocumentFiles({
                         image,
                         "习题第" + page + "页",
                       );
-                      await onExtract(scan, page);
+                      await onExtract(scan, page, file);
                     }
               }
             />
@@ -476,7 +476,7 @@ export function Library({
         ...r.knowledgePoints,
       ]),
   );
-  const recognize = async (row: Row, pageImage?: Attachment, page?: number) => {
+  const recognize = async (row: Row, pageImage?: Attachment, page?: number, original?: Attachment) => {
     const r = row.data.value;
     const ids = r.attachmentIds.filter((id) => !r.answerIds.includes(id));
     const files = pageImage
@@ -489,6 +489,7 @@ export function Library({
     }
     const range = teachingRange({ ...r, questionIds: [], resourceIds: [] });
     setIntake({
+      ...(pageImage && original && page ? { sourcePage: { file: original, page, previewId: pageImage.id } } : {}),
       files,
       answerIds: r.answerIds,
       defaults: {
@@ -587,7 +588,7 @@ export function Library({
         <Button icon={Plus} onClick={() => setEdit({ type: "exam" })}>
           导入整卷与答案
         </Button>
-        <Button onClick={() => setBank(true)}>导入 JSON / CSV 题库</Button>
+        <Button onClick={() => setBank(true)}>导入题库</Button>
       </div>
       <div className="toolbar">
         <SearchField
@@ -629,7 +630,7 @@ export function Library({
                   onClick={() =>
                     onRead({
                       row,
-                      onExtract: (scan, page) => recognize(row, scan, page),
+                      onExtract: (scan, page, original) => recognize(row, scan, page, original),
                     })
                   }
                 >
@@ -648,13 +649,13 @@ export function Library({
               >
                 用于当前备课
               </Button>
-              {r.type === "exam" && !r.questionIds.length && (
+              {r.type === "exam" && (
                 <Button
                   small
                   busy={op.busy}
                   onClick={() => void recognize(row)}
                 >
-                  识题校对并生成试卷
+                  {r.questionIds.length ? "继续从原卷添加题目" : "识题校对并生成试卷"}
                 </Button>
               )}
               {r.paperId && (

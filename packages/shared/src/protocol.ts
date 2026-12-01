@@ -33,6 +33,8 @@ export interface DesktopBridge {
   pickCornerFiles?(): Promise<{ files: Attachment[]; issues: string[] }>;
   readCornerText?(id: string): Promise<string>;
   readQuestionBank?(id: string): Promise<string>;
+  pickZhitiLibrary?(): Promise<import('./zhiti').ZhitiCatalog | null>;
+  readZhitiQuestion?(token: string, key: string): Promise<import('./domain').QuestionData>;
   previewResourcePage?(id: string, page: number): Promise<{ page: number; total: number; image: string }>;
   readExamDataset?(id: string): Promise<string>;
   taxonomy?(subject: import('./taxonomy').TaxonomySubject, action: import('./taxonomy').TaxonomyAction, expectedVersion?: string): Promise<import('./taxonomy').TaxonomyResult>;
@@ -54,7 +56,7 @@ export interface DesktopBridge {
   setShortcut?(action: import('./shortcuts').ShortcutAction, key: string): Promise<import('./shortcuts').ShortcutState>;
   updateDesktop?(action: import('./courseware').UpdateAction): Promise<import('./courseware').DesktopUpdate>;
   exportCourseware?(document: import('./courseware').CoursewareDocument, format?: CoursewareFormat): Promise<{ cancelled: boolean; path?: string }>;
-  exportPaper(paperId: string, format: 'pdf' | 'print', answers?: boolean): Promise<{ cancelled: boolean; path?: string }>;
+  exportPaper(paperId: string, format: 'pdf' | 'print' | 'pptx', answers?: boolean): Promise<{ cancelled: boolean; path?: string }>;
   homeworkGrantStatus?(scope: HomeworkScope): Promise<{listening: boolean; grants: number}>;
   homeworkGrant?(action: 'issue' | 'revoke', scope: HomeworkScope): Promise<{cancelled: boolean}>;
   attachmentUrl(id: string): string;

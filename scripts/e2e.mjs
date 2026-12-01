@@ -6,6 +6,8 @@ await import('./e2e-classroom.mjs');
 await import('./e2e-english-listening.mjs');
 await import('./e2e-character-library.mjs');
 await import('./e2e-courseware.mjs');
+await import('./e2e-zhiti.mjs');
+await import('./e2e-paper-crop.mjs');
 
 await import('./e2e-homework.mjs');
 await import('./e2e-attendance.mjs');

@@ -8,15 +8,20 @@ export const emptyPage = (): CoursewareSlide => ({
   body: '',
   notes: '',
 });
-export function exercisePage(q: QuestionData, number: number): CoursewareSlide {
-  return {
+export function exercisePages(q: QuestionData, number: number): CoursewareSlide[] {
+  const figures = [...new Set(q.figureAttachmentIds)].filter(id => !q.answerFigureAttachmentIds?.includes(id));
+  const pages: CoursewareSlide[] = [{
     title: '课堂练习 ' + number,
     body: [q.stem, ...(q.options || []).map((text, i) => String.fromCharCode(65 + i) + '. ' + text)].join(
       '\n',
     ),
     notes: [q.answer && '参考答案　' + q.answer, q.explanation, q.source].filter(Boolean).join('\n'),
-    figureIds: q.figureAttachmentIds?.slice(0, 4),
-  };
+    figureIds: figures.slice(0, 4),
+  }];
+  for (let i = 4; i < figures.length; i += 4) {
+    pages.push({ title: '课堂练习 ' + number + ' · 续图', body: '', notes: '', figureIds: figures.slice(i, i + 4) });
+  }
+  return pages;
 }
 
 export async function openDeck(id?: string, selected?: ResourceSelection, classId?: string) {
@@ -61,7 +66,7 @@ export async function openDeck(id?: string, selected?: ResourceSelection, classI
         ...(saved?.content ? [{ title: '课堂活动', body: saved.content, notes: '' }] : []),
       ];
   for (const [i, row] of questionRows.entries())
-    slides.push(exercisePage(row!.data, (saved?.teachingQuestionIds?.length || 0) + i + 1));
+    slides.push(...exercisePages(row!.data, (saved?.teachingQuestionIds?.length || 0) + i + 1));
   if (slides.length > 100) throw Error('课件最多 100 页，请减少一次选入的题目。');
   const questionIds = [...new Set([...(saved?.teachingQuestionIds || []), ...addedIds])];
   const lesson: DeckLesson = {

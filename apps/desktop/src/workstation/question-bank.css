@@ -40,3 +40,5 @@
 @media (prefers-color-scheme: dark) {
   .tag.kp { background: var(--blue-soft); color: var(--blue); }
 }
+
+.cm-import-formats { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }

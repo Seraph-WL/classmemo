@@ -19,6 +19,12 @@ describe('paper export',()=>{
     expect(html).toContain('katex'); expect(html).toContain('5 分');
     expect(html).not.toContain('答案 &lt;img');
   });
+  it('prints inline and display TeX with the same delimiters as the preview', () => {
+    const snapshot = { ...question.data, stem: String.raw`计算 \(x^2\) 和 \[\frac{a}{b}\]` };
+    const html = createPaperHtml({ ...paper, data: { ...paper.data, items: [{ questionId:'q1', points:3, question:snapshot }] } }, []);
+    expect(html).toContain('<msup>');
+    expect(html).toContain('<mfrac>');
+  });
   it('uses a saved question snapshot so a later question edit cannot silently change a paper',()=>{
     const changed={...question,data:{...question.data,stem:'已经修改的题目'}};
     const html=createPaperHtml(paper,[changed],true);
@@ -33,6 +39,16 @@ describe('paper export',()=>{
       const html = createPaperHtml(credited, [], answers);
       expect(html).toContain(taxonomyRepo); expect(html).toContain(taxonomyLicense); expect(html).toContain('v2026.11.27');
     }
+  });
+  it('prints answer crops only on the teacher copy even when a source assigns both roles', () => {
+    const data = { ...question.data, figureAttachmentIds: ['step-one','answer-image','step-two'], answerFigureAttachmentIds: ['answer-image'] };
+    const saved = { ...paper, data: { ...paper.data, items: [{ questionId:question.id, points:3, question:data }] } };
+    const student = createPaperHtml(saved, [], false);
+    expect(student).not.toContain('classmemo://attachment/answer-image');
+    expect(student.indexOf('classmemo://attachment/step-two')).toBeGreaterThan(student.indexOf('classmemo://attachment/step-one'));
+    const teacher = createPaperHtml(saved, [], true);
+    expect(teacher.match(/classmemo:\/\/attachment\/answer-image/g)).toHaveLength(1);
+    expect(teacher.indexOf('classmemo://attachment/answer-image')).toBeGreaterThan(teacher.indexOf('<strong>参考答案</strong>'));
   });
   it('never prints unreviewed source pages that may contain reference answers',()=>{
     const withSource = { ...paper, data: { ...paper.data, items: [{ ...paper.data.items[0], question: { ...question.data, attachmentIds: ['source-with-answers'], figureAttachmentIds: ['teacher-checked-diagram'] } }] } };
