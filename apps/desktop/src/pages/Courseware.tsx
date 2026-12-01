@@ -235,6 +235,7 @@ function Editor({ initial }: { initial: Initial }) {
           <Field label="授课日期">
             <input
               type="date"
+              required
               value={lesson.date}
               onChange={(e) => setLesson({ ...lesson, date: e.target.value })}
             />

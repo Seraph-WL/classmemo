@@ -62,7 +62,7 @@ export function installAttendance(u: Upstream) {
   const undoButton = () => '<button class="btn btn-sm btn-ghost" data-act="cm-att-undo"'+(canUndo() ? '' : ' disabled')+'>撤销</button>';
   u.attDockHTML = (cls: Upstream) => {
     const sum = u.attSum(cls,day());
-    return '<div class="subbar cm-att-dock"><input type="date" class="inp" data-chg="att-date" aria-label="考勤日期" value="'+esc(day())+'">'+
+    return '<div class="subbar cm-att-dock"><input type="date" required class="inp" data-chg="att-date" aria-label="考勤日期" value="'+esc(day())+'">'+
       '<span>实到 <b>'+sum.present+'</b> / '+sum.total+'</span><div class="cm-att-brush"><span>点座位记</span>'+
       '<div class="cm-att-marks" role="group" aria-label="点座位登记的状态">'+buttons(brush,sum)+'</div></div>'+
       '<button class="btn btn-light btn-sm" data-act="cm-att-roster">按名单登记</button>'+undoButton()+'</div>';

@@ -23,6 +23,9 @@ function replaceUnique(input, marker, value) {
   if (first === -1 || first !== input.lastIndexOf(marker)) throw new Error(`Missing or ambiguous upstream marker: ${marker}`);
   return input.slice(0, first) + value + input.slice(first + marker.length);
 }
+// These forms reject an empty date or silently replace it with today when saved.
+script = script.replace(/type="date" id="(?:exDate|pgDate|mvDate|hwDate|recDate|qpPubD)"/g, '$& required');
+script = replaceUnique(script, 'data-chg="qp-date" style=', 'required data-chg="qp-date" style=');
 // Each list already owns its sorting, filters and selection. Only replace its
 // incremental slice with the desktop pager after the upstream filter has run.
 for (const [marker, call] of [

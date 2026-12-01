@@ -1,0 +1,184 @@
+/* Shared by the workbench and its embedded forms. Keep native date segments editable. */
+input[type="date"] {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  font-variant-numeric: tabular-nums;
+}
+input[type="date"]:enabled:read-write { cursor: pointer; }
+input[type="date"]::-webkit-calendar-picker-indicator {
+  inline-size: 17px;
+  block-size: 17px;
+  margin-inline: 6px 0;
+  padding: 0;
+  cursor: inherit;
+  background: var(--ink2, #58615a);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='16' rx='3'/%3E%3Cpath d='M7.5 3v4M16.5 3v4M4 10.5h16M8 14.5h2M14 14.5h2'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+input[type="date"]:enabled:read-write[aria-expanded="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--ink2, #58615a);
+}
+
+.cm-date-picker[popover] {
+  --date-accent: #346a58;
+  --date-accent-soft: #eaf2ed;
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  inline-size: min(304px, calc(100dvw - 16px));
+  max-block-size: calc(100dvh - 16px);
+  padding: 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line2, #dedfdb);
+  border-radius: 15px;
+  background: var(--panel, #fff);
+  color: var(--ink, #171717);
+  box-shadow: 0 8px 30px #17241d1c, 0 2px 7px #17241d0c;
+  font: 400 13px/1.4 var(--font, system-ui, sans-serif);
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.cm-date-picker button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.cm-date-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-block-end: 6px;
+}
+.cm-date-head > button { min-block-size: 34px; }
+.cm-date-head > :is([data-date-action="prev"], [data-date-action="next"]) {
+  inline-size: 34px;
+  flex: none;
+  color: var(--ink2, #5c5c5a);
+}
+.cm-date-head svg { inline-size: 16px; block-size: 16px; }
+.cm-date-head .cm-date-heading {
+  gap: 6px;
+  padding-inline: 10px;
+  font-size: 15px;
+  font-weight: 640;
+}
+.cm-date-heading svg { inline-size: 13px; block-size: 13px; color: var(--ink2, #5c5c5a); }
+.cm-date-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: center;
+  justify-items: center;
+}
+.cm-date-weekday {
+  padding-block: 6px;
+  color: var(--ink2, #5c5c5a);
+  font-size: 12px;
+  text-align: center;
+}
+.cm-date-week [role="gridcell"] {
+  display: grid;
+  inline-size: 100%;
+  min-inline-size: 0;
+  place-items: center;
+}
+.cm-date-picker .cm-date-day {
+  inline-size: 100%;
+  block-size: 36px;
+  font-size: 13px;
+}
+.cm-date-picker .cm-date-day[data-outside="true"] { color: var(--ink3, #696b67); }
+.cm-date-picker .cm-date-day[aria-current="date"] { color: var(--date-accent); font-weight: 650; }
+.cm-date-day[aria-current="date"]::after {
+  content: "";
+  position: absolute;
+  inset-block-end: 4px;
+  inline-size: 4px;
+  block-size: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.cm-date-months, .cm-date-years {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding-block: 8px;
+}
+.cm-date-picker :is(.cm-date-month, .cm-date-year) { min-block-size: 48px; }
+.cm-date-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-start: 8px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--line, #ececea);
+}
+.cm-date-footer button { min-block-size: 30px; padding-inline: 10px; color: var(--ink2, #5c5c5a); }
+.cm-date-footer [data-date-action="today"] {
+  margin-inline-start: auto;
+  background: var(--date-accent-soft);
+  color: var(--date-accent);
+  font-weight: 600;
+}
+@media (hover: hover) {
+  .cm-date-picker button:enabled:hover { color: var(--ink, #171717); background: var(--fill, #f3f3f2); }
+}
+.cm-date-picker :is(.cm-date-day, .cm-date-month, .cm-date-year)[aria-pressed="true"],
+.cm-date-picker button[aria-pressed="true"]:enabled:hover {
+  color: var(--panel, #fff);
+  background: var(--ink, #171717);
+  font-weight: 650;
+}
+.cm-date-picker button:disabled {
+  opacity: .42;
+  cursor: default;
+}
+.cm-date-picker button:focus-visible {
+  outline: 2px solid var(--date-accent);
+  outline-offset: -2px;
+}
+.cm-date-picker button[aria-pressed="true"]:focus-visible {
+  outline: 2px solid var(--date-accent);
+  outline-offset: 1px;
+}
+@media (prefers-color-scheme: dark) {
+  .cm-date-picker[popover] {
+    --date-accent: #a6d8be;
+    --date-accent-soft: #34463b;
+    box-shadow: 0 8px 30px #0005, 0 2px 7px #0003;
+  }
+}
+@media (pointer: coarse) {
+  .cm-date-picker[popover] { inline-size: min(340px, calc(100dvw - 16px)); }
+  .cm-date-picker .cm-date-day { block-size: 44px; }
+  .cm-date-head > button, .cm-date-footer button { min-block-size: 42px; }
+  .cm-date-head > :is([data-date-action="prev"], [data-date-action="next"]) { inline-size: 42px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cm-date-picker[popover]:popover-open { animation: cm-date-appear 105ms ease-out; }
+  .cm-date-picker button { transition: background-color 90ms ease-out, color 90ms ease-out; }
+  @keyframes cm-date-appear { from { opacity: 0; } to { opacity: 1; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cm-date-picker[popover], .cm-date-picker button { animation: none; transition: none; }
+}
+@media (forced-colors: active) {
+  input[type="date"]::-webkit-calendar-picker-indicator { mask: none; background: revert; }
+  .cm-date-picker[popover] { border-color: CanvasText; }
+  .cm-date-picker button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -3px; }
+  .cm-date-picker button:focus-visible { outline: 2px dashed ButtonText; }
+}

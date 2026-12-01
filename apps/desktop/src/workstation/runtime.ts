@@ -1,4 +1,5 @@
 import { installAttendance } from './attendance';
+import { installDatePicker } from '../components/date-picker';
 import { nativeReadingPanes } from './pane-scroll';
 import { workstationSidebar } from './sidebar';
 import './pane-scroll.css';
@@ -772,7 +773,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     return !disposed && !queue.status.dirty && !hasWorkspaceDirty(bridge) &&
       !focus?.matches("input,textarea,select,[contenteditable=true]") &&
       !document.querySelector("[data-desktop-settings]")?.shadowRoot?.querySelector('[role="dialog"]') &&
-      !document.querySelector('[data-class-picker-open], .cm-search-key[aria-expanded="true"], .cm-role-options[open], #modalHost .modal, #drawerHost .drawer, #welcome, #stage.picking, html[data-cm-resizing-sidebar]') &&
+      !document.querySelector('[data-class-picker-open], .cm-search-key[aria-expanded="true"], .cm-date-picker[popover], .cm-role-options[open], #modalHost .modal, #drawerHost .drawer, #welcome, #stage.picking, html[data-cm-resizing-sidebar]') &&
       !document.querySelector("#classmemo-tools[data-open=true]") &&
       !upstream.Cls?.down && !upstream.QM?.run && !upstream.AI?.busy;
   };
@@ -877,6 +878,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   const restoreHomework = installHomework(upstream, bridge, () => queue.flush());
   const restoreClassroom = installClassroom(upstream, bridge);
   const restoreAttendance = installAttendance(upstream);
+  const disposeCalendar = installDatePicker(document);
   const restoreWelcome = installWelcome(upstream);
   const restoreSeating = installSeating(upstream);
   upstream.boot();
@@ -941,6 +943,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       studentDrawer = undefined;
     },
     dispose: () => {
+      disposeCalendar();
       disposed = true; cancelRestore(); panes.dispose(); sidebar.dispose(); restoreCharacterControls(); restoreNotices(); restoreSeating(); restoreAttendance(); restoreWelcome(); restorePagination(); restoreAssessment(); restoreHomework(); restoreClassroom(); upstream.UI.go = navigate; restoreBrand(); clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
       window.open = oldOpen; window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("input", changedInput, true); document.removeEventListener("change", changedInput, true); document.removeEventListener("focusout", scheduleRefresh);

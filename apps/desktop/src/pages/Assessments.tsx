@@ -306,6 +306,7 @@ function AssessmentEditor({
         <Field label="测评日期">
           <input
             type="date"
+            required
             value={data.date}
             onChange={(e) => setData({ ...data, date: e.target.value })}
           />

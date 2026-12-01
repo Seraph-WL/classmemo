@@ -201,6 +201,7 @@ export function RangeLinks({
           <input
             aria-label="新课程日期"
             type="date"
+            required
             value={lessonDate}
             onChange={(e) => setLessonDate(e.target.value)}
           />

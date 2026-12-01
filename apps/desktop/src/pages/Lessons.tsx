@@ -432,6 +432,7 @@ function LessonEditor({
         <Field label="日期">
           <input
             type="date"
+            required
             value={data.date}
             onChange={(e) => setData({ ...data, date: e.target.value })}
           />

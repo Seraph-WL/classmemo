@@ -4,6 +4,7 @@ import { createToolsController, mountTools } from "./workstation/tools";
 import "./workstation/integration.css";
 import "./workstation/classroom.css";
 import "./select";
+import "./date-picker.css";
 import "./workstation/interaction.css";
 import "./workstation/overview.css";
 

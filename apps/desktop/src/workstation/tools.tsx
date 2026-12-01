@@ -27,6 +27,8 @@ import paneStyles from "./pane-scroll.css?inline";
 import { embeddedReadingPanes, PaneScrollMemory } from "./pane-scroll";
 import styles from "../styles.css?inline";
 import selectStyles from "../select.css?inline";
+import datePickerStyles from "../date-picker.css?inline";
+import { installDatePicker } from "../components/date-picker";
 import mathStyles from "katex/dist/katex.min.css?inline";
 import type { MainPage, ToolRequest, WorkstationRuntime } from "./runtime";
 
@@ -61,7 +63,7 @@ function useSettingsSlot() {
       if (next && !next.shadowRoot) {
         const shadow = next.attachShadow({ mode: "open" });
         const css = document.createElement("style");
-        css.textContent = styles + panelStyles + selectStyles;
+        css.textContent = styles + panelStyles + selectStyles + datePickerStyles;
         shadow.append(css);
         next.addEventListener("keydown", event => event.stopPropagation());
       }
@@ -72,6 +74,9 @@ function useSettingsSlot() {
     observer.observe(document.getElementById("app")!, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, []);
+  useLayoutEffect(() => {
+    if (slot?.shadowRoot) return installDatePicker(slot.shadowRoot);
+  }, [slot]);
   return slot;
 }
 function mainDestination(route: Route): MainPage | undefined {
@@ -299,9 +304,10 @@ export function mountTools(controller: ToolsController, onClose: ReturnTo, grade
   document.body.append(host);
   const shadow = host.attachShadow({ mode: "open" });
   const style = document.createElement("style");
-  style.textContent = styles + mathStyles + panelStyles + selectStyles + paneStyles;
+  style.textContent = styles + mathStyles + panelStyles + selectStyles + paneStyles + datePickerStyles;
   const container = document.createElement("div"); container.className = "cm-tools-root"; shadow.append(style, container);
   const root = createRoot(container);
+  const disposeCalendar = installDatePicker(shadow);
   root.render(<ToolsErrorBoundary><AppProvider initialRoute={{ page: "records" }}><Tools daySchedule={daySchedule} gradedQuestions={gradedQuestions} controller={controller} host={host} onClose={onClose} /></AppProvider></ToolsErrorBoundary>);
-  return () => { root.unmount(); host.remove(); };
+  return () => { disposeCalendar(); root.unmount(); host.remove(); };
 }

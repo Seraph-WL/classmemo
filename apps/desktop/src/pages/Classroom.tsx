@@ -290,6 +290,7 @@ export function ClassroomPage() {
                 <Field label="考勤日期">
                   <input
                     type="date"
+                    required
                     value={date}
                     onChange={async (e) => {
                       const next = e.target.value;
