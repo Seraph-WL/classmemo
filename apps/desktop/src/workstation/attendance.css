@@ -1,0 +1,20 @@
+#dock .cm-att-dock {
+  display:flex; flex-wrap:wrap; justify-content:center; gap:6px 10px;
+  padding:7px 10px; color:var(--ink); background:var(--panel); animation:none;
+}
+.cm-att-brush,.cm-att-marks,.cm-att-meta,.cm-att-foot { display:flex; align-items:center; gap:6px; }
+.cm-att-brush > span,.cm-att-meta { font-size:12px; color:var(--ink2); }
+.cm-att-marks { gap:2px; border-radius:9px; padding:3px; background:var(--fill); }
+.cm-att-marks button { min-height:30px; padding:3px 10px; border-radius:6px; font:inherit; font-size:13px; color:var(--ink2); }
+.cm-att-marks [aria-pressed="true"] { background:var(--panel); color:var(--ink); font-weight:650; box-shadow:0 1px 3px #0003,inset 0 0 0 1px var(--line2); }
+.cm-att-marks [aria-pressed="true"][data-mark="late"] { color:var(--blue); }
+.cm-att-marks [aria-pressed="true"][data-mark="absent"] { color:var(--red); }
+.cm-att-marks [aria-pressed="true"][data-mark="leave"] { color:var(--amber); }
+.cm-att-dialog .modal-body { gap:10px; }
+.cm-att-meta,.cm-att-foot,.cm-att-row { flex-wrap:wrap; }
+.cm-att-meta strong { color:var(--ink); overflow-wrap:anywhere; }
+.cm-att-meta [data-tally],.cm-att-foot [data-act="cm-att-undo"] { margin-inline-start:auto; }
+.cm-att-list { min-height:0; max-height:min(48vh,420px); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.cm-att-row { display:flex; align-items:center; justify-content:space-between; gap:5px 10px; padding:6px 2px; border-bottom:1px solid var(--line); }
+.cm-att-row > div:first-child { flex:1 1 6em; min-width:0; overflow-wrap:anywhere; }
+.cm-att-row small { display:block; font-size:11px; color:var(--ink2); }

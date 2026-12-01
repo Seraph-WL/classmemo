@@ -35,7 +35,7 @@ import {
 type AttendanceState = AttendanceData["students"][string];
 const attendanceLabels: Record<AttendanceState, string> = {
   present: "到课",
-  absent: "缺席",
+  absent: "缺勤",
   late: "迟到",
   leave: "请假",
 };
@@ -54,6 +54,7 @@ export function ClassroomPage() {
   const [page, setPage] = useState(0);
   const [date, setDate] = useState(localDate());
   const [changes, setChanges] = useState<Record<string, AttendanceState>>({});
+  const [attendanceMark, setAttendanceMark] = useState<AttendanceState>("late");
   const [editingSeats, setEditingSeats] = useState(false);
   const [seatStudent, setSeatStudent] = useState<Entity<StudentData> | null>(
     null,
@@ -88,13 +89,12 @@ export function ClassroomPage() {
       }),
   );
   const changeStatus = (studentId: string) => {
-    const current = states[studentId];
-    const next = current
-      ? attendanceOrder[
-          (attendanceOrder.indexOf(current) + 1) % attendanceOrder.length
-        ]
-      : "present";
-    setChanges((all) => ({ ...all, [studentId]: next }));
+    if (states[studentId] === attendanceMark) return;
+    setChanges((all) => {
+      const next = { ...all, [studentId]: attendanceMark };
+      if (attendanceMark === attendanceEntity?.data.students[studentId]) delete next[studentId];
+      return next;
+    });
   };
   const saveAttendance = async () => {
     const result = await op.run(async () => {
@@ -152,7 +152,7 @@ export function ClassroomPage() {
     <>
       <PageHeader
         title={classEntity.data.name}
-        description={`${classEntity.data.subject || "课堂工作空间"} · 点击学生座位切换考勤状态，课堂观察随手记录。`}
+        description={`${classEntity.data.subject || "课堂工作空间"} · 选择考勤状态后，可连续点击学生座位登记。`}
         actions={
           <>
             <Button
@@ -186,7 +186,7 @@ export function ClassroomPage() {
                 <p className="field-hint">
                   {editingSeats
                     ? "点击学生，为其设置座位编号。"
-                    : "依次切换：到课 → 缺席 → 迟到 → 请假。"}
+                    : "选择下方状态，再点学生座位。"}
                 </p>
               </div>
               <div className="button-group">
@@ -212,6 +212,16 @@ export function ClassroomPage() {
                 </Button>
               </div>
             </div>
+            {!editingSeats && (
+              <div className="button-group" role="group" aria-label="点座位登记的状态">
+                {attendanceOrder.map(status => (
+                  <Button key={status} small tone={status === attendanceMark ? "primary" : "default"}
+                    aria-pressed={status === attendanceMark} onClick={() => setAttendanceMark(status)}>
+                    {attendanceLabels[status]}
+                  </Button>
+                ))}
+              </div>
+            )}
             <InlineError
               error={students.error || attendance.error || op.error}
             />
@@ -263,14 +273,6 @@ export function ClassroomPage() {
                             : "未点名"}
                       </span>
                     </button>
-                  ))}
-                </div>
-                <div className="attendance-legend">
-                  {attendanceOrder.map((status) => (
-                    <span key={status}>
-                      <i className={status} />
-                      {attendanceLabels[status]}
-                    </span>
                   ))}
                 </div>
               </div>
