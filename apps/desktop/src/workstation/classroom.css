@@ -65,3 +65,20 @@
 #dutyBody .duty-col { min-width: 96px; width: max(96px, min(12vw, 154px)); }
 #dutyBody .duty-chip { overflow-wrap: anywhere; }
 #dutyBody .duty-chip button { flex-shrink: 0; }
+
+.cm-duty-caption {
+  align-self: center;
+  max-width: min(100%, 48ch);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: inherit;
+  font-size: 12px;
+  color: var(--ink3);
+  background: transparent;
+  border: 0;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.cm-duty-caption:hover, .cm-duty-caption:focus-visible { color: var(--ink); text-decoration: underline; }
+#app.rail-open .cm-duty-caption { display: none; }

@@ -184,13 +184,18 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     ui.hideCard(); ui.closePop();
     const prefs = preferences(u);
     const cls = u.curCls();
+    const boardTools = cls && u.Cls.L?.flip ? '<section class="cm-group"><h3>课堂板书</h3><div class="cm-buttons">' +
+      button('edit-board', '编辑板书') + button('slide-board', readInkBoard(cls).open ? '合上黑板' : '拉开黑板') + '</div></section>' : '';
+    const cornerTools = cls ? '<section class="cm-group"><h3>教室角落</h3><div class="cm-buttons">' +
+      button('book-corner', '图书角') + button('english-corner', '英语角') +
+      (u.isHr(cls.id) ? button('duty-roster', '值日表') : '') + '</div></section>' : '';
     const dutyOption = cls && u.isHr(cls.id) ? '<label class="chk"><input type="checkbox" data-share-duty' +
       (dutyClassId === cls.id ? ' checked' : '') + '>本次投屏公开本班今日值日名单</label>' : '';
     const pref = (key: keyof typeof prefs, label: string) => '<label class="chk"><input type="checkbox" data-pref="' + key + '"' + (prefs[key] ? ' checked' : '') + '>' + label + '</label>';
     ui.modal({ title: '课堂工具', cls: 'cm-modal cm-controls', noFocus: true, foot: false,
       body: '<section class="cm-group"><header><h3>课堂展示</h3><span data-status></span></header><input class="inp" name="topic" aria-label="公开课题" maxlength="120" placeholder="公开课题（可选）" value="' + esc(selected?.kind === 'classroom' && selected.title !== '我们的教室' ? selected.title : '') + '">' + dutyOption + '<div class="cm-buttons">' +
         button('room', '窗口投屏', true) + button('blank', '清空展示') + button('close', '关闭展示') + '</div><p class="cm-hint">窗口投屏适合拖动或共享。课堂右上角可全屏投屏，优先使用扩展屏。按 Esc 返回窗口。</p></section>' +
-        '<section class="cm-group"><header><h3>课堂计时</h3><output data-clock></output></header><div class="cm-timer"><label><input id="timerMin" class="inp" type="number" min="1" max="120" value="3" aria-label="计时分钟"> 分钟</label>' +
+        boardTools + cornerTools + '<section class="cm-group"><header><h3>课堂计时</h3><output data-clock></output></header><div class="cm-timer"><label><input id="timerMin" class="inp" type="number" min="1" max="120" value="3" aria-label="计时分钟"> 分钟</label>' +
         '<input id="timerLabel" class="inp" maxlength="100" placeholder="用途（可选）" aria-label="计时用途">' + button('start', '开始') + '</div><div class="cm-buttons">' +
         button('timer', '展示计时') + button('stop', '结束计时') + '</div></section>' +
         '<div class="cm-buttons cm-group">' + button('feedback', '记录课堂表现') + button('birthday', '制作生日贺卡') + '</div>' +
@@ -202,6 +207,18 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
           dutyClassId = share.checked && cls?.id === u.curCls()?.id ? cls.id : undefined;
           if ((open || pendingOpen) && selected?.kind === 'classroom' && publicClassId === cls.id) update(currentRoom(selected.title));
         };
+        if (cls) {
+          bind('book-corner', () => ui.act['cm-room-book']());
+          bind('english-corner', () => ui.act['cm-room-english']());
+          if (u.isHr(cls.id)) bind('duty-roster', () => ui.act['duty-open']());
+        }
+        if (boardTools) {
+          bind('edit-board', () => ui.act['cm-board-edit']());
+          bind('slide-board', () => {
+            ui.act['cm-board-toggle']();
+            action(host, 'slide-board').textContent = readInkBoard(cls).open ? '合上黑板' : '拉开黑板';
+          });
+        }
         bind('room', () => publish(currentRoom(host.querySelector<HTMLInputElement>('[name="topic"]')!.value.trim() || '我们的教室'), 'windowed'));
         bind('blank', blank);
         bind('close', async () => { await bridge.closeClassroom?.(); });
@@ -297,6 +314,26 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
   };
   document.addEventListener('keydown', openDuty);
   restore.push(() => document.removeEventListener('keydown', openDuty));
+  // When the overview is folded, provide the same names beside the teaching
+  // controls. At a grazing angle a wall sign alone is too narrow to read.
+  function syncDutyCaption() {
+    const dock = document.getElementById('dock');
+    if (!dock) return;
+    const cls = u.curCls();
+    const names = cls && u.isHr(cls.id) ? u.dutyOn(cls.id, u.todayStr()).map((s: Upstream) => s.name).join('、') : '';
+    let label = dock.querySelector<HTMLButtonElement>('.cm-duty-caption');
+    if (!names) { label?.remove(); return; }
+    if (!label) {
+      label = document.createElement('button');
+      label.className = 'cm-duty-caption';
+      label.type = 'button';
+      label.dataset.act = 'duty-open';
+      dock.prepend(label);
+    }
+    const caption = '今日值日 · ' + names;
+    if (label.title !== caption) { label.textContent = caption; label.title = caption; }
+  }
+  hook(u, 'renderDock', old => (...args) => { old(...args); syncDutyCaption(); if (u.Cls.view?.fit) u.fitView(); });
   function refreshDisplayedRoom() {
     if (dutyClassId && (dutyClassId !== u.curCls()?.id || !u.isHr(dutyClassId))) dutyClassId = undefined;
     // Native update also replaces a pending viewer's first snapshot before it is shown.
@@ -309,7 +346,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
       }
     }
   }
-  hook(u, 'drawScene', old => (...args) => { old(...args); refreshDisplayedRoom(); });
+  hook(u, 'drawScene', old => (...args) => { syncDutyCaption(); old(...args); refreshDisplayedRoom(); });
   window.addEventListener('cm-board-change', refreshDisplayedRoom);
   restore.push(() => window.removeEventListener('cm-board-change', refreshDisplayedRoom));
   hook(u, 'subjectCommentContext', old => (s, chosenClass) => {

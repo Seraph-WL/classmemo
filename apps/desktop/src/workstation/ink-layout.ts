@@ -1,53 +1,55 @@
 type Wings = { l: number; r: number };
-type SeatPosition = { x: number; y: number; cx: number; cy: number; t?: number };
+export type ProjectedPoint = { x: number; y: number; scale: number };
 
 const DW = 92;
-const ROW = 118;
+const ROW = 146;
 const AISLE = 44;
 const WT = 22;
-const FRONT = 225;
+const minWallBand = 225;
 const BACK = 110;
 const sideAisle = 176;
 const lecternClearance = 162;
-const platformDepth = 126;
+const platformDepth = ROW + 8;
+const floorForeshortening = .78;
 
-// Each seat occupies one bay. Rows that join their desks differently replace
-// seatX with the shared per-row track calculation before drawing the scene.
+// x runs from the windows on the left to the right, z from the blackboard to
+// the rear wall. All coordinates and assignments stay in this frame when the
+// camera turns around. Height is measured up from the floor.
 export function inkLayout(rows: number, pairs: number, extra = 0, per = 2, side: Wings = { l: 0, r: 0 }, flip = false) {
   const gridW = pairs * per * DW + (pairs - 1) * AISLE;
   const wings = Math.max(side.l, side.r);
-  // Even the outermost lectern seat leaves a wall-side passage. Both views
-  // retain this physical width when the teacher turns the room around.
   const frontWidth = wings ? 2 * (WT + 115 + lecternClearance + wings * DW) : 580;
   const W = Math.max(gridW + 2 * (WT + sideAisle), frontWidth) + extra;
   const gx0 = (W - gridW) / 2;
-  const row0 = FRONT + platformDepth;
-  const H = row0 + rows * ROW + BACK + WT;
-  const lecY = flip ? H - WT - 88 : FRONT + 12;
+  const depth = platformDepth + rows * ROW + BACK;
+  const farScale = 1 - Math.min(.22, .6 * depth / W);
+  const FRONT = Math.max(minWallBand, Math.ceil(269 * farScale + 3));
+  const H = FRONT + floorForeshortening * depth + WT;
+  function project(x: number, z: number, height = 0): ProjectedPoint {
+    const distance = flip ? depth - z : z;
+    const scale = farScale / (1 - (1 - farScale) * distance / depth);
+    return { x: W / 2 + (flip ? W / 2 - x : x - W / 2) * scale,
+      y: FRONT + (floorForeshortening * distance - height) * scale, scale };
+  }
   const layout = {
     W, H, WT, DW, ROW, FRONT, BACK, AISLE, rows, pairs, per, side, flip, gridW,
-    gx0, gx1: gx0 + gridW, row0, lecY,
+    gx0, gx1: gx0 + gridW, depth, project,
     seatX(column: number, _row = 0) {
       return gx0 + column * DW + Math.floor(column / per) * AISLE;
     },
-    pos(key: string): SeatPosition {
-      const wing = key[0] === 'L' || key[0] === 'R';
-      let left: number, top: number;
-      if (wing) {
-        const index = Number(key.slice(1));
-        const start = lecternClearance + index * DW;
-        left = W / 2 + (key[0] === 'L' ? -start - DW : start);
-        top = flip ? H - WT - ROW : row0 - ROW;
-      } else {
-        const [row, column] = key.split('-').map(Number);
-        left = layout.seatX(column, row);
-        top = flip ? FRONT + BACK + (rows - 1 - row) * ROW : row0 + row * ROW;
+    worldSeat(key: string) {
+      if (key[0] === 'L' || key[0] === 'R') {
+        const offset = lecternClearance + Number(key.slice(1)) * DW;
+        return { x: W / 2 + (key[0] === 'L' ? -offset - DW : offset), z: platformDepth - ROW };
       }
-      const x = flip ? W - left - DW : left;
-      const cx = x + DW / 2;
-      return flip
-        ? { x, cx, t: top, y: top + 54, cy: top + 34 }
-        : { x, cx, y: top, cy: top + 46 };
+      const [row, col] = key.split('-').map(Number);
+      return { x: layout.seatX(col, row), z: platformDepth + row * ROW };
+    },
+    pos(key: string) {
+      const seat = layout.worldSeat(key);
+      const head = project(seat.x + DW / 2, seat.z + 78, 64);
+      const start = project(seat.x + (flip ? DW : 0), seat.z + (flip ? ROW : 0));
+      return { x: start.x, y: start.y, cx: head.x, cy: head.y };
     },
   };
   return layout;

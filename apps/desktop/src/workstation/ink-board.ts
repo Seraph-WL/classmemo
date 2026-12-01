@@ -110,7 +110,7 @@ const finishes = `<defs>
 </defs>`;
 
 export function inkBoard(L: Layout, data: InkBoardSceneData): string {
-  const w = Math.round(L.W * .49), cw = w - 12, pw = Math.round(cw * .275), move = cw / 2 - pw;
+  const w = Math.round(Math.min(900, L.W * .62)), cw = w - 12, pw = Math.round(cw * .275), move = cw / 2 - pw;
   const isPublic = !!data.publicRoom, board = data.chalkboard, open = !!board?.open;
   const custom = board && (board.left || board.right || board.screen) ? board : undefined;
   const daily = isPublic ? {} : data.board ?? {};
@@ -140,7 +140,7 @@ export function inkBoard(L: Layout, data: InkBoardSceneData): string {
     if (daily.rightAct === 'duty-open') controls += tag('duty-open', '值日安排', 60, '');
     controls += tag('cm-board-edit', '编辑板书', w - 71, editPen);
   }
-  return finishes + '<g class="cm-board-assembly" transform="translate(' + (L.W-w)/2 + ' ' + (L.FRONT - 149) + ')">' +
+  return finishes + '<g class="cm-board-assembly" transform="translate(' + (L.W-w)/2 + ' ' + (L.FRONT - 173) + ')">' +
     '<g class="cm-ink-board"' + toggle + ' style="--cm-board-progress:' + Number(open) + ';--cm-board-travel:' + move + 'px">' +
     (isPublic ? '' : '<title>轻点黑板或拖动中缝，展开或合上智慧屏</title>') +
     '<rect x="1.8" y="4" width="' + w + '" height="94" rx="4" fill="#6d776a" opacity=".2"/>' +

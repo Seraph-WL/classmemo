@@ -17,7 +17,7 @@ export function dutyCard(x: number, y: number, width: number, duty: Duty, maxRow
   const hint = duty.readOnly ? '查看今日名单' : '打开本周值日表';
   let svg = '<g class="wall-board duty-board" role="button" tabindex="0" aria-label="今日值日，' + hint + '"' +
     (duty.readOnly ? '' : ' data-sact="duty-open"') + ' transform="translate(' + x + ' ' + y + ')">' +
-    '<title>' + hint + '</title><rect width="' + width + '" height="' + height + '" rx="3" fill="#e2c8a4" stroke="#9d8971"/>' +
+    '<title>' + escape(duty.names.length ? '今日值日 · ' + duty.names.join('、') : hint) + '</title><rect width="' + width + '" height="' + height + '" rx="3" fill="#e2c8a4" stroke="#9d8971"/>' +
     '<rect x="3" y="3" width="' + (width - 6) + '" height="' + (height - 6) + '" rx="2" fill="#fffaf0" stroke="#cfbda5"/>' +
     '<path d="M8 28h' + (width - 16) + '" stroke="#9bad96" stroke-width="1.2"/>' +
     '<text x="8" y="23" font-size="12" font-weight="700" fill="#263b32">今日值日</text>';

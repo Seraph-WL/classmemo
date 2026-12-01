@@ -79,16 +79,22 @@ try {
       const frame = (privateRoom ? document.querySelector('#stage') : document.querySelector('.room-floor')).getBoundingClientRect();
       const inside = box => box.left >= frame.left - 1 && box.right <= frame.right + 1 &&
         box.top >= frame.top - 1 && box.bottom <= frame.bottom + 1;
-      const seats = [...svg.querySelectorAll('[data-seat]')].map(group => ({ key: group.dataset.seat, box: group.getBoundingClientRect() }));
+      const seats = [...svg.querySelectorAll('[data-seat]')].map(group => ({
+        key: group.dataset.seat, box: group.getBoundingClientRect(),
+        label: group.querySelector('.lbl')?.getBoundingClientRect(), pupil: group.querySelector('.stu')?.getBoundingClientRect(),
+      }));
+      const covered = seats.filter(({label}, i) => label && seats.slice(i + 1).some(({pupil}) => pupil &&
+        label.left < pupil.right && label.right > pupil.left && label.top < pupil.bottom && label.bottom > pupil.top));
       const regions = ['图书角', '卫生角', '英语角'].map(label => {
         const box = svg.querySelector('[data-room-corner="' + label + '"]')?.getBoundingClientRect();
         return box && { label, left: box.left + box.width / 2 < bounds.left + bounds.width / 2,
           visible: inside(box), overlapsSeat: seats.some(({ box: seat }) =>
             box.left < seat.right && box.right > seat.left && box.top < seat.bottom && box.bottom > seat.top) };
       });
-      return { regions, seatCount: seats.length, clippedSeats: seats.filter(seat => !inside(seat.box)).map(seat => seat.key) };
+      return { regions, seatCount: seats.length, coveredNames: covered.map(seat => seat.key), clippedSeats: seats.filter(seat => !inside(seat.box)).map(seat => seat.key) };
     }, { privateRoom });
     assert(result.seatCount > 0);
+    assert.deepEqual(result.coveredNames, [], 'pupils nearer the camera leave the other rows’ names readable');
     assert.deepEqual(result.clippedSeats, [], 'the fitted classroom contains every seat');
     for (const region of result.regions) {
       assert(region?.visible, 'furnished corner outside classroom: ' + JSON.stringify(region));
@@ -194,6 +200,14 @@ try {
   await panel.locator('[name="topic"]').fill('合作讨论'); await click('room'); await close();
   await page.locator('[data-act="view-flip"]').click();
   await viewer.getByText('老师视角').waitFor();
+  assert.equal(await page.locator('#stage .cm-board-assembly').count(), 0);
+  assert.equal(await viewer.locator('.room-plan .cm-board-assembly').count(), 0);
+  await controls();
+  await click('slide-board');
+  await click('edit-board');
+  await editor.locator('[name=left]').fill('验根');
+  await editor.getByRole('button', { name: '保存板书' }).click();
+  await viewer.locator('.chalkboard').getByText('验根').waitFor();
   await capture(page, 'workbench-teacher');
   const next = page.locator('#clsBar [data-act="cls-switch"]:not(.on)').first();
   const otherId = await next.getAttribute('data-cid');

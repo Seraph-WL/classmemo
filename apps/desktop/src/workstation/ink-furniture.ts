@@ -1,10 +1,5 @@
-// Classroom furniture is drawn in a 92-unit seat bay. The scene supplies the
-// position of each head so that gestures, point feedback and dragging agree.
-type SeatPosition = { x: number; y: number; cx: number; cy: number; t?: number };
-type Layout = {
-  W: number; DW: number; ROW: number; FRONT: number; lecY?: number; flip: boolean;
-  pos(key: string): SeatPosition;
-};
+import type { InkLayout, ProjectedPoint } from './ink-layout';
+
 type Student = { id: string; name: string; group?: number };
 type Teacher = { label?: string; gender?: string };
 type SeatStatus = {
@@ -46,13 +41,48 @@ function tubing(path: string, width: number) {
   </g>`;
 }
 
-const top = 'M-36 1 Q-38 1-38.7 4 L-43 23 Q-43.7 26-40 26.5 H40 Q43.7 26.5 43 23 L38.7 4 Q38 1 35.5 1 Z';
-const frontFrame = tubing('M-38 25-39.2 58M38 25l1.2 33', 3.9);
-const wallFrame = tubing('M-33 11-32.8 48M33 11l-.2 37M-33 41h66M-38.8 50l6-9m65.6 0 6 9', 3.1);
-const feet = '<path d="M-39.2 56.7v2.8m78.4-2.8v2.8M-32.8 47v2.2M32.8 47v2.2" stroke="#4e565e" stroke-width="4" stroke-linecap="round"/>';
-const tabletop = `<path d="${top}" transform="translate(0 3.8)" fill="#cfab78" stroke="#746d60" stroke-width="1.45"/>
-  <path d="${top}" fill="url(#ink-beech)" stroke="#8b7c68" stroke-width="1.45"/>
-  <path d="M-36 3.4h70M-39.6 23.3q10 .6 19.2.2m36.5-.1h22" fill="none" stroke="#fff2d7" stroke-width="1.1" stroke-linecap="round"/>`;
+type Vertex = [x: number, z: number, height: number];
+type Project = (x: number, z: number, height?: number) => ProjectedPoint;
+const svgNumber = (value: number) => Math.round(value * 1000) / 1000;
+
+function coordinates(project: Project, points: Vertex[]) {
+  return points.map(point => {
+    const { x, y } = project(...point);
+    return svgNumber(x) + ',' + svgNumber(y);
+  }).join(' ');
+}
+
+function polygon(project: Project, points: Vertex[], fill: string, attrs = '') {
+  return `<polygon points="${coordinates(project, points)}" fill="${fill}" ${attrs}/>`;
+}
+
+function surface(left: number, right: number, front: number, rear: number, height: number): Vertex[] {
+  return [[left, front, height], [right, front, height], [right, rear, height], [left, rear, height]];
+}
+
+function panel(project: Project, x1: number, z1: number, x2: number, z2: number, high: number, low: number, fill: string, attrs = '') {
+  return polygon(project, [[x1, z1, high], [x2, z2, high], [x2, z2, low], [x1, z1, low]], fill, attrs);
+}
+
+function strokePath(project: Project, ...segments: Vertex[][]) {
+  return segments.map(segment => 'M' + coordinates(project, segment)).join(' ');
+}
+
+function upright(p: ProjectedPoint) {
+  return `translate(${svgNumber(p.x)} ${svgNumber(p.y)}) scale(${svgNumber(p.scale)})`;
+}
+
+// Printed details sit flush on a horizontal surface. Its projected depth
+// direction changes with both the camera and the object's position in the room.
+function horizontalTransform(project: Project, x: number, z: number, height: number, depthScale = 1) {
+  const p = project(x, z, height), right = project(x + 1, z, height), rear = project(x, z + depthScale, height);
+  return `matrix(${svgNumber(right.x - p.x)} 0 ${svgNumber(rear.x - p.x)} ${svgNumber(rear.y - p.y)} ${svgNumber(p.x)} ${svgNumber(p.y)})`;
+}
+
+function shadow(project: Project, x: number, z: number, rx: number, ry: number) {
+  return `<ellipse transform="${horizontalTransform(project, x, z, 0)}" rx="${rx}" ry="${ry}" fill="url(#ink-footprint)"/>`;
+}
+
 const bookBay = `<path d="M-36 25.5h72l-1.8 15q-.3 2.5-3.3 2.5h-62q-3 0-3.3-2.5Z" fill="url(#ink-enamel)" stroke="#627883" stroke-width="1.2"/>
   <path d="M-32 28h64l-1.3 10.6h-61.5Z" fill="#607984"/>
   <path d="m-30.5 35.3 19.3-.2 1.8 3.5h-21.3Z" fill="#e3cfaa"/>
@@ -78,47 +108,64 @@ function deskBooks(slot: number) {
 }
 
 function satchel(slot: number) {
-  return `<g transform="translate(${slot % 2 === 0 ? -36 : 36} 25)" stroke-linejoin="round">
+  return `<g stroke-linejoin="round">
     <path d="M-3 7q-.8-8 2.7-8 4.1 0 3.6 8" fill="none" stroke="#786e5d" stroke-width="1.6"/>
     <path d="M-5.3 10q0-5 5.7-5 4.7 0 5.8 4l1 15q.2 3.3-3.3 4-4.6 1.5-8-.7-2-1.2-1.8-4.2Z" fill="${covers[(slot + 2) % covers.length]}" stroke="#817d71" stroke-width="1.2"/>
     <path d="M-3.2 17q3.8 1.2 6.4-.5l.5 6.2q-3.6 2.2-6.8.5Z" fill="#fff6dc" fill-opacity=".42" stroke="#938877" stroke-width=".8"/>
     <path d="M-5 11q6 .7 10-1" fill="none" stroke="#f9edd6" stroke-width="1.1"/></g>`;
 }
 
-function desk(x: number, y: number, scale: number, front: boolean, occupied: boolean, slot: number, tint?: string) {
-  const overlay = tint && /^#[0-9a-f]{3,8}$/i.test(tint) ? `<path class="tint" d="${top}" fill="${tint}"/>` : '';
-  return `<g class="desk-g" transform="translate(${x} ${y}) scale(${scale})">
-    <ellipse cx="3" cy="56" rx="46" ry="9.5" fill="url(#ink-footprint)"/>
-    ${wallFrame}${frontFrame}${feet}${front ? frontPanel : bookBay}${tabletop}${overlay}
-    ${occupied ? deskBooks(slot) : ''}${occupied && slot % 5 === 0 ? satchel(slot) : ''}
+function desk(project: Project, width: number, flip: boolean, occupied: boolean, slot: number, tint?: string) {
+  const front = 10, rear = 43, h = 48;
+  const near = flip ? front : rear;
+  const farLeg = flip ? rear - 4 : front + 4, nearLeg = flip ? front + 4 : rear - 4;
+  const mid = width / 2, scale = project(mid, near).scale;
+  const rails = strokePath(project,
+    [[6, farLeg, 45], [6, farLeg, 1]], [[width - 6, farLeg, 45], [width - 6, farLeg, 1]],
+    [[6, front + 4, 11], [width - 6, front + 4, 11]], [[6, farLeg, 11], [6, nearLeg, 11]],
+    [[width - 6, farLeg, 11], [width - 6, nearLeg, 11]]);
+  const legs = strokePath(project, [[6, nearLeg, 45], [6, nearLeg, 1]], [[width - 6, nearLeg, 45], [width - 6, nearLeg, 1]]);
+  const feet = [6, width - 6].flatMap(x => [nearLeg, farLeg].map(z => strokePath(project, [[x, z, 2], [x, z, 0]]))).join(' ');
+  const cladding = `<g transform="${upright(project(mid, near, h - 3))}"><g transform="scale(${(width - 12) / 72} 1) translate(0 -25.5)">${flip ? frontPanel : bookBay}</g></g>`;
+  const slab = surface(0, width, front, rear, h);
+  const grain = strokePath(project, [[3, front + 2, h], [width - 3, front + 2, h]],
+    [[4, rear - 2, h], [width * .33, rear - 2, h]], [[width * .69, rear - 2, h], [width - 4, rear - 2, h]]);
+  const bag = occupied && slot % 5 === 0
+    ? `<g transform="${upright(project(slot % 2 === 0 ? 12 : width - 12, rear + 1, h - 3))}">${satchel(slot)}</g>` : '';
+  return `<g class="desk-g" stroke-linejoin="round">
+    ${shadow(project, mid, 32, mid + 3, 22)}${flip ? bag : ''}
+    ${tubing(rails, 3.1 * scale)}${tubing(legs, 3.9 * scale)}
+    <path d="${feet}" stroke="#4e565e" stroke-width="${4 * scale}" stroke-linecap="round"/>
+    ${cladding}${flip ? '' : bag}
+    ${panel(project, 0, near, width, near, h, h - 3.8, '#d6b181', `stroke="#88775f" stroke-width="${scale}"`)}
+    ${polygon(project, slab, 'url(#ink-beech)', `class="ink-desk-top" stroke="#897a64" stroke-width="${1.25 * scale}"`)}
+    <path d="${grain}" fill="none" stroke="#fff1d4" stroke-width="${scale}" stroke-linecap="round"/>
+    ${tint && /^#[0-9a-f]{3,8}$/i.test(tint) ? polygon(project, slab, tint, 'class="tint"') : ''}
+    ${occupied ? `<g transform="${horizontalTransform(project, mid, front + 1.5, h + .3, 1.32)}">${deskBooks(slot)}</g>` : ''}
   </g>`;
 }
 
-const chairSeat = `<path d="M-14.2 22.8q-.4-1.5 1.9-1.7h24.9q2.3 0 2.9 1.7l3.3 9.2q.6 2.1-1.8 2.5-16.6 1.6-34.4 0-2.3-.4-1.5-2.7Z" fill="url(#ink-plywood)" stroke="#89785e" stroke-width="1.25"/>
-  <path d="M-15.7 32.3q15.1 1.3 31.3-.1" fill="none" stroke="#fff0cc" stroke-width="1"/>`;
-const chairBack = `<g transform="translate(0 6)"><path d="M-16.5 17.5q15.6-1.8 33 .2l-.8 8.5q-.1 1.8-2.3 2-14.6 1.1-27.1-.2-1.9-.1-2.2-1.7Z" fill="url(#ink-plywood)" stroke="#8b7458" stroke-width="1.2"/>
-  <path d="M-13.8 19.5q13.6-1.4 27.5.1" fill="none" stroke="#ffe5ad"/>
-  <path d="M-13.5 24.3h.3m26.8-.1h.3" stroke="#927e62" stroke-linecap="round" stroke-width="1.6"/></g>`;
+const plywoodBack = `<path d="M-16.7 1.4q16.7-2.8 33.4 0l-.6 9.5q-.2 2-2.4 2.2-13.8 1.3-27.4 0-2.1-.1-2.4-2.2Z" fill="url(#ink-plywood)" stroke="#887158" stroke-width="1.25"/>
+  <path d="M-14 3q14-2.1 28 0" fill="none" stroke="#ffe5ad"/>
+  <path d="M-13.6 8.2h.3m26.2 0h.3" stroke="#927e62" stroke-linecap="round" stroke-width="1.6"/>`;
 
-const emptyChair = `<ellipse cx="1" cy="49" rx="25" ry="7" fill="url(#ink-footprint)"/>
-  ${tubing('M-4 21.5-3.5 40M19.5 26l1 20M-18.3 42l15-9 23.2 5.5m-11.2 11 11.5-10.5', 2.7)}
-  <path d="M-18 29.5-5.2 22q1.5-.9 3-.4l21.9 5.6q2 .7.4 2l-11 9q-.8.8-2.5.5l-25-6.2q-2.3-.7.4-3Z" fill="url(#ink-plywood)" stroke="#87745c" stroke-width="1.3"/>
-  <path d="m-16.6 31.6 24.9 6.1 11.3-9" fill="none" stroke="#ffe8c0" stroke-width="1.1"/>
-  ${tubing('M-19 49.8l1.7-33q.1-2.5 2.9-1.8l21.9 5.2q2.7.7 2.8 3.4l.4 31.4', 3.3)}
-  <path d="m-16.9 16.2 26 6.2-.3 7.8q-.1 1.6-1.8 1.1l-23.1-5.8q-1.5-.6-1.3-2Z" fill="url(#ink-plywood)" stroke="#8b765e" stroke-width="1.1"/>
-  <path d="m-15.1 18.1 21.8 5.2" stroke="#ffe6b5" stroke-width="1.1"/>`;
-
-function chair(x: number, head: number, scale: number, front: boolean, emptyDirection: number) {
-  const wrap = (drawing: string) => `<g class="ink-chair" transform="translate(${x} ${head}) scale(${scale})">${drawing}</g>`;
-  if (emptyDirection) {
-    const raise = front ? -16 : 0;
-    return { base: wrap(`<g transform="translate(${emptyDirection * -7} ${raise}) scale(${emptyDirection} 1)">${emptyChair}</g>`), back: '' };
-  }
-  const braces = tubing('M-13.8 23-14.6 42M13.8 23l.8 19M-14.3 37h28.6M-17.3 42.7l3.1-5.5m28.4 0 3 5.5', 2.65);
-  const uprights = tubing('M-18 49l1.3-23q.1-4 4-4h25.5q3.5 0 3.9 3.5L18 49', 3.4);
-  const base = '<ellipse cx="2" cy="48.4" rx="24" ry="7.2" fill="url(#ink-footprint)"/>' + braces;
-  if (front) return { base: wrap(base + `<g transform="translate(0 -20)">${uprights}${chairBack}</g>` + chairSeat), back: '' };
-  return { base: wrap(base + chairSeat), back: wrap(uprights + chairBack) };
+// Every chair has its back at the rear of the room, including empty chairs.
+// Split that part off so it can occlude a seated pupil from the rear camera.
+function chair(project: Project, mid: number, flip: boolean) {
+  const front = 64, rear = 88, scale = project(mid, rear).scale;
+  const left = mid - 17, right = mid + 17;
+  const uprights = strokePath(project, [[left - 1, rear + 1, 1], [left + 2, rear, 46]], [[right + 1, rear + 1, 1], [right - 2, rear, 46]]);
+  const back = tubing(uprights, 3.3 * scale) + `<g transform="${upright(project(mid, rear, 48))}">${plywoodBack}</g>`;
+  const frame = strokePath(project, [[left, front, 1], [left + 2, front, 27]], [[right, front, 1], [right - 2, front, 27]],
+    [[left, front, 9], [right, front, 9]], [[left, front, 9], [left, rear, 9]], [[right, front, 9], [right, rear, 9]]);
+  const seatPan = polygon(project, surface(left, right, front - 1, rear, 28), 'url(#ink-plywood)', `stroke="#89785e" stroke-width="${1.3 * scale}" stroke-linejoin="round"`);
+  const near = flip ? front - 1 : rear;
+  const lip = panel(project, left, near, right, near, 28, 26, '#c89a66', `stroke="#9a825e" stroke-width="${scale}"`);
+  const wrap = (drawing: string) => `<g class="ink-chair">${drawing}</g>`;
+  return {
+    base: wrap(shadow(project, mid, 79, 24, 16) + (flip ? back : '') + tubing(frame, 2.65 * scale) + lip + seatPan),
+    back: flip ? '' : wrap(back),
+  };
 }
 
 function marker(kind: 'badge' | 'chip', value: string, tone: string | undefined, cx: number, y: number) {
@@ -129,54 +176,45 @@ function marker(kind: 'badge' | 'chip', value: string, tone: string | undefined,
     <text class="${kind}-tx" y="3.8" text-anchor="middle">${xml(value)}</text></g>`;
 }
 
-export function inkSeat(L: Layout, key: string, data: RoomData, art: FigureArt): string {
-  const { x, y, cx, cy, t } = L.pos(key);
+export function inkSeat(L: InkLayout, key: string, data: RoomData, art: FigureArt): string {
+  const origin = L.worldSeat(key);
+  const project: Project = (x, z, h) => L.project(origin.x + x, origin.z + z, h);
+  const width = L.DW, mid = width / 2;
+  const { cx, cy } = L.pos(key);
+  const scale = project(mid, 78).scale;
   const student = data.seats[key];
   const status = (student && data.views?.[student.id]) || {};
   const side = /^[LR]/.test(key);
-  const scale = L.DW / 92;
   const classes = ['seat', student ? 'has' : 'empty', side && 'side', status.cls, !student && data.emptyCls].filter(Boolean).join(' ');
-  const topY = t ?? y;
-  const deskY = y + (L.flip ? -4 : 29) * scale;
   const slot = Array.from(key).reduce((sum, letter) => sum * 13 + letter.charCodeAt(0), 0);
-  const table = desk(cx, deskY, scale, L.flip, !!student, slot, status.tint);
-  const emptyDirection = student ? 0 : (slot % 2 === 0 ? 1 : -1);
-  const seat = chair(cx, cy, scale, L.flip, emptyDirection);
+  const table = desk(project, width, L.flip, !!student, slot, status.tint);
+  const seat = chair(project, mid, L.flip);
   const color = status.color || art.groupColor?.(student?.group || 0) || '#788b72';
   const person = student
     ? `<g class="stu" transform="translate(${cx} ${cy})"><g transform="scale(${scale * .81})"><g class="stu-in">${L.flip ? art.studentFront(student, color) : art.studentFigure(student, color)}</g></g></g>`
     : '';
   const pieces = L.flip ? seat.base + person + table : table + seat.base + person + seat.back;
   const tag = status.tag ? `<tspan class="dtag" dx="2">${xml(status.tag)}</tspan>` : '';
-  const letters = Array.from(student?.name ?? '');
-  const limit = tag ? 4 : 5;
+  const letters = Array.from(student?.name ?? ''), limit = tag ? 4 : 5;
   const displayName = letters.length > limit ? letters.slice(0, limit - 1).join('') + '…' : letters.join('');
-  const name = student ? `<text class="lbl" x="${cx}" y="${L.flip ? deskY + 40 * scale : cy + 62 * scale}" text-anchor="middle">${xml(displayName)}${tag}</text>` : '';
-  const add = !student ? `<g class="add" transform="translate(${cx} ${cy})"><circle r="12" fill="#fffbed" stroke="#a29a85" stroke-dasharray="2.5 2"/>
+  const label = L.flip ? project(mid, 10, 43) : project(mid, 88, 36);
+  const name = student ? `<g transform="${upright(label)}"><text class="lbl" text-anchor="middle">${xml(displayName)}${tag}</text></g>` : '';
+  const add = !student ? `<g class="add" transform="${upright(project(mid, 78, 48))}"><circle r="12" fill="#fffbed" stroke="#a29a85" stroke-dasharray="2.5 2"/>
     <path d="M-4.5 0h9M0-4.5v9" stroke="#766e5f" stroke-width="1.5" stroke-linecap="round"/></g>` : '';
   const [row, col] = key.split('-').map(Number);
   const number = side ? (key[0] === 'L' ? '讲台左' : '讲台右') : `${row + 1}-${col + 1}`;
+  const corner = project(L.flip ? width - 5 : 5, L.flip ? 42 : 11, 49);
+  const hitTop = L.flip ? 90 : 10, hitBottom = L.flip ? 10 : 88, hitHeight = L.flip ? 75 : 48;
+  const hit: Vertex[] = [[0, hitTop, hitHeight], [width, hitTop, hitHeight], [width, hitBottom, 0], [0, hitBottom, 0]];
   return `<g class="${xml(classes)}" data-seat="${xml(key)}"${student ? ` data-sid="${xml(student.id)}"` : ''}>
     ${student?.name ? '<title>' + xml(student.name) + '</title>' : ''}
-    <rect class="hit" fill="transparent" x="${x + 1}" y="${topY - 3}" width="${L.DW - 2}" height="${L.ROW - 2}" rx="8"/>
+    ${polygon(project, hit, 'transparent', 'class="hit"')}
     ${pieces}${name}${add}
-    ${data.seatNos ? `<text class="seatno" x="${x + 5}" y="${topY + 15 * scale}" style="fill:#665f55;paint-order:stroke;stroke:#f5f1eb;stroke-width:2">${number}</text>` : ''}
-    ${status.badge ? marker('badge', status.badge, status.badgeTone, cx + L.DW * .27, topY + 3 * scale) : ''}
+    ${data.seatNos ? `<g transform="${upright(corner)}"><text class="seatno" y="-2" style="fill:#665f55;paint-order:stroke;stroke:#f5f1eb;stroke-width:2">${number}</text></g>` : ''}
+    ${status.badge ? marker('badge', status.badge, status.badgeTone, cx + width * scale * .27, cy - 18 * scale) : ''}
     ${status.chip ? marker('chip', status.chip, status.chipTone, cx, cy + 1) : ''}
   </g>`;
 }
-
-const cabinet = `<ellipse cx="4" cy="58" rx="90" ry="11" fill="url(#ink-footprint)"/>
-  <path d="M-72 10h144v40q0 6-8 8-66 6-127-.2-7-.7-8.5-7.2Z" fill="url(#ink-lectern)" stroke="#91877c" stroke-width="1.7"/>
-  <path d="M-59 19v33m119-33-.4 33" stroke="#d3c9bd" stroke-width="1.2" fill="none"/>
-  <path d="M-63 55.3q63 5 126 .1" fill="none" stroke="#b9ac9c" stroke-width="2"/>
-  <path d="M-66-5h132q5 .1 6.5 4.2l3.2 9.6q1.7 6.2-6.4 7.3-70.2 4.3-138.5-.2-7.1-.5-6.2-5.4L-72-1q1.6-4 6-4Z" fill="#c9a075" stroke="#8c7b67" stroke-width="1.6"/>
-  <path d="M-65-8.1h130q4.5 0 6 3.7l3 8q1.5 5.1-4.8 6.1-71.5 4.5-138.1-.1-5.3-.6-4.4-4.7l3.6-9.2Q-68-8-65-8.1Z" fill="url(#ink-beech)" stroke="#aa9071" stroke-width="1.4"/>
-  <g transform="translate(-56 -5) skewX(-9)"><rect width="25" height="11" y="1.5" rx="2" fill="#f6ecda" stroke="#a98c70"/><rect width="25" height="10" rx="1.5" fill="#d28e78" stroke="#aa7f69"/><path d="M4 2h11" stroke="#ffe5bd" stroke-width="1.3"/></g>
-  <path d="M-7-3h39l4.5 7q.3 1.2-1.9 1.4H-10q-1.7 0-1.1-1.5Z" fill="#b8b8bb" stroke="#71757f" stroke-width="1.1"/>
-  <path d="m54-4-1.7-11m5.7 11 3-12" fill="none" stroke="#6f8f9b" stroke-width="2.6" stroke-linecap="round"/>
-  <path d="M58-4.2 56.8-16" stroke="#d49352" stroke-width="2.3" stroke-linecap="round"/>
-  <path d="M49-7q7-2 14 .1l-1.7 10q-5.3 2.3-10.7-.4Z" fill="#f0d5a3" stroke="#a88e70" stroke-width="1.2"/>`;
 
 const laptopLid = `<path d="M-8-16.5q0-2.2 2.4-2.2h32.7q1.8 0 2 1.5l1.2 15.9H-8Z" fill="#93949e" stroke="#676978" stroke-width="1.3"/>
   <ellipse cx="10.8" cy="-9.6" rx="2.3" ry="2" fill="#e2e0df"/>`;
@@ -189,19 +227,40 @@ const cabinetShelf = `<rect x="-59" y="20" width="118" height="28" rx="2" fill="
   <path d="M-54 39h29m7-1H3" stroke="#91a398" stroke-width="2"/>
   <rect x="-59" y="45.5" width="118" height="3.2" rx=".8" fill="#c6b3a2"/>`;
 
-export function inkLectern(L: Layout, data: RoomData, art: FigureArt): string {
+export function inkLectern(L: InkLayout, data: RoomData, art: FigureArt): string {
   const teacher = data.teacher || {};
-  const mid = L.W / 2;
-  const floor = L.flip ? (L.lecY ?? L.FRONT) : L.FRONT + 12;
-  const deskX = mid + (L.flip ? -19 : 19);
-  const teacherX = mid + (L.flip ? 108 : -108);
-  const headY = floor + (L.flip ? 8 : -25);
+  const mid = L.W / 2, center = mid + 16;
+  const project: Project = (x, z, h) => L.project(center + x, z, h);
+  const teacherHead = L.project(mid - 101, 47, 68);
   const body = L.flip ? art.teacherBack(teacher) : art.teacherFigure(teacher);
-  const teacherPart = `<g class="teacher${L.flip ? ' back' : ''}" transform="translate(${teacherX} ${headY})">
-    <ellipse cx="4" cy="66" rx="29" ry="6" fill="url(#ink-footprint)"/>
-    <rect x="-39" y="-40" width="84" height="109" rx="12" fill="transparent"/>
-    <g class="t-in" transform="scale(.78)">${body}</g></g>`;
-  const deskPart = `<g class="ink-lectern" transform="translate(${deskX} ${floor + 6})">${cabinet}${laptopLid}${L.flip ? laptopScreen + cabinetShelf : ''}
-    <text class="plate" x="0" y="${L.flip ? 60 : 39}" text-anchor="middle" fill="#645d56">${xml(teacher.label || '')}</text></g>`;
+  const teacherPart = `<g class="teacher${L.flip ? ' back' : ''}">
+    ${shadow(L.project, mid-101, 47, 27, 9)}
+    <g transform="${upright(teacherHead)}"><rect x="-39" y="-40" width="84" height="109" rx="12" fill="transparent"/>
+    <g class="t-in" transform="scale(.78)">${body}</g></g></g>`;
+  const high = 61, front = 37, rear = 71;
+  const near = L.flip ? front + 3 : rear - 3, topNear = L.flip ? front : rear;
+  const edge = `stroke="#968575" stroke-width="${1.4 * project(0, near).scale}" stroke-linejoin="round"`;
+  const cabinetSide = (x: number) => panel(project, x, front + 3, x, rear - 3, high - 4, 2, '#cdc1b3', edge);
+  const cabinetFace = panel(project, -69, near, 69, near, high - 4, 2, 'url(#ink-lectern)', edge);
+  const cabinetDetail = `<g transform="${upright(project(0,near,high-4))}">
+    ${L.flip ? `<g transform="translate(0 -13)">${cabinetShelf}</g>` :
+      '<path d="M-57 4v42m114-42v42M-61 50h122" stroke="#c5b7a7" stroke-width="1.3" fill="none"/>'}
+    <text class="plate" y="${L.flip ? 50 : 32}" text-anchor="middle" fill="#645d56">${xml(teacher.label || '')}</text></g>`;
+  const desktop = polygon(project, surface(-75, 75, front, rear, high), 'url(#ink-beech)', edge);
+  const lip = panel(project, -75, topNear, 75, topNear, high, high - 4, '#cca67a', edge);
+  const notebook = `<g transform="${horizontalTransform(project,-58,43,high+.5)}">
+    <rect width="26" height="18" x="1" y="1.5" rx="1.7" fill="#fff1d8" stroke="#a98c70"/>
+    <rect width="26" height="17" rx="1.5" fill="#d28e78" stroke="#aa7f69"/>
+    <path d="M3 2v13m4-10h12" stroke="#ffe5bd" stroke-width="1.3"/></g>`;
+  const laptop = `<g transform="${horizontalTransform(project,0,49,high+.8)}"><rect x="-10" y="0" width="44" height="16" rx="2" fill="#b8b8bb" stroke="#71757f"/>
+    <path d="M-6 4h36M-6 7h36" stroke="#8c8c94" stroke-width="1.3"/><rect x="7" y="10" width="11" height="3" rx="1" fill="#c7c8c9"/></g>
+    <g transform="${upright(project(12,64,high+1))}"><g transform="translate(-11 1)">${laptopLid}${L.flip ? laptopScreen : ''}</g></g>`;
+  const pencils = `<g transform="${upright(project(54,55,high+1))}">
+    <path d="m-3-7-2-12m6 12 3-13" fill="none" stroke="#6f8f9b" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M1-7-.6-21" stroke="#d49352" stroke-width="2.3" stroke-linecap="round"/>
+    <path d="M-7-10q7-2 14 .1L5 0Q.3 2.8-5.4-.3Z" fill="#efd3a2" stroke="#a88e70" stroke-width="1.2"/></g>`;
+  const deskPart = `<g class="ink-lectern">${shadow(project,0,57,83,23)}
+    ${cabinetSide(-69)}${cabinetSide(69)}${cabinetFace}${cabinetDetail}${lip}${desktop}
+    ${notebook}${laptop}${pencils}</g>`;
   return finishes + (L.flip ? deskPart + teacherPart : teacherPart + deskPart);
 }

@@ -23,7 +23,7 @@ function editBoard(u: Upstream) {
   const cls = u.curCls();
   if (!cls) return;
   const { id } = cls, initial = readInkBoard(cls);
-  u.UI.modal({ title: '课堂板书', cls: 'cm-modal cm-ink-dialog', foot: false,
+  u.UI.modal({ title: '课堂板书', cls: 'cm-modal cm-ink-dialog', noFocus: true, foot: false,
     body: '<form class="cm-ink-editor"><p class="cm-ink-class"></p>' +
       '<label class="cm-field">左扇板书<input class="inp" name="left" placeholder="本节课的主题"></label>' +
       '<label class="cm-field">右扇板书<input class="inp" name="right" placeholder="要点或解题步骤"></label>' +
@@ -59,10 +59,13 @@ function editBoard(u: Upstream) {
         u.save(true);
         u.drawScene();
         u.UI.closeModal();
-        document.querySelector<SVGElement>('#stage [data-sact="cm-board-edit"]')?.focus({preventScroll: true});
+        const opener = document.querySelector<SVGElement>('#stage [data-sact="cm-board-edit"]') ??
+          document.querySelector<HTMLButtonElement>('[data-act="cm-classroom"]');
+        opener?.focus({ preventScroll: true });
       };
     },
   });
+  document.querySelector<HTMLInputElement>('#modalHost .cm-ink-editor [name="left"]')?.focus({ preventScroll: true });
 }
 
 const stories = [

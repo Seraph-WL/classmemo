@@ -37,14 +37,16 @@ function room(snapshot: ClassroomSnapshot) {
   const floor = element('div', 'room-floor');
   const hasSeats = snapshot.students?.length || snapshot.seating;
   if (hasSeats) floor.append(publicRoomScene(snapshot));
-  else {
+  else floor.append(element('p', 'empty-room', '暂无学生入座'));
+  // From the lectern the front board is out of sight. Published notes are
+  // still available in the presentation header, in front of the audience.
+  if (!hasSeats || snapshot.view === 'teacher') {
     const chalk = snapshot.chalkboard;
     if (chalk) {
       for (const text of [chalk.left, chalk.right, chalk.open ? chalk.screen : '']) {
         if (text) board.append(element('p', 'board-message', text));
       }
     }
-    floor.append(element('p', 'empty-room', '暂无学生入座'));
   }
   section.append(board, floor);
   if (!hasSeats) return section;

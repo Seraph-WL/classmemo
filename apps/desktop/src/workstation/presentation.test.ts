@@ -97,14 +97,21 @@ it('centers single desks within the same group as a neighboring double in both v
   for (const view of ['student', 'teacher'] as const) {
     renderPresentation(root, { ...base, view, seating, students: [{ id: 'a', name: '林林', seat: 'L0' }] });
     const scene = root.querySelector('.room-plan')!;
-    const x = (seat: string) => Number(scene.querySelector('[data-seat="' + seat + '"] .hit')!.getAttribute('x'));
+    // At different depths the same desk spans a different number of pixels.
+    // Normalize its front edge by the visible width of one seat at that depth.
+    const center = Number(scene.getAttribute('viewBox')!.split(' ')[2]) / 2;
+    const x = (key: string) => {
+      const top = scene.querySelector('[data-seat="' + key + '"] .ink-desk-top')!;
+      const [a, b] = top.getAttribute('points')!.trim().split(/\s+/).map(point => Number(point.split(',')[0]));
+      return ((a + b) / 2 - center) / Math.abs(b - a);
+    };
     expect(x('0-0')).toBeCloseTo((x('1-0') + x('1-1')) / 2);
     expect(x('1-2')).toBeCloseTo((x('0-1') + x('0-2')) / 2);
     expect(scene.querySelector('[data-seat="L0"] title')?.textContent).toBe('林林');
   }
 });
 it('updates the active projected board on edits, opening the panels, clearing text and switching back to a topic', () => {
-  const snapshot = { ...base, students: [{ id: 'a', name: '同学', seat: '0-0' }] };
+  const snapshot = { ...base, view: 'student' as const, students: [{ id: 'a', name: '同学', seat: '0-0' }] };
   const chalkboard = { left: '甲<g>', right: '乙', screen: '互动问题', open: false };
   renderPresentation(root, snapshot);
   const sceneText = () => root.querySelector('.room-plan')!.textContent;
@@ -120,6 +127,18 @@ it('updates the active projected board on edits, opening the panels, clearing te
   renderPresentation(root, snapshot);
   expect(sceneText()).toContain(base.title);
   expect(sceneText()).not.toContain(chalkboard.right);
+});
+it('keeps the front wall behind the lectern camera while the public header still carries the lesson', () => {
+  const snapshot = { ...base, students: [{ id: 'a', name: '林林', seat: '0-0' }],
+    chalkboard: { left: '分式方程', right: '记得验根', screen: '例题', open: true } };
+  renderPresentation(root, snapshot);
+  expect(root.querySelector('.room-plan .cm-board-assembly')).toBeNull();
+  expect(root.querySelector('.chalkboard')?.textContent).toContain('分式方程记得验根例题');
+  renderPresentation(root, { ...snapshot, chalkboard: { ...snapshot.chalkboard, open: false } });
+  expect(root.querySelector('.chalkboard')?.textContent).not.toContain('例题');
+  renderPresentation(root, { ...snapshot, view: 'student' });
+  expect(root.querySelector('.room-plan .cm-board-assembly')).toBeTruthy();
+  expect(root.querySelector('.chalkboard')?.textContent).not.toContain('分式方程');
 });
 it('preserves the student and edited card text, then clears the screen completely', () => {
   for (const kind of ['birthday', 'praise'] as const) {

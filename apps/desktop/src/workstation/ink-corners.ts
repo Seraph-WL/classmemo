@@ -1,197 +1,166 @@
+import type { InkLayout } from './ink-layout';
 import { dutyCard } from './room-corners';
 
 type Duty = Parameters<typeof dutyCard>[3];
-type Layout = {
-  W: number; H: number; WT: number; gx0: number; gx1: number; FRONT: number; flip: boolean;
-  DW?: number; ROW?: number; side?: { l: number; r: number };
-  pos?(key: string): { x: number; y: number; cy: number; t?: number };
-};
 type Scene = { publicRoom?: boolean; duty?: Duty | null };
+type Point = [x: number, z: number, height: number];
+type FaceColors = [side: string, end: string, top: string];
 
-const wood = '#e2bf94';
-const woodEdge = '#9b8064';
-const bookColors = ['#a6b6ad', '#b6b3c5', '#cf9b83', '#e7ca91', '#89a5af', '#b7bb8b', '#d3af9a'];
-const shelves = `<defs>
-  <linearGradient id="ink-shelf-board" x2=".3" y2="1">
-    <stop stop-color="#f5ddba"/><stop offset=".55" stop-color="#e7c59c"/><stop offset="1" stop-color="#d1a979"/>
-  </linearGradient>
-  <linearGradient id="ink-bucket-glaze" x2="1" y2=".1">
-    <stop stop-color="#759bab"/><stop offset=".24" stop-color="#bbd4d8"/><stop offset=".72" stop-color="#91b6c3"/><stop offset="1" stop-color="#678da0"/>
-  </linearGradient>
-</defs>`;
+const oak: FaceColors = ['#c59869', '#d9b486', '#f2d6ab'];
+const bookColors = ['#799992', '#c68266', '#a4a3b6', '#c9a462', '#8dabb9', '#a7ab80'];
+const number = (n: number) => String(+n.toFixed(2));
 
-function bookRow(y: number, volumes: number[], offset: number) {
-  let x = 4;
-  return volumes.map((height, i) => {
-    const width = 4.5 + (i + offset) % 4;
-    const left = x;
-    x += width + 1;
-    return `<g transform="translate(${left} ${y - height})">
-      <rect width="${width}" height="${height}" rx=".9" fill="${bookColors[(i + offset) % bookColors.length]}" stroke="#927f6e" stroke-width=".7"/>
-      <path d="M1.1 2h${width - 2.2}m0 ${height - 5.5}H1.1" stroke="#f1e7cf" stroke-width=".9" fill="none"/>
-    </g>`;
-  }).join('');
+function coords(L: InkLayout, point: Point) {
+  const { x, y } = L.project(...point);
+  return `${number(x)},${number(y)}`;
 }
 
-const foliage = `<g stroke-linecap="round">
-  <path d="M0 1q1-14-9-19m10 17q3-18 11-24M.2-1q-.8-20 3.5-29" stroke="#7c8565" stroke-width="1.2" fill="none"/>
-  <g fill="#98ac76" stroke="#7b8e62" stroke-width=".8">
-    <path d="M-1-4q-9 2-13-7 8-2 13 7ZM-4-12q-9-1-10-8 8-.2 10 8ZM0-11q-7-6-5-13 6 3 5 13Z"/>
-    <path d="M3-16q-1-9 5-14 4 7-5 14ZM8-17q4-9 12-8-2 8-12 8ZM4-9q6-8 13-5-4 6-13 5Z"/>
-  </g><path d="M-7 0q6-2 14 0L5 11q-5 2-10-.4Z" fill="#dfbea1" stroke="#9d8d75"/>
-  <path d="M-6.4 2q6.5 1.2 12.8 0" fill="none" stroke="#f5d8b4"/>
-</g>`;
+function face(L: InkLayout, fill: string, points: Point[], stroke = '#9b836a', width = .9) {
+  return `<polygon points="${points.map(p => coords(L, p)).join(' ')}" fill="${fill}" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round"/>`;
+}
 
-const shelf = `<path d="M-68-69-55-63v65l-13-8Z" fill="#d6b086" stroke="${woodEdge}" stroke-width="1.3"/>
-  <path d="M-68-69-.7-106.4 13-99.5-55-62.3Z" fill="#f6dfbe" stroke="${woodEdge}" stroke-width="1.3"/>
-  <g transform="matrix(.86 -.47 0 1 -55 -63)">
-    <rect width="79" height="66" fill="url(#ink-shelf-board)" stroke="${woodEdge}" stroke-width="1.5"/>
-    <rect x="3" y="4" width="73" height="26" rx="1" fill="#b29677"/>
-    <rect x="3" y="34" width="73" height="27" rx="1" fill="#b99c7c"/>
-    ${bookRow(29, [20, 22, 16, 21, 18, 20], 1)}
-    <path d="m50 28-4-18 5-1 5.2 18Z" fill="#d1b08a" stroke="#95856d"/>
-    <rect x="58" y="15" width="15" height="14" rx="1.7" fill="#a3b3aa" stroke="#7a8b81"/><rect x="62" y="18.5" width="6" height="2.7" rx=".8" fill="#eee7d6"/>
-    ${bookRow(60, [21, 19, 23, 18, 20, 21, 16, 22, 17, 18], 3)}
-    <path d="M2 30.5h75v3H2Zm0 30h75v3H2Z" fill="${wood}" stroke="${woodEdge}" stroke-width=".8"/>
-  </g>
-  <g transform="translate(-6 -103) scale(.72)">${foliage}</g>
-  <g transform="translate(-46 -77) rotate(-26)">
-    <rect width="24" height="7" rx="1" fill="#abc1c0" stroke="#929b91"/>
-    <rect x="2" y="-2.8" width="21" height="4" rx=".8" fill="#e5d2ad" stroke="#aba18e"/>
-  </g>`;
+function line(L: InkLayout, points: Point[], color: string, width: number) {
+  return `<polyline points="${points.map(p => coords(L, p)).join(' ')}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
 
-const readingChair = `<path d="M-24-20 33-44q3-1.2 6 .5L63-28q2 1.5-.3 3L5-1.3q-2 1-4.6-.5L-24-17q-2-1.4 0-3Z" fill="#eee0ca" stroke="#d9cbb8"/>
-  <path d="M-16-18 4-7l49-19" stroke="#f8ebd6" fill="none" stroke-width="1.6"/>
-  <path d="M0-39-2-17m37-31 1 20M9-30l-1 20m35-32 1 19" fill="none" stroke="#9d8060" stroke-width="3.5" stroke-linecap="round"/>
-  <path d="M3-42-1-59q-.9-5 3.7-7l22.8-8q4.5-1.5 6.2 3L37-54Z" fill="#b2bd9d" stroke="#86917e" stroke-width="1.2"/>
-  <path d="m3-63 20.4-7.5q4.2-1.5 5.3 1.6l3.2 11q-16 4-27 9Z" fill="#c4cbaa"/>
-  <path d="M.5-41 30-53l13 8.4q2.1 1.8-.2 3.7L11.5-27q-2 1-4.2-.4L-.3-36q-2.4-3 .8-5Z" fill="#a6b298" stroke="#87927d"/>
-  <path d="M3-41q8-2.6 23-9l11.8 6.9-29.2 12.8Z" fill="#c2c8ab"/>
-  <path d="M-4-42q-.8-2.6 1.7-3.9L1-47l11 7.2q2.5 1.6.1 3.3l-4.6 2.1Zm32-13.2 3.8-1.6 12.2 7.3q2.1 1.4-.3 2.8l-3.4 1.6Z" fill="#e2be93" stroke="#a28b70"/>
-  <g transform="translate(21 -43) rotate(-18)"><path d="M-8-.6q4-2 8-.1 3.8-1.5 8-.1l1.2 6.5q-5-1.2-8.4.3-4-1.4-8-.2Z" fill="#fff5de" stroke="#ad9d81" stroke-width=".9"/><path d="m0 .1.8 5.4" fill="none" stroke="#c8b79d"/></g>`;
+function box(L: InkLayout, [x0, z0, h0]: Point, [x1, z1, h1]: Point, colors: FaceColors, stroke = '#a18667', width = .85) {
+  const x = x1 < L.W / 2 ? x1 : x0;
+  const z = L.flip ? z0 : z1;
+  return face(L, colors[0], [[x,z0,h0],[x,z1,h0],[x,z1,h1],[x,z0,h1]], stroke, width) +
+    face(L, colors[1], [[x0,z,h0],[x1,z,h0],[x1,z,h1],[x0,z,h1]], stroke, width) +
+    face(L, colors[2], [[x0,z0,h1],[x1,z0,h1],[x1,z1,h1],[x0,z1,h1]], stroke, width);
+}
 
-// Rear right wall: x advances toward the camera as the long drip tray runs
-// down the wall. Each handle's bottom meets the same projected floor plane.
-const cleaners = `<g stroke-linejoin="round">
-  <path d="m-10-81 17-11 37 77-16 13Z" fill="#aaa9aa" opacity=".35" transform="translate(2 5)"/>
-  <path d="m-10-82 17-11 37 78v5l-15 10-39-77Z" fill="#b3bfc2" stroke="#848f96" stroke-width="1.3"/>
-  <path d="m-10-82 17-11 37 78-15 10Z" fill="#d6dbd9" stroke="#929ba0"/>
-  <path d="m-5.5-81 11-7.5L38-15.6l-7.8 5.2Z" fill="#c4cfd1" stroke="#afbabe" stroke-width=".8"/>
-  <path d="m5.1-169.2 32.3 66.7q1.4 2.2.7 5.2l-2.5 2.1-32.8-66.5Z" fill="#c4a17b" stroke="#95806e" stroke-width="1.3"/>
-  <path d="m5.1-169.2 2.7-1.3 32.4 66.8-2.8 1.2Z" fill="#f4d9b5" stroke="#b49b80" stroke-width=".8"/>
-  <g fill="#798891" stroke="#657783" stroke-width=".8">
-    <ellipse cx="7" cy="-161" rx="1.2" ry="1.8"/><ellipse cx="34" cy="-105.5" rx="1.2" ry="2"/>
-  </g>
-  <path d="M11-153v4q-2 2-3-.3m12 11.2v4q-2 2-3-.4m8.8 7.6v9q-2 2-3-.2" fill="none" stroke="#71868b" stroke-width="2" stroke-linecap="round"/>
-  <g transform="translate(41 -27)">
-  <path d="m-30-124-3 64" stroke="#738b91" stroke-width="3.6" stroke-linecap="round"/>
-  <path d="m-31.2-121.5-3 57" stroke="#b9c5c1" stroke-width="1" stroke-linecap="round"/>
-  <path d="m-39-64 9 3.4 3.2 10-18-7Z" fill="#afbcc1" stroke="#839097"/>
-  <path d="m-43-59 13 5.3-1.1 3.8-14-5.7Z" fill="#969c9c"/>
-  </g><g transform="translate(28 -17)">
-  <path d="m-9-112-6 66" stroke="#ac9376" stroke-width="3.8" stroke-linecap="round"/>
-  <path d="m-8.7-111.4.6-7.3" stroke="#769783" stroke-width="4" stroke-linecap="round"/>
-  <path d="m-17-51 5.5 2.2 1.4 7.3-10.8-4.2Z" fill="#a78659" stroke="#84715c"/>
-  <path d="m-20-46 10.2 4.1 5.9 12.4q-11.4-1.3-23-10.3Z" fill="#e4bd81" stroke="#ad9167"/>
-  <path d="m-17.6-43-4.5 7m7-5.5-2 8.3m5-7.5.8 8.6m2.3-6.5 2.7 7.8" fill="none" stroke="#c29d6c"/>
-  </g><g transform="translate(13 -10)">
-  <path d="m12-98-2.3 66" stroke="#9ba8a5" stroke-width="3.6" stroke-linecap="round"/>
-  <path d="m12-99 .3-7.5" stroke="#6b9581" stroke-width="4.2" stroke-linecap="round"/>
-  <path d="m6-38 8 4.6v6.3l-10.5-5.5Z" fill="#829d92" stroke="#768d83"/>
-  <g stroke="#a3aaac" fill="none" stroke-width="2" stroke-linecap="round">
-    <path d="M5-32q-2 8-9 9m11-8q.3 10-6 10m8-9q1 7-2 12m4-11q3 9 0 12m2-10q3 9 2 12"/>
-  </g>
-  </g>
-  <path d="M17-32q7-7 22 .6l-2.2 18.5q-10 6.4-17.8-2.5Z" fill="url(#ink-bucket-glaze)" stroke="#708d9d" stroke-width="1.3"/>
-  <ellipse cx="27.8" cy="-32" rx="11.4" ry="4.5" fill="#9abec9" stroke="#6c899a"/>
-  <ellipse cx="27.8" cy="-31.8" rx="8.4" ry="2.5" fill="#779fae"/>
-  <path d="M17.1-31q-.8-14.5 9.8-14.2 8.6.2 11.6 13.4" stroke="#849aa1" fill="none" stroke-width="1.6"/>
-  <path d="M20.2-27.3 22-17q1 2 3.4 2.4" stroke="#c4d8da" fill="none" stroke-width="1.2" stroke-linecap="round"/>
-</g>`;
+// The spines face the aisle. Exposed page blocks, the cloth beside them and
+// their spine bands are on different faces of each individual volume.
+function bookRow(L: InkLayout, x: number, z: number, h: number, count: number, offset: number) {
+  const volumes: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const index = i + offset;
+    const w = 4 + index % 4;
+    const top = h + 17 + (index * 3 % 10);
+    const spine = x - index % 3;
+    const color = bookColors[index % bookColors.length];
+    const back = spine - 15 - index % 5;
+    volumes.push(box(L, [back,z,h], [spine,z+w,top], [color, color, '#eee2c9'], '#9c8b77', .55) +
+      line(L, [[back,z,top],[spine,z,top],[spine,z+w,top],[back,z+w,top]], color, 1.1) +
+      line(L, [[spine,z+.6,top-4],[spine,z+w-.6,top-4]], '#ecdfc6', 1.3) +
+      line(L, [[spine,z+.6,h+3],[spine,z+w-.6,h+3]], '#e2d4b8', .9));
+    z += w + 1;
+  }
+  return (L.flip ? volumes.reverse() : volumes).join('');
+}
 
-const english = `<rect x="2" y="3" width="87" height="77" rx="3.5" fill="#a29b98" opacity=".20"/>
-  <rect width="87" height="77" rx="3.5" fill="#d9b68a" stroke="#978574" stroke-width="1.4"/>
-  <rect x="3.4" y="3.4" width="80.2" height="70.2" rx="2.4" fill="#87a8b5" stroke="#b59878"/>
-  <path d="M6 7h75v2H6Z" fill="#abc3c9" opacity=".65"/>
-  <text x="43.5" y="21" text-anchor="middle" fill="#fff8e9" font-size="13.5" font-weight="650" font-family="sans-serif">English</text>
-  <text x="43.5" y="36" text-anchor="middle" fill="#fff8e9" font-size="13.5" font-weight="650" font-family="sans-serif">Corner</text>
-  <g transform="translate(10 41) rotate(-4 14 12)"><rect width="28" height="26" rx="2" fill="#f6ebd7" stroke="#a3a499"/>
-    <path d="M14 5q-1-2.7 1-4" stroke="#8f8268" fill="none"/><path d="M14 6q-5-3-7 1-2 4 2 8 3 2 5 .2 3.4 1.7 6-4 2.8-7-6-5.2Z" fill="#d58e78"/>
-    <text x="14" y="23" text-anchor="middle" fill="#676765" font-size="6.8">apple</text></g>
-  <g transform="translate(47 40.5) rotate(3 14 12)"><rect width="28" height="26" rx="2" fill="#e7ede9" stroke="#9ba7a7"/>
-    <path d="M5 10q0-3.6 4.4-3.1Q10 2 14 2.8q4.5.6 4.3 4 4.1-.4 4.1 3.8 0 2.5-3.4 2.9H8.4Q5.3 13.5 5 10Z" fill="#fffaf0" stroke="#acc4c9"/>
-    <text x="14" y="23" text-anchor="middle" fill="#626c73" font-size="6.8">cloud</text></g>
-  <g fill="#b4aa9b"><circle cx="4" cy="4" r="1"/><circle cx="83" cy="4" r="1"/></g>`;
+function bookcase(L: InkLayout) {
+  const wall = L.WT, start = L.depth - 145, end = L.depth - 15;
+  const x0 = wall + 2, x1 = wall + 44;
+  const far = L.flip ? end - 3 : start, near = L.flip ? start : end - 3;
+  const cheek = (z: number) => {
+    const profile = (at: number): Point[] => [[x0,at,2],[x1,at,2],[x1,at,19],[x1-10,at,22],
+      [x1-13,at,51],[x0+4,at,68],[x0,at,68]];
+    const front = profile(L.flip ? z : z+3), rear = profile(L.flip ? z+3 : z);
+    return face(L, '#d9b486', front) + [2,3,4,5].map(i =>
+      face(L, oak[2], [front[i],rear[i],rear[i+1],front[i+1]], '#aa8c6b', .65)).join('') +
+      line(L, [[x0+5,front[0][1],10],[x1-5,front[0][1],10]], '#bf986f', .7);
+  };
+  const base = box(L, [x0+2,start+2,0], [x1-3,end-2,6], ['#ae8863','#c5a17b','#d2af86']);
+  const back = box(L, [x0,start,6], [x0+3,end,71], ['#d8b994','#cda780','#efcfa7']);
+  // The rear tier is recessed, leaving the books on each tier open above.
+  const lower = box(L, [x0,start,5], [x1,end,9], oak) + bookRow(L, x1-1, start+6, 9, 18, 0);
+  const upper = box(L, [x0,start,37], [x1-13,end,41], oak) + bookRow(L, x1-15, start+6, 41, 13, 2);
+  const stacks = [0, 1, 2].map(i => box(L, [x0+5+i%2,start+96+i,41+i*5], [x1-16,start+124-i,46+i*5],
+    [bookColors[i+1], '#f1e5cc', bookColors[i+1]], '#968571', .65)).join('');
+  return base + back + cheek(far) + upper + stacks + lower + cheek(near);
+}
+
+function readingChair(L: InkLayout) {
+  const x = L.WT+54, z = L.depth-89;
+  const legs = [x+2,x+31].flatMap(a => [z+2,z+29].map(b =>
+    line(L, [[a,b,1],[a,b,28]], '#a07f5e', 3.3))).join('');
+  const cushion: FaceColors = ['#a4ae94','#a8b399','#c1caad'];
+  const seat = box(L, [x,z,23], [x+33,z+31,29], cushion, '#879581');
+  const back = box(L, [x,z,28], [x+33,z+4,51], cushion, '#879581');
+  const page = (a: number,b: number,h: number): Point => [x+a,z+b,29+h];
+  const pages = face(L, '#fcf1d9', [page(6,11,.4),page(17,10,2.5),page(17,24,2.5),page(6,25,.4)], '#a8997c', .65) +
+    face(L, '#ebddbe', [page(17,10,2.5),page(27,12,.4),page(27,25,.4),page(17,24,2.5)], '#a8997c', .65) +
+    [15,18,21].map(b => line(L,[page(8,b,1),page(14,b-.5,2)],'#ccbea1',.7)).join('');
+  return legs + (L.flip ? seat+pages+back : back+seat+pages);
+}
+
+function hangingTools(L: InkLayout) {
+  const wall = L.W - L.WT, start = L.depth - 144;
+  const rail = box(L, [wall-5,start,84], [wall-1,start+128,91], oak);
+  const tray = box(L, [wall-23,start,0], [wall-1,start+128,3], ['#a6b6b3','#97a9a9','#d4dcd7'], '#8c9e9e');
+  const inside = face(L, '#bdcbc7', [[wall-21,start+4,3],[wall-4,start+4,3],[wall-4,start+124,3],[wall-21,start+124,3]], '#a3b2af', .7);
+  const tools = ['pan', 'broom', 'mop'].map((kind, i) => {
+    const z = start + 17 + i * 43, x = wall - 8;
+    const tool = (along: number, height: number): Point => [x, z+along, height];
+    const head = kind === 'broom' ? 25 : 19;
+    const handle = line(L, [[wall-4,z,88],[x,z,85],[x,z,82]], '#778c88', 2.8) +
+      line(L, [tool(0,86),tool(2,head)], kind === 'broom' ? '#a78c68' : '#879d9e', 3.5) +
+      line(L, [tool(0,85),tool(.2,78)], '#6d9383', 4.5);
+    if (kind === 'pan') return handle + face(L, '#94adb7', [tool(-3,21),tool(6,21),tool(12,10),tool(-10,10)], '#728e99') +
+      box(L, [x-7,z-10,8], [x,z+12,10], ['#819fa9','#8ca6ad','#c0d0cf'], '#83999b', .7);
+    if (kind === 'broom') return handle + face(L, '#d8ae6e', [tool(-3,25),tool(6,25),tool(14,8),tool(-12,8)], '#aa885c') +
+      [-7,-3,1,5,9].map(t => line(L, [tool(2+t*.47,19),tool(t,9)], '#bc955f', .9)).join('') +
+      line(L, [tool(-4,22),tool(7,22)], '#b18c5b', 2.4);
+    const yarn = Array.from({ length: 8 }, (_, j) => line(L, [tool(j-2,18),[x-1,z+j-3,12],[x-2-j%3,z+j*2-6,7+j%2]], j%2 ? '#b2bbba' : '#929fa0', 2.1)).join('');
+    return handle + yarn + line(L, [tool(-3,18),tool(7,18)], '#829e90', 3.6);
+  });
+  return tray + inside + rail + (L.flip ? tools.reverse() : tools).join('');
+}
+
+function bucket(L: InkLayout) {
+  const cx = L.W - L.WT - 34, cz = L.depth - 46;
+  const ring = (r: number, h: number): Point[] => Array.from({ length: 32 }, (_, i) => {
+    const a = i * Math.PI / 16;
+    return [cx + r*Math.cos(a), cz + r*Math.sin(a), h];
+  });
+  const rim = ring(12,24), foot = ring(9,0);
+  const sides = rim.map((a, i) => {
+    const j = (i+1)%rim.length;
+    const normalX = (a[0]+rim[j][0])/2-cx, normalZ = (a[1]+rim[j][1])/2-cz;
+    const light = Math.round(67 + normalX * .65 - normalZ * .2);
+    return { z: L.project(cx,cz+normalZ).y, path: face(L, `hsl(193,24%,${light}%)`, [foot[i],foot[j],rim[j],a], `hsl(193,24%,${light}%)`, .5) };
+  }).sort((a,b) => a.z-b.z).map(part => part.path).join('');
+  const handle: Point[] = Array.from({ length: 17 }, (_, i) => {
+    const a = Math.PI*i/16;
+    return [cx+12*Math.cos(a), cz, 23+15*Math.sin(a)];
+  });
+  return sides + face(L, '#bad2d6', rim, '#7898a4', 1.1) + face(L, '#779ea9', ring(9.4,24), '#a8c4ca', .9) + line(L, handle, '#8199a0', 1.6);
+}
+
+// Map the whole printed surface to its wall, including the change in scale
+// across the sheet. Local u runs from the blackboard toward the rear wall;
+// on the right-hand wall this is the reader's right from either camera.
+function rightWallPrint(L: InkLayout, z0: number, z1: number, top: number, w: number, content: string) {
+  const x = L.W - L.WT - 1;
+  const a = L.project(x,z0,top), b = L.project(x,z1,top);
+  const ratio = a.scale / b.scale;
+  const printScale = (z1-z0)/w;
+  const m = [(b.x*ratio-a.x)/w,(b.y*ratio-a.y)/w,0,(ratio-1)/w, 0,a.scale*printScale,0,0, 0,0,1,0, a.x,a.y,0,1];
+  return `<g style="transform-origin:0 0;transform:matrix3d(${m.join(',')})">${content}</g>`;
+}
+
+const english = `<rect width="104" height="76" rx="2.8" fill="#d7b48c" stroke="#967e67" stroke-width="1.4"/>
+  <rect x="3" y="3" width="98" height="70" rx="1.5" fill="#83a8ae" stroke="#b39779"/>
+  <text x="52" y="19" text-anchor="middle" fill="#fffae9" font-size="11.5" font-weight="700" font-family="sans-serif">ENGLISH CORNER</text>
+  <g transform="rotate(-3 28 45)"><rect x="9" y="25" width="38" height="40" rx="1.5" fill="#f8ecd5"/>
+    <path d="M28 36q-2-4 2-5" stroke="#827b58" fill="none"/><path d="M28 37q-9-5-11 3-1 6 5 11 4 3 6 1 4 2 9-5 4-13-9-10Z" fill="#cc8268"/>
+    <text x="28" y="61" text-anchor="middle" fill="#645c52" font-size="8">apple</text></g>
+  <g transform="rotate(3 76 45)"><rect x="56" y="25" width="38" height="40" rx="1.5" fill="#e6eeea"/>
+    <path d="M62 44q0-5 6-5 2-8 8-7 6 0 7 7 7-1 7 5 0 5-7 5H68q-6 0-6-5Z" fill="#fffaf0" stroke="#a4c1c5"/>
+    <text x="75" y="61" text-anchor="middle" fill="#596a6d" font-size="8">cloud</text></g>`;
 
 function privateAction(data: Scene, action: string, label: string) {
   return data.publicRoom ? '' : ` data-sact="${action}" tabindex="0" role="button" cursor="pointer" aria-label="${label}"`;
 }
 
-// A short, single-desk layout can put the outer lectern seat in a side
-// aisle. Use that seat's actual projected band when hanging nearby artwork.
-function wingInAisle(L: Layout, screenRight: boolean, aisle: number) {
-  const right = screenRight !== L.flip;
-  const count = right ? L.side?.r : L.side?.l;
-  if (!count || !L.pos) return;
-  const p = L.pos((right ? 'R' : 'L') + (count - 1));
-  if (screenRight ? p.x + (L.DW ?? 92) < L.W - aisle : p.x > aisle) return;
-  const y = p.t ?? p.y;
-  return { top: y - 5, bottom: Math.max(y + (L.ROW ?? 112) + 4, p.cy + 69) };
-}
-
-export function inkCorners(L: Layout, data: Scene): string {
-  const flipped = L.flip;
-  const leftWidth = flipped ? L.W - L.gx1 : L.gx0;
-  const rightWidth = flipped ? L.gx0 : L.W - L.gx1;
-  const bookWidth = flipped ? rightWidth : leftWidth;
-  const cleanWidth = flipped ? leftWidth : rightWidth;
-  const angle = flipped ? -1 : 1;
-  const sharedDuty = data.duty && (!data.publicRoom || data.duty.readOnly) ? data.duty : undefined;
-  const signWidth = cleanWidth >= 230 ? 150 : 136;
-  const signRows = 5;
-  const signHeight = sharedDuty ? 44 + 21 * Math.max(1, Math.min(signRows, Math.ceil(sharedDuty.names.length / 2))) : 0;
-  const floorY = flipped ? L.FRONT + 127 : L.H - L.WT - 19;
-  const cleanWing = wingInAisle(L, !flipped, cleanWidth);
-  const bookWing = wingInAisle(L, flipped, bookWidth);
-  const bookY = flipped && bookWing ? Math.min(floorY, bookWing.top - 9) : floorY;
-  const cleanY = (flipped && cleanWing ? Math.min(floorY, cleanWing.top - 9) : floorY) - 2;
-  const bookScale = Math.min(1.14, (bookWidth - L.WT - 15) / 138,
-    !flipped && bookWing ? (bookY - bookWing.bottom - 8) / 132 : Infinity) * (flipped ? .86 : 1);
-  const cleanScale = Math.min(1.07, (cleanWidth - L.WT - 18) / 137,
-    !flipped && cleanWing ? (cleanY - cleanWing.bottom - 8) / (177 + signHeight) : Infinity) * (flipped ? .89 : 1);
-  const bookEdge = L.WT + 6 + 68 * bookScale;
-  const cleanEdge = L.WT + 8 + 48 * cleanScale;
-  const bookX = flipped ? L.W - bookEdge : bookEdge;
-  const cleanX = flipped ? cleanEdge : L.W - cleanEdge;
-  const book = `<g data-room-corner="图书角"${privateAction(data, 'cm-room-book', '打开图书角')} transform="translate(${bookX} ${bookY}) scale(${bookScale})">
-    <title>图书角</title><g transform="scale(${angle} 1)">${shelf}${readingChair}</g></g>`;
-
-  let sign = '';
-  if (sharedDuty) {
-    // Mount the board just above the far hook, with its face turned into
-    // the aisle. The lettering remains upright in both camera directions.
-    const faceScale = Math.min(.94, (cleanWidth - L.WT - 17) / (signWidth * cleanScale));
-    const x = flipped ? -42 : 42 - signWidth * faceScale;
-    const tilt = angle * 7;
-    sign = `<g transform="translate(${x} ${-170 - signHeight * faceScale}) skewY(${tilt}) scale(${faceScale})">
-      <path d="M12 2v-5m${signWidth - 24} 5v-5" fill="none" stroke="#9a8a75" stroke-width="2.5" stroke-linecap="round"/>
-      ${dutyCard(0, 0, signWidth, sharedDuty, signRows)}</g>`;
-  }
-  // The roster and the tool hooks share the same rack. The posts visibly
-  // connect the board to the near and far corners of the drip tray.
-  const uprights = sharedDuty ? `<g fill="none" stroke-linecap="round">
-    <path d="M6 -181V-81M35 -166V-14" stroke="#8d9996" stroke-width="4"/>
-    <path d="M5.4 -180V-82M34.4 -165V-15" stroke="#d2d8cf" stroke-width="1.5"/>
-    <path d="M4 -81l5 2m23 65 6 2" stroke="#899591" stroke-width="2.5"/></g>` : '';
-  const clean = `<g data-room-corner="卫生角" transform="translate(${cleanX} ${cleanY}) scale(${cleanScale})">
-    <title>卫生角</title><g transform="scale(${angle} 1)">${uprights}${cleaners}</g>${sign}</g>`;
-
-  const englishSpace = flipped ? leftWidth : rightWidth;
-  const plaqueScale = Math.min(1.08, (englishSpace - L.WT - 30) / 95, flipped ? 1.08 : L.W * .108 / 87);
-  const englishX = flipped ? L.WT + 9 : L.W * .79 - 43.5 * plaqueScale;
-  const englishY = flipped
-    ? Math.min(L.H - L.WT - 80 * plaqueScale - 3, Math.max(L.H - L.WT - 161, (cleanWing?.bottom ?? 0) + 8 + 32 * plaqueScale))
-    : L.FRONT - 35 - 77 * plaqueScale;
-  const plaque = `<g data-room-corner="英语角"${privateAction(data, 'cm-room-english', '打开英语角')} transform="translate(${englishX} ${englishY}) skewY(${flipped ? -19 : 0}) scale(${plaqueScale})"><title>英语角</title>${english}</g>`;
-  return shelves + plaque + book + clean;
+export function inkCorners(L: InkLayout, data: Scene): string {
+  const duty = data.duty && (!data.publicRoom || data.duty.readOnly) ? data.duty : undefined;
+  const plaque = rightWallPrint(L, 18, 122, 173, 104, english);
+  const roster = duty ? rightWallPrint(L, L.depth-144, L.depth-16, 216, 160, dutyCard(0,0,160,duty,5)) : '';
+  return `<g data-room-corner="英语角"${privateAction(data, 'cm-room-english', '打开英语角')}><title>英语角</title>${plaque}</g>` +
+    `<g data-room-corner="图书角"${privateAction(data, 'cm-room-book', '打开图书角')}><title>图书角</title>${bookcase(L)}${readingChair(L)}</g>` +
+    `<g data-room-corner="卫生角"><title>卫生角</title>${roster}${hangingTools(L)}${bucket(L)}</g>`;
 }

@@ -64,9 +64,29 @@ try {
   assert.equal(await viewer.locator('.room-plan .vacant-seat').count(), 8);
   await page.locator('#modalHost [data-act="modal-close"]').click();
   const x = () => page.evaluate(() => ['0-0','0-1','0-2','0-3','0-4'].map(k => window.Cls.L.pos(k).cx));
+  async function verifyJoins(target, row, groups) {
+    const tops = await target.locator('.scene-svg').evaluate((svg, row) => {
+      return Array.from(svg.querySelectorAll('[data-seat^="' + row + '-"]')).map(seat => {
+        const points = seat.querySelector('.ink-desk-top').points;
+        return { column: Number(seat.dataset.seat.split('-')[1]), edges: Array.from(points, p => [p.x, p.y]) };
+      }).sort((a, b) => a.column - b.column);
+    }, row);
+    const ends = new Set();
+    let count = 0;
+    for (const size of groups) { count += size; ends.add(count); }
+    assert.equal(tops.length, count);
+    for (let col = 1; col < tops.length; col++) {
+      const a = tops[col - 1].edges, b = tops[col].edges;
+      for (const [previous, next] of [[a[1], b[0]], [a[2], b[3]]]) {
+        if (ends.has(col)) assert(Math.abs(previous[0] - next[0]) > 15, 'a walking aisle remains between desk groups');
+        else assert.deepEqual(previous, next, 'joined desktops share the entire physical edge');
+      }
+    }
+  }
   const before = await x();
+  for (const target of [page, viewer]) await verifyJoins(target, 0, [1,3,1]);
   assert(before[1]-before[0] > before[2]-before[1]);
-  assert.equal(before[2]-before[1], before[3]-before[2]);
+  assert(Math.abs((before[2]-before[1]) - (before[3]-before[2])) < 0.001);
   assert(before[4]-before[3] > before[3]-before[2]);
   if (process.env.CLASSMEMO_SEATING_EVIDENCE) {
     await page.screenshot({path:join(process.env.CLASSMEMO_SEATING_EVIDENCE, 'seating-workbench.png')});
@@ -107,6 +127,7 @@ try {
   assert.equal(await seat('0-5').count(),0);
   assert.equal(await seat('1-5').getAttribute('data-sid'), ids[1]);
   await viewer.getByText('老师视角').waitFor();
+  for (const target of [page, viewer]) await verifyJoins(target, 1, [2,3,1]);
   await act('seat-undo');
   assert.equal(await seat('1-4').getAttribute('data-sid'), ids[1]);
 
