@@ -24,8 +24,16 @@ try {
     window.S.qb = Array.from({ length: 181 }, (_, i) => window.normQ({
       id: "pagination-" + i, stem: "分页练习 " + (i + 1), type: "short", ans: "1", score: 2, ct: i + 1,
     }));
+    const last = window.S.qb.at(-1);
+    const longWord = 'knowledgePoint'.repeat(18);
+    Object.assign(last, {
+      type: 'choice', stem: last.stem + '：已知 $x^2 + 1 = 5$，求 x 的取值。'.repeat(4),
+      opts: ['A', longWord, '$x = -2$', '其他'], ans: '$x = 2$', ana: '完整解析 ' + longWord,
+      kp: [longWord, '方程'], src: '导入 ' + longWord, img: 'illustration',
+    });
+    window.IMG.cache.illustration = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="220"><circle cx="400" cy="100" r="60" fill="steelblue"/></svg>');
     const items = window.S.qb.slice(0, 16).map(q => ({ ...q, qid: q.id }));
-    const paper = window.normPaper({ id: "pagination-paper", title: "分页练习", cids: [cls.id], items });
+    const paper = window.normPaper({ id: "pagination-paper", title: "分页练习".repeat(22), cids: [cls.id], items });
     window.S.papers = [paper];
     window.QP.pid = paper.id;
     window.S.marks = [window.normMark({
@@ -43,13 +51,55 @@ try {
   const pager = label => page.getByRole("navigation", { name: label });
   const go = (nav, n) => nav.getByRole("button", { name: "第 " + n + " 页", exact: true }).click();
   const win = await app.browserWindow(page);
-  await win.evaluate(window => window.setContentSize(960, 720));
-  await win.dispose();
   const bank = pager("题库分页");
   await bank.waitFor();
   assert.equal(await page.locator(".q-list .q-card").count(), 30);
-  const first = page.locator('[data-chg="qb-sel"]').first();
+  const firstCard = page.locator('.q-list .q-card').first();
+  const first = firstCard.getByRole('checkbox');
   const firstId = await first.getAttribute("data-id");
+  await firstCard.locator('img').evaluate(img => img.decode());
+  await firstCard.locator('summary').click();
+  for (const [width, colorScheme] of [[720, 'dark'], [1320, 'light']]) {
+    await win.evaluate((window, width) => window.setContentSize(width, 720), width);
+    await page.emulateMedia({colorScheme});
+    await page.waitForFunction(w => innerWidth === w, width);
+    const initialHeight = (await firstCard.boundingBox()).height;
+    await first.focus();
+    await first.press('Space');
+    await firstCard.locator('details[open]').waitFor();
+    assert(await first.isChecked());
+    assert(await first.evaluate(input => input === document.activeElement));
+    assert(Math.abs((await firstCard.boundingBox()).height - initialHeight) < 1, 'selection preserves the height of the expanded question');
+    assert(await firstCard.evaluate(card => {
+      const rect = card.getBoundingClientRect();
+      const elements = card.querySelectorAll('.q-stem, .q-img, .q-opts > div, .q-tags > *, .q-act button, .q-ans > span, .mx');
+      return [...elements].every(el => {
+        const r = el.getBoundingClientRect();
+        return r.left >= rect.left && r.right <= rect.right + 1 && r.bottom <= rect.bottom + 1;
+      }) && card.querySelector('.q-stem math') && card.querySelector('.q-img').naturalWidth === 1200
+        && card.nextElementSibling.getBoundingClientRect().top > rect.bottom;
+    }), 'question content and controls fit inside the selected card at ' + width);
+    const bulk = page.locator('.q-bulk');
+    assert(await bulk.evaluate(bar => bar.scrollWidth <= bar.clientWidth + 1));
+    await bulk.getByRole('button', {name:'取消选择'}).click();
+    assert(await firstCard.locator('details').evaluate(details => details.open));
+    const all = bulk.locator('[data-act="qb-sel-all"]');
+    await all.press('Enter');
+    assert.equal(await page.locator('.q-list .q-card input:checked').count(), 30);
+    const none = bulk.locator('[data-act="qb-sel-none"]');
+    assert(await none.evaluate(button => button === document.activeElement));
+    await none.press('Enter');
+  }
+  await win.evaluate(window => window.setContentSize(960, 720));
+  await win.dispose();
+  const middle = page.locator('[data-chg="qb-sel"]').nth(17);
+  await middle.scrollIntoViewIfNeeded();
+  await middle.focus();
+  const scrollTop = () => page.locator('#main > .page').evaluate(el => el.scrollTop);
+  const before = await scrollTop();
+  await middle.press('Space');
+  assert.equal(await scrollTop(), before, 'checking a question keeps the reading position');
+  await middle.press('Space');
   await first.check();
   const jump = bank.getByRole("textbox", { name: "跳转页码" });
   await jump.fill("7");
@@ -72,6 +122,25 @@ try {
   await page.evaluate(() => { window.S.qb.pop(); window.UI.go("qbank"); });
   assert.equal(await bank.locator('[aria-current="page"]').textContent(), "6");
   assert.equal(await page.locator(".q-list .q-card").count(), 30);
+
+  await page.evaluate(() => {
+    window.UI.act["qb-import"]();
+    const formula = "$" + Array.from({length: 40}, (_, i) => "a_{" + i + "}").join("+") + "$";
+    window.QI.list = [window.normQ({
+      type: "choice", stem: "阅读材料。".repeat(20) + formula + "题干末尾", opts: ["第一个选项", "最后一个选项"],
+    })];
+    window.QI.pick = {0: 1};
+    window.renderQI();
+  });
+  const imported = page.locator(".qi-tbl details");
+  await imported.locator("summary").press("Enter");
+  assert(await imported.locator(".qi-stem").getByText(/题干末尾/).isVisible());
+  assert(await imported.getByText(/最后一个选项/).isVisible());
+  assert(await imported.locator(".mx").evaluate(el => el.scrollWidth > el.clientWidth));
+  assert(await page.locator("#qiBody .tbl-wrap").evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  await imported.locator("summary").press("Enter");
+  assert.equal(await imported.getAttribute("open"), null);
+  await page.evaluate(() => window.UI.closeModal());
 
   await page.evaluate(() => window.UI.go("qpaper"));
   const picker = pager("选题区分页");

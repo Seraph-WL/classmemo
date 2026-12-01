@@ -65,3 +65,42 @@
   #modalHost .qmr { height:clamp(220px,62dvh,590px); grid-template-rows:minmax(62px,.4fr) minmax(120px,1fr); gap:8px; }
   #modalHost .qmr-imgs { min-height:0; max-height:none; }
 }
+
+/* The pane already scrolls. Let each question keep its stem, image and options together. */
+#main :is(.qp-bq-body, .qw-body) { max-height: none; overflow: visible; }
+#main .qm-grp-t {
+  align-items: baseline;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#main .qw-kps .tag {
+  max-width: 100%;
+  height: auto;
+  min-height: 22px;
+  padding-block: 2px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#main .qw-kps .tag b { flex: none; white-space: nowrap; }
+#qpPaper { container: paper-detail / inline-size; }
+#main .qw-items { container: wrong-list / inline-size; }
+@container paper-detail (max-width: 520px) {
+  .qp-item {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+  .qp-side {
+    grid-column: 2;
+    flex-flow: row wrap;
+    align-items: center;
+  }
+}
+@container wrong-list (max-width: 620px) {
+  .qw-it {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+  .qw-side { grid-column: 2; width: auto; }
+}

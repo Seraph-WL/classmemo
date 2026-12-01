@@ -597,6 +597,15 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     };
   }
   // Use the existing import dialog and current paper's print menu.
+  upstream.UI.cmImportQuestion = (question: { stem: string; opts: string[] }) => {
+    const stem = upstream.qStemHTML(question);
+    const fullStem = '<div class="qi-stem">' + stem + '</div>';
+    const short = question.stem.length <= 70;
+    if (!question.opts.length && short) return fullStem;
+    const preview = short ? stem : upstream.esc(upstream.qShort(question, 70));
+    return '<details class="cm-import-question"><summary title="展开或收起完整题目"><span>' + preview + '</span><span>收起题目</span></summary>' +
+      fullStem + upstream.qOptsHTML(question) + '</details>';
+  };
   const renderImport = upstream.renderQI;
   if (renderImport) upstream.renderQI = function () {
     renderImport.apply(this, arguments);

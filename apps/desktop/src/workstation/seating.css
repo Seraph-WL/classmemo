@@ -1,6 +1,6 @@
 .cm-seat-fields,.cm-seat-desks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin-bottom:12px}
 .cm-seat-field{display:grid;gap:5px;min-width:0;font-size:12px;font-weight:600;color:var(--ink2)}
-.cm-seat-field .sel{width:100%;min-width:0}
+.cm-seat-field :where(select).sel{width:100%;min-width:0}
 .cm-seat-mixed{margin:0 0 14px;padding:12px;border:1px solid var(--line2);border-radius:10px;min-width:0}
 .cm-seat-mixed h3{font-size:14px;color:var(--ink);margin:0 0 10px}
 .cm-seat-mixed .hint,.cf-prev .hint{margin-top:6px;color:var(--ink3);font-size:12px;line-height:1.45}

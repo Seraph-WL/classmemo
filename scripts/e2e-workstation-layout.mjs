@@ -118,6 +118,34 @@ try {
   }
   await writeFile(join(evidence, 'page-audit.json'), JSON.stringify(results, null, 2));
   assert.deepEqual(results.filter(r => r.overflow > 4 || r.lowContrast.length), []);
+  const topic = 'TemperatureMeasurementCalibration'.repeat(8);
+  await page.evaluate(async topic => {
+    await window.classmemo.request('entity.put', {
+      kind: 'question', data: {
+        stem: '计算 $' + 'a_{100}'.repeat(34) + '$', type: 'short',
+        reviewed: false, answer: '略', knowledgePoints: [topic],
+      },
+    });
+    window.UI.act['cm-review']();
+  }, topic);
+  const card = page.locator('.question-card').filter({ hasText: topic });
+  await card.waitFor();
+  for (const width of [1440, 720]) {
+    await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0].setContentSize(w, 660), width);
+    await page.waitForFunction(w => innerWidth === w, width);
+    const layout = await card.evaluate(el => {
+      const content = el.closest('.classmemo-tools-content');
+      const formula = el.querySelector('h3 .math-text');
+      const tag = el.querySelector('.pills.mt-sm .badge');
+      formula.scrollLeft = formula.scrollWidth;
+      return {
+        pageFits: content.scrollWidth <= content.clientWidth + 1,
+        cardFits: el.scrollWidth <= el.clientWidth + 1 && tag.scrollWidth <= tag.clientWidth + 1,
+        formulaScrolls: formula.scrollLeft > 0,
+      };
+    });
+    assert.deepEqual(layout, { pageFits: true, cardFits: true, formulaScrolls: true }, 'question review at ' + width);
+  }
   console.log('Verified overflow and sampled label contrast in ' + results.length + ' workbench page states.');
 } finally {
   await closeDesktop(app, server);

@@ -40,7 +40,7 @@
 .cm-char-filters { display: flex; align-items: stretch; flex-wrap: wrap; gap: 6px; }
 .cm-char-search { position: relative; display: flex; align-items: center; flex: 3 1 140px; min-width: 0; }
 .cm-char-search svg { position: absolute; left: 9px; color: var(--ink3); pointer-events: none; }
-.cm-character-library .cm-char-search input, .cm-character-library .sel, .cm-character-library .inp {
+.cm-character-library .cm-char-search input, .cm-character-library :where(select).sel, .cm-character-library .inp {
   box-sizing: border-box; border: 1px solid var(--line2); border-radius: 7px; min-width: 0; max-width: 100%; color: var(--ink);
   background-color: var(--panel); min-height: 32px; font-size: 12px;
 }
@@ -75,7 +75,7 @@
 .cm-char-editor { display: grid; gap: 12px; }
 .cm-char-fields, .cm-char-art { display: grid; gap: 9px 12px; grid-template-columns: repeat(2,minmax(0,1fr)); }
 .cm-char-field { display: grid; align-content: start; gap: 4px; min-width: 0; font-size: 12px; color: var(--ink2); }
-.cm-char-field :is(.inp, .sel) { width: 100%; }
+.cm-char-field :is(.inp, :where(select).sel) { width: 100%; }
 .cm-char-color { width: 100%; height: 32px; background: var(--panel); padding: 3px; border: 1px solid var(--line2); border-radius: 7px; cursor: pointer; }
 .cm-char-art-cell { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; min-width: 0; }
 .cm-char-art-preview { width: 100%; padding: 4px; }

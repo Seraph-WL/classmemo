@@ -148,6 +148,36 @@ try {
   assert.equal(await pos(detail),beforeSwitch);
   await session.send('Emulation.setTouchEmulationEnabled',{enabled:false}); await session.detach();
 
+  await main.evaluate(win=>win.setContentSize(960,800));
+  await page.waitForFunction(()=>innerWidth===960);
+  await page.evaluate(() => {
+    const stem = '阅读以下材料，比较两组实验数据并写出结论。'.repeat(30);
+    const kp = '比较不同地区的表达式并检验论证条件'.repeat(5);
+    const title = '跨学科数学阅读与实验数据分析小测'.repeat(3);
+    for (const question of window.S.qb) Object.assign(question, { stem, kp: [kp] });
+    for (const paper of window.S.papers) {
+      paper.title = title;
+      for (const question of paper.items) Object.assign(question, { stem, kp: [kp] });
+    }
+    window.reindex();
+  });
+  const checkFit = async (selector, minHeight) => {
+    const row = page.locator(selector).first();
+    await row.waitFor();
+    assert(await row.evaluate((el, min) => el.offsetHeight >= min &&
+      el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1, minHeight),
+    selector + ' keeps all long content inside its own bounds');
+  };
+  await go('qpaper');
+  await checkFit('.qp-bq-body', 200);
+  await checkFit('.qp-item', 200);
+  await go('qmark');
+  await checkFit('.qm-grp-t', 40);
+  await go('qwrong');
+  await checkFit('.qw-kps', 22);
+  await page.locator('[data-act="qw-tab"][data-v="class"]').click();
+  await checkFit('.qw-body', 200);
+
   await main.evaluate(win=>win.setSize(1500,590));
   await go('class');
   const rail=page.locator('#rail'), nav=page.locator('.cm-side-scroll');

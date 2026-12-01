@@ -1,0 +1,42 @@
+.q-list .q-card.sel, .qg-list .qg-item.on {
+  background-color: color-mix(in srgb, var(--panel) 93%, var(--blue));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--line2) 45%, var(--blue));
+}
+.q-card .q-chk input, .qg-item input[type="checkbox"] { accent-color: var(--blue); }
+.q-card .q-chk input:focus-visible, .qg-item input[type="checkbox"]:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+
+.q-card .q-top { flex-wrap: wrap; gap: 4px 10px; margin-bottom: 6px; }
+.q-card .q-top .q-tags { flex: 1 1 21rem; margin: 0; }
+.q-card .q-act { flex: 0 1 auto; flex-wrap: wrap; }
+.q-tags .tag {
+  max-width: 100%; height: auto; min-height: 20px; padding-block: 2px;
+  white-space: normal; overflow-wrap: anywhere; line-height: 1.4;
+}
+.q-meta, .q-opts > div, .q-ans > span {
+  min-width: 0; overflow-wrap: anywhere;
+}
+.q-list { container: question-list / inline-size; }
+@container question-list (max-width: 32rem) {
+  .q-card .q-opts.c4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container question-list (max-width: 23rem) {
+  .q-card .q-opts:is(.c2, .c4) { grid-template-columns: minmax(0, 1fr); }
+}
+
+.q-bulk { top: 0; flex-wrap: wrap; row-gap: 6px; }
+.q-bulk [data-act="qb-sel-paper"] {
+  display: block; max-width: min(25rem, 100%); overflow: hidden;
+  white-space: nowrap; text-overflow: ellipsis;
+}
+.q-bulk [data-act="qb-sel-paper"] svg { vertical-align: middle; margin-inline-end: 4px; }
+
+.qi-tbl { table-layout: fixed; }
+.qi-tbl .qi-stem, .cm-import-question > summary { overflow-wrap: anywhere; }
+.cm-import-question > summary { cursor: pointer; font-size: 12.5px; line-height: 1.6; }
+.cm-import-question > summary > span:last-child,
+.cm-import-question[open] > summary > span:first-child { display: none; }
+.cm-import-question[open] > summary > span:last-child { display: inline; color: var(--ink2); }
+.cm-import-question[open] > .qi-stem { margin-block-start: 5px; }
+@media (prefers-color-scheme: dark) {
+  .tag.kp { background: var(--blue-soft); color: var(--blue); }
+}

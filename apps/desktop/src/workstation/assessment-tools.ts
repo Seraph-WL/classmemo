@@ -1,5 +1,6 @@
 import type { Upstream } from './runtime';
 import { installGradingKey } from './grading-key';
+import './question-bank.css';
 
 type Counts = { n: number; wrong: number };
 export function frequency({ n, wrong }: Counts) {
@@ -79,8 +80,31 @@ export function installAssessmentTools(u: Upstream) {
       target[name] = original;
     });
   }
+  // The upstream selection actions redraw the page inside qbKeep. Restore the
+  // expanded answers before it restores scroll, and keep the keyboard on the
+  // same selection control when the old DOM is replaced.
+  wrap(u, 'qbKeep', prior => (rerender: () => void) => {
+    const openIds = Array.from(document.querySelectorAll('.q-list .q-det[open]'), details =>
+      details.closest('.q-card')?.querySelector<HTMLInputElement>('[data-chg="qb-sel"]')?.dataset.id);
+    const active = document.activeElement as HTMLElement | null;
+    const focusId = active?.matches('[data-chg="qb-sel"]') && active.dataset.id;
+    const bulkSelection = active?.matches('[data-act="qb-sel-all"], [data-act="qb-sel-none"]');
+    return prior(() => {
+      rerender();
+      for (const id of openIds) {
+        if (!id) continue;
+        const card = document.querySelector(`.q-list [data-id="${CSS.escape(id)}"]`)?.closest('.q-card');
+        const answer = card?.querySelector<HTMLDetailsElement>('.q-det');
+        if (answer) answer.open = true;
+      }
+      if (focusId) document.querySelector<HTMLInputElement>(`[data-chg="qb-sel"][data-id="${CSS.escape(focusId)}"]`)?.focus({preventScroll:true});
+      else if (bulkSelection) document.querySelector<HTMLButtonElement>('.q-bulk :is([data-act="qb-sel-all"],[data-act="qb-sel-none"])')?.focus({preventScroll:true});
+    });
+  });
   wrap(u.UI.pages.qbank, 'render', (prior) => (main: HTMLElement, opts) => {
     prior(main, opts);
+    const add = main.querySelector<HTMLButtonElement>('[data-act="qb-sel-paper"]');
+    if (add) add.title = add.textContent?.trim() || '';
     const result = new Map<string, Counts>();
     for (const item of u.qStats().items as Item[]) {
       if (!item.q.qid) continue;

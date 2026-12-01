@@ -1576,6 +1576,7 @@ input[type="checkbox"] {
 .question-card {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   padding: 21px 23px;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -1595,6 +1596,11 @@ input[type="checkbox"] {
   color: var(--ink2);
   line-height: 1.9;
   white-space: pre-wrap;
+}
+.question-card .badge {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .question-card .question-footer {
   display: flex;
@@ -2035,6 +2041,9 @@ input[type="checkbox"] {
 .math-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
 }
 .task-indicator {
   position: relative;

@@ -42,6 +42,10 @@ for (const marker of [
   `(items.length > QW.n ? '<button class="btn btn-light" style="align-self:center" data-act="qw-more">再看 12 道（共 ' + items.length + ' 道有人错）</button>' : '')`,
   `(chg.length > 10 && !TT.allChg ? '<button class="btn btn-xs btn-ghost" data-act="chg-all" style="margin-top:6px">显示全部 ' + chg.length + ' 条</button>' : '')`,
 ]) script = replaceUnique(script, marker, 'cmPage.footer');
+// Keep the import table compact while allowing the teacher to read a complete question before importing.
+script = replaceUnique(script,
+  `<div class="qi-stem' + (MX.has(q.stem) ? ' qi-stem-mx' : '') + '">' + (MX.has(q.stem) ? mathHTML(q.stem) : esc(qShort(q, 70))) + '</div>`,
+  `' + UI.cmImportQuestion(q) + '`);
 script = replaceUnique(script, "全选这 ' + Math.min(list.length, QB.n)", "全选本页 ' + cmPage.rows.length");
 script = replaceUnique(script, `class="qw-rk num">' + (k + 1)`, `class="qw-rk num">' + (cmPage.offset + k + 1)`);
 // Only the seeded utilities are still needed by the old teaching pages. The
@@ -104,7 +108,10 @@ scopedSummary = replaceUnique(scopedSummary, "(pointsOf(s.id) > 0 ? '+' : '') + 
 script = replaceUnique(script, originalSummary, scopedSummary);
 const notice = `/* Derived from cyberdaddyleo/workstation-teacher @ ${metadata.commit}.\n * Copyright (c) 2026 赛博老爸. Noncommercial license: third_party/workstation-teacher/LICENSE.\n * Original source preserved; this generated copy defers boot, separates CSS/JS and exposes classroom artwork and teacher-control hooks.\n */\n`;
 // Use the workbench paper color for UI surfaces. Drawings and printed documents keep their own colors.
-const themedCss = css.replace(/(background(?:-color)?:\s*)#fff(?:fff)?(?=\s*[;}])/gi, '$1var(--panel)');
+// The vendor also uses .sel as a question-card state. Restrict its standalone
+// field selectors to actual selects while preserving their original specificity.
+const themedCss = css.replace(/(background(?:-color)?:\s*)#fff(?:fff)?(?=\s*[;}])/gi, '$1var(--panel)')
+  .replace(/(^|[\s,])\.sel\b/g, '$1:where(select).sel');
 for (const [color, token] of [['#dcebfd', 'high'], ['#eef5fe', 'above'], ['#fdf3df', 'below'], ['#fdecea', 'low']]) {
   script = replaceUnique(script, "return 'background:" + color + "';", "return 'background:var(--heat-" + token + "," + color + ")';");
 }
