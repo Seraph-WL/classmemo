@@ -51,6 +51,7 @@ try {
   const pager = label => page.getByRole("navigation", { name: label });
   const compactInput = nav => nav.getByRole("textbox", { name: "当前页码", exact: true });
   async function go(nav, n) {
+    await nav.waitFor();
     const input = compactInput(nav);
     if (await input.isVisible()) {
       await input.fill(String(n));
@@ -60,6 +61,7 @@ try {
     }
   }
   async function assertCurrent(nav, n) {
+    await nav.waitFor();
     const input = compactInput(nav);
     if (await input.isVisible()) assert.equal(await input.inputValue(), String(n));
     else assert.equal(await nav.getByRole("button", { name: "第 " + n + " 页", exact: true }).getAttribute("aria-current"), "page");
