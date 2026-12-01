@@ -27,7 +27,7 @@ it('keeps the same chair in place as pupils sit down, with the nearer furniture 
       expect(chairs(occupied)).toEqual(chairs(empty));
       expect(occupied.querySelector('.stu-in ' + (flip ? '.front-figure' : '.back-figure'))).toBeTruthy();
       const origin = layout.worldSeat(key);
-      const head = layout.project(origin.x + layout.DW / 2, origin.z + chairPose.hip, chairPose.head);
+      const head = layout.project(origin.x + layout.DW / 2, origin.z + chairPose.hip, origin.height + chairPose.head);
       expect(occupied.querySelector('.stu')?.getAttribute('transform')).toBe(`translate(${head.x} ${head.y})`);
       expect(occupied.querySelector('.stu-in .seated-legs path')).toBeTruthy();
       expect(empty.querySelector('.seated-legs')).toBeNull();

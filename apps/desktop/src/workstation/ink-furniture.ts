@@ -1,4 +1,4 @@
-import { chairPose, type InkLayout, type ProjectedPoint } from './ink-layout';
+import { chairPose, daisHeight, type InkLayout, type ProjectedPoint } from './ink-layout';
 
 type Student = { id: string; name: string; group?: number };
 type Teacher = { label?: string; gender?: string };
@@ -77,6 +77,18 @@ function upright(p: ProjectedPoint) {
 function horizontalTransform(project: Project, x: number, z: number, height: number, depthScale = 1) {
   const p = project(x, z, height), right = project(x + 1, z, height), rear = project(x, z + depthScale, height);
   return `matrix(${svgNumber(right.x - p.x)} 0 ${svgNumber(rear.x - p.x)} ${svgNumber(rear.y - p.y)} ${svgNumber(p.x)} ${svgNumber(p.y)})`;
+}
+
+// Daylight from the window wall displaces raised surfaces across the same
+// floor in either camera. These silhouettes share a layer below all furniture.
+export function seatFloorShadow(L: InkLayout, key: string) {
+  const seat = L.worldSeat(key), mid = L.DW / 2;
+  const ground: Project = (x, z, h = 0) => L.project(seat.x + x + h * .49, seat.z + z + h * .34, seat.height);
+  const top = surface(0, L.DW, 17, 48, 48);
+  const pan = surface(mid - 17, mid + 17, chairPose.front, chairPose.rear, chairPose.pan);
+  const legs = [6, L.DW - 6].flatMap(x => [21,44].map(z => [[x,z,0],[x,z,48]] as Vertex[]));
+  return polygon(ground, top, 'currentColor') + polygon(ground, pan, 'currentColor') +
+    '<path d="' + strokePath(ground, ...legs) + '" stroke="currentColor" stroke-width="2.6" fill="none"/>';
 }
 
 function shadow(project: Project, x: number, z: number, rx: number, ry: number) {
@@ -218,7 +230,7 @@ function marker(kind: 'badge' | 'chip', value: string, tone: string | undefined,
 
 export function inkSeat(L: InkLayout, key: string, data: RoomData, art: FigureArt): string {
   const origin = L.worldSeat(key);
-  const project: Project = (x, z, h) => L.project(origin.x + x, origin.z + z, h);
+  const project: Project = (x, z, h = 0) => L.project(origin.x + x, origin.z + z, origin.height + h);
   const width = L.DW, mid = width / 2;
   const { cx, cy } = L.pos(key);
   const scale = project(mid, chairPose.hip).scale;
@@ -270,11 +282,12 @@ const cabinetShelf = `<rect x="-59" y="20" width="118" height="28" rx="2" fill="
 export function inkLectern(L: InkLayout, data: RoomData, art: FigureArt): string {
   const teacher = data.teacher || {};
   const mid = L.W / 2, center = mid + 16;
-  const project: Project = (x, z, h) => L.project(center + x, z, h);
-  const teacherHead = L.project(mid - 101, 47, 68);
+  const stage: Project = (x, z, h = 0) => L.project(x, z, daisHeight + h);
+  const project: Project = (x, z, h) => stage(center + x, z+12, h);
+  const teacherHead = stage(mid - 101, 65, 68);
   const body = L.flip ? art.teacherBack(teacher) : art.teacherFigure(teacher);
   const teacherPart = `<g class="teacher${L.flip ? ' back' : ''}">
-    ${shadow(L.project, mid-101, 47, 27, 9)}
+    ${shadow(stage, mid-101, 65, 27, 9)}
     <g transform="${upright(teacherHead)}"><rect x="-39" y="-40" width="84" height="109" rx="12" fill="transparent"/>
     <g class="t-in" transform="scale(.78)">${body}</g></g></g>`;
   const high = 61, front = 37, rear = 71;

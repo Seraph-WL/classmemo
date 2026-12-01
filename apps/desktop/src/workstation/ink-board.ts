@@ -1,3 +1,4 @@
+import { writingWall } from './ink-layout';
 import type { InkBoard } from './ink-class-actions';
 import './ink-board.css';
 
@@ -106,11 +107,11 @@ function paperSheet(action: string, label: string, values: string[], width: numb
   const rows = values.slice(0, 2);
   return `<g class="cm-board-shortcut cm-wall-fixture" role="button" tabindex="0" data-sact="${action}" aria-label="${label}" transform="translate(${x} ${y})">
     <title>${esc([label,...values].join(' · '))}</title>
-    <rect x="1.4" y="2" width="${width}" height="56" fill="#ad9c86" opacity=".32"/><rect width="${width}" height="56" fill="#fff9e9" stroke="#b5aa96"/>
+    <rect x="1.4" y="2" width="${width}" height="72" fill="#ad9c86" opacity=".32"/><rect width="${width}" height="72" fill="#fff9e9" stroke="#b5aa96"/>
     <rect x="${width/2-9}" y="-2.5" width="18" height="5" fill="#cab98f" opacity=".85"/>
-    ${write(label,5,15,width-10,Math.min(13,(width-10)/4),1,'font-weight="700" fill="'+ink+'"')}
-    <path d="M5 20h${width-10}m0 15H5m0 15h${width-10}" stroke="#c2c3b0" fill="none"/>
-    ${rows.map((row,i) => write(row,6,31+i*15,width-12,10,1,'fill="#514e46"')).join('')}
+    ${write(label,8,21,width-16,17,1,'font-weight="700" fill="'+ink+'"')}
+    <path d="M7 27h${width-14}m0 19H7m0 19h${width-14}" stroke="#c2c3b0" fill="none"/>
+    ${rows.map((row,i) => write(row,8,41+i*19,width-16,13.5,1,'fill="#514e46"')).join('')}
     ${hint('打开'+label,width/2,-8)}</g>`;
 }
 
@@ -122,7 +123,10 @@ const finishes = `<defs>
 </defs>`;
 
 export function inkBoard(L: Layout, data: InkBoardSceneData): string {
-  const w = Math.round(Math.min(900, L.W * .62)), cw = w - 12, pw = cw / 4, move = cw / 2 - pw;
+  // Leave real wall space for the door and timetable even in a one-desk room.
+  const wallSpan = writingWall(L.W).board;
+  const scale = Math.min(1.42, 1.23 + wallSpan / 3000);
+  const w = wallSpan / scale, cw = w - 12, pw = cw / 4, move = pw;
   const isPublic = !!data.publicRoom, board = data.chalkboard, open = !!board?.open;
   const custom = board && (board.left || board.right || board.screen) ? board : undefined;
   const daily = isPublic ? {} : data.board ?? {};
@@ -146,21 +150,21 @@ export function inkBoard(L: Layout, data: InkBoardSceneData): string {
   const chalk = '<g stroke-linecap="round"><path d="m13 95 10 .1m3.5-.3 5.9-.2" stroke="#fff9e1" stroke-width="2.8"/>' +
     '<path d="m37 95 7.7-.7" stroke="#e7c58c" stroke-width="2.8"/><rect x="' + (w - 44) + '" y="89.5" width="21" height="5.4" rx="1.6" fill="#9c8571" stroke="#6b635a"/>' +
     '<path d="M' + (w - 43) + ' 94h19" stroke="#59655d" stroke-width="2"/></g>';
-  let controls = '';
+  let controls = '', chalkAction = '';
   if (!isPublic) {
-    const margin = (L.W-w)/2;
-    const paperWidth = Math.min(110,margin-36), px = w + (margin-paperWidth-20)/2;
+    const margin = (L.W-wallSpan)/2;
+    const paperWidth = Math.min(183,margin-38), px = wallSpan + (margin-paperWidth-20)/2;
     if (daily.leftAct === 'ctt-open') controls += paperSheet('ctt-open','班级课表',
       daily.leftItems?.map(item=>item.t) ?? daily.leftLines ?? [],paperWidth,px,-11);
     if (daily.rightAct === 'duty-open') controls += paperSheet('duty-open','值日安排',
-      (daily.rightLines ?? []).slice(0,1),paperWidth,px,53);
-    controls += `<g class="cm-wall-fixture" data-sact="cm-board-edit" tabindex="0" role="button" aria-label="编辑板书" transform="translate(7 87)">
+      (daily.rightLines ?? []).slice(0,1),paperWidth,px,70);
+    chalkAction = `<g class="cm-wall-fixture" data-sact="cm-board-edit" tabindex="0" role="button" aria-label="编辑板书" transform="translate(7 87)">
       <title>拿起粉笔，编辑板书</title><rect x="-5" y="-3" width="47" height="18" fill="transparent"/>
       <path d="m6 7 12-.1m4 .2 7-.4" stroke="#fffbe6" stroke-width="3.8" stroke-linecap="round"/>
       <path d="m31 7 10-1" stroke="#f3c88a" stroke-width="3.8" stroke-linecap="round"/>${hint('编辑板书',23,20)}</g>`;
   }
-  return finishes + '<g class="cm-board-assembly" transform="translate(' + (L.W-w)/2 + ' ' + (L.FRONT - 173) + ')">' +
-    '<g class="cm-ink-board" style="--cm-board-progress:' + Number(open) + ';--cm-board-travel:' + move + 'px">' +
+  return finishes + '<g class="cm-board-assembly" transform="translate(' + (L.W-wallSpan)/2 + ' ' + (L.FRONT - 204) + ')">' +
+    '<g transform="scale(' + scale + ')"><g class="cm-ink-board" style="--cm-board-progress:' + Number(open) + ';--cm-board-travel:' + move + 'px">' +
     (isPublic ? '' : '<title>轻点或拖动把手，展开或合上智慧屏</title>') +
     '<rect x="1.8" y="4" width="' + w + '" height="94" rx="4" fill="#6d776a" opacity=".2"/>' +
     '<rect width="' + w + '" height="95" rx="3.3" fill="url(#ink-board-rim)" stroke="#6e7d73" stroke-width="1.6"/>' +
@@ -174,7 +178,7 @@ export function inkBoard(L: Layout, data: InkBoardSceneData): string {
       'text-anchor="middle" fill="#f4f2db" font-weight="600"') + '</g>' : '') +
     '</g><path d="M2 2h' + (w-4) + 'M1 92h' + (w-2) + '" fill="none" stroke="#edf0df" stroke-width="1.2"/>' +
     '<rect x="-2" y="95" width="' + (w+4) + '" height="4" rx="1.8" fill="#a7b2a9" stroke="#76857b" stroke-width=".9"/>' + chalk +
-    '</g>' + controls + '</g>';
+    '</g>' + chalkAction + '</g>' + controls + '</g>';
 }
 
 // The rear wall stays upright as the teacher looks out from the lectern.
@@ -182,7 +186,8 @@ export function rearBulletin(width: number, data: InkBoardSceneData, duty: {name
   const isPublic = !!data.publicRoom;
   const board = isPublic ? {} : data.board ?? {};
   const sharedDuty = duty && (!isPublic || duty.readOnly);
-  const w = Math.min(720,width*.62);
+  const scale = 1.24;
+  const w = Math.min(720,width*.62) / scale;
   const drawingWidth = Math.min(86,w*.14);
   const leftWidth = (w-drawingWidth-36)*.56, rightWidth = w-drawingWidth-36-leftWidth;
   const left = isPublic ? [{t:data.publicTitle || '我们的教室'}] :
@@ -196,7 +201,7 @@ export function rearBulletin(width: number, data: InkBoardSceneData, duty: {name
   const plant = `<g transform="translate(${w-drawingWidth/2-12} 47)" fill="none" stroke="#d2d6ac" stroke-width="1.5" stroke-linecap="round">
     <path d="M-10 33Q-4 14-2 0T8-27M-6 19Q-22 17-24 6q15-1 18 13Zm4-17Q-15-3-14-13-2-8-2 2Zm3-12Q0-24 11-30q3 12-10 20Zm-4 22Q8-4 20-1 17 10-3 12Z"/>
     <path d="M-22 35q11-4 23-2m-17 5 11-1" opacity=".7"/></g>`;
-  return `<g class="cm-rear-bulletin" transform="translate(${-w/2} -194)" font-family="Kaiti SC,STKaiti,KaiTi,serif">
+  return `<g class="cm-rear-bulletin" transform="translate(${-w*scale/2} -215) scale(${scale})" font-family="Kaiti SC,STKaiti,KaiTi,serif">
     <rect x="2" y="4" width="${w}" height="106" fill="#969088" opacity=".26" rx="2"/>
     <rect width="${w}" height="106" rx="2" fill="url(#room-birch)" stroke="#a08b72" stroke-width="1.6"/>
     <rect x="4" y="4" width="${w-8}" height="97" fill="#40564e" stroke="#897b68"/>

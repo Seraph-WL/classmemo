@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { inkLayout } from './ink-layout';
+import { daisDepth, daisHeight, inkLayout, writingWall } from './ink-layout';
 
 it('reserves the lectern and side passages for a one-seat class with four extra desks', () => {
   const layout = inkLayout(1, 1, 0, 1, { l: 2, r: 2 });
@@ -8,7 +8,11 @@ it('reserves the lectern and side passages for a one-seat class with four extra 
   for (const seat of wings) {
     expect(Math.abs(seat.x + layout.DW / 2 - layout.W / 2) - layout.DW / 2).toBeGreaterThan(150);
     expect(Math.min(seat.x, layout.W - seat.x - layout.DW) - layout.WT).toBeGreaterThan(100);
-    expect(layout.worldSeat('0-0').z - seat.z).toBe(layout.ROW);
+    const wall = writingWall(layout.W);
+    expect(seat.height).toBe(daisHeight);
+    expect(seat.x).toBeGreaterThanOrEqual((layout.W-wall.dais)/2);
+    expect(seat.x+layout.DW).toBeLessThanOrEqual((layout.W+wall.dais)/2);
+    expect(layout.worldSeat('0-0').z).toBeGreaterThan(daisDepth+70);
   }
 });
 
@@ -36,5 +40,18 @@ it('keeps the full length of every sill, rail and wall joint on a straight proje
       const area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
       expect(area).toBeCloseTo(0, 6);
     }
+  }
+});
+
+it('keeps the wall rectangular and the dais against the board wall with standing room at both ends', () => {
+  for (const flip of [false,true]) for (const extra of [0,700]) {
+    const room = inkLayout(7,3,extra,2,undefined,flip);
+    const { board, dais } = writingWall(room.W);
+    expect((dais-board)/2).toBeGreaterThanOrEqual(room.DW*2/3);
+    expect((room.W-dais)/2).toBeGreaterThan(100);
+    const wall = room.project(room.WT,0), rear = room.project(room.WT,room.depth);
+    expect(wall.x).toBe(rear.x);
+    expect(room.project(room.W-room.WT,0).y).toBe(wall.y);
+    expect(wall.y-room.project(room.WT,0,daisHeight).y).toBe(daisHeight);
   }
 });

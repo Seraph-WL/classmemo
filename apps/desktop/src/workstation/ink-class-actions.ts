@@ -1,7 +1,7 @@
 import { chalkboardTextLimits as limits } from '@classmemo/shared';
 import type { Upstream } from './runtime';
-import { classroomHonors } from './ink-honors';
-import { escapeMarkup } from './classroom-model';
+import { classroomHonors, periodStart, type Point } from './ink-honors';
+import { escapeMarkup, preferences } from './classroom-model';
 import { action, button } from './classroom-dialogs';
 import './ink-class-actions.css';
 
@@ -212,10 +212,23 @@ const boardSelector = '#stage :is([data-sact="cm-board-toggle"],[data-sact="cm-b
 function showHonors(u: Upstream, period: 'week' | 'month') {
   const cls = u.curCls();
   if (!cls) return;
-  const list = classroomHonors(cls,u.S.points)[period];
-  const rows = list.map((item,index) =>
-    '<li><span>'+ (index+1) +'</span><b>'+escapeMarkup(item.name)+'</b><strong>+'+item.pts+'</strong></li>').join('');
-  u.UI.modal({title: period === 'week' ? '本周之星' : '本月之星', cls: 'cm-modal cm-ink-dialog',
+  const now = new Date(), from = periodStart(period,now);
+  const points: Point[] = u.S.points ?? [];
+  const list = classroomHonors(cls,points,now)[period];
+  const byStudent = new Map<string,Point[]>();
+  for (const p of points) {
+    if (p.cid !== cls.id || !Number.isFinite(p.d) || !(p.t >= from && p.t <= now.getTime())) continue;
+    const records = byStudent.get(p.sid);
+    if (records) records.push(p); else byStudent.set(p.sid,[p]);
+  }
+  const date = new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  const rows = list.map((item,index) => {
+    const entries = (byStudent.get(item.sid) ?? []).sort((a,b)=>b.t-a.t).map(p =>
+      '<div class="cm-point-entry"><time>'+date.format(p.t)+'</time><span>'+escapeMarkup(p.r || '课堂点评')+'</span><b>'+(p.d>0 ? '+' : '')+p.d+'</b></div>').join('');
+    return '<li><details><summary><span>'+ (index+1) +'</span>　<b>'+escapeMarkup(item.name)+'</b><strong>+'+item.pts+
+      '</strong></summary>'+entries+'</details></li>';
+  }).join('');
+  u.UI.modal({title: period === 'week' ? '本周之星' : '本月之星', cls: 'cm-modal cm-ink-dialog', foot:false,
     body: '<p class="cm-hint">'+escapeMarkup(cls.name)+' · '+ (period === 'week' ? '本周一' : '本月一日') +'至今的课堂点评净积分</p>' +
       (rows ? '<ol class="cm-honors-list">'+rows+'</ol>' : '<p>本期还没有正积分记录。</p>')});
 }
@@ -247,6 +260,16 @@ export function installInkClassActions(u: Upstream): () => void {
     'cm-write-right': () => editBoard(u,'right'),
     'cm-honors-week': () => showHonors(u,'week'),
     'cm-honors-month': () => showHonors(u,'month'),
+    'cm-wall-roster': () => {
+      const cls = u.curCls();
+      if (!cls) return;
+      const birthday = u.isHr(cls.id);
+      if (birthday && !preferences(u).birthdays) return;
+      const list: {name:string;date:string}[] = birthday ? u.monthBirthdays(cls) : u.riseStars(cls);
+      u.UI.modal({title:birthday ? '本月寿星' : '进步之星',cls:'cm-modal cm-ink-dialog',foot:false,
+        body:'<p class="cm-hint">'+escapeMarkup(cls.name)+'</p><ul class="cm-honors-list">'+list.map(item =>
+          '<li><b>'+escapeMarkup(item.name)+'</b><strong>'+escapeMarkup(item.date)+'</strong></li>').join('')+'</ul>'});
+    },
     'cm-board-edit': () => editBoard(u),
     'cm-room-book': () => readingCorner(u),
     'cm-room-english': () => englishCorner(u),

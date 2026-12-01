@@ -214,9 +214,28 @@ it('edits the selected sliding leaf, operates the drawn handles, and opens duty 
 it('opens the period ranking for the current class with escaped student names', () => {
   const u = scene();
   u.curCls().students = [{id:'a1',name:'<小云>'}];
-  u.S.points = [{cid:'a',sid:'a1',d:3,t:Date.now()}];
+  const t = Date.now();
+  u.S.points = [{cid:'a',sid:'a1',d:4,t,r:'主动提问'}, {cid:'a',sid:'a1',d:-1,t,r:'作业迟交'},
+    {cid:'b',sid:'a1',d:3,t,r:'其他班记录'}, {cid:'a',sid:'a1',d:2,t:0,r:'往年记录'}];
   document.querySelector('#stage svg')!.innerHTML = '<g data-sact="cm-honors-month" tabindex="0"></g>';
   keyboard('Enter','[data-sact="cm-honors-month"]');
   expect(u.UI.modalCtx.title).toBe('本月之星');
-  expect(document.querySelector('.cm-honors-list li')?.textContent).toBe('1<小云>+3');
+  expect(document.querySelector('.cm-honors-list summary')?.textContent?.replace(/\s/g,'')).toBe('1<小云>+3');
+  const entries = [...document.querySelectorAll('.cm-point-entry')].map(el=>el.textContent);
+  expect(entries).toHaveLength(2);
+  expect(entries.join(' ')).toMatch(/主动提问\+4/);
+  expect(entries.join(' ')).toContain('作业迟交-1');
+});
+
+it('opens a full monthly birthday list and respects the teacher display setting', () => {
+  const u = scene();
+  u.isHr = () => true;
+  u.monthBirthdays = () => [{name:'小云',date:'12月9日'}];
+  u.UI.act['cm-wall-roster']();
+  expect(u.UI.modalCtx.title).toBe('本月寿星');
+  expect(document.querySelector('.cm-honors-list li')?.textContent).toBe('小云12月9日');
+  u.UI.closeModal();
+  u.S.settings.classroom = {birthdays:false};
+  u.UI.act['cm-wall-roster']();
+  expect(u.UI.modalCtx).toBeNull();
 });

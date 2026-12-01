@@ -2,8 +2,8 @@ import type { ClassroomHonors } from './ink-honors';
 import { inkArchitecture } from './ink-architecture';
 import { inkBoard, rearBulletin, type InkBoardSceneData } from './ink-board';
 import { inkCorners } from './ink-corners';
-import { inkSeat, inkLectern } from './ink-furniture';
-import { inkLayout, type InkLayout } from './ink-layout';
+import { inkSeat, inkLectern, seatFloorShadow } from './ink-furniture';
+import { inkLayout, writingWall, type InkLayout } from './ink-layout';
 
 export { inkLayout };
 
@@ -22,7 +22,7 @@ function xml(value: string) {
 }
 
 function wallClock(L: InkLayout) {
-  const x = L.W / 2, y = L.FRONT - 210, r = Math.min(16, L.W * .018);
+  const x = L.W / 2, y = L.FRONT - 234, r = Math.min(16, L.W * .018);
   const marks = Array.from({ length: 12 }, (_, i) =>
     `<path d="M${x} ${y-r+2.3}v2.2" transform="rotate(${i*30} ${x} ${y})"/>`).join('');
   return `<g class="clock" data-cx="${x}" data-cy="${y}" pointer-events="none" aria-hidden="true">
@@ -40,7 +40,7 @@ function notices(L: InkLayout, data: Scene) {
     const winners = data.honors![period].slice(0,3);
     const accent = index ? '#487777' : '#a15e39';
     const x = L.W/2 + (index ? 29 : -29-width);
-    const y = L.FRONT - 233;
+    const y = L.FRONT - 257;
     const text = winners.map(s => s.name).join('、') || '暂无获星同学';
     const limit = Math.floor((width-38)/11);
     const label = Array.from(text).length > limit ? Array.from(text).slice(0,limit-1).join('')+'…' : text;
@@ -58,11 +58,16 @@ function birthdaySlip(L: InkLayout, data: Scene) {
   if (data.publicRoom || board?.hideRightBoard || !board?.bdays?.length) return '';
   const names = board.bdays.map(s => s.name).join('、');
   const title = board.rTitle || '本月寿星';
-  return `<g transform="translate(${L.WT + 18} ${L.FRONT-231}) rotate(-2)">
-    <title>${xml(title+' · '+names)}</title><rect x="1" y="2" width="72" height="41" fill="#b3a6a0" opacity=".3"/>
-    <rect width="72" height="41" fill="#fff3e9" stroke="#c8ad99"/><circle cx="36" cy="2" r="2" fill="#a76959"/>
-    <text x="36" y="17" text-anchor="middle" font-size="10" fill="#935c4e">${xml(title)}</text>
-    <text x="36" y="32" text-anchor="middle" font-size="10" fill="#625448">${xml(Array.from(names).length>6 ? Array.from(names).slice(0,5).join('')+'…' : names)}</text></g>`;
+  const width = Math.min(204,(L.W-writingWall(L.W).board)/2 - 48);
+  const summary = board.bdays.slice(0,2).map(s => s.name).join('、');
+  const chars = Math.floor((width-18)/14);
+  const preview = Array.from(summary).length > chars ? Array.from(summary).slice(0,chars-1).join('')+'…' :
+    summary + (board.bdays.length>2 ? '…' : '');
+  return `<g class="cm-wall-fixture" role="button" tabindex="0" data-sact="cm-wall-roster" aria-label="${xml(title)}，查看名单" transform="translate(${L.WT + 12} ${L.FRONT-252})">
+    <title>${xml(title+' · '+names)}</title><rect x="1" y="2" width="${width}" height="57" rx="2" fill="#b3a6a0" opacity=".3"/>
+    <rect width="${width}" height="57" rx="2" fill="#fff3e9" stroke="#c8ad99"/><circle cx="${width/2}" cy="2" r="2" fill="#a76959"/>
+    <text x="9" y="24" font-weight="700" font-size="17" fill="#935c4e">${xml(title)}</text>
+    <text x="9" y="46" font-size="14" fill="#625448">${xml(preview)}</text></g>`;
 }
 
 function teachingWall(L: InkLayout, data: Scene) {
@@ -80,15 +85,17 @@ export function inkScene(data: Scene, art: Art) {
   const L = art.layout(data.rows, data.pairs, data.extra, data.per, data.side, data.flip);
   const row = (keys: string[], side = false) => `<g class="row${side ? ' side-row' : ''}">${keys.map(key => inkSeat(L, key, data, art)).join('')}</g>`;
   const sideKeys = [...Array.from({ length: L.side.l }, (_, n) => 'L'+n), ...Array.from({ length: L.side.r }, (_, n) => 'R'+n)];
-  const rows = Array.from({ length: data.rows }, (_, i) => {
+  const rowKeys = Array.from({ length: data.rows }, (_, i) => {
     const r = L.flip ? data.rows - i - 1 : i;
     const count = data.rowColumns?.[r] ?? data.pairs * data.per;
-    return row(Array.from({ length: count }, (_, n) => r + '-' + (L.flip ? count-n-1 : n)));
-  }).join('');
+    return Array.from({ length: count }, (_, n) => r + '-' + (L.flip ? count-n-1 : n));
+  });
+  const rows = rowKeys.map(keys => row(keys)).join('');
+  const shade = [...sideKeys, ...rowKeys.flat()].map(key => seatFloorShadow(L, key)).join('');
   const seatsByLectern = sideKeys.length ? row(sideKeys, true) : '';
   const podium = inkLectern(L, data, art);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" class="scene-svg ink-classroom${L.flip ? ' flip' : ''}" width="${L.W}" height="${L.H}" viewBox="0 0 ${L.W} ${L.H}">` +
-    inkArchitecture(L) + teachingWall(L, data) + inkCorners(L, data) +
+    inkArchitecture(L) + '<g class="cm-floor-shadows" color="#686075" opacity=".16" pointer-events="none" aria-hidden="true">' + shade + '</g>' + teachingWall(L, data) + inkCorners(L, data) +
     (L.flip ? rows + seatsByLectern + podium : podium + seatsByLectern + rows) + '<g class="fx-layer"></g></svg>';
   return { svg, L };
 }
