@@ -1,3 +1,5 @@
+import { classroomAgenda } from './class-agenda';
+import { teacherAgenda, teacherPeriods, type DayPeriod, type TeacherAgenda } from './teacher-agenda';
 import { installAttendance } from './attendance';
 import { installDatePicker } from '../components/date-picker';
 import { nativeReadingPanes } from './pane-scroll';
@@ -252,20 +254,10 @@ export function createPrintProxy(bridge: DesktopBridge, onError: (message: strin
 }
 
 export type MainPage = "class" | "students" | "qpaper" | "scores" | "timetable" | "settings" | "qbank";
-export interface DayPeriod {
-  id: string;
-  period: string;
-  start: string;
-  end: string;
-  title: string;
-  room: string;
-  kind: string;
-  classId?: string;
-  changed: boolean;
-  cancelled: boolean;
-}
+export type { DayPeriod } from "./teacher-agenda";
 export interface WorkstationRuntime {
   daySchedule: (date: string) => DayPeriod[];
+  todayAgenda: (now: Date) => TeacherAgenda;
   gradedQuestions: (assessmentId: string) => Record<string, string[]>;
   returnTo: (page?: MainPage, classId?: string, section?: string) => Promise<void>;
   flush: () => Promise<void>;
@@ -547,14 +539,13 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   upstream.UI.act["cm-todos"] = () => open("todos");
   // The rail keeps its quick entry and checkboxes. Its full list opens the
   // same manager as the sidebar, including personal tasks without a class.
+  const agenda = classroomAgenda(upstream);
   const renderRail = upstream.Cls?.renderRail;
   if (renderRail) upstream.Cls.renderRail = function (element?: HTMLElement) {
     renderRail.call(this, element);
     const rail = element || document.getElementById("rail");
     if (!rail || upstream.UI.page !== "class") return;
-    // The cross-class timetable and totals belong to Today. Keep this rail in the classroom context.
-    rail?.querySelector(".rail-date")?.closest(".rail-sec")?.remove();
-    rail?.querySelector('.rail-sec > .rail-k > [data-page="timetable"]')?.closest(".rail-sec")?.remove();
+    agenda.update(rail);
     const currentClass = upstream.S.settings.cur;
     const otherClassTodos = new Set(upstream.S.todos.filter((todo: Upstream) => todo.cid && todo.cid !== currentClass).map((todo: Upstream) => todo.id));
     rail?.querySelectorAll<HTMLInputElement>('.todo [data-chg="todo-done"]').forEach(input => {
@@ -889,18 +880,12 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     externalPending = true;
     do { await refreshExternal(); } while (externalPending && safeToRefresh());
   }
+  const daySchedule = (date: string) => teacherPeriods(upstream, date).map(p => ({
+    ...p, classId: repository.entityId("class", p.classId),
+  }));
   return {
     flush: () => queue.flush(), context, status: () => queue.status, refresh,
-    daySchedule: date => upstream.lessonsOn(date).map((entry: Upstream): DayPeriod => {
-      const slot = entry.slot || entry.base || {};
-      const cls = slot.cid && upstream.clsById(slot.cid);
-      return {
-        id: entry.pid, period: entry.p.name, start: entry.p.start, end: entry.p.end,
-        title: cls?.name || slot.note || slot.kind || "课程", room: slot.room || "", kind: slot.kind || "",
-        classId: cls ? repository.entityId("class", cls.id) : undefined,
-        changed: entry.changed, cancelled: entry.cancelled,
-      };
-    }).sort((a: DayPeriod, b: DayPeriod) => upstream.timeMin(a.start) - upstream.timeMin(b.start)),
+    daySchedule, todayAgenda: now => teacherAgenda(upstream, now, daySchedule),
     gradedQuestions: (assessmentId) => {
       const eid = repository.rawKey("assessment", assessmentId);
       const pid = eid && upstream.examById(eid)?.paper;
@@ -943,6 +928,8 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       studentDrawer = undefined;
     },
     dispose: () => {
+      if (renderRail) upstream.Cls.renderRail = renderRail;
+      agenda.dispose();
       disposeCalendar();
       disposed = true; cancelRestore(); panes.dispose(); sidebar.dispose(); restoreCharacterControls(); restoreNotices(); restoreSeating(); restoreAttendance(); restoreWelcome(); restorePagination(); restoreAssessment(); restoreHomework(); restoreClassroom(); upstream.UI.go = navigate; restoreBrand(); clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
       window.open = oldOpen; window.removeEventListener("beforeunload", beforeUnload);

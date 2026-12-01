@@ -1,0 +1,72 @@
+.cm-overview [data-agenda-toggle] {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  margin-inline-start: auto;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--ink2);
+}
+.cm-overview [data-agenda-toggle]::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+.cm-overview [data-agenda-toggle][aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .cm-overview [data-agenda-toggle]::after { transition: transform 120ms ease-out; }
+}
+.cm-overview [data-agenda-toggle][aria-expanded="true"] { background: var(--fill2); color: var(--ink); }
+.cm-overview[data-open="false"] [data-agenda-toggle],
+.cm-overview [data-agenda-toggle][hidden],
+#rail .cm-class-agenda[hidden],
+.cm-class-agenda [data-agenda-list][hidden] { display: none; }
+.cm-class-agenda [data-agenda-next],
+.cm-class-agenda [data-agenda-period] > :is(button, div) {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: start;
+}
+.cm-class-agenda [data-agenda-next] {
+  padding: 9px 10px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+}
+.cm-class-agenda :is(.cm-agenda-time, .cm-agenda-place) {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  min-width: 0;
+  line-height: 1.4;
+}
+.cm-class-agenda small { color: var(--ink2); font-size: 11.5px; }
+.cm-class-agenda time { font-variant-numeric: tabular-nums; }
+.cm-class-agenda [data-agenda-next] time { font-size: 15px; font-weight: 650; }
+.cm-class-agenda .cm-agenda-place strong { font-size: 13px; font-weight: 600; }
+.cm-class-agenda svg { color: var(--ink2); }
+.cm-class-agenda [data-agenda-list] { list-style: none; margin: 0; padding: 0; }
+.cm-class-agenda [data-agenda-next] + [data-agenda-list] { margin-top: 7px; }
+.cm-class-agenda [data-agenda-period] > :is(button, div) {
+  padding: 6px 5px;
+  min-height: 35px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.cm-class-agenda .cm-agenda-cancelled strong { text-decoration: line-through; color: var(--ink2); }
+.cm-class-agenda [aria-current="time"] time { font-weight: 700; }
+@media (hover: hover) {
+  .cm-overview [data-agenda-toggle]:hover,
+  .cm-class-agenda button:hover { background: var(--fill2); }
+}
+.cm-overview [data-agenda-toggle]:focus-visible,
+.cm-class-agenda button:focus-visible { outline: 2px solid var(--ink2); outline-offset: -2px; }

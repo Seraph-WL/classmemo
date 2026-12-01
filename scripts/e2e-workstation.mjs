@@ -304,7 +304,8 @@ try {
   await primary('今日工作台').click();
   await page.getByRole('button', {name:course.label, exact:true}).click();
   await page.waitForFunction(cid => !document.getElementById('app').dataset.workspacePage && window.S.settings.cur === cid, course.classId);
-  assert.equal(await page.locator('#rail .rail-date, #rail .lsn').count(), 0);
+  assert.equal(await page.locator('#rail .rail-date').count(), 0);
+  assert.equal(await page.evaluate(() => window.Cls.mode), 'daily', 'selecting a dated lesson enters teaching mode');
   await page.locator('#stage .scene-svg').waitFor();
   await page.locator('#app .nav [data-act="cm-today"]').click();
   await page.getByRole('button', { name: '查看课表', exact: true }).click();

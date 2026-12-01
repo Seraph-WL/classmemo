@@ -207,7 +207,17 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     if (today !== date) {
       date = today;
       dailyRail.sync();
-      if (ui.page === 'class') { u.drawScene(); u.Cls.renderRail(); }
+      if (ui.page === 'class') {
+        // Midnight refreshes duty and attendance. Keep the teacher's unfinished quick note.
+        const draft = document.querySelector<HTMLInputElement>('#rail #todoNew');
+        const focused = !!draft && document.activeElement === draft;
+        u.drawScene();
+        u.Cls.renderRail();
+        if (draft && (draft.value || focused)) {
+          document.querySelector('#rail #todoNew')?.replaceWith(draft);
+          if (focused) draft.focus({preventScroll: true});
+        }
+      }
       else if (open && selected?.kind === 'classroom' && selected.duty && publicClassId === u.curCls()?.id) update(currentRoom(selected.title));
       if (document.querySelector('#dutyBody')) u.renderDutyModal(false);
     }

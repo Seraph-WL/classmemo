@@ -64,12 +64,14 @@ async function verifyTwoColumns(destination, embedded = false) {
   await main.waitFor();
   assert.equal(await page.locator('.cm-overview').isVisible(), false, destination + ' has no overview strip');
   assert.equal(await page.getByRole('button', {name:/^(展开|收起)课堂概况$/}).count(), 0);
-  const left = await side.evaluate(el => el.getBoundingClientRect().right);
   const bounds = await main.evaluate(el => {
+    // A navigation can change the sidebar's width limit. Measure both edges
+    // in one layout sample so a resize between Playwright calls cannot skew it.
+    const sidebarRight = document.getElementById('cm-workstation-sidebar').getBoundingClientRect().right;
     const rect = el.getBoundingClientRect();
-    return { left:rect.left, right:rect.right, windowWidth:innerWidth };
+    return { sidebarRight, left:rect.left, right:rect.right, windowWidth:innerWidth };
   });
-  assert(Math.abs(bounds.left - left) <= 1, destination + ' starts at the sidebar');
+  assert(Math.abs(bounds.left - bounds.sidebarRight) <= 1, destination + ' starts at the sidebar: ' + JSON.stringify(bounds));
   assert(Math.abs(bounds.right - bounds.windowWidth) <= 1, destination + ' uses the entire available width');
   result.push({description:destination + ' uses two columns', ...bounds});
 }

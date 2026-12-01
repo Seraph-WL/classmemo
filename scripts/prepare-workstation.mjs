@@ -26,6 +26,12 @@ function replaceUnique(input, marker, value) {
 // These forms reject an empty date or silently replace it with today when saved.
 script = script.replace(/type="date" id="(?:exDate|pgDate|mvDate|hwDate|recDate|qpPubD)"/g, '$& required');
 script = replaceUnique(script, 'data-chg="qp-date" style=', 'required data-chg="qp-date" style=');
+// The teacher agenda renders its own rail section. Avoid scanning two weeks of
+// lessons and constructing a second timetable when attendance or homework changes.
+const oldRailStart = script.indexOf('  var d = new Date(), st = S.settings, wk = weekNo(), c = curCls();');
+const classSections = script.indexOf('  if (c && isHr(c.id)) h += hrRailAtt(c)');
+if (oldRailStart < 0 || classSections <= oldRailStart) throw new Error('Cannot locate the original teacher agenda.');
+script = replaceUnique(script, script.slice(oldRailStart, classSections), "  var c = curCls(), h = '';\n");
 // Each list already owns its sorting, filters and selection. Only replace its
 // incremental slice with the desktop pager after the upstream filter has run.
 for (const [marker, call] of [

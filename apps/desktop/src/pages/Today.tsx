@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BookOpen, ChevronRight, Plus } from "lucide-react";
 import type { LessonData, RecordData, TodoData } from "@classmemo/shared";
 import { displayDate, localDate, putEntity, request } from "../api";
@@ -6,39 +6,56 @@ import { useApp } from "../app-context";
 import { CollaborationInbox } from "../components/TeacherCollaboration";
 import { Badge, Button, CheckButton, InlineError, Loading, PageHeader, Panel, TextLink } from "../components/ui";
 import { useEntities, useOperation } from "../hooks";
-import type { DayPeriod, WorkstationRuntime } from "../workstation/runtime";
+import { currentPeriod, currentTeachingPeriod, nextTeachingPeriod, periodChangeLabel, type DayPeriod, type TeacherAgenda } from "../workstation/teacher-agenda";
 
-function CourseSchedule({ periods, date }: { periods: DayPeriod[]; date: Date }) {
+function PeriodList({ periods, day, now }: { periods: DayPeriod[]; day: string; now?: Date }) {
   const app = useApp();
-  const minutes = date.getHours() * 60 + date.getMinutes();
-  const time = (value: string) => {
-    const [hours, mins] = value.split(":").map(Number);
-    return hours * 60 + mins;
-  };
-  const current = periods.find(p => !p.cancelled && time(p.start) <= minutes && minutes < time(p.end));
-  const next = periods.find(p => !p.cancelled && minutes < time(p.start));
+  const current = now && (currentTeachingPeriod(periods, now) ?? currentPeriod(periods, now));
+  const next = now && nextTeachingPeriod(periods, now);
+  return <ol className="today-periods" data-date={day}>
+    {periods.map(p => {
+      const active = current === p;
+      const upcoming = !current?.classId && next === p;
+      const detail = [p.period, p.kind !== "正课" && p.kind !== p.title && p.kind, p.room].filter(Boolean).join(" · ");
+      const change = periodChangeLabel(p);
+      const label = active ? (p.classId ? "上课中" : "进行中") : upcoming ? "下一节" : "";
+      const content = <>
+        <span className="today-time"><strong>{p.start}</strong><small>{p.end}</small></span>
+        <span className="today-subject"><strong>{p.title}</strong><small>{detail}</small></span>
+        <span className="today-period-state">
+          {change && <Badge>{change}</Badge>}
+          {label && <Badge tone={active || upcoming ? "green" : ""}>{label}</Badge>}
+        </span>
+      </>;
+      return <li key={p.id} data-current={active || upcoming || undefined} data-cancelled={p.cancelled || undefined}>
+        {p.classId && !p.cancelled
+          ? <button type="button" aria-label={(now ? "" : day + " ") + p.period + "，进入" + p.title + "课堂"} onClick={() => void app.navigate({ page: "classroom", action: "teach", classId: p.classId })}>{content}<ChevronRight size={16} aria-hidden="true" /></button>
+          : <div>{content}</div>}
+      </li>;
+    })}
+  </ol>;
+}
+
+function CourseSchedule({ agenda, date }: { agenda: TeacherAgenda; date: Date }) {
+  const app = useApp();
+  const { periods, nextDay, week } = agenda;
+  const todayCount = periods.filter(p => p.classId && !p.cancelled).length;
+  const nextDate = nextDay && new Date(nextDay.date + "T12:00:00");
   return <Panel title="今日课表" action={<TextLink onClick={() => void app.navigate({ page: "lessons", action: "timetable" })}>查看课表</TextLink>}>
-    {periods.length ? <ol className="today-periods">
-      {periods.map(p => {
-        const active = current === p;
-        const upcoming = !current && next === p;
-        const detail = [p.period, p.kind !== "正课" && p.kind !== p.title && p.kind, p.room].filter(Boolean).join(" · ");
-        const label = p.cancelled ? "停课" : active ? "上课中" : upcoming ? "下一节" : "";
-        const content = <>
-          <span className="today-time"><strong>{p.start}</strong><small>{p.end}</small></span>
-          <span className="today-subject"><strong>{p.title}</strong><small>{detail}</small></span>
-          <span className="today-period-state">
-            {p.changed && !p.cancelled && <Badge>调课</Badge>}
-            {label && <Badge tone={active || upcoming ? "green" : ""}>{label}</Badge>}
-          </span>
-        </>;
-        return <li key={p.id} data-current={active || upcoming || undefined} data-cancelled={p.cancelled || undefined}>
-          {p.classId && !p.cancelled
-            ? <button type="button" aria-label={p.period + "，进入" + p.title + "课堂"} onClick={() => void app.navigate({ page: "classroom", action: "teach", classId: p.classId })}>{content}<ChevronRight size={16} aria-hidden="true" /></button>
-            : <div>{content}</div>}
-        </li>;
-      })}
-    </ol> : <p className="today-empty">今天没有排课</p>}
+    <details className="today-schedule-stats">
+      <summary>今日 {todayCount} 节课{week ? " · 第 " + week + " 周" : ""}</summary>
+      <div>{agenda.term && <span>{agenda.term}</span>}<span>每周正课 {agenda.weeklyRegular} 节</span><span>任教 {agenda.classCount} 个班</span></div>
+    </details>
+    {agenda.closure && <p className="today-schedule-note">{agenda.closure}</p>}
+    {periods.length ? <PeriodList periods={periods} day={localDate(date)} now={date} /> :
+      !agenda.closure && <p className="today-empty">今天没有排课</p>}
+    {nextDay && nextDate && <details className="today-next-day" key={nextDay.date} open={!todayCount}>
+      <summary><span>下一个有课日</span><strong>{nextDate.toLocaleDateString("zh-CN", {
+        year: nextDate.getFullYear() !== date.getFullYear() ? "numeric" : undefined,
+        month: "long", day: "numeric", weekday: "long",
+      })}</strong></summary>
+      <PeriodList periods={nextDay.periods} day={nextDay.date} />
+    </details>}
   </Panel>;
 }
 
@@ -52,7 +69,7 @@ function dueLabel(due: string, today: string) {
   return (day < today ? "已逾期 · " : "") + displayDate(when.toISOString()) + time;
 }
 
-export function TodayPage({ daySchedule }: { daySchedule?: WorkstationRuntime["daySchedule"] } = {}) {
+export function TodayPage({ todayAgenda }: { todayAgenda?: (now: Date) => TeacherAgenda | undefined } = {}) {
   const app = useApp();
   const [date, setDate] = useState(() => new Date());
   useEffect(() => {
@@ -69,6 +86,7 @@ export function TodayPage({ daySchedule }: { daySchedule?: WorkstationRuntime["d
     return () => { clearTimeout(timer); window.removeEventListener("focus", tick); };
   }, []);
   const today = localDate(date);
+  const agenda = useMemo(() => todayAgenda?.(date), [todayAgenda, date, app.revision]);
   const lessons = useEntities<LessonData>("lesson", { filters: { date: today, lessonPlansOnly: true }, limit: 6 });
   const todos = useEntities<TodoData>("todo", { filters: { done: false }, orderBy: "dueAt", limit: 6 });
   const records = useEntities<RecordData>("record", { filters: { status: "pending" }, limit: 4 });
@@ -92,7 +110,7 @@ export function TodayPage({ daySchedule }: { daySchedule?: WorkstationRuntime["d
     <InlineError error={op.error || app.classesError} retry={app.classesError ? app.refresh : undefined} />
     <div className="section-grid today-agenda">
       <div className="stack">
-        {daySchedule && <CourseSchedule periods={daySchedule(today)} date={date} />}
+        {agenda && <CourseSchedule agenda={agenda} date={date} />}
         <Panel title="今日备课" action={<TextLink onClick={openPlans}>全部备课</TextLink>}>
           <div className="panel-body">
             <InlineError error={lessons.error} retry={lessons.reload} />
@@ -115,7 +133,7 @@ export function TodayPage({ daySchedule }: { daySchedule?: WorkstationRuntime["d
           </div>)}</div>
         </Panel>}
         <InlineError error={records.error} retry={records.reload} />
-        {!hasClasses && app.summary && !daySchedule && <Button onClick={() => void demo()} busy={op.busy}>体验示例工作空间</Button>}
+        {!hasClasses && app.summary && !todayAgenda && <Button onClick={() => void demo()} busy={op.busy}>体验示例工作空间</Button>}
       </div>
       <div className="stack">
         <Panel title="待跟进" action={<TextLink onClick={() => void app.navigate({ page: "todos", classId: "" })}>全部待办</TextLink>}>

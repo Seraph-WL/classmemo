@@ -2856,3 +2856,19 @@ button.timeline-tag:focus-visible {
 .today-empty { margin: 0; padding: 12px 20px 20px; color: var(--ink2); }
 .today-agenda .record-title { overflow-wrap: anywhere; }
 .today-agenda .row-subtitle:empty { display: none; }
+
+.today-schedule-stats, .today-next-day { min-width: 0; }
+.today-schedule-stats { margin: 0 16px 4px; }
+.today-schedule-stats > summary, .today-next-day > summary {
+  width: fit-content; max-width: 100%; min-height: 30px;
+  color: var(--ink2); cursor: pointer; font-size: 12px; overflow-wrap: anywhere;
+  align-content: center;
+}
+.today-schedule-stats > summary:focus-visible, .today-next-day > summary:focus-visible {
+  outline: 2px solid var(--ink2); outline-offset: 2px; border-radius: 3px;
+}
+.today-schedule-stats > div { display: flex; flex-wrap: wrap; gap: 3px 14px; padding: 2px 0 8px; color: var(--ink2); font-size: 12px; overflow-wrap: anywhere; }
+.today-next-day { margin: 4px 0 0; border-top: 1px solid var(--line); }
+.today-next-day > summary { margin: 4px 16px; padding-block: 5px; }
+.today-next-day > summary strong { display: inline-block; margin-inline-start: 7px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.today-schedule-note { margin: 4px 16px 8px; color: var(--ink2); font-size: 13px; overflow-wrap: anywhere; }

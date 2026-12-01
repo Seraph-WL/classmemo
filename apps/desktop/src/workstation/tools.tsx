@@ -50,6 +50,7 @@ export function createToolsController(): ToolsController {
 }
 
 type ReturnTo = WorkstationRuntime["returnTo"];
+type GetAgenda = (now: Date) => ReturnType<WorkstationRuntime["todayAgenda"]> | undefined;
 const sidebarDestinations: Partial<Record<Page, string>> = {
   today: "cm-today", todos: "cm-todos", records: "cm-records", resources: "cm-resources", courseware: "cm-resources",
   questions: "qbank", lessons: "timetable", settings: "settings",
@@ -98,7 +99,7 @@ function SelectedDocument({ page, id, onClose, gradedQuestions }: { gradedQuesti
   return <Dialog title={title} onClose={onClose}><InlineError error={item.error || "这条记录已不存在。"} retry={item.reload} /></Dialog>;
 }
 
-function Tools({ controller, host, onClose, gradedQuestions, daySchedule }: { daySchedule: WorkstationRuntime["daySchedule"]; gradedQuestions: GradedQuestions; controller: ToolsController; host: HTMLElement; onClose: ReturnTo }) {
+function Tools({ controller, host, onClose, gradedQuestions, todayAgenda }: { todayAgenda: GetAgenda; gradedQuestions: GradedQuestions; controller: ToolsController; host: HTMLElement; onClose: ReturnTo }) {
   const app = useApp();
   const [phase, setPhase] = useState<"open" | "returning" | "closed">("closed");
   const open = phase === "open";
@@ -254,7 +255,7 @@ function Tools({ controller, host, onClose, gradedQuestions, daySchedule }: { da
     };
   }, [app.confirm, app.hasUnsavedChanges, focused, host, open, phase, settingsSlot]);
   const page = sharing ? <ShareObservationDialog sourceId={app.route.id!} onClose={() => void back()} />
-    : app.route.page === "today" ? <TodayPage daySchedule={daySchedule} />
+    : app.route.page === "today" ? <TodayPage todayAgenda={todayAgenda} />
     : app.route.page === "students" && app.route.id ? <StudentProfile id={app.route.id} onClose={() => void back()} />
     : app.route.page === "records" ? <RecordsPage />
     : app.route.page === "questions" ? <QuestionsPage reviewOnly />
@@ -299,7 +300,7 @@ class ToolsErrorBoundary extends Component<{ children: ReactNode }, { message: s
   render() { return this.state.message ? <div className="classmemo-tool-error" role="alert"><strong>当前页面暂时无法显示</strong><p>{this.state.message}</p><Button onClick={() => this.setState({ message: "" })}>重新打开页面</Button></div> : this.props.children; }
 }
 
-export function mountTools(controller: ToolsController, onClose: ReturnTo, gradedQuestions: GradedQuestions, daySchedule: WorkstationRuntime["daySchedule"]) {
+export function mountTools(controller: ToolsController, onClose: ReturnTo, gradedQuestions: GradedQuestions, todayAgenda: GetAgenda) {
   const host = document.createElement("div"); host.id = "classmemo-tools"; host.dataset.open = "false";
   document.body.append(host);
   const shadow = host.attachShadow({ mode: "open" });
@@ -308,6 +309,6 @@ export function mountTools(controller: ToolsController, onClose: ReturnTo, grade
   const container = document.createElement("div"); container.className = "cm-tools-root"; shadow.append(style, container);
   const root = createRoot(container);
   const disposeCalendar = installDatePicker(shadow);
-  root.render(<ToolsErrorBoundary><AppProvider initialRoute={{ page: "records" }}><Tools daySchedule={daySchedule} gradedQuestions={gradedQuestions} controller={controller} host={host} onClose={onClose} /></AppProvider></ToolsErrorBoundary>);
+  root.render(<ToolsErrorBoundary><AppProvider initialRoute={{ page: "records" }}><Tools todayAgenda={todayAgenda} gradedQuestions={gradedQuestions} controller={controller} host={host} onClose={onClose} /></AppProvider></ToolsErrorBoundary>);
   return () => { disposeCalendar(); root.unmount(); host.remove(); };
 }
