@@ -7,7 +7,6 @@ import { workstationSidebar } from './sidebar';
 import './pane-scroll.css';
 import { enterWorkspace, installNotices, restoreReadingPosition } from "./interaction";
 import { version as desktopVersion } from "../../package.json";
-import licenseText from "../../../../LICENSE?raw";
 import type { DesktopBridge, ProviderProfile, Task, WorkbenchState } from "@classmemo/shared";
 import { errorMessage } from "../api";
 import type { Route } from "../app-context";
@@ -483,7 +482,6 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       }
     }
     const foot = document.querySelector("#app .side-foot");
-    foot?.querySelector(".sign")?.remove();
     showUpdateVersion();
     if (foot && nav) {
       const scroll = document.createElement("div"); scroll.className = "cm-side-scroll";
@@ -722,24 +720,11 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       }
     }
     if (sec === "about") {
-      const credit = target.querySelector(".dev-info");
-      const signature = target.querySelector(".sign");
       const panel = document.createElement("section"); panel.className = "panel set-sec classmemo-about";
-      const heading = document.createElement("h2"); heading.textContent = "ClassMemo";
-      const version = document.createElement("p"); version.textContent = "桌面版 " + desktopVersion;
-      const description = document.createElement("p");
-      description.textContent = "基于赛博老爸的「教师班主任工作台」独立开发，供非商业使用。";
-      const details = document.createElement("details");
-      const summary = document.createElement("summary");
-      summary.textContent = "作者、修改说明与许可";
-      const changes = document.createElement("p");
-      changes.textContent = "ClassMemo 由 SeraphWei 维护，增加了课堂记录、模型与语音、学科资源、独立投屏和加密同步。原作者未参与、认可或赞助本版本。";
-      const terms = document.createElement("pre"); terms.textContent = licenseText;
-      details.append(summary, changes);
-      if (credit) details.append(credit);
-      if (signature) details.append(signature);
-      details.append(terms);
-      panel.append(heading, version, description, details);
+      panel.setAttribute("aria-labelledby", "classmemo-about-name");
+      panel.innerHTML = upstream.brandMark() +
+        '<div><h2 id="classmemo-about-name">ClassMemo</h2><p>桌面版 ' + desktopVersion + '</p></div>' +
+        '<button type="button" class="btn btn-light btn-sm" data-act="go" data-page="settings" data-sec="update">桌面更新</button>';
       target.replaceChildren(panel);
     }
   };

@@ -6,11 +6,14 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:http';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const data = await mkdtemp(join(tmpdir(), 'classmemo-e2e-'));
 const artifacts = join(root, '.superpowers/evidence');
 await mkdir(artifacts, { recursive: true });
+const desktopVersion = JSON.parse(await readFile(join(root, 'apps/desktop/package.json'), 'utf8')).version;
+const oldByline = /Developed\s*by|赛博老爸/i;
 const errors = [];
 let application;
 let page;
@@ -72,6 +75,7 @@ try {
   const primary = label => page.locator('#app .side').getByRole('link', { name: label, exact: true });
   const flush = () => page.evaluate(() => window.classmemoWorkbench.flush());
   await page.locator('#welcome').waitFor();
+  assert.doesNotMatch(await page.locator('#welcome').innerText(), oldByline);
   assert.equal(await page.evaluate(() => window.Welcome.mode), 'blank', 'new workspace defaults to real classes, not demo');
   assert.equal((await api('workspace.summary')).counts.class, 0);
   assert.equal(await page.evaluate(() => typeof window.require), 'undefined', 'renderer has no Node integration');
@@ -80,6 +84,8 @@ try {
   await page.locator('[data-act="w-mode"][data-m="demo"]').click();
   await page.locator('[data-act="w-go"]').click();
   await page.locator('#stage .scene-svg').waitFor();
+  assert.doesNotMatch(await page.locator('#app > aside.side').innerText(), oldByline);
+  assert.doesNotMatch(await page.locator('#stage .scene-svg').textContent(), oldByline);
   await flush();
   assert.equal((await api('entity.list', { kind: 'class' })).total, 3);
   assert.equal((await api('entity.list', { kind: 'student' })).total, 134);
@@ -101,6 +107,7 @@ try {
   await flush();
   assert.notEqual(await page.evaluate(() => window.S.settings.view), beforeView);
   assert.equal(await page.locator('#stage .scene-svg.flip').count(), 1, 'teacher view uses original reversed scene');
+  assert.doesNotMatch(await page.locator('#stage .scene-svg.flip').textContent(), oldByline);
   await page.waitForFunction(() => !document.querySelector('body > .toast'));
   await screenshot('workstation-teacher-view.png');
   await page.locator(`[data-sid="${fixtureStudentId}"].seat`).hover();
@@ -336,8 +343,12 @@ try {
   assert.equal(await endpoint.inputValue(), 'https://example.test/classroom');
   await page.locator('[data-act="set-sec"][data-s="about"]').click();
   await leaveSettings.getByRole('button', {name:'放弃修改并离开'}).click();
-  await page.getByText('作者、修改说明与许可', {exact:true}).click();
-  await page.getByText('Developed by @赛博老爸', {exact:true}).waitFor();
+  const about = page.locator('#setBody');
+  await about.getByRole('heading', {name:'ClassMemo', exact:true}).waitFor();
+  await about.getByText('桌面版 ' + desktopVersion, {exact:true}).waitFor();
+  assert.doesNotMatch(await about.textContent(), /Developed\s*by|赛博老爸|商用及合作开发|作者、修改说明与许可|非官方增强版/i);
+  await about.getByRole('button', {name:'桌面更新', exact:true}).click();
+  await page.getByRole('heading', {name:'桌面更新', exact:true}).waitFor();
 
   const draft = await api('entity.put', {kind:'question', data:{stem:'待校对算术题', type:'short', answer:'5', reviewed:false}});
   await go('qbank');
@@ -359,6 +370,20 @@ try {
   await page.locator('[data-inp="qp-q"]').fill('并写出过程');
   await page.locator('[data-act="qp-add"][data-id="' + draft.id + '"]').click();
   await page.getByLabel('分值', {exact:true}).fill('10');
+  // Capture the student print action's actual document for native PDF export below.
+  // Opening the OS printer dialog would require an installed printer or manual input.
+  const capturePaper = await page.evaluateHandle(() => {
+    const open = window.open;
+    let html = '';
+    window.open = () => ({ document: { write(chunk) { html += chunk; }, close() {} } });
+    return () => { window.open = open; return html; };
+  });
+  await page.locator('[data-act="qp-print-menu"]').click();
+  await page.locator('[data-act="qp-print"][data-m="paper"]').click();
+  const paperHtml = await capturePaper.evaluate(finish => finish());
+  await capturePaper.dispose();
+  assert.doesNotMatch(paperHtml, oldByline);
+  assert.match(paperHtml, /并写出过程/);
   await page.locator('[data-act="qp-print-menu"]').click();
   await page.getByRole('button', { name: '预览与导出 PDF', exact: true }).click();
   const preview = page.getByRole('dialog', {name:'试卷预览', exact:true});
@@ -463,9 +488,17 @@ try {
   await assert.rejects(page.evaluate(() => window.classmemo.importImage('data:image/svg+xml;base64,PHN2Zy8+')), /支持|图片/);
   const nativePdf = join(artifacts, 'workstation-document.pdf');
   await application.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }); }, nativePdf);
-  const nativeResult = await page.evaluate(() => window.classmemo.printDocument({ html: '<html><head><title>工作台打印验收</title></head><body><h1>课堂文档</h1><p>原工作台已连接原生打印。</p><script>document.body.innerHTML="UNSAFE"</script></body></html>', title: '工作台打印验收', format: 'pdf' }));
+  const nativeResult = await page.evaluate(html => window.classmemo.printDocument({ html, title: '端到端分数练习', format: 'pdf' }), paperHtml);
   assert.equal(nativeResult.cancelled, false);
-  assert.equal((await readFile(nativePdf)).subarray(0, 5).toString(), '%PDF-');
+  const pdf = await getDocument({data: new Uint8Array(await readFile(nativePdf))}).promise;
+  let printText = '';
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const sheet = await pdf.getPage(i);
+    printText += (await sheet.getTextContent()).items.map(item => item.str || '').join('');
+  }
+  await pdf.destroy();
+  assert.match(printText.replace(/\s/g, ''), /并写出过程/);
+  assert.doesNotMatch(printText.replace(/\s/g, ''), oldByline);
   await flush();
   assert.deepEqual(errors, [], 'no unhandled renderer errors');
   console.log(JSON.stringify({ passed: true, checks: ['real production Electron + Rust + SQLite', 'blank onboarding and explicit 134-student demo', 'original student/teacher views', 'hover student profile', 'attendance and seating persisted after reload', 'all thirteen original pages', 'original AI chat → native task → configured model', 'contextual student, lesson, assessment, question, export and backup tools with a shared palette', 'classroom recording setup keeps selected class', 'rail and manager update the same personal todo across reloads', 'class filter includes observation follow-ups', 'follow-up completion persisted', 'minimum-width tool navigation', 'raw record → AI draft → teacher confirmation → linked student event/todo', 'question → paper snapshot → actual PDF', 'score feedback → same student and question in wrong book → remove mark', 'PDF rasterization and recognition', 'managed native image IPC', 'isolated original document PDF', 'native backup excludes credentials'], artifacts }, null, 2));

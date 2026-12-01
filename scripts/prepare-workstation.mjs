@@ -141,6 +141,17 @@ for (const [color, token] of [['#dcebfd', 'high'], ['#eef5fe', 'above'], ['#fdf3
   script = replaceUnique(script, "return 'background:" + color + "';", "return 'background:var(--heat-" + token + "," + color + ")';");
 }
 script = replaceUnique(script, `<div class="brand-name">教师班主任工作台</div><div class="brand-sub">' + esc(brandSub()) + '</div>`, '<div class="brand-name">ClassMemo</div>');
+// ClassMemo supplies its own About screen. Keep upstream attribution in the
+// source header and the notices distributed alongside the application.
+const oldAbout = script.match(/^  } else if \(SetP\.sec === 'about'\) \{[\s\S]*?^  }(?=\n  el\.innerHTML = h;)/m)?.[0];
+if (!oldAbout?.includes('class="dev-info"')) throw Error('Cannot locate the original About screen.');
+script = replaceUnique(script, oldAbout, '  }');
+script = replaceUnique(script, "var DEV_MAIL = 'cyberdaddyleo@outlook.com';\n", '');
+for (const footer of [
+  '<div class="sign">Developed by @赛博老爸</div>',
+  '<div class="sign" style="padding-top:28px">Developed by @赛博老爸</div>',
+  '<div class="foot">Developed by @赛博老爸</div>',
+]) script = replaceUnique(script, footer, '');
 // The shell and refreshSide both draw this profile. Keep its name available when
 // the icon rail hides the visible label, including immediately after a rename.
 const oldProfile = `<div class="me-name">' + esc(t.name) + '</div><div class="me-sub">' + esc(meSub()) + '</div></div>`;

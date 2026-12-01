@@ -178,6 +178,6 @@ Expo Go 不包含 Sherpa 原生模块。本机模型需要应用可读的完整�
 
 ## 许可与来源
 
-**包含原工作台的组合版本适用《教师班主任工作台非商业许可协议（第 1.0 版）》**，不能再将此版本标为整体 MIT 授权。保留原作者完整署名和条款，衍生版本继续适用同一许可；商业使用须取得原作者事先书面授权。完整条款见 [LICENSE](LICENSE)，固定源文件与修改记录见 [上游目录](third_party/workstation-teacher/)，简要说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+**包含原工作台的组合版本适用《教师班主任工作台非商业许可协议（第 1.0 版）》**，不能再将此版本标为整体 MIT 授权。保留原作者完整署名和条款，衍生版本继续适用同一许可；商业使用须取得原作者事先书面授权。完整条款见 [LICENSE](LICENSE)，固定源文件与修改记录见 [上游目录](third_party/workstation-teacher/)，简要说明见 [第三方声明](THIRD_PARTY_NOTICES.md)。桌面安装包的 `resources/licenses/` 目录随附作者署名、许可全文和修改说明。
 
 集成前的 ClassMemo MIT 声明保留在 [LICENSES/ClassMemo-MIT.txt](LICENSES/ClassMemo-MIT.txt)，原有授权不被撤销。迁移的 VoicePaste ASR 封装保留 MIT 声明；sherpa-onnx、FFmpeg、手机原生依赖和模型权重各自遵守对应许可证，详见 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)。

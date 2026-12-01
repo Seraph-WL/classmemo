@@ -7,10 +7,11 @@
 .classmemo-save-status[data-state="error"] > span { flex: 1; }
 .classmemo-save-status[data-state="pending"], .classmemo-save-status[data-state="saving"] { color: var(--amber); }
 .classmemo-save-status button { background: none; border: 1px solid currentColor; border-radius: 5px; font: inherit; padding: 2px 5px; cursor: pointer; }
-.classmemo-about h2 { margin: 0; font-size: 18px; color: var(--ink); }
-.classmemo-about summary { cursor: pointer; color: var(--ink); }
-.classmemo-about pre { white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; }
-.classmemo-about { color: var(--ink2); font-size: 13px; padding: 16px; line-height: 1.9; }
+.classmemo-about { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.classmemo-about .brand-mark { width: 42px; height: 42px; flex: none; }
+.classmemo-about h2 { margin: 0; font-size: 19px; color: var(--ink); }
+.classmemo-about p { margin: 3px 0 0; font-size: 13px; color: var(--ink2); }
+.classmemo-about button { margin-inline-start: auto; }
 .classmemo-startup { position: fixed; inset: 0; display: grid; place-items: center; z-index: 11000; background: var(--bg, #f7f7f5); }
 .classmemo-startup section { max-width: 540px; padding: 36px; line-height: 1.8; }
 .classmemo-startup h1 { font-size: 21px; margin: 0 0 12px; }
@@ -144,6 +145,3 @@ body:has(#app[data-workspace-page]) :is(#drawerHost, #modalHost) { visibility: h
   #app .classmemo-save-status:not([data-state="error"]) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #app .classmemo-save-status:not([data-state="error"])::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 }
-.classmemo-about details { margin-block-start: 14px; border-block-start: 1px solid var(--line); padding-block-start: 12px; }
-.classmemo-about details[open] summary { margin-block-end: 10px; }
-.classmemo-about pre { font-size: 12px; line-height: 1.7; }
