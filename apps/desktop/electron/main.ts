@@ -25,6 +25,7 @@ import { manageTaxonomy } from './taxonomy-store';
 import { readExamDataset, openPublisherBook } from './resource-reading';
 import { downloadOfficialPaper, exportResourceFile } from './resource-files';
 import { recognizeDocument, previewResourcePdf } from './documents';
+import { managePaddleOcr } from './paddle-ocr';
 import { decodeImageDataUrl, guardedPrintDocument, MAX_IMAGE_BYTES } from './workstation-native';
 import ffmpegPath from 'ffmpeg-static';
 
@@ -372,6 +373,11 @@ async function ready() {
     const result = await worker.request(method, params);
     if (method === 'sync.configure') scheduleSync(1_000);
     return result;
+  });
+  ipcMain.handle('classmemo:paddle-ocr', (event, action) => {
+    trusted(event);
+    if (action !== 'status' && action !== 'install' && action !== 'remove') throw Error('未知的识别包操作。');
+    return managePaddleOcr(action);
   });
   ipcMain.handle('classmemo:pick-files', async (event, kind: string) => {
     trusted(event);

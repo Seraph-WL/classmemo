@@ -1,4 +1,5 @@
 import { readingCorner } from './reading-corner';
+import { listeningControls, mountListening } from './listening-corner';
 import { chalkboardTextLimits as limits } from '@classmemo/shared';
 import type { Upstream } from './runtime';
 import { classroomHonors, periodStart, type Point } from './ink-honors';
@@ -97,14 +98,33 @@ function englishCorner(u: Upstream) {
     utterance = undefined;
     window.speechSynthesis.cancel();
   }
-  u.UI.modal({ title: '英语角', cls: 'cm-modal cm-ink-dialog', noFocus: true, foot: false, onClose: stop,
-    body: '<p class="cm-ink-class"></p><label class="cm-field">选一个情境<select class="inp" data-dialogue>' +
+  let listening: ReturnType<typeof mountListening> | undefined;
+  u.UI.modal({ title: '英语角', cls: 'cm-modal cm-ink-dialog', noFocus: true, foot: false, onClose() { stop(); listening?.close(); },
+    body: '<div class="cm-shelves" role="group" aria-label="英语角活动">' + button('conversation', '情景对话') + button('listening', '课文听读') +
+      '</div><section class="cm-english-pane" data-conversation><p class="cm-ink-class"></p><label class="cm-field">选一个情境<select class="inp" data-dialogue>' +
       dialogues.map((lesson, i) => '<option value="' + i + '">' + lesson.name + '</option>').join('') +
       '</select></label><article class="cm-ink-card" aria-live="polite">' +
       '<small></small><p lang="en"></p><p class="cm-ink-translation"></p></article>' +
       '<div class="cm-buttons">' + button('speak', '听发音', true) + button('flip', '翻到回应') + button('next', '换一组') +
-      '</div><p class="cm-ink-audio-status" role="status"></p><p class="cm-english-task"></p><details class="cm-english-words"><summary>主题词卡</summary><p></p></details>',
+      '</div><p class="cm-ink-audio-status" role="status"></p><p class="cm-english-task"></p><details class="cm-english-words"><summary>主题词卡</summary><p></p></details></section>' +
+      '<section class="cm-english-pane" data-listening hidden>' + listeningControls + '</section>',
     mount(host: HTMLElement) {
+      const conversation = host.querySelector<HTMLElement>('[data-conversation]')!;
+      const listeningPane = host.querySelector<HTMLElement>('[data-listening]')!;
+      const conversationButton = action(host, 'conversation'), listeningButton = action(host, 'listening');
+      function mode(listen: boolean) {
+        conversation.hidden = listen;
+        listeningPane.hidden = !listen;
+        conversationButton.setAttribute('aria-pressed', String(!listen));
+        listeningButton.setAttribute('aria-pressed', String(listen));
+        if (listen) {
+          render();
+          listening ??= mountListening(listeningPane);
+        } else listening?.stop();
+      }
+      conversationButton.onclick = () => mode(false);
+      listeningButton.onclick = () => mode(true);
+      mode(false);
       host.querySelector('.cm-ink-class')!.textContent = cls.name + ' · 课堂用语';
       const card = host.querySelector('article')!, status = host.querySelector('[role="status"]')!;
       const play = action(host, 'speak'), flip = action(host, 'flip');

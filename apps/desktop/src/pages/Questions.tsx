@@ -1,5 +1,6 @@
 import { RangeSummary } from "../resources/RangeSummary";
-import { useEffect, useState } from "react";
+import { PackProgress, packSize, usePaddlePack } from "../components/PaddleOcrPack";
+import { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
   Check,
@@ -561,6 +562,19 @@ export function QuestionRecognition({ onClose, inbox, resource }: { onClose: () 
   const isTextDocument = (attachment: Attachment) =>
     /\.(docx|txt|md)$/i.test(attachment.name) ||
     attachment.mimeType.startsWith("text/");
+  const pack = usePaddlePack();
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => { open.current = false; };
+  }, []);
+  const [choice, setChoice] = useState<"local" | "ai">();
+  const [scannedPdfs, setScannedPdfs] = useState<string[]>([]);
+  const hasScans = attachments.some(file => !isTextDocument(file));
+  const hasService = app.providers.some(provider => provider.enabled && provider.capabilities.includes(hasScans ? "vision" : "text"));
+  const local = pack.supported && (choice ? choice === "local" : !pack.state || pack.state.installed || !hasService);
+  const requiresOcr = (file: Attachment) => file.mimeType.startsWith("image/") || /\.(png|jpe?g|webp|bmp|gif)$/i.test(file.name) || scannedPdfs.includes(file.id);
+  const needsPack = local && attachments.some(requiresOcr) && !pack.state?.installed;
   const [drafts, setDrafts] = useState<QuestionData[]>(resource?.initialDrafts || []);
   const [status, setStatus] = useState("");
   const [active, setActive] = useState(0);
@@ -579,17 +593,29 @@ export function QuestionRecognition({ onClose, inbox, resource }: { onClose: () 
     const inputs = retry && remaining ? remaining : { files: attachments, text: text.trim() };
     const result = await op.run(async () => {
       if (!inputs.files.length && !inputs.text) throw Error("请先选择图片、文档，或粘贴题目文字。");
+      if (local && inputs.files.some(requiresOcr) && !pack.state?.installed) {
+        setStatus("正在准备离线识别包…");
+        const installed = await pack.change("install");
+        if (!installed.installed) throw Error("识别包尚未安装完成，请稍后重试。");
+      }
       const questions: QuestionData[] = [], notices: string[] = [], ids: string[] = [];
       const pending = { files: [] as Attachment[], text: "" };
       const sources = [...(inputs.text ? [null] : []), ...inputs.files];
       for (const [index, file] of sources.entries()) {
+        if (!open.current) break;
         const name = file?.name || "粘贴的文字";
         setStatus(`正在识别 ${index + 1} / ${sources.length}：${name}`);
         try {
-          const response = await request<{ questions: QuestionData[]; warnings?: string[] }>("questions.recognize", {
+          const response = await request<{ questions: QuestionData[]; warnings?: string[]; requiresOcrPack?: boolean }>("questions.recognize", {
             ...(file ? { attachmentId: file.id } : { text: inputs.text }),
-            providerId: ((!file || isTextDocument(file)) ? textProviderId : visionProviderId) || undefined,
+            ...(local ? { recognitionMode: "local" } : { providerId: ((!file || isTextDocument(file)) ? textProviderId : visionProviderId) || undefined }),
           });
+          if (response.requiresOcrPack && file) {
+            setScannedPdfs(previous => [...new Set([...previous, file.id])]);
+            notices.push(name + " 含有扫描页，下载识别包后可以继续。");
+            pending.files.push(file);
+            continue;
+          }
           notices.push(...(response.warnings || []));
           if (!response.questions.length) throw Error("未识别到完整题目");
           for (const question of response.questions) {
@@ -673,9 +699,10 @@ export function QuestionRecognition({ onClose, inbox, resource }: { onClose: () 
               tone="primary"
               icon={Sparkles}
               busy={op.busy}
+              disabled={pack.supported && !choice && !pack.state && !pack.error}
               onClick={() => void recognize()}
             >
-              开始识别
+              {needsPack ? "下载并识别" : "开始识别"}
             </Button>
           )}
         </>
@@ -696,7 +723,7 @@ export function QuestionRecognition({ onClose, inbox, resource }: { onClose: () 
       )}
       {!!drafts.length && remaining && <div className="notice mb">
         <p>还有 {remaining.files.length + Number(!!remaining.text)} 份材料待识别。{inbox ? "保存已校对题目后，剩余原件会继续保留在待识别照片中。" : "重试会保留已识别的题目和人工修改。"}</p>
-        <Button small onClick={() => void recognize(true)}>重试剩余材料</Button>
+        <Button small busy={op.busy} onClick={() => void recognize(true)}>{local && !pack.state?.installed && remaining.files.some(requiresOcr) ? "下载并继续" : "重试剩余材料"}</Button>
       </div>}
       {drafts.length ? (
         <>
@@ -757,6 +784,7 @@ export function QuestionRecognition({ onClose, inbox, resource }: { onClose: () 
               <span className="row-title grow">{attachment.name}</span>
               <IconButton
                 icon={Trash2}
+                disabled={op.busy}
                 label={`移除${attachment.name}`}
                 onClick={() =>
                   setAttachments((all) => all.filter((_, i) => i !== index))
@@ -768,12 +796,26 @@ export function QuestionRecognition({ onClose, inbox, resource }: { onClose: () 
             <Field label="也可以粘贴题目文字">
               <textarea
                 value={text}
+                disabled={op.busy}
                 onChange={(e) => setText(e.target.value)}
                 placeholder="粘贴一题或多题，包含答案时请一并粘贴。"
                 style={{ minHeight: 160 }}
               />
             </Field>
-            {(!!text.trim() || attachments.some(isTextDocument)) && (
+            {pack.supported && (!!attachments.length || !!text.trim()) && <Field label="识别方式">
+              <select aria-label="识别方式" value={local ? "local" : "ai"} disabled={op.busy}
+                onChange={event => setChoice(event.target.value === "local" ? "local" : "ai")}>
+                <option value="local">本机提取文字</option>
+                <option value="ai">使用 AI 服务整理</option>
+              </select>
+            </Field>}
+            {local && hasScans && <div className="field-hint">
+              {pack.state?.installed ? "PaddleOCR 已就绪，图片在本机识别。" : needsPack ?
+                `首次使用会下载${pack.state?.sizeBytes ? " " + packSize(pack.state.sizeBytes) + " 的" : ""}中英文识别包，之后可离线使用。` :
+                "优先读取 PDF 自带的文字，遇到扫描页时会提示下载识别包。"}
+              {pack.busy && <PackProgress state={pack.state} />}
+            </div>}
+            {!local && (!!text.trim() || attachments.some(isTextDocument)) && (
               <ProviderSelect
                 capability="text"
                 value={textProviderId}
@@ -781,10 +823,7 @@ export function QuestionRecognition({ onClose, inbox, resource }: { onClose: () 
                 label="文字 / Word 文档整理服务"
               />
             )}
-            {(!attachments.length ||
-              attachments.some(
-                (attachment) => !isTextDocument(attachment),
-              )) && (
+            {!local && hasScans && (
               <ProviderSelect
                 capability="vision"
                 value={visionProviderId}

@@ -17,7 +17,15 @@ export interface RpcRequest { jsonrpc: '2.0'; id: string; method: RpcMethod; par
 export interface RpcError { code: number; message: string; data?: unknown; }
 export type RpcResponse = { jsonrpc: '2.0'; id: string; result: unknown } | { jsonrpc: '2.0'; id: string | null; error: RpcError };
 export type CoursewareFormat = 'pptx' | 'pdf' | 'html';
+export type PaddleOcrAction = 'status' | 'install' | 'remove';
+export interface PaddleOcrState {
+  installed: boolean;
+  downloading: boolean;
+  receivedBytes: number;
+  sizeBytes: number;
+}
 export interface DesktopBridge {
+  paddleOcr?(action: PaddleOcrAction): Promise<PaddleOcrState>;
   teacherCollaboration?(request: import('./teacher-collaboration').TeacherCollaborationRequest): Promise<import('./teacher-collaboration').TeacherCollaborationResult>;
   request<T = unknown>(method: RpcMethod, params?: Record<string, unknown>): Promise<T>;
   subscribe(listener: (event: AppEvent) => void): () => void;

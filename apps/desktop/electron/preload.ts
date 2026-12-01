@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import type { AppEvent, DesktopBridge, RpcMethod } from '@classmemo/shared';
 
 const bridge: DesktopBridge = {
+  paddleOcr: action => ipcRenderer.invoke('classmemo:paddle-ocr', action),
   request: <T>(method: RpcMethod, params: Record<string, unknown> = {}) => ipcRenderer.invoke('classmemo:request', method, params) as Promise<T>,
   subscribe: listener => {
     const callback = (_event: Electron.IpcRendererEvent, payload: AppEvent) => listener(payload);

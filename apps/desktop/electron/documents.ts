@@ -6,11 +6,12 @@ import type { Attachment, QuestionData } from '@classmemo/shared';
 import type { WorkerClient } from './worker-client';
 import type { ParsedDocument } from './document-worker';
 import { sharePending } from './resource-flight';
+import { localQuestionDrafts } from './local-question-drafts';
 
 let activeParsers = 0;
-function parseDocument(path: string, extension: string, temporary: string, previewPage?: number): Promise<ParsedDocument> {
+function parseDocument(path: string, extension: string, temporary: string, options: { previewPage?: number; preferPageText?: boolean } = {}): Promise<ParsedDocument> {
   return new Promise((resolve, reject) => {
-    const thread = new Worker(join(__dirname, 'document-worker.cjs'), { workerData: { path, extension, temporary, previewPage }, resourceLimits: { maxOldGenerationSizeMb: 512 } });
+    const thread = new Worker(join(__dirname, 'document-worker.cjs'), { workerData: { path, extension, temporary, ...options }, resourceLimits: { maxOldGenerationSizeMb: 512 } });
     let settled = false;
     const finish = async (error?: Error, result?: ParsedDocument) => {
       if (settled) return;
@@ -47,7 +48,7 @@ async function renderResourcePage(worker: WorkerClient, id: string, page: number
   if (activeParsers >= 2) throw new Error('文档正在处理中，请稍后重试。');
   activeParsers++;
   try {
-    const result = await parseDocument(path, '.pdf', '', page);
+    const result = await parseDocument(path, '.pdf', '', { previewPage: page });
     if (!result.preview) throw new Error('此页预览失败。');
     return result.preview;
   } finally { activeParsers--; }
@@ -56,20 +57,53 @@ async function renderResourcePage(worker: WorkerClient, id: string, page: number
 // Original names come from trusted attachment metadata; storage paths are hashes.
 // PDF rasterization and DOCX decompression never run on Electron's UI/main thread.
 export async function recognizeDocument(worker: WorkerClient, params: Record<string, unknown>): Promise<unknown> {
-  if (typeof params.attachmentId !== 'string') return worker.request('questions.recognize', params);
+  const local = params.recognitionMode === 'local';
+  if (typeof params.attachmentId !== 'string') {
+    if (local) return { questions: localQuestionDrafts(typeof params.text === 'string' ? params.text : ''), warnings: [] };
+    return worker.request('questions.recognize', params);
+  }
   const attachments = await worker.request<Attachment[]>('attachments.list', { ids: [params.attachmentId] });
   const attachment = attachments[0];
-  if (!attachment) throw new Error('原始附件不存在。');
+  if (!attachment || attachment.id !== params.attachmentId) throw new Error('原始附件不存在。');
   const extension = extname(attachment.name).toLowerCase();
-  if (!['.pdf', '.docx', '.txt', '.md'].includes(extension)) return worker.request('questions.recognize', params);
+  const documentFormat = ['.pdf', '.docx', '.txt', '.md'].includes(extension);
+  if (!documentFormat) {
+    if (!local) return worker.request('questions.recognize', params);
+    if (!/^image\/(png|jpeg|webp|bmp|gif)$/.test(attachment.mimeType)) throw Error('请选择 PNG、JPEG、WebP、BMP、GIF、PDF、DOCX、TXT 或 Markdown 文件。');
+  }
   const path = await worker.request<string>('internal.attachmentPath', { id: params.attachmentId });
   if ((await stat(path)).size > 60 * 1024 * 1024) throw new Error('文档超过 60 MB，请拆分后导入。');
   if (activeParsers >= 2) throw new Error('已有两份文档正在处理，请稍后重试。');
   activeParsers++;
   let temporary: string | undefined;
   try {
+    if (!documentFormat) {
+      const { recognizePaddleImage, managePaddleOcr } = await import('./paddle-ocr');
+      if (!(await managePaddleOcr('status')).installed) return { questions: [], requiresOcrPack: true };
+      return { questions: localQuestionDrafts(await recognizePaddleImage(path), attachment.id), warnings: [] };
+    }
     temporary = await mkdtemp(join(tmpdir(), 'classmemo-document-'));
-    const document = await parseDocument(path, extension, temporary);
+    const document = await parseDocument(path, extension, temporary, { preferPageText: local });
+    if (local) {
+      const pages = document.text ? [document.text] : [];
+      const needsOcr = document.pages?.some(page => 'imagePath' in page);
+      const paddle = needsOcr ? await import('./paddle-ocr') : undefined;
+      if (paddle && !(await paddle.managePaddleOcr('status')).installed) {
+        return { questions: [], requiresOcrPack: true };
+      }
+      for (const page of document.pages || []) {
+        if ('text' in page) { pages.push(page.text); continue; }
+        try {
+          const text = await paddle!.recognizePaddleImage(page.imagePath);
+          if (!text.trim()) throw Error('没有读到文字。');
+          pages.push(text);
+        } catch (error) {
+          // The inbox retries by original attachment. A partial success would mark the whole PDF complete.
+          throw Error(`第 ${page.number} 页识别失败。${error instanceof Error ? error.message : '请重试。'} 原始 PDF 已保留。`);
+        }
+      }
+      return { questions: localQuestionDrafts(pages.join('\n'), attachment.id), warnings: document.warnings };
+    }
     const questions: QuestionData[] = [];
     if (document.text) {
       const result = await worker.request<{ questions: QuestionData[] }>('questions.recognize', { ...params, attachmentId: undefined, text: document.text });
@@ -77,6 +111,7 @@ export async function recognizeDocument(worker: WorkerClient, params: Record<str
     }
     for (const page of document.pages || []) {
       try {
+        if (!('imagePath' in page)) throw Error('缺少页面图像，请重新导入原件。');
         const pageAttachment = await worker.request<Attachment>('attachments.import', { path: page.imagePath });
         const result = await worker.request<{ questions: QuestionData[] }>('questions.recognize', { ...params, attachmentId: pageAttachment.id });
         questions.push(...result.questions);

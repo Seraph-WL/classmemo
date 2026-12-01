@@ -10,6 +10,12 @@
 
 桌面安装包的 `resources/licenses/` 同时包含上述许可、上游版本记录、修改说明和实际生产依赖清单。
 
+## 离线图片识别与英语听读
+
+用户选择下载中英文识别包时，ClassMemo 获取 PaddleOCR 的 PP-OCRv5 mobile 检测与识别模型、官方浏览器 SDK `@paddleocr/paddleocr-js` 0.4.2（含 OpenCV.js）及 ONNX Runtime Web 1.24.3。源文件按固定版本和 SHA-256 校验。PaddleOCR 项目采用 Apache-2.0，ONNX Runtime 采用 MIT。[PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) · [OpenCV](https://github.com/opencv/opencv) · [ONNX Runtime 许可](https://github.com/microsoft/onnxruntime/blob/v1.24.3/LICENSE)
+
+英语角可读取用户自行导入的 NCE 目录与 LRC 时间轴。播放器参考 NCE 的公开文件格式，教材及配套音频由用户提供。[iChochy/NCE 项目与版权说明](https://github.com/iChochy/NCE)
+
 ## 阅读角古籍数据
 
 《宋词三百首》和《论语》取自[诗泉所用的 chinese-poetry 数据版本](https://github.com/palemoky/chinese-poetry/tree/27094080669241a97ab04aabcdc061b16c4326ca)。本地副本保留题名、作者、篇章与正文，许可如下。

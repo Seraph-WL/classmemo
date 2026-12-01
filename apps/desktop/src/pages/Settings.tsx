@@ -57,6 +57,7 @@ import {
   useResource,
 } from "../hooks";
 import { SpeakButton, TaskCard } from "../components/controls";
+import { PaddleOcrSettings } from "../components/PaddleOcrPack";
 import { presetProfile, protocolCapabilities, providerPresets } from "./provider-presets";
 import { LegacyImportReport } from "../components/LegacyImportReport";
 import {
@@ -384,6 +385,9 @@ function ProviderSettings() {
           />
         </Panel>
       )}
+      {filter !== "cloud" && <div className="mt">
+        <PaddleOcrSettings />
+      </div>}
       {filter !== "cloud" && <div className="mt">
         <Panel
           title="本地语音模型"

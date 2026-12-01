@@ -2,11 +2,11 @@ import { parentPort, workerData } from 'node:worker_threads';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-interface Input { path: string; extension: string; temporary: string; previewPage?: number; }
-interface Page { imagePath: string; number: number; }
+interface Input { path: string; extension: string; temporary: string; previewPage?: number; preferPageText?: boolean; }
+type Page = { number: number; imagePath: string } | { number: number; text: string };
 export interface ParsedDocument { text?: string; pages?: Page[]; warnings: string[]; preview?: { page: number; total: number; image: string }; }
 
-async function parse({ path, extension, temporary, previewPage }: Input): Promise<ParsedDocument> {
+async function parse({ path, extension, temporary, previewPage, preferPageText }: Input): Promise<ParsedDocument> {
   if (extension !== '.pdf') {
     let text: string;
     const warnings: string[] = [];
@@ -28,19 +28,40 @@ async function parse({ path, extension, temporary, previewPage }: Input): Promis
     if (previewPage && previewPage > pdf.numPages) throw new Error('页码超出原件范围。');
     if (!previewPage && pdf.numPages > 30) throw new Error('单次识别最多 30 页，请拆分 PDF。原始文件已保存。');
     const pages: Page[] = [];
+    const imageOperations = new Set<number>([pdfjs.OPS.paintImageXObject, pdfjs.OPS.paintInlineImageXObject,
+      pdfjs.OPS.paintImageMaskXObject, pdfjs.OPS.paintImageXObjectRepeat, pdfjs.OPS.paintImageMaskXObjectRepeat,
+      pdfjs.OPS.paintInlineImageXObjectGroup, pdfjs.OPS.paintImageMaskXObjectGroup]);
     for (let number = previewPage || 1; number <= (previewPage || pdf.numPages); number++) {
       const page = await pdf.getPage(number);
+      if (preferPageText && !previewPage) {
+        const words = await page.getTextContent();
+        const text = words.items.flatMap(item => 'str' in item ? [item.str, item.hasEOL ? '\n' : ''] : []).join('');
+        // Rasterize mixed/scanned pages so a text header can't hide an image of an exercise.
+        if (text.trim() && !/[\uFFFD\uE000-\uF8FF]/u.test(text) &&
+            !(await page.getOperatorList()).fnArray.some(op => imageOperations.has(op))) {
+          pages.push({ number, text });
+          page.cleanup();
+          continue;
+        }
+      }
       const original = page.getViewport({ scale: 1 });
       const viewport = page.getViewport({ scale: Math.min(2, 2200 / Math.max(original.width, original.height)) });
       const surface = canvas.createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
-      await page.render({ canvasContext: surface.getContext('2d') as unknown as CanvasRenderingContext2D, canvas: surface as unknown as HTMLCanvasElement, viewport }).promise;
+      const context = surface.getContext('2d');
+      await page.render({ canvasContext: context as unknown as CanvasRenderingContext2D, canvas: surface as unknown as HTMLCanvasElement, viewport }).promise;
       if (previewPage) {
         const image = 'data:image/jpeg;base64,' + (await surface.encode('jpeg', 85)).toString('base64');
         return { warnings: [], preview: { page: number, total: pdf.numPages, image } };
       }
-      const imagePath = join(temporary, `page-${number}.png`);
-      await writeFile(imagePath, await surface.encode('png'));
-      pages.push({ imagePath, number });
+      // pdf.js renders on an opaque white background. A completely blank page
+      // should not force a download or turn a successful full-document import into a retry.
+      if (preferPageText && context.getImageData(0, 0, surface.width, surface.height).data.every(byte => byte === 255)) {
+        pages.push({ number, text: '' });
+      } else {
+        const imagePath = join(temporary, `page-${number}.png`);
+        await writeFile(imagePath, await surface.encode('png'));
+        pages.push({ imagePath, number });
+      }
       page.cleanup();
       surface.width = 1; surface.height = 1;
     }

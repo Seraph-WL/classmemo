@@ -49,3 +49,13 @@
   .cm-reading-list { flex:none; height:95px; }
   .cm-reading-desk article { height:min(40vh,290px); }
 }
+.cm-english-pane:not([hidden]), .cm-english-pane [data-book]:not([hidden]) { display: grid; gap: 12px; min-width: 0; }
+.cm-english-pane audio { display: block; width: 100%; }
+.cm-english-pane [data-title] { overflow-wrap: anywhere; }
+.cm-listening-lines { max-height: min(33vh, 340px); overflow: auto; overscroll-behavior: contain; }
+.cm-listening-lines:empty { display: none; }
+.cm-listening-lines button { display: block; width: 100%; text-align: left; padding: 8px; border-radius: 6px; overflow-wrap: anywhere; color: var(--ink); }
+.cm-listening-lines button:is(:hover,:focus-visible) { background: var(--fill); }
+.cm-listening-lines small { display: block; margin-top: 2px; color: var(--ink2); }
+.cm-listening-storage { display: flex; gap: 8px 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.cm-listening-storage span { color: var(--ink2); font-size: 12px; }
