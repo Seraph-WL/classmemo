@@ -88,6 +88,10 @@ const macIcons = Object.entries(macSizes).map(([type, size]) => iconChunk(type, 
 await write('apps/desktop/resources/icon.icns', iconChunk('icns', Buffer.concat(macIcons)));
 await write('apps/desktop/resources/icon.png', launcherSizes.get(1024));
 await write('apps/desktop/resources/tray.png', await png(tray, 40));
+// macOS sizes menu items in points. The @2x image provides the same 18pt glyph on Retina.
+const trayTemplate = tray.replace(/fill="#[0-9a-f]+"/gi, 'fill="black"');
+await write('apps/desktop/resources/trayTemplate.png', await png(trayTemplate, 18));
+await write('apps/desktop/resources/trayTemplate@2x.png', await png(trayTemplate, 36));
 await write('apps/mobile/assets/icon.png', await png(icon, 1024, 1024, '#fff7eb'));
 await write('apps/mobile/assets/assistant.png', await png(assistantSvg(192), 192));
 const desktopIcon = launcherSizes.get(256);

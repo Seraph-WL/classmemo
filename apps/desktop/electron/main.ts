@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, net, Notification, protocol, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, Notification, protocol, shell, Tray } from 'electron';
 import { existsSync, readFileSync } from 'node:fs';
 import { writeFile, mkdir, mkdtemp, rm, readFile, stat } from 'node:fs/promises';
 import { join, resolve, dirname } from 'node:path';
@@ -439,10 +439,9 @@ async function ready() {
   ipcMain.on('classmemo:classroom-initial', event => classroom!.requestSnapshot(event));
   ipcMain.on('classmemo:classroom-leave-fullscreen', event => classroom!.leaveFullscreen(event));
   bootWindow();
-  const icon = nativeImage.createFromPath(join(__dirname, '../../resources/tray.png'));
-  if (process.platform === 'darwin') icon.setTemplateImage(true);
   try {
-    tray = new Tray(icon);
+    const trayFile = process.platform === 'darwin' ? 'trayTemplate.png' : 'tray.png';
+    tray = new Tray(join(__dirname, '../../resources', trayFile));
     tray.setToolTip('ClassMemo');
     tray.setContextMenu(Menu.buildFromTemplate([{ label: '打开工作台', click: showWindow }, { label: '语音速记', click: () => { showWindow(); send({ type: 'navigate', page: 'records', action: 'record' }); } }, { type: 'separator' }, { label: '退出 ClassMemo', click: () => app.quit() }]));
     tray.on('click', showWindow);
