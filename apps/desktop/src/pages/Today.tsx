@@ -4,6 +4,7 @@ import type { LessonData, RecordData, TodoData } from "@classmemo/shared";
 import { bridge, displayDate, localDate, putEntity, request } from "../api";
 import { useApp } from "../app-context";
 import { CollaborationInbox } from "../components/TeacherCollaboration";
+import { TodayUpdateNotice } from "./DesktopUpdateSettings";
 import { Badge, Button, CheckButton, InlineError, Loading, PageHeader, Panel, TextLink } from "../components/ui";
 import { useEntities, useOperation } from "../hooks";
 import { currentPeriod, currentTeachingPeriod, nextTeachingPeriod, periodChangeLabel, type DayPeriod, type TeacherAgenda } from "../workstation/teacher-agenda";
@@ -164,6 +165,7 @@ export function TodayPage({ todayAgenda }: { todayAgenda?: (now: Date) => Teache
           </div>
         </Panel>
         <CollaborationInbox allClasses />
+        <TodayUpdateNotice day={today}/>
       </div>
     </div>
   </>;

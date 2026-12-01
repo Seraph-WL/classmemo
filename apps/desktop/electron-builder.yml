@@ -32,6 +32,8 @@ extraResources:
     to: licenses
 mac:
   icon: resources/icon.icns
+  entitlements: resources/entitlements.mac.plist
+  entitlementsInherit: resources/entitlements.mac.plist
   category: public.app-category.education
   target: [dmg, zip]
   extendInfo:

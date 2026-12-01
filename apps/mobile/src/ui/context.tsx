@@ -9,7 +9,6 @@ import {
 } from "react";
 import { AppState, BackHandler, Keyboard } from "react-native";
 import {
-  AudioModule,
   RecordingPresets,
   setAudioModeAsync,
   useAudioRecorder,
@@ -192,9 +191,6 @@ export function MobileProvider({
     setRecordingError("");
     try {
       if (pendingAudio) throw new Error("上一段录音尚未保存，请先完成保存。");
-      const permission = await AudioModule.requestRecordingPermissionsAsync();
-      if (!permission.granted)
-        throw new Error("需要麦克风权限才能录音，请在系统设置中允许。");
       await setAudioModeAsync({
         allowsRecording: true,
         playsInSilentMode: true,

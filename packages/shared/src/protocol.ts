@@ -30,6 +30,7 @@ export type RecordingImportRow =
   | { name: string; state: 'failed'; error: string };
 export interface RecordingImportResult { rows: RecordingImportRow[]; retryToken?: string }
 export interface RecordingImportContext { classId?: string; studentId?: string }
+export type MicrophoneAccess = 'granted' | 'denied' | 'restricted' | 'not-determined' | 'unknown';
 
 export interface DesktopBridge {
   paddleOcr?(action: PaddleOcrAction): Promise<PaddleOcrState>;
@@ -52,9 +53,10 @@ export interface DesktopBridge {
   importImage(dataUrl: string, name?: string): Promise<Attachment>;
   readAttachmentDataUrl(id: string): Promise<string>;
   printDocument(input: { html: string; title?: string; format?: 'pdf' | 'print' }): Promise<{ cancelled: boolean; path?: string }>;
-  getFnHold?(): Promise<import('./shortcuts').FnHoldState>;
+  getFnHold?(recheck?: boolean): Promise<import('./shortcuts').FnHoldState>;
   setFnHold?(enabled: boolean): Promise<import('./shortcuts').FnHoldState>;
-  openFnPermission?(kind: 'input' | 'microphone'): Promise<void>;
+  microphoneAccess?(): Promise<MicrophoneAccess>;
+  openPermissionSettings?(kind: 'input' | 'microphone'): Promise<void>;
   sendFnContext?(token: string, classId?: string, studentId?: string): void;
   getReminders?(): Promise<import('./reminders').DesktopReminderState>;
   setReminders?(preferences: import('./reminders').DesktopReminderPreferences): Promise<import('./reminders').DesktopReminderState>;

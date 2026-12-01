@@ -53,6 +53,21 @@ describe('desktop updates', () => {
       expect(await api.handle('status')).toMatchObject({ phase: 'ready', lastCheckAt: Date.now() });
     } finally { api.stopAutomaticChecks(); vi.useRealTimers(); }
   });
+  it('rechecks after a long sleep without repeating a recent manual check on startup or wake', async () => {
+    vi.useFakeTimers();
+    const {api, engine} = setup(undefined, true);
+    try {
+      api.startAutomaticChecks();
+      await api.handle('check');
+      await vi.advanceTimersByTimeAsync(30_000);
+      api.checkWhenDue();
+      expect(engine.checkForUpdates).toHaveBeenCalledTimes(1);
+      vi.setSystemTime(Date.now() + 7 * 60 * 60_000);
+      api.checkWhenDue();
+      api.checkWhenDue();
+      expect(engine.checkForUpdates).toHaveBeenCalledTimes(2);
+    } finally { api.stopAutomaticChecks(); vi.useRealTimers(); }
+  });
   it('discovers formal releases from a local Mac preview without scheduling a native replacement', async () => {
     const { api, engine } = setup(undefined, true);
     await api.handle('check');
@@ -88,6 +103,7 @@ describe('desktop updates', () => {
     await expect(api.handle('bad' as never)).rejects.toThrow();
   });
   it('protects saved and pending work before restarting', () => {
+    expect(restartBlocker(false, false, 'idle', [], 'idle', true)).toMatch(/学生屏/);
     expect(restartBlocker(true, false, 'idle', [], 'idle')).toMatch(/草稿/);
     expect(restartBlocker(false, false, 'interrupted', [], 'idle')).toMatch(/录音/);
     expect(restartBlocker(false, false, 'idle', [{status:'queued'}], 'idle')).toMatch(/任务/);

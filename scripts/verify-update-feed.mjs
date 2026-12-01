@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { copyFile, mkdir, readFile, readdir, stat } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { basename, resolve, join } from 'node:path';
@@ -65,7 +66,18 @@ if (process.argv[2] === '--assemble') {
   const configs = [];
   for (const dir of folders.filter(dir => dir.isDirectory() && /^(mac($|-)|.+-unpacked$)/.test(dir.name))) {
     const resources = process.platform === 'darwin' ? 'ClassMemo.app/Contents/Resources' : 'resources';
-    try { configs.push(yaml.load(await readFile(join(release, dir.name, resources, 'app-update.yml'), 'utf8'))); }
+    try {
+      const resourceDir = join(release, dir.name, resources);
+      const config = yaml.load(await readFile(join(resourceDir, 'app-update.yml'), 'utf8'));
+      if (process.platform === 'darwin' && config.channel === 'latest-' + target.arch) {
+        for (const binary of [resolve(resourceDir, '../..'), join(resourceDir, 'bin/classmemo-worker')]) {
+          const entitlements = execFileSync('/usr/bin/codesign', ['--display', '--entitlements', ':-', binary], {stdio:['ignore', 'pipe', 'pipe']});
+          const audioInput = execFileSync('/usr/bin/plutil', ['-extract', 'com\\.apple\\.security\\.device\\.audio-input', 'raw', '-o', '-', '-'], {input:entitlements, encoding:'utf8'});
+          assert.equal(audioInput.trim(), 'true', 'Missing signed microphone entitlement on ' + binary);
+        }
+      }
+      configs.push(config);
+    }
     catch (error) { if (error.code !== 'ENOENT') throw error; }
   }
   assert.ok(configs.some(config => config.provider === 'github' && config.owner === 'Seraph-WL' &&

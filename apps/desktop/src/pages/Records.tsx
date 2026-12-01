@@ -17,6 +17,7 @@ import {
 import type {
   Entity,
   ListResult,
+  MicrophoneAccess,
   StudentData,
   ObservationDraft,
   EventData,
@@ -25,6 +26,7 @@ import type {
   Task,
 } from "@classmemo/shared";
 import {
+  bridge,
   displayDate,
   lines,
   putEntity,
@@ -784,10 +786,29 @@ function ArchivedObservations({ recordId }: { recordId: string }) {
 
 function RecordingDialog({ onClose }: { onClose: () => void }) {
   const app = useApp();
+  const api = bridge();
   const [classId, setClassId] = useState(app.selectedClassId);
   const [providerId, setProviderId] = useState("");
+  const [access, setAccess] = useState<MicrophoneAccess>('unknown');
   const op = useOperation();
+  useEffect(() => {
+    if (!api.microphoneAccess) return;
+    let version = 0;
+    const read = () => {
+      const current = ++version;
+      void api.microphoneAccess!().then(value => { if (current === version) setAccess(value); }).catch(() => {});
+    };
+    read();
+    window.addEventListener('focus', read);
+    return () => { version++; window.removeEventListener('focus', read); };
+  }, [api, op.error]);
   const recording = ["recording", "interrupted"].includes(app.audio.state);
+  const denied = access === 'denied';
+  const restricted = access === 'restricted';
+  const canOpenSettings = !!api.openPermissionSettings && ['darwin', 'win32'].includes(api.platform);
+  const permissionFailure = op.error === '麦克风权限已关闭。' || op.error === '设备策略限制了麦克风，请联系设备管理员。';
+  const help = api.platform === 'win32' ? '在系统设置中允许桌面应用访问麦克风，再回来点「开始录音」。'
+    : '在「隐私与安全性 → 麦克风」允许 ClassMemo 使用麦克风。如果系统提示重新打开应用，请先保存手头的工作。';
   const start = async () => {
     const result = await op.run(
       async () =>
@@ -812,15 +833,15 @@ function RecordingDialog({ onClose }: { onClose: () => void }) {
       footer={
         <>
           <Button onClick={onClose}>取消</Button>
-          <Button
+          {denied && canOpenSettings ? <Button tone="primary" busy={op.busy} onClick={() => void op.run(() => api.openPermissionSettings!('microphone'))}>打开麦克风设置</Button> : <Button
             icon={Mic}
             tone="primary"
             busy={op.busy}
-            disabled={recording}
+            disabled={recording || restricted}
             onClick={() => void start()}
           >
             {recording ? "正在录音" : "开始录音"}
-          </Button>
+          </Button>}
         </>
       }
     >
@@ -831,12 +852,13 @@ function RecordingDialog({ onClose }: { onClose: () => void }) {
           value={providerId}
           onChange={setProviderId}
         />
-        <div className="info-box">
+        <div className="info-box" role="status">
           <Info />
-          录音需要系统麦克风权限。没有语音服务时仍会保存原始音频，可在配置后重新转写。
+          {restricted ? '设备策略限制了麦克风，请联系设备管理员。你仍可导入已有录音。'
+            : denied ? help : '原始音频保存在本机，之后也可以转写。'}
         </div>
       </div>
-      <InlineError error={op.error} />
+      <InlineError error={permissionFailure && (denied || restricted || access === 'granted') ? '' : op.error} />
     </Dialog>
   );
 }

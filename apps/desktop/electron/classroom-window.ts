@@ -27,6 +27,8 @@ function windowedBounds(area: Rectangle) {
 export class ClassroomWindow {
   private current?: Viewer;
 
+  get isPresenting() { return !!this.current && !this.current.window.isDestroyed(); }
+
   constructor(private readonly url: string, private readonly changed: (open: boolean) => void) {}
 
   async present(input: unknown, mode?: 'windowed' | 'fullscreen', teacherBounds?: Rectangle): Promise<void> {

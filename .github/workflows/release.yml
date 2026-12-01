@@ -143,6 +143,17 @@ jobs:
       - name: Verify update metadata and installer checksums
         run: node scripts/verify-update-feed.mjs
 
+      - name: Exercise quick notes, reminders and microphone settings in the packaged Windows app
+        if: runner.os == 'Windows'
+        timeout-minutes: 12
+        env:
+          CLASSMEMO_TEST_PACKAGED_EXECUTABLE: ${{ github.workspace }}/release/win-unpacked/classmemo.exe
+        run: |
+          test -f release/win-unpacked/classmemo.exe
+          node scripts/e2e-quick-note.mjs
+          node scripts/e2e-reminders.mjs
+          node scripts/e2e-recording-permission.mjs
+
       - name: Upload installers and update feed
         uses: actions/upload-artifact@v7
         with:

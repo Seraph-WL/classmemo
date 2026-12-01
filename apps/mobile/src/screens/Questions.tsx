@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
+import { useCapturePermission } from "../ui/capture-permission";
 import {
   BookOpen,
   Camera,
@@ -464,6 +465,7 @@ export function RecognizeSheet({
 }) {
   const { ui } = useTheme();
   const app = useMobile();
+  const cameraPermission = useCapturePermission("相机", ImagePicker.getCameraPermissionsAsync, ImagePicker.requestCameraPermissionsAsync);
   const [inbox, setInbox] = useState(originalInbox);
   const [attachment, setAttachment] = useState<Attachment | null>(null);
   const [text, setText] = useState(
@@ -509,11 +511,7 @@ export function RecognizeSheet({
   };
   const pick = async (camera: boolean) => {
     const result = await op.run(async () => {
-      if (camera) {
-        const permission = await ImagePicker.requestCameraPermissionsAsync();
-        if (!permission.granted)
-          throw new Error("请在系统设置中允许相机权限，或从相册选择图片。");
-      }
+      if (camera && !await cameraPermission.allow()) return null;
       const selected = camera
         ? await ImagePicker.launchCameraAsync({
             mediaTypes: ["images"],
@@ -527,6 +525,7 @@ export function RecognizeSheet({
           });
       if (selected.canceled || !selected.assets[0]) return null;
       const asset = selected.assets[0];
+      cameraPermission.dismiss();
       setInbox(undefined);
       const captured = await app.workspace.importAttachment(
         asset.uri,
@@ -659,9 +658,9 @@ export function RecognizeSheet({
               style={ui.grow}
               icon={Camera}
               disabled={op.busy}
-              onPress={() => pick(true)}
+              onPress={() => cameraPermission.blocked ? cameraPermission.openSettings() : pick(true)}
             >
-              拍摄题目
+              {cameraPermission.blocked ? "去设置开启相机" : "拍摄题目"}
             </Button>
             <Button
               style={ui.grow}
@@ -672,6 +671,8 @@ export function RecognizeSheet({
               从相册选择
             </Button>
           </View>
+          <ErrorNotice error={cameraPermission.hint} />
+          {cameraPermission.denied && !cameraPermission.blocked && <Button onPress={cameraPermission.openSettings}>打开系统设置</Button>}
           {attachment && (
             <>
               <AttachmentBlock id={attachment.id} />

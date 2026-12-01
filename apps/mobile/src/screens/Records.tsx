@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import { SvgXml } from "react-native-svg";
 import * as DocumentPicker from "expo-document-picker";
+import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from "expo-audio";
+import { useCapturePermission } from "../ui/capture-permission";
 import {
   Check,
   FileAudio,
@@ -654,6 +656,7 @@ function ObservationEditor({
 }
 
 export function RecordingSetup() {
+  const mic = useCapturePermission("麦克风", getRecordingPermissionsAsync, requestRecordingPermissionsAsync);
   const { colors, ui } = useTheme();
   const app = useMobile();
   const [providerId, setProviderId] = useState("");
@@ -670,7 +673,8 @@ export function RecordingSetup() {
           onPress={async () => {
             if (app.hasRecording) await app.stopRecording();
             else if (app.pendingAudio) await app.retryRecording();
-            else {
+            else if (mic.blocked) await mic.openSettings();
+            else if (await mic.allow()) {
               await app.startRecording(providerId || undefined);
             }
           }}
@@ -679,7 +683,7 @@ export function RecordingSetup() {
             ? "结束并保存录音"
             : app.pendingAudio
               ? "重试保存已有音频"
-              : "开始录音"}
+              : mic.blocked ? "去设置开启麦克风" : "开始录音"}
         </Button>
       }
     >
@@ -718,7 +722,8 @@ export function RecordingSetup() {
       <InfoBox>
         关闭这个页面不会停止录音。你可以回到工作台，通过顶部录音提示结束并保存。
       </InfoBox>
-      <ErrorNotice error={app.recordingError} />
+      <ErrorNotice error={mic.hint || app.recordingError} />
+      {mic.denied && !mic.blocked && <Button onPress={mic.openSettings}>打开系统设置</Button>}
     </Sheet>
   );
 }

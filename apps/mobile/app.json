@@ -29,7 +29,7 @@
         {
           "photosPermission": "选择题目或作业图片用于教师校对。",
           "cameraPermission": "拍摄题目或作业用于教师校对。",
-          "microphonePermission": false
+          "microphonePermission": "允许ClassMemo录制课堂观察，录音首先保存在本机。"
         }
       ],
       "expo-sqlite",

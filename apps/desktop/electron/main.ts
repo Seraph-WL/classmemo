@@ -16,6 +16,7 @@ import { autoUpdater } from 'electron-updater';
 import { createQuickNote } from './quick-note';
 import { registerShortcuts } from './shortcuts';
 import { createFnHold } from './fn-hold';
+import { microphoneAccess, openPermissionSettings, requireRecordingAccess } from './recording-permission';
 import { powerMonitor, systemPreferences } from 'electron';
 import { DesktopUpdates, restartBlocker } from './desktop-update';
 import { DesktopReminders, openReminderSettings } from './desktop-reminders';
@@ -336,12 +337,13 @@ async function ready() {
       const [audio, tasks, sync] = await Promise.all([
         worker.request<{state:string}>('audio.status'), worker.request<Task[]>('tasks.list'), worker.request<SyncStatus>('sync.status'),
       ]);
-      return restartBlocker(hasUnsavedChanges, printing || worker.hasPendingRequests, audio.state, tasks, syncPromise ? 'syncing' : sync.status);
+      return restartBlocker(hasUnsavedChanges, printing || worker.hasPendingRequests, audio.state, tasks, syncPromise ? 'syncing' : sync.status, classroom?.isPresenting);
     }, locked => {
       if (window && !window.isDestroyed()) window.setEnabled(!locked);
     }, version => send({ type: 'desktop.update-version', version }),
     app.isPackaged && JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8')).classmemoBuild === 'preview');
   updates.startAutomaticChecks();
+  powerMonitor.on('resume', () => { if (!quitting) updates?.checkWhenDue(); });
   ipcMain.handle('classmemo:update-desktop', (event, action) => {
     trusted(event, true);
     return updates!.handle(action);
@@ -385,6 +387,10 @@ async function ready() {
     }
     if (method === 'sync.run') return runSync();
     if (method === 'questions.recognize') return recognizeDocument(worker, params);
+    if (method === 'audio.start') {
+      await requireRecordingAccess();
+      trusted(event);
+    }
     const result = await worker.request(method, params);
     if (method === 'sync.configure') scheduleSync(1_000);
     return result;
@@ -530,17 +536,19 @@ async function ready() {
       if (result.recordId) send({type:'fn.notice',message:result.warning || '录音已保存到课堂记录'});
     },
   });
-  ipcMain.handle('classmemo:fn-state', event => { trusted(event); return fnHold.state(); });
+  ipcMain.handle('classmemo:fn-state', (event, recheck) => {
+    trusted(event);
+    const state = fnHold.state();
+    if (recheck === true && state.enabled && ['microphone','input-permission'].includes(state.status)) return fnHold.initial();
+    return state;
+  });
   ipcMain.handle('classmemo:fn-set', (event, enabled) => { trusted(event); return fnHold.set(enabled); });
   ipcMain.on('classmemo:fn-context', (event, token, classId, studentId) => {
     try { trusted(event, true); } catch { return; }
     fnHold.context(token, classId, studentId);
   });
-  ipcMain.handle('classmemo:fn-permission', (event, kind) => {
-    trusted(event);
-    if (process.platform !== 'darwin' || !['microphone','input'].includes(kind)) throw Error('未知的权限设置。');
-    return shell.openExternal('x-apple.systempreferences:com.apple.preference.security?' + (kind === 'microphone' ? 'Privacy_Microphone' : 'Privacy_ListenEvent'));
-  });
+  ipcMain.handle('classmemo:microphone-access', event => { trusted(event); return microphoneAccess(); });
+  ipcMain.handle('classmemo:permission-settings', (event, kind) => { trusted(event); return openPermissionSettings(kind); });
   powerMonitor.on('suspend', () => fnHold.sleep('power')); powerMonitor.on('lock-screen', () => fnHold.sleep('screen'));
   powerMonitor.on('resume', () => fnHold.wake('power')); powerMonitor.on('unlock-screen', () => fnHold.wake('screen'));
   app.once('will-quit', fnHold.close);

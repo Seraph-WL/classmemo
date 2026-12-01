@@ -1,6 +1,9 @@
 import { OrganizeTemplatesSheet } from "./OrganizeTemplates";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Linking, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import Constants from "expo-constants";
+import { applicationId, nativeApplicationVersion, nativeBuildVersion } from "expo-application";
+import { mobileStoreUrl } from "../ui/mobile-release";
 import * as Crypto from "expo-crypto";
 import {
   Check,
@@ -126,11 +129,27 @@ export function SettingsSheet() {
         </Text>
         <Text style={ui.small}>模型密钥和本机路径不会进入业务同步。</Text>
       </Card>
-      <Text style={[ui.small, { textAlign: "center" }]}>
-        ClassMemo 0.2 · 手机工作空间
-      </Text>
+      <MobileRelease />
     </Sheet>
   );
+}
+
+function MobileRelease() {
+  const { ui } = useTheme();
+  const op = useOperation();
+  const config = Constants.expoConfig;
+  const development = __DEV__;
+  const store = !development && mobileStoreUrl(Platform.OS, Platform.OS === "ios"
+    ? config?.ios?.appStoreUrl : config?.extra?.androidStoreUrl ?? config?.android?.playStoreUrl, applicationId);
+  const version = nativeApplicationVersion || config?.version;
+  const versionLabel = [version, nativeBuildVersion && `构建 ${nativeBuildVersion}`].filter(Boolean).join(" · ");
+  return <Card>
+    <Text style={ui.heading}>版本与更新</Text>
+    <Text style={ui.text}>{[versionLabel, development && "开发版"].filter(Boolean).join(" · ") || "ClassMemo"}</Text>
+    {store ? <Button onPress={() => void op.run(() => Linking.openURL(store))}>在应用商店查看更新</Button>
+      : <Text style={ui.small}>{development ? "开发版通过重新构建更新。" : "请从原安装渠道获取新版本。"}</Text>}
+    <ErrorNotice error={op.error} />
+  </Card>;
 }
 
 function ProvidersSheet() {

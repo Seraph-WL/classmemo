@@ -4,7 +4,10 @@ import type { DesktopUpdate, SyncStatus, Task, UpdateAction } from '@classmemo/s
 type UpdateEngine = Pick<AppUpdater, 'autoDownload' | 'autoInstallOnAppQuit' | 'allowPrerelease' | 'allowDowngrade' |
   'checkForUpdates' | 'downloadUpdate' | 'quitAndInstall' | 'on'>;
 
-export function restartBlocker(dirty: boolean, busy: boolean, audio: string, tasks: Pick<Task, 'status'>[], sync: SyncStatus['status']) {
+const checkInterval = 6 * 60 * 60_000;
+
+export function restartBlocker(dirty: boolean, busy: boolean, audio: string, tasks: Pick<Task, 'status'>[], sync: SyncStatus['status'], presenting = false) {
+  if (presenting) return '学生屏正在展示。请在课堂结束展示后再重启。';
   if (dirty) return '请先保存或放弃当前草稿。';
   if (audio !== 'idle') return '请先结束录音并保存录音内容。';
   if (tasks.some(task => task.status === 'running' || task.status === 'queued')) return '请等待后台任务完成，或先取消任务。';
@@ -25,13 +28,20 @@ export class DesktopUpdates {
   private lastCheckAt?: number;
   private timer?: ReturnType<typeof setTimeout>;
 
+  checkWhenDue() {
+    const elapsed = this.lastCheckAt === undefined ? Infinity : Date.now() - this.lastCheckAt;
+    if (!this.engine || (elapsed >= 0 && elapsed < checkInterval)) return;
+    if (['idle', 'current', 'error', 'unpublished'].includes(this.state.phase) || (this.preview && this.state.phase === 'available')) {
+      void this.handle('check');
+    }
+  }
+
   startAutomaticChecks() {
     if (!this.engine || this.timer) return;
     const tick = () => {
-      if (['idle', 'current', 'error', 'unpublished'].includes(this.state.phase) || (this.preview && this.state.phase === 'available')) {
-        void this.handle('check');
-      }
-      this.timer = setTimeout(tick, 6 * 60 * 60_000);
+      this.checkWhenDue();
+      const elapsed = Date.now() - (this.lastCheckAt ?? Date.now());
+      this.timer = setTimeout(tick, elapsed > 0 && elapsed < checkInterval ? checkInterval - elapsed : checkInterval);
       this.timer.unref();
     };
     this.timer = setTimeout(tick, 30_000);

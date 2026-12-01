@@ -4,15 +4,49 @@ import { Download, ExternalLink, RefreshCw, RotateCw } from 'lucide-react';
 import type { DesktopUpdate, UpdateAction } from '@classmemo/shared';
 import { bridge, errorMessage } from '../api';
 import { useApp } from '../app-context';
-import { Button, InlineError, Panel } from '../components/ui';
+import { Button, InlineError, Panel, TextLink } from '../components/ui';
 
 const releases = 'https://github.com/Seraph-WL/classmemo/releases/latest';
 const labels: Record<DesktopUpdate['phase'], string> = {
-  idle: '工作台会在后台检查并下载正式更新。', checking: '正在检查更新…', current: '当前没有更高版本。',
-  available: '有新版本可下载。', downloading: '正在下载安装包…', ready: '更新已准备好，正常退出应用时安装。也可以现在重启。',
+  idle: '已开启自动更新，发现新版本会在后台下载。', checking: '正在检查更新…', current: '已是最新版本。',
+  available: '有新版本可下载。', downloading: '正在后台下载，可以继续使用工作台。', ready: '退出 ClassMemo 时会安装更新。也可以现在重启。',
   unpublished: '此平台暂未发布更新包，工作台会继续自动检查。',
   installing: '正在准备重启安装…', error: '更新未完成。', unsupported: '当前运行方式支持手动更新。',
 };
+
+const laterKey = 'classmemo.desktop-update.dismissed-on';
+
+export function TodayUpdateNotice({ day }: { day: string }) {
+  const { navigate, subscribeEvent } = useApp();
+  const [version, setVersion] = useState('');
+  const [dismissed, setDismissed] = useState(() => {
+    try { return localStorage.getItem(laterKey); } catch { return null; }
+  });
+  useEffect(() => {
+    let receivedEvent = false;
+    let live = true;
+    const unsubscribe = subscribeEvent(event => {
+      if (event.type === 'desktop.update-version' && typeof event.version === 'string') {
+        receivedEvent = true;
+        setVersion(event.version);
+      }
+    });
+    void bridge().updateDesktop?.('status').then(state => {
+      if (live && !receivedEvent && (state.phase === 'ready' || (state.preview && state.phase === 'available'))) {
+        setVersion(state.version || '');
+      }
+    }).catch(() => {});
+    return () => { live = false; unsubscribe(); };
+  }, [subscribeEvent]);
+  const reminder = day + '/' + version;
+  if (!version || dismissed === reminder) return null;
+  return <Panel title={'ClassMemo ' + version + ' 可更新'} action={<TextLink onClick={() => {
+    setDismissed(reminder);
+    try { localStorage.setItem(laterKey, reminder); } catch { /* Still hidden for this visit. */ }
+  }}>明天再说</TextLink>}>
+    <div className="panel-body"><Button small onClick={() => void navigate({page:'settings', action:'update'})}>查看更新</Button></div>
+  </Panel>;
+}
 
 export function DesktopUpdateSettings() {
   const app = useApp();
@@ -48,8 +82,9 @@ export function DesktopUpdateSettings() {
     } finally { if (mounted.current) setBusy(false); }
   };
   const active = busy || phase === 'checking' || phase === 'downloading' || phase === 'installing';
-  const checkable = phase && ['idle', 'current', 'error', 'unpublished', 'checking'].includes(phase);
-  const description = phase === 'idle' && status?.preview ? '会自动检查正式版。首次换用正式版时，请从发布页安装。' :
+  const checkable = phase && (['idle', 'current', 'error', 'unpublished', 'checking'].includes(phase) || (status?.preview && phase === 'available'));
+  const description = phase === 'current' && status?.preview ? '暂时没有比此体验版更新的正式版。' :
+    phase === 'idle' && status?.preview ? '会自动检查正式版。首次换用正式版时，请从发布页安装。' :
     phase === 'available' && status?.preview ? '正式版已发布。安装后，后续版本会自动下载。' :
     phase ? status?.detail || labels[phase] : error ? '' : '正在读取更新状态…';
   const progress = status?.percent ?? 0;
@@ -72,7 +107,7 @@ export function DesktopUpdateSettings() {
       </div>}
       <InlineError error={error} />
       <div className="cm-pref-actions">
-        {(checkable || (!status && error)) && <Button tone="primary" icon={RefreshCw}
+        {(checkable || (!status && error)) && <Button tone={phase === 'available' ? 'default' : 'primary'} icon={RefreshCw}
           disabled={active} busy={phase === 'checking'} onClick={() => void act('check')}>{phase === 'error' ? '重新检查' : '检查更新'}</Button>}
         {phase === 'available' && !status?.preview && <Button tone="primary" icon={Download} disabled={active} onClick={() => void act('download')}>下载更新</Button>}
         {phase === 'ready' && <Button tone="primary" icon={RotateCw} disabled={active} onClick={() => void act('install')}>重启并安装</Button>}

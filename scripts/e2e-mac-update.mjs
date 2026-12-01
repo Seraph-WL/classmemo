@@ -11,7 +11,7 @@ import { _electron as electron } from 'playwright';
 import yaml from 'js-yaml';
 import { closeDesktop } from './fixtures/desktop-session.mjs';
 
-const [priorApp, release] = process.argv.slice(2);
+const [priorApp, release, reminder] = process.argv.slice(2);
 assert.ok(priorApp && release && process.platform === 'darwin', 'Provide a prior Mac app and the new release directory');
 const manifest = 'latest-' + process.arch + '-mac.yml';
 const feed = yaml.load(await readFile(join(release, manifest), 'utf8'));
@@ -54,6 +54,11 @@ try {
   }, { port: server.address().port, sandbox });
   const teacher = await application.firstWindow();
   await teacher.waitForFunction(() => typeof window.classmemo?.updateDesktop === 'function');
+  if (reminder === '--verify-reminder') {
+    await teacher.locator('[data-act="w-mode"][data-m="demo"]').click();
+    await teacher.locator('[data-act="w-go"]').click();
+    await teacher.locator('#stage .scene-svg').waitFor();
+  }
   const deadline = Date.now() + 100_000;
   let status;
   do {
@@ -70,6 +75,23 @@ try {
     expected.push(prefix + '/download/' + tag + '/' + zip.url);
   }
   assert.deepEqual(hits, new Set(expected));
+  if (reminder === '--verify-reminder') {
+    assert.equal(await teacher.getByRole('button', {name:'明天再说'}).count(), 0);
+    const today = teacher.getByRole('link', {name:'今日工作台', exact:true});
+    await today.click();
+    await teacher.getByRole('button', {name:'查看更新', exact:true}).click();
+    await teacher.locator('#setBody [data-desktop-settings="update"]').getByText('新版本 ' + feed.version, {exact:true}).waitFor();
+    if (status.preview) {
+      await teacher.getByRole('button', {name:'检查更新',exact:true}).click();
+      await teacher.getByRole('button', {name:'下载正式版',exact:true}).waitFor();
+    }
+    await today.click();
+    await teacher.getByRole('button', {name:'明天再说'}).click();
+    await teacher.locator('#app .side [data-page="class"]').click();
+    await today.click();
+    await teacher.getByRole('heading', {name:'今日工作台',exact:true}).waitFor();
+    assert.equal(await teacher.getByRole('button', {name:'查看更新',exact:true}).count(), 0);
+  }
   console.log(JSON.stringify({ from, to: feed.version, phase: status.phase, requests: [...hits], nativeInstall: false }));
 } finally {
   await closeDesktop(application);
