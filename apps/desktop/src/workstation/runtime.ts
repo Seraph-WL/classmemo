@@ -1,6 +1,7 @@
 import { classroomAgenda } from './class-agenda';
 import { teacherAgenda, teacherPeriods, type DayPeriod, type TeacherAgenda } from './teacher-agenda';
 import { installAttendance } from './attendance';
+import { installClassroomGrades } from './classroom-grades';
 import { installDatePicker } from '../components/date-picker';
 import { nativeReadingPanes } from './pane-scroll';
 import { workstationSidebar } from './sidebar';
@@ -854,6 +855,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   const restoreHomework = installHomework(upstream, bridge, () => queue.flush());
   const restoreClassroom = installClassroom(upstream, bridge);
   const restoreAttendance = installAttendance(upstream);
+  const restoreGrades = installClassroomGrades(upstream);
   const disposeCalendar = installDatePicker(document);
   const restoreWelcome = installWelcome(upstream);
   const restoreSeating = installSeating(upstream);
@@ -916,7 +918,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       if (renderRail) upstream.Cls.renderRail = renderRail;
       agenda.dispose();
       disposeCalendar();
-      disposed = true; cancelRestore(); panes.dispose(); sidebar.dispose(); restoreCharacterControls(); restoreNotices(); restoreSeating(); restoreAttendance(); restoreWelcome(); restorePagination(); restoreAssessment(); restoreHomework(); restoreClassroom(); upstream.UI.go = navigate; restoreBrand(); clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
+      disposed = true; cancelRestore(); panes.dispose(); sidebar.dispose(); restoreCharacterControls(); restoreNotices(); restoreSeating(); restoreGrades(); restoreAttendance(); restoreWelcome(); restorePagination(); restoreAssessment(); restoreHomework(); restoreClassroom(); upstream.UI.go = navigate; restoreBrand(); clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
       window.open = oldOpen; window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("input", changedInput, true); document.removeEventListener("change", changedInput, true); document.removeEventListener("focusout", scheduleRefresh);
       setWorkspaceDirty(bridge, dirtySource, false); setWorkspaceDirty(bridge, editSource, false);

@@ -45,6 +45,19 @@ script = replaceUnique(script, '  if (!st) { if (c) openStudentForm(null, { cid:
   "  if (Cls.mode === 'hw') { if (st) UI.cmMarkHomeworkSeat(c, sid); return; }\n  if (!st) { if (c) openStudentForm(null, { cid: c.id, seat: key }); return; }");
 script = replaceUnique(script, 'data-act="cls-mode" data-mode="hw">去检查',
   `data-act="cm-hw-check-assignment" data-mode="hw" data-id="' + esc(hw.id) + '">去检查`);
+// In grade mode the seat already describes the selected exam. Its general
+// profile hover card uses the latest exam, which may be a different result.
+script = replaceUnique(script, "    if (el.classList.contains('teacher')) UI.showCard(teacherCardHTML(), el);",
+  "    if (Cls.mode === 'grade' && el.matches('.seat[data-sid]')) return;\n    if (el.classList.contains('teacher')) UI.showCard(teacherCardHTML(), el);");
+// The teacher-only grade view reuses upstream ranking and exam selection.
+script = replaceUnique(script, "mode = Cls.mode, ri = null, pri = null, h = null, cn = 0, rk = 'crank', hr =", "mode = Cls.mode, h = null, hr =");
+script = replaceUnique(script, "  if (mode === 'grade') { var ex = curGradeExam(c); if (ex) { var gr = gradeRank(c, ex); ri = gr; cn = gr.n; rk = gr.key; pri = gr.prev; } }",
+  "  var grades = mode === 'grade' ? UI.cmGradeSeats(c) : null;");
+const gradeBadges = script.match(/^    if \(mode === 'grade' && ri\) \{[\s\S]*?^    }(?=\n    if \(mode === 'seat')/m)?.[0];
+const gradeDock = script.match(/^    var exs = gradeExams\(c\)\.slice\(\)\.reverse\(\);[\s\S]*?^    }(?=\n  }\n  d\.innerHTML)/m)?.[0];
+if (!gradeBadges?.includes('o.tint = CH.SEQ') || !gradeDock?.includes('legend-ramp')) throw Error('Cannot locate classroom grade seats and toolbar.');
+script = replaceUnique(script, gradeBadges, '    if (grades) o.grade = grades[st.id];');
+script = replaceUnique(script, gradeDock, '    sub = UI.cmGradeDock(c);');
 // Each list already owns its sorting, filters and selection. Only replace its
 // incremental slice with the desktop pager after the upstream filter has run.
 for (const [marker, call] of [

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { verifyClassroomGrades } from './classroom-grade-checks.mjs';
 
 async function verifyDockPicker(page, application, chooser, title) {
   const win = await application.browserWindow(page);
@@ -110,6 +111,7 @@ export async function verifyClassroomHomework(page, application, scope) {
   const examChooser = dock.getByRole('combobox', { name: '选择考试' });
   await examChooser.selectOption(examId);
   await verifyDockPicker(page, application, examChooser, title);
+  await verifyClassroomGrades(page, application, examChooser);
   await page.evaluate(() => window.classmemoWorkbench.flush());
   await page.locator('.side [data-page="homework"]').click();
   await page.locator('[data-act="hw-pick"][data-id="' + longId + '"]').click();

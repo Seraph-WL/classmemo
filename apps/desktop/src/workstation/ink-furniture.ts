@@ -2,9 +2,11 @@ import { chairPose, daisHeight, type InkLayout, type ProjectedPoint } from './in
 
 type Student = { id: string; name: string; group?: number };
 type Teacher = { label?: string; gender?: string };
+export type SeatGrade = { label: string; description: string; ratio?: number; passRatio?: number; trend?: string };
 type SeatStatus = {
   cls?: string; color?: string; tint?: string; tag?: string;
   badge?: string; badgeTone?: string; chip?: string; chipTone?: string;
+  grade?: SeatGrade;
 };
 type RoomData = {
   seats: Record<string, Student>; views?: Record<string, SeatStatus>; teacher?: Teacher;
@@ -228,6 +230,30 @@ function marker(kind: 'badge' | 'chip', value: string, tone: string | undefined,
     <text class="${kind}-tx" y="3.8" text-anchor="middle">${xml(value)}</text></g>`;
 }
 
+function gradePlaque(grade: SeatGrade, name: ProjectedPoint, flip: boolean) {
+  // Keep the plaque on this pupil's chair or desk, clear of the next row in either view.
+  const y = name.y + (flip ? -42 : 8) * name.scale;
+  const barWidth = 66;
+  const ratio = grade.ratio;
+  const scored = ratio !== undefined && Number.isFinite(ratio);
+  const pass = grade.passRatio;
+  const hasPass = scored && pass !== undefined && Number.isFinite(pass) && pass >= 0 && pass <= 1;
+  const passX = hasPass ? svgNumber(barWidth * (pass - .5)) : 0;
+  const bar = scored
+    ? `<rect class="cm-grade-track" x="-33" y="17.5" width="${barWidth}" height="4.5" rx="2"/>
+       <rect class="cm-grade-fill" x="-33" y="17.5" width="${svgNumber(barWidth * Math.min(1, Math.max(0, ratio)))}" height="4.5" rx="2"/>
+       ${hasPass ? `<line class="cm-grade-pass" x1="${passX}" y1="16.5" x2="${passX}" y2="23"/>` : ''}`
+    : '';
+  const trend = grade.trend ? `<tspan class="cm-grade-trend" dx="3">${xml(grade.trend)}</tspan>` : '';
+  const estimatedWidth = (s: string, size: number) => Array.from(s).reduce((total, ch) =>
+    total + size * (ch.codePointAt(0)! > 255 ? 1 : .61), 0);
+  const width = estimatedWidth(grade.label, 17) + (grade.trend ? 3 + estimatedWidth(grade.trend, 14) : 0);
+  const fit = width > 70 ? ' textLength="70" lengthAdjust="spacingAndGlyphs"' : '';
+  return `<g class="cm-seat-grade${hasPass && ratio < pass ? ' cm-grade-below' : ''}" transform="${upright({ ...name, y })}">
+    <rect class="cm-grade-plate" x="-39" y="0" width="78" height="${scored ? 25 : 22}" rx="6"/>
+    <text y="${scored ? 15 : 16.5}" text-anchor="middle"${fit}><tspan class="cm-grade-value">${xml(grade.label)}</tspan>${trend}</text>${bar}</g>`;
+}
+
 export function inkSeat(L: InkLayout, key: string, data: RoomData, art: FigureArt): string {
   const origin = L.worldSeat(key);
   const project: Project = (x, z, h = 0) => L.project(origin.x + x, origin.z + z, origin.height + h);
@@ -239,7 +265,7 @@ export function inkSeat(L: InkLayout, key: string, data: RoomData, art: FigureAr
   const side = /^[LR]/.test(key);
   const classes = ['seat', student ? 'has' : 'empty', side && 'side', status.cls, !student && data.emptyCls].filter(Boolean).join(' ');
   const slot = Array.from(key).reduce((sum, letter) => sum * 13 + letter.charCodeAt(0), 0);
-  const table = desk(project, width, L.flip, !!student, slot, status.tint);
+  const table = desk(project, width, L.flip, !!student, slot, status.grade ? undefined : status.tint);
   const seat = chair(project, mid, L.flip);
   const color = status.color || art.groupColor?.(student?.group || 0) || '#788b72';
   const person = student
@@ -259,11 +285,11 @@ export function inkSeat(L: InkLayout, key: string, data: RoomData, art: FigureAr
   const hitTop = L.flip ? 90 : 10, hitBottom = L.flip ? 10 : 88, hitHeight = L.flip ? 75 : 48;
   const hit: Vertex[] = [[0, hitTop, hitHeight], [width, hitTop, hitHeight], [width, hitBottom, 0], [0, hitBottom, 0]];
   return `<g class="${xml(classes)}" data-seat="${xml(key)}"${student ? ` data-sid="${xml(student.id)}"` : ''}>
-    ${student?.name ? '<title>' + xml(student.name) + '</title>' : ''}
+    ${student?.name ? '<title>' + xml(student.name + (status.grade ? ' · ' + status.grade.description : '')) + '</title>' : ''}
     ${polygon(project, hit, 'transparent', 'class="hit"')}
     ${pieces}${name}${add}
     ${data.seatNos ? `<g transform="${upright(corner)}"><text class="seatno" y="-2" style="fill:#665f55;paint-order:stroke;stroke:#f5f1eb;stroke-width:2">${number}</text></g>` : ''}
-    ${status.badge ? marker('badge', status.badge, status.badgeTone, cx + width * scale * .27, cy - 18 * scale) : ''}
+    ${status.grade ? gradePlaque(status.grade, label, L.flip) : status.badge ? marker('badge', status.badge, status.badgeTone, cx + width * scale * .27, cy - 18 * scale) : ''}
     ${status.chip ? marker('chip', status.chip, status.chipTone, cx, cy + 1) : ''}
   </g>`;
 }
