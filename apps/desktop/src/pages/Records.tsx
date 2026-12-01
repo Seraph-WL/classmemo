@@ -13,7 +13,6 @@ import {
   Sparkles,
   Square,
   Trash2,
-  Upload,
 } from "lucide-react";
 import type {
   Entity,
@@ -26,7 +25,6 @@ import type {
   Task,
 } from "@classmemo/shared";
 import {
-  bridge,
   displayDate,
   lines,
   putEntity,
@@ -65,6 +63,7 @@ import {
   Tabs,
 } from "../components/ui";
 
+import { RecorderImport } from "../components/RecorderImport";
 import { ObservationTagFilter, ObservationTagPicker } from "../components/ObservationTags";
 
 export function RecordsPage() {
@@ -76,11 +75,10 @@ export function RecordsPage() {
   const [page, setPage] = useState(0);
   const [filter, setFilter] = useState<
     "all" | "draft" | "pending" | "confirmed"
-  >(app.route.action === "pending" ? "pending" : "all");
+  >(app.route.action === "pending" ? "pending" : app.route.action === "draft" ? "draft" : "all");
   const [editor, setEditor] = useState<Entity<RecordData> | "new" | null>(
     app.route.action === "new" ? "new" : null,
   );
-  const [audioImport, setAudioImport] = useState(false);
   const [recordingSetup, setRecordingSetup] = useState(false);
   const op = useOperation();
   const records = useEntities<RecordData>("record", {
@@ -146,9 +144,11 @@ export function RecordsPage() {
         description={app.classes.find(item => item.id === app.selectedClassId)?.data.name || "全部班级"}
         actions={
           <>
-            <Button icon={Upload} onClick={() => setAudioImport(true)}>
-              导入音频
-            </Button>
+            <RecorderImport onOpen={setEditor} getContext={async () => {
+              const classId = app.selectedClassId || undefined;
+              const [studentId] = app.route.studentId ? await studentsInClass([app.route.studentId], classId) : [];
+              return { classId, studentId };
+            }} />
             <Button icon={Mic} onClick={() => setRecordingSetup(true)}>
               开始录音
             </Button>
@@ -169,6 +169,7 @@ export function RecordsPage() {
           value={filter}
           onChange={setFilter}
         />
+        {!app.route.studentId && app.classes.length > 0 && <ClassSelect label="筛选班级" allLabel="全部班级" value={app.selectedClassId} onChange={app.setSelectedClassId} />}
         <ObservationTagFilter value={tag} onChange={setTag} />
         <SearchField
           label="搜索记录"
@@ -213,7 +214,7 @@ export function RecordsPage() {
                 <p className="record-preview">
                   {item.data.text ||
                     item.data.transcript ||
-                    "原始音频已保存，等待转写。"}
+                    "原始录音已保存，可直接回听。"}
                 </p>
                 <div className="row between mt-sm">
                   <div className="row-subtitle">
@@ -282,9 +283,6 @@ export function RecordsPage() {
           original={editor === "new" ? undefined : editor}
           onClose={() => setEditor(null)}
         />
-      )}
-      {audioImport && (
-        <AudioImportDialog onClose={() => setAudioImport(false)} />
       )}
       {recordingSetup && (
         <RecordingDialog onClose={() => setRecordingSetup(false)} />
@@ -495,7 +493,7 @@ export function RecordEditor({
           ...(asrProviderId ? { providerId: asrProviderId } : {}),
         });
       },
-      "已重新转写原记录，人工修改和原始音频会保留",
+      "原始录音已加入转写任务",
     );
     if (result) app.refresh();
   };
@@ -572,6 +570,7 @@ export function RecordEditor({
       {data.attachmentId && (
         <>
           <AttachmentView id={data.attachmentId} />
+          {data.fileModifiedAt && <p className="field-hint">原文件修改时间 · {displayDate(data.fileModifiedAt, true)}</p>}
             <div className="split-fields mt">
               <ProviderSelect
                 capability="asr"
@@ -584,7 +583,7 @@ export function RecordEditor({
                 disabled={app.tasks.some(task => ["running", "queued"].includes(task.status) && task.kind === "audio.transcribe" && task.result && typeof task.result === "object" && "recordId" in task.result && task.result.recordId === entity?.id)}
                 onClick={() => void retryTranscribe()}
               >
-                重新转写原始音频
+                {data.transcript ? "重新转写原始音频" : "转写原始录音"}
               </Button>
             </div>
           {data.transcript && data.transcript !== data.text && <Panel padded className="mt"><h3>最新转写</h3><p className="subtle mt" style={{ whiteSpace: "pre-wrap" }}>{data.transcript}</p><Button small className="mt" onClick={async () => { if (await app.confirm({ title: "采用最新转写？", message: "这会替换当前编辑框中的正文。原始音频和已归档观察仍保留。", confirmLabel: "采用转写" })) setData({ ...data, text: data.transcript || "" }); }}>采用最新转写为正文</Button></Panel>}
@@ -872,67 +871,5 @@ export function RecordingBar() {
       </Button>
       {op.error && <span className="text-error">{op.error}</span>}
     </div>
-  );
-}
-
-function AudioImportDialog({ onClose }: { onClose: () => void }) {
-  const app = useApp();
-  const [classId, setClassId] = useState(app.selectedClassId);
-  const [providerId, setProviderId] = useState("");
-  const op = useOperation();
-  const importAudio = async () => {
-    const result = await op.run(async () => {
-      const files = await bridge().pickFiles("audio");
-      if (!files.length) return false;
-      const studentIds = app.route.studentId ? await studentsInClass([app.route.studentId], classId) : undefined;
-      for (const attachment of files)
-        await request("audio.import", {
-          attachmentId: attachment.id,
-          classId: classId || undefined,
-          studentIds,
-          providerId: providerId || undefined,
-        });
-      return true;
-    });
-    if (result) {
-      app.refresh();
-      app.toast("音频已导入，转写进度可在处理任务中查看");
-      onClose();
-    }
-  };
-  return (
-    <Dialog
-      title="导入已有录音"
-      subtitle="选择音频后先保存原始材料，再在后台转写。"
-      onClose={onClose}
-      busy={op.busy}
-      footer={
-        <>
-          <Button onClick={onClose}>取消</Button>
-          <Button
-            tone="primary"
-            icon={Upload}
-            busy={op.busy}
-            onClick={() => void importAudio()}
-          >
-            选择音频并导入
-          </Button>
-        </>
-      }
-    >
-      <div className="form-stack">
-        <ClassSelect value={classId} onChange={setClassId} />
-        <ProviderSelect
-          capability="asr"
-          value={providerId}
-          onChange={setProviderId}
-        />
-        <div className="info-box">
-          <FileAudio />
-          支持系统文件选择器中的音频格式。转写失败不会删除原始音频，可配置服务后重试。
-        </div>
-      </div>
-      <InlineError error={op.error} />
-    </Dialog>
   );
 }

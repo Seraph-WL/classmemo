@@ -6,7 +6,7 @@ type ShortcutAPI = {
   unregister(key: string): void;
   isRegistered(key: string): boolean;
 };
-const actions: ShortcutAction[] = ['records', 'recording'];
+const actions: ShortcutAction[] = ['records', 'recording', 'quickNote'];
 
 export function registerShortcuts(api: ShortcutAPI, file: string, callbacks: Record<ShortcutAction, () => void>) {
   const keys: Record<ShortcutAction, string> = { ...defaultShortcuts };
@@ -19,6 +19,7 @@ export function registerShortcuts(api: ShortcutAPI, file: string, callbacks: Rec
     if (keys[action] && !api.isRegistered(keys[action]) && api.register(keys[action], callbacks[action])) registered.add(action);
   }
   const state = (): ShortcutState => ({
+    quickNote: { accelerator: keys.quickNote, active: registered.has('quickNote') },
     records: { accelerator: keys.records, active: registered.has('records') },
     recording: { accelerator: keys.recording, active: registered.has('recording') },
   });

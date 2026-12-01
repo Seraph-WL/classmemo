@@ -9,6 +9,7 @@ const bridge: DesktopBridge = {
     ipcRenderer.on('classmemo:event', callback);
     return () => { ipcRenderer.removeListener('classmemo:event', callback); };
   },
+  importRecordings: (context, retryToken) => ipcRenderer.invoke('classmemo:import-recordings', context, retryToken),
   pickFiles: kind => ipcRenderer.invoke('classmemo:pick-files', kind),
   pickCornerFiles: () => ipcRenderer.invoke('classmemo:pick-files', 'corner'),
   readCornerText: id => ipcRenderer.invoke('classmemo:read-corner-text', id),
@@ -30,6 +31,7 @@ const bridge: DesktopBridge = {
   testReminder: () => ipcRenderer.invoke('classmemo:reminders-test'),
   openReminderSettings: () => ipcRenderer.invoke('classmemo:reminders-open-settings'),
   teacherCollaboration: request => ipcRenderer.invoke('classmemo:teacher-collaboration', request),
+  openQuickNote: () => ipcRenderer.invoke('classmemo:open-quick-note'),
   getShortcuts: () => ipcRenderer.invoke('classmemo:get-shortcuts'),
   setShortcut: (action, key) => ipcRenderer.invoke('classmemo:set-shortcut', action, key),
   updateDesktop: action => ipcRenderer.invoke('classmemo:update-desktop', action),

@@ -1,3 +1,5 @@
+import type { QuickNoteDraft } from "./quick-note";
+import type { RecordData } from "@classmemo/shared";
 import type {
   Attachment,
   Entity,
@@ -110,6 +112,28 @@ export class Repository {
       key,
       value,
     );
+  }
+  async readQuickNote(): Promise<QuickNoteDraft | null> {
+    const raw = await this.meta("ui.quick-note");
+    return raw ? JSON.parse(raw) : null;
+  }
+  async storeQuickNote(draft: QuickNoteDraft) {
+    await this.setMeta("ui.quick-note", draft.text ? JSON.stringify(draft) : "");
+  }
+  async commitQuickNote(draft: QuickNoteDraft): Promise<Entity<RecordData>> {
+    const text = draft.text.trim();
+    if (!text) throw Error("先写一句再保存。");
+    return this.database.transaction(async db => {
+      const classroom = draft.classId ? await this.get(draft.classId, db) : null;
+      const data: RecordData = {
+        title: Array.from(text.split(/\r?\n/, 1)[0]).slice(0, 32).join(""),
+        text, source: "text", status: "draft",
+        ...(classroom?.kind === "class" && !classroom.deletedAt ? { classId: classroom.id } : {}),
+      };
+      const record = await this.mutate("entity.put", { kind: "record", data }, db);
+      await db.run("DELETE FROM meta WHERE key=?", "ui.quick-note");
+      return record as unknown as Entity<RecordData>;
+    });
   }
   async get(
     id: string,

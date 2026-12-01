@@ -38,11 +38,13 @@ export function ClassSelect({
   onChange,
   label = "关联班级",
   allowAll = true,
+  allLabel = "不限定班级",
 }: {
   value: string;
   onChange: (value: string) => void;
   label?: string;
   allowAll?: boolean;
+  allLabel?: string;
 }) {
   const { classes } = useApp();
   return (
@@ -52,7 +54,7 @@ export function ClassSelect({
         value={value}
         onChange={(event) => onChange(event.target.value)}
       >
-        {allowAll && <option value="">不限定班级</option>}
+        {allowAll && <option value="">{allLabel}</option>}
         {classes.map((item) => (
           <option key={item.id} value={item.id}>
             {item.data.name}
@@ -253,7 +255,7 @@ export function AttachmentView({ id }: { id: string }) {
     );
   const isAudio =
     attachment.mimeType.startsWith("audio/") ||
-    /\.(mp3|wav|m4a|ogg|flac|aac|webm)$/i.test(attachment.name);
+    /\.(mp3|wav|m4a|ogg|flac|aac|webm|mp4|opus)$/i.test(attachment.name);
   const isImage = attachment.mimeType.startsWith("image/");
   return (
     <div className="mt-sm">

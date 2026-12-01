@@ -5,6 +5,7 @@ import type {
   Entity,
 } from "@classmemo/shared";
 import type { MobileWorkspace, NativeServices } from "./contracts";
+import { QuickNote } from "./quick-note";
 import { Repository } from "./repository";
 import { text } from "./validation";
 import { SyncEngine, verifyAttachment } from "../sync/engine";
@@ -131,7 +132,17 @@ export async function createMobileWorkspace(
       );
     return (await models.request(method, params)) as T;
   };
+  const quickNote = new QuickNote(
+    await repo.readQuickNote(),
+    draft => repo.storeQuickNote(draft),
+    async draft => {
+      const record = await repo.commitQuickNote(draft);
+      emit({ type: "entity.changed", entity: record as unknown as Entity });
+      return record;
+    },
+  );
   return {
+    quickNote,
     request,
     subscribe: (listener) => {
       listeners.add(listener);

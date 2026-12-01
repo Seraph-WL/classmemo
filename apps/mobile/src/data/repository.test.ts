@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { QuickNote } from "./quick-note";
 import { Repository } from "./repository.ts";
 import type { SqlConnection, SqlDatabase, SqlValue } from "./contracts";
 import type { SyncChange } from "@classmemo/shared";
@@ -432,4 +433,52 @@ test("observation themes match complete tags on the same student's archived evid
     await repo.request("entity.delete", { id: saved.events[1].id });
     assert.equal((await records(b.id, "作业")).total, 0);
   } finally { db.close(); }
+});
+
+test("a mobile jot survives a cold reopen, stays in its starting class and commits once to the ordinary record stream", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cm-mobile-quick-note-"));
+  const path = join(dir, "workspace.sqlite");
+  let db = database(path);
+  const composer = async (repo: Repository) => new QuickNote(
+    await repo.readQuickNote(), draft => repo.storeQuickNote(draft), draft => repo.commitQuickNote(draft),
+  );
+  try {
+    let repo = await Repository.open(db, randomUUID);
+    await repo.request("entity.put", { id:"class-a", kind:"class", data:{name:"七一班"} });
+    const first = await composer(repo);
+    void first.edit("小林", "class-a");
+    await first.edit("小林第一次主动提问。\n第二行保留。", "class-b");
+    assert.equal((await repo.list({ kind:"record" })).total, 0);
+    db.close();
+    db = database(path);
+    repo = await Repository.open(db, randomUUID);
+    const reopened = await composer(repo);
+    assert.equal(reopened.snapshot().draft.classId, "class-a");
+    assert.match(reopened.snapshot().draft.text, /第二行/);
+    await db.exec("CREATE TRIGGER stop_jot BEFORE DELETE ON meta WHEN OLD.key='ui.quick-note' BEGIN SELECT RAISE(ABORT,'磁盘写入失败'); END");
+    assert.equal(await reopened.save(), undefined);
+    assert.match(reopened.snapshot().error, /磁盘/);
+    assert.equal((await repo.list({kind:"record"})).total, 0);
+    assert.equal((await repo.readQuickNote())?.text, reopened.snapshot().draft.text);
+    await db.exec("DROP TRIGGER stop_jot");
+    const [saved, doubleTap] = await Promise.all([reopened.save(), reopened.save()]);
+    assert.equal(doubleTap, undefined);
+    assert.deepEqual(saved?.data, { text:"小林第一次主动提问。\n第二行保留。", title:"小林第一次主动提问。", classId:"class-a", status:"draft", source:"text" });
+    assert.equal(await repo.readQuickNote(), null);
+    assert.equal((await repo.list({kind:"record",filters:{status:"draft"}})).total, 1);
+    assert.equal((await repo.pendingChanges()).filter(row => row.entity.id === saved!.id).length, 1);
+    assert.equal((await repo.list({kind:"event"})).total, 0);
+    await reopened.edit("跨班记录");
+    await reopened.edit("跨班记录也能保存", "class-a");
+    assert.equal((await reopened.save())?.data.classId, undefined);
+    await reopened.edit("转班前的观察", "class-a");
+    await repo.request("entity.delete", {id:"class-a",expectedRevision:1});
+    const unassigned = await reopened.save();
+    assert.equal(unassigned?.data.text, "转班前的观察");
+    assert.equal(unassigned?.data.classId, undefined);
+    assert.equal(reopened.snapshot().draft.text,"");
+  } finally {
+    db.close();
+    rmSync(dir,{recursive:true,force:true});
+  }
 });

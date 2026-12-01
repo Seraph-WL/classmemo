@@ -1,3 +1,4 @@
+import { QuickNoteSheet } from "./QuickNote";
 import { assistantSvg, emptyRecordListTitle, observationTopics, recordStatusLabel, toggleObservationTag } from "@classmemo/shared";
 import { useEffect, useRef, useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
@@ -115,9 +116,9 @@ export function RecordsScreen() {
             <Button
               tone="primary"
               icon={Plus}
-              onPress={() => app.open(<RecordEditor />)}
+              onPress={() => app.open(<QuickNoteSheet />)}
             >
-              文字记录
+              随手记
             </Button>
             <Button icon={Mic} onPress={() => app.open(<RecordingSetup />)}>
               录音

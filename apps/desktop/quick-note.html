@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'">
+  <title>随手记</title>
+</head>
+<body>
+  <form id="note">
+    <label for="note-text">随手记</label>
+    <textarea id="note-text" placeholder="写下刚才想记住的事…" maxlength="20000" autofocus></textarea>
+    <footer><span id="status" role="status">保存到课堂记录</span><button type="submit" disabled>记下 <kbd></kbd></button></footer>
+  </form>
+  <script type="module" src="/src/quick-note.ts"></script>
+</body>
+</html>

@@ -24,11 +24,19 @@ export interface PaddleOcrState {
   receivedBytes: number;
   sizeBytes: number;
 }
+export type RecordingImportRow =
+  | { name: string; state: 'saved'; recordId: string; attachmentId: string }
+  | { name: string; state: 'existing' | 'trashed'; recordId: string }
+  | { name: string; state: 'failed'; error: string };
+export interface RecordingImportResult { rows: RecordingImportRow[]; retryToken?: string }
+export interface RecordingImportContext { classId?: string; studentId?: string }
+
 export interface DesktopBridge {
   paddleOcr?(action: PaddleOcrAction): Promise<PaddleOcrState>;
   teacherCollaboration?(request: import('./teacher-collaboration').TeacherCollaborationRequest): Promise<import('./teacher-collaboration').TeacherCollaborationResult>;
   request<T = unknown>(method: RpcMethod, params?: Record<string, unknown>): Promise<T>;
   subscribe(listener: (event: AppEvent) => void): () => void;
+  importRecordings?(context: RecordingImportContext, retryToken?: string): Promise<RecordingImportResult>;
   pickFiles(kind: 'audio' | 'image' | 'document' | 'question-bank' | 'pdf' | 'legacy'): Promise<Attachment[]>;
   pickCornerFiles?(): Promise<{ files: Attachment[]; issues: string[] }>;
   readCornerText?(id: string): Promise<string>;
@@ -52,6 +60,7 @@ export interface DesktopBridge {
   setReminders?(preferences: import('./reminders').DesktopReminderPreferences): Promise<import('./reminders').DesktopReminderState>;
   testReminder?(): Promise<void>;
   openReminderSettings?(): Promise<void>;
+  openQuickNote?(): Promise<void>;
   getShortcuts?(): Promise<import('./shortcuts').ShortcutState>;
   setShortcut?(action: import('./shortcuts').ShortcutAction, key: string): Promise<import('./shortcuts').ShortcutState>;
   updateDesktop?(action: import('./courseware').UpdateAction): Promise<import('./courseware').DesktopUpdate>;

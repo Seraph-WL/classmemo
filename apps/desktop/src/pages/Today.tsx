@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { BookOpen, ChevronRight, Plus } from "lucide-react";
 import type { LessonData, RecordData, TodoData } from "@classmemo/shared";
-import { displayDate, localDate, putEntity, request } from "../api";
+import { bridge, displayDate, localDate, putEntity, request } from "../api";
 import { useApp } from "../app-context";
 import { CollaborationInbox } from "../components/TeacherCollaboration";
 import { Badge, Button, CheckButton, InlineError, Loading, PageHeader, Panel, TextLink } from "../components/ui";
@@ -89,6 +89,8 @@ export function TodayPage({ todayAgenda }: { todayAgenda?: (now: Date) => Teache
   const agenda = useMemo(() => todayAgenda?.(date), [todayAgenda, date, app.revision]);
   const lessons = useEntities<LessonData>("lesson", { filters: { date: today, lessonPlansOnly: true }, limit: 6 });
   const todos = useEntities<TodoData>("todo", { filters: { done: false }, orderBy: "dueAt", limit: 6 });
+  const drafts = useEntities<RecordData>("record", { filters: { status: "draft" }, limit: 1 });
+  const recentDraft = drafts.data?.items[0];
   const records = useEntities<RecordData>("record", { filters: { status: "pending" }, limit: 4 });
   const op = useOperation();
   const className = (id?: string) => app.classes.find(c => c.id === id)?.data.name;
@@ -104,8 +106,10 @@ export function TodayPage({ todayAgenda }: { todayAgenda?: (now: Date) => Teache
       eyebrow={date.toLocaleDateString("zh-CN", { month: "long", day: "numeric", weekday: "long" })}
       title="今日工作台"
       description="全部任教班级"
-      actions={hasClasses ? <Button icon={BookOpen} onClick={addPlan}>添加备课</Button> :
-        app.summary && <Button tone="primary" icon={Plus} onClick={() => void app.navigate({ page: "students" })}>建立我的班级</Button>}
+      actions={<>
+        {bridge().openQuickNote && <Button icon={Plus} onClick={() => void op.run(() => bridge().openQuickNote!())}>随手记</Button>}
+        {hasClasses ? <Button icon={BookOpen} onClick={addPlan}>添加备课</Button> :
+        app.summary && <Button tone="primary" icon={Plus} onClick={() => void app.navigate({ page: "students" })}>建立我的班级</Button>}</>}
     />
     <InlineError error={op.error || app.classesError} retry={app.classesError ? app.refresh : undefined} />
     <div className="section-grid today-agenda">
@@ -132,6 +136,13 @@ export function TodayPage({ todayAgenda }: { todayAgenda?: (now: Date) => Teache
             </div>
           </div>)}</div>
         </Panel>}
+        {recentDraft && <Panel title="最近草稿" action={<TextLink onClick={() => void app.navigate({ page:"records", action:"draft", classId:"" })}>查看全部草稿</TextLink>}>
+          <div className="panel-body"><div className="list-row"><div className="row-main">
+            <button className="record-title" onClick={() => void app.navigate({ page:"records", id:recentDraft.id, classId:recentDraft.data.classId || "" })}>{recentDraft.data.title || recentDraft.data.text || "课堂录音"}</button>
+            <div className="row-subtitle">{[className(recentDraft.data.classId), displayDate(recentDraft.updatedAt)].filter(Boolean).join(" · ")}</div>
+          </div></div></div>
+        </Panel>}
+        <InlineError error={drafts.error} retry={drafts.reload} />
         <InlineError error={records.error} retry={records.reload} />
         {!hasClasses && app.summary && !todayAgenda && <Button onClick={() => void demo()} busy={op.busy}>体验示例工作空间</Button>}
       </div>

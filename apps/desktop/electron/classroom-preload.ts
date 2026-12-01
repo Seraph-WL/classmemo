@@ -11,12 +11,16 @@ const presentation: ClassroomPresentationBridge = {
 };
 contextBridge.exposeInMainWorld('classmemoPresentation', presentation);
 
-// This document can only return its own native window to windowed mode.
+// The presentation can change its own window mode without a teacher bridge.
 // Bind the fixed control here to keep the public snapshot bridge read-only.
 let full = false;
 function showFullscreenControl() {
-  const button = document.getElementById('exit-projection-fullscreen');
-  if (button) button.hidden = !full;
+  const button = document.getElementById('projection-fullscreen');
+  if (button) {
+    button.hidden = false;
+    button.textContent = full ? '退出全屏' : '全屏显示';
+    button.title = full ? '退出全屏 (Esc)' : '全屏显示当前内容 (F11)';
+  }
 }
 ipcRenderer.on('classmemo:classroom-fullscreen', (_event, active) => {
   full = active === true;
@@ -24,12 +28,12 @@ ipcRenderer.on('classmemo:classroom-fullscreen', (_event, active) => {
 });
 window.addEventListener('DOMContentLoaded', () => {
   showFullscreenControl();
-  const leave = () => ipcRenderer.send('classmemo:classroom-leave-fullscreen');
-  document.getElementById('exit-projection-fullscreen')?.addEventListener('click', leave);
+  const setFull = (enabled: boolean) => ipcRenderer.send('classmemo:classroom-fullscreen-request', enabled);
+  document.getElementById('projection-fullscreen')?.addEventListener('click', () => setFull(!full));
   window.addEventListener('keydown', event => {
     if (full && event.key === 'Escape' && !event.repeat) {
       event.preventDefault();
-      leave();
+      setFull(false);
     }
   });
 }, { once: true });

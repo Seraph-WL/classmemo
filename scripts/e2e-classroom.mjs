@@ -124,20 +124,28 @@ try {
   await page.locator('[data-act="view-flip"]').click();
   await verifyCorners(page, true, true);
   await page.locator('[data-act="view-flip"]').click();
+  assert.equal(await page.locator('.top-tools [data-act="cm-fullscreen-room"]').count(), 0);
+  assert.equal(await page.getByRole('button', {name:'结束展示',exact:true}).count(), 0);
+  await page.locator('[data-act="cls-mode"][data-mode="seat"]').click();
   const openedFull = application.waitForEvent('window');
-  await page.getByRole('button', { name: '全屏投屏', exact: true }).click();
+  await page.getByRole('button', {name:'展示座位表',exact:true}).click();
   const fullscreen = await openedFull;
   const leaveFull = fullscreen.getByRole('button', { name: '退出全屏', exact: true });
   await leaveFull.waitFor();
   const nativeMode = () => application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()
     .map(w => ({ public: /\/classroom\.html$/.test(w.webContents.getURL()), full: w.isFullScreen() })));
   assert.deepEqual((await nativeMode()).filter(w => w.full), [{ public: true, full: true }]);
+  if (await application.evaluate(({screen}) => screen.getAllDisplays().length === 1)) {
+    await assert.rejects(() => page.evaluate(() => window.classmemo.openQuickNote()), /当前屏幕正在全屏向学生展示/);
+    assert.equal(application.windows().length, 2, 'private capture stays off the student screen');
+  }
   await verifyCorners(fullscreen, false, false);
   assert.deepEqual(await sceneSignature(fullscreen), await sceneSignature(page), 'public and private views draw the same room, desks and figures');
   await capture(fullscreen, 'classroom-fullscreen-corners');
   await leaveFull.click();
   await leaveFull.waitFor({ state: 'hidden' });
   assert((await nativeMode()).every(w => !w.full));
+  await page.locator('[data-act="cls-mode"][data-mode="daily"]').click();
   await verifyClassroomDuty({ page, viewer: fullscreen, capture });
   await page.locator('[data-act="view-flip"]').click();
   await fullscreen.getByText('老师视角').waitFor();
@@ -149,7 +157,8 @@ try {
   await capture(page, 'workbench-compact-dark');
   await capture(fullscreen, 'classroom-compact-dark');
   for (const target of [page, fullscreen]) await target.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
-  await page.getByRole('button', { name: '全屏投屏', exact: true }).click();
+  await page.locator('[data-act="cm-classroom"]').click();
+  await page.getByRole('button', { name: '全屏展示座位表', exact: true }).click();
   await leaveFull.waitFor();
   assert.equal(application.windows().length, 2);
   await fullscreen.keyboard.press('Escape');
@@ -311,13 +320,19 @@ try {
   assert(!(await page.locator('#stage').textContent()).includes('本月寿星'));
   await panel.getByRole('spinbutton', { name: '倒计时分钟数' }).fill('0.2');
   await panel.getByRole('textbox', { name: '计时用途' }).fill('独立思考');
-  await panel.getByRole('button', { name: '开始倒计时' }).click();
   assert.equal((await snapshot()).kind, 'praise');
-  await panel.getByRole('button', { name: '单独投屏计时' }).click();
+  await panel.getByRole('button', { name: '开始并投到学生屏' }).click();
   await viewer.getByRole('heading', { name: '独立思考' }).waitFor();
   await panel.getByRole('button', { name: '暂停' }).click();
   await viewer.getByText('倒计时 · 已暂停', { exact: true }).waitFor();
   const paused = await viewer.getByRole('timer').textContent();
+  await viewer.getByRole('button', { name: '全屏显示', exact: true }).click();
+  const leaveTimerFullscreen = viewer.getByRole('button', { name: '退出全屏', exact: true });
+  await leaveTimerFullscreen.waitFor();
+  assert.equal((await snapshot()).kind, 'timer');
+  assert.equal(await viewer.getByRole('timer').textContent(), paused);
+  await leaveTimerFullscreen.click();
+  await viewer.getByRole('button', { name: '全屏显示', exact: true }).waitFor();
   await panel.getByRole('button', { name: '继续' }).click();
   await viewer.waitForFunction(t => document.querySelector('[role="timer"]').textContent !== t, paused);
   await page.evaluate(() => {

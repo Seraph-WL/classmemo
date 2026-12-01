@@ -14,7 +14,7 @@ it('retains the working shortcut after conflicts and restores device choices on 
     unregister(key: string) { active.delete(key); },
     isRegistered(key: string) { return active.has(key); },
   };
-  const callbacks = { records: vi.fn(), recording: vi.fn() };
+  const callbacks = { quickNote: vi.fn(), records: vi.fn(), recording: vi.fn() };
   try {
     const preferences = registerShortcuts(registry, file, callbacks);
     active.add('Alt+F8');
@@ -29,6 +29,7 @@ it('retains the working shortcut after conflicts and restores device choices on 
     active.clear();
     const restored = registerShortcuts(registry, file, callbacks);
     expect(restored.state()).toEqual({
+      quickNote: { accelerator: defaultShortcuts.quickNote, active: true },
       records: { accelerator: 'Alt+Shift+F9', active: true },
       recording: { accelerator: '', active: false },
     });

@@ -78,7 +78,8 @@ try {
   await list.waitFor({state:'hidden'});
 
   const opening = app.waitForEvent('window');
-  await page.getByRole('button', {name:'全屏投屏', exact:true}).click();
+  await page.locator('[data-act="cm-classroom"]').click();
+  await page.getByRole('button', {name:'全屏展示座位表', exact:true}).click();
   const viewer = await opening;
   await viewer.getByRole('button', {name:'退出全屏', exact:true}).waitFor();
   assert.equal(await viewer.locator('[data-agenda-next], [data-agenda-list]').count(), 0);

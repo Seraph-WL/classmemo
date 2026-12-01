@@ -15,6 +15,8 @@ await import('./e2e-roster-import.mjs');
 
 await import('./e2e-selects.mjs');
 await import('./e2e-observation-tags.mjs');
+await import('./e2e-quick-note.mjs');
+await import('./e2e-recorder-import.mjs');
 await import('./e2e-hotwords.mjs');
 
 await import('./e2e-seating.mjs');

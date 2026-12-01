@@ -1,4 +1,5 @@
 export const defaultShortcuts = {
+  quickNote: 'CommandOrControl+Alt+J',
   records: 'CommandOrControl+Shift+M',
   recording: 'CommandOrControl+Shift+Space',
 } as const;

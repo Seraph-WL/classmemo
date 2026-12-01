@@ -11,7 +11,9 @@ import { DesktopTeacherCollaboration } from './teacher-collaboration';
 import { enrollmentPath, openHomeworkTerminal, terminalIPC } from './homework-terminal';
 import { ClassroomWindow } from './classroom-window';
 import { WorkerClient } from './worker-client';
+import { createRecorderImporter, recordingExtensions } from './recorder-import';
 import { autoUpdater } from 'electron-updater';
+import { createQuickNote } from './quick-note';
 import { registerShortcuts } from './shortcuts';
 import { createFnHold } from './fn-hold';
 import { powerMonitor, systemPreferences } from 'electron';
@@ -392,9 +394,17 @@ async function ready() {
     if (action !== 'status' && action !== 'install' && action !== 'remove') throw Error('未知的识别包操作。');
     return managePaddleOcr(action);
   });
+  const importRecordings = createRecorderImporter(worker, async () => {
+    const result = await dialog.showOpenDialog(window!, { title: '导入录音', properties: ['openFile', 'multiSelections'], filters: [{ name: '录音文件', extensions: recordingExtensions }] });
+    return result.canceled ? [] : result.filePaths;
+  });
+  ipcMain.handle('classmemo:import-recordings', (event, context, retryToken) => {
+    trusted(event);
+    return importRecordings(context, retryToken);
+  });
   ipcMain.handle('classmemo:pick-files', async (event, kind: string) => {
     trusted(event);
-    const extensions: Record<string, string[]> = { audio: ['wav', 'mp3', 'm4a', 'aac', 'ogg', 'flac', 'webm', 'mp4'], image: ['png', 'jpg', 'jpeg', 'webp', 'bmp'], pdf: ['pdf'], 'question-bank': ['json','csv'], document: ['pdf', 'docx', 'txt', 'md', 'png', 'jpg', 'jpeg', 'webp'], legacy: ['db', 'sqlite', 'sqlite3'] };
+    const extensions: Record<string, string[]> = { audio: recordingExtensions, image: ['png', 'jpg', 'jpeg', 'webp', 'bmp'], pdf: ['pdf'], 'question-bank': ['json','csv'], document: ['pdf', 'docx', 'txt', 'md', 'png', 'jpg', 'jpeg', 'webp'], legacy: ['db', 'sqlite', 'sqlite3'] };
     extensions.corner = cornerExtensions;
     if (!Object.hasOwn(extensions, kind)) throw new Error('文件类型无效。');
     const result = await dialog.showOpenDialog(window!, { title: kind === 'legacy' ? '导入旧版 ClassMemo 数据库' : '选择教学资料', properties: ['openFile', ...(kind === 'legacy' ? [] : ['multiSelections' as const])], filters: [{ name: '支持的文件', extensions: extensions[kind] }] });
@@ -480,16 +490,30 @@ async function ready() {
   ipcMain.handle('classmemo:update-classroom', (event, snapshot) => { trusted(event); return classroom!.update(snapshot); });
   ipcMain.handle('classmemo:close-classroom', event => { trusted(event); classroom!.close(); });
   ipcMain.on('classmemo:classroom-initial', event => classroom!.requestSnapshot(event));
-  ipcMain.on('classmemo:classroom-leave-fullscreen', event => classroom!.leaveFullscreen(event));
+  ipcMain.on('classmemo:classroom-fullscreen-request', (event, enabled) => {
+    if (typeof enabled === 'boolean') classroom!.setFullscreen(event, enabled);
+  });
   bootWindow();
+  const quickNote = createQuickNote(worker, new URL('quick-note.html', appUrl).href, () => !quitting && !updates?.installing, target => {
+    if (classroom?.coversDisplay(target.getBounds())) throw Error('当前屏幕正在全屏向学生展示。结束全屏后即可随手记。');
+  });
+  async function openQuickNote() {
+    if (quitting || updates?.installing || !window || window.isDestroyed()) throw Error('工作台正在关闭，暂时无法打开随手记。');
+    await quickNote(window);
+  }
+  const quickFromSystem = () => {
+    void openQuickNote().catch(error => send({ type:'fn.notice', message: error instanceof Error ? error.message : '暂时无法打开随手记' }));
+  };
+  ipcMain.handle('classmemo:open-quick-note', event => { trusted(event); return openQuickNote(); });
   try {
     const trayFile = process.platform === 'darwin' ? 'trayTemplate.png' : 'tray.png';
     tray = new Tray(join(__dirname, '../../resources', trayFile));
     tray.setToolTip('ClassMemo');
-    tray.setContextMenu(Menu.buildFromTemplate([{ label: '打开工作台', click: showWindow }, { label: '语音速记', click: () => { showWindow(); send({ type: 'navigate', page: 'records', action: 'record' }); } }, { type: 'separator' }, { label: '退出 ClassMemo', click: () => app.quit() }]));
-    tray.on('click', showWindow);
+    tray.setContextMenu(Menu.buildFromTemplate([{ label: '打开工作台', click: showWindow }, { label: '随手记', click:quickFromSystem }, { label: '语音速记', click: () => { showWindow(); send({ type: 'navigate', page: 'records', action: 'record' }); } }, { type: 'separator' }, { label: '退出 ClassMemo', click: () => app.quit() }]));
+    if (process.platform !== 'darwin') tray.on('click', showWindow);
   } catch { tray = undefined; }
   const shortcuts = registerShortcuts(globalShortcut, join(app.getPath('userData'), 'shortcuts.json'), {
+    quickNote: quickFromSystem,
     records: () => { showWindow(); send({ type: 'navigate', page: 'records' }); },
     recording: () => { showWindow(); send({ type: 'record-toggle' }); },
   });

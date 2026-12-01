@@ -24,6 +24,7 @@ class TestWindow extends EventEmitter {
   restore = vi.fn();
   focus = vi.fn();
   show = vi.fn();
+  showInactive = vi.fn();
   removeMenu = vi.fn();
 }
 const windows: TestWindow[] = [];
@@ -138,8 +139,42 @@ it('uses another display for fullscreen, reuses a manually placed projector and 
   expect(windows).toHaveLength(1);
   expect(win.bounds.x).toBe(displays[2].workArea.x);
   expect(win.full).toBe(true);
-  viewer.leaveFullscreen({ sender: {}, senderFrame: {} } as Electron.IpcMainEvent);
+  viewer.setFullscreen({ sender: {}, senderFrame: {} } as Electron.IpcMainEvent, false);
   expect(win.full).toBe(true);
-  viewer.leaveFullscreen({ sender: win.webContents, senderFrame: win.webContents.mainFrame } as unknown as Electron.IpcMainEvent);
+  viewer.setFullscreen({ sender: win.webContents, senderFrame: win.webContents.mainFrame } as unknown as Electron.IpcMainEvent, false);
   expect(win.full).toBe(false);
+});
+
+it('opens a teaching task on another display without taking teacher focus and reuses its content in windowed mode', async () => {
+  const task = { ...base, kind: 'slide', title: '随堂练习', message: '解方程' };
+  const opening = viewer.present(task, undefined, displays[0].workArea);
+  const win = windows[0]; win.finish(); await opening;
+  expect(win.full).toBe(true);
+  expect(win.bounds.x).toBeGreaterThanOrEqual(displays[1].workArea.x);
+  expect(win.showInactive).toHaveBeenCalledTimes(1);
+  expect(viewer.coversDisplay(displays[0].workArea)).toBe(false);
+  expect(viewer.coversDisplay(displays[1].workArea)).toBe(true);
+  const event = { sender: win.webContents, senderFrame: win.webContents.mainFrame } as unknown as Electron.IpcMainEvent;
+  viewer.setFullscreen(event, false);
+  expect(viewer.coversDisplay(displays[1].workArea)).toBe(false);
+  await viewer.present({ ...task, title: '下一题' }, undefined, displays[0].workArea);
+  expect(win.full).toBe(false);
+  viewer.setFullscreen(event, true);
+  expect(win.full).toBe(true);
+  const snapshots = win.webContents.send.mock.calls.filter(([channel]) => channel === 'classmemo:classroom-snapshot');
+  expect(snapshots.at(-1)?.[1]).toMatchObject({ kind: 'slide', title: '下一题' });
+});
+
+it('protects the current display during a native fullscreen transition started by the viewer', async () => {
+  const opening = viewer.present(base, 'windowed', displays[0].workArea);
+  const win = windows[0];
+  win.finish(); await opening;
+  const event = { sender: win.webContents, senderFrame: win.webContents.mainFrame } as unknown as Electron.IpcMainEvent;
+  win.setFullScreen.mockImplementationOnce(() => {});
+  viewer.setFullscreen(event, true);
+  expect(win.isFullScreen()).toBe(false);
+  expect(viewer.coversDisplay(displays[0].workArea)).toBe(true);
+  expect(viewer.coversDisplay(displays[1].workArea)).toBe(false);
+  win.isVisible.mockReturnValue(false);
+  expect(viewer.coversDisplay(displays[0].workArea)).toBe(false);
 });

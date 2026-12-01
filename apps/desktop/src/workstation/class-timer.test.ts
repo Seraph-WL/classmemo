@@ -11,14 +11,30 @@ function classroom() {
     cid: 'a', curCls: () => ({ id: u.cid }), drawScene: vi.fn(),
     UI: { act: {}, page: 'class', closePop: vi.fn(), toast: vi.fn() },
   };
-  const tools = installLessonTimer(u, vi.fn(), vi.fn());
+  const present = vi.fn();
+  const tools = installLessonTimer(u, vi.fn(), present);
   document.body.innerHTML = '<button id="timerBtn"><svg></svg>计时</button>' + tools.fields();
   function click(selector: string) {
     const el = document.querySelector<HTMLElement>(selector)!;
     u.UI.act[el.dataset.act!](el);
   }
-  return { u, tools, click };
+  return { u, tools, click, present };
 }
+
+it('starts a public timer only on an explicit request with a valid duration', () => {
+  const { tools, click, present } = classroom();
+  document.querySelector<HTMLInputElement>('[type="number"]')!.value = '';
+  click('[data-project]');
+  expect(tools.current()).toBeUndefined();
+  expect(present).not.toHaveBeenCalled();
+  click('[data-m="1"]');
+  expect(present).not.toHaveBeenCalled();
+  click('[data-act="timer-stop"]');
+  click('[data-mode="stopwatch"]');
+  click('[data-project]');
+  expect(tools.timer()?.mode).toBe('stopwatch');
+  expect(present).toHaveBeenCalledOnce();
+});
 
 it('keeps stopwatch fractions across pause, resume, view redraw and class switches', () => {
   vi.useFakeTimers(); vi.setSystemTime(1000);

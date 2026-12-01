@@ -1,6 +1,8 @@
+import type { QuickNote } from "./quick-note";
 import type { AppEvent, Attachment, RpcMethod } from "@classmemo/shared";
 
 export interface MobileWorkspace {
+  quickNote: QuickNote;
   request<T = unknown>(
     method: RpcMethod,
     params?: Record<string, unknown>,

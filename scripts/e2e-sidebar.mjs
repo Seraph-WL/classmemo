@@ -143,7 +143,7 @@ async function verifyDailyRail() {
   // A private layout change must not change the live student window.
   await page.locator('[data-act="cm-classroom"]').click();
   const opening = application.waitForEvent('window');
-  await page.getByRole('button', {name:'窗口投屏'}).click();
+  await page.getByRole('button', {name:'窗口展示座位表'}).click();
   const viewer = await opening;
   const heading = viewer.getByRole('heading', {name:'我们的教室'});
   await heading.waitFor();

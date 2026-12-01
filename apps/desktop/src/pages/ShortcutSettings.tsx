@@ -45,9 +45,9 @@ export function ShortcutSettings() {
     <Panel title="快捷键" className="cm-pref-card">
       <div className="cm-shortcut-row"><div><strong>搜索工作空间</strong><small>在 ClassMemo 内使用</small></div>
         <span className="cm-keycaps">{keycaps('CommandOrControl+K')}</span></div>
-      {(['records', 'recording'] as const).map(action => {
+      {(['quickNote', 'records', 'recording'] as const).map(action => {
         const item = settings.data?.[action];
-        const label = action === 'records' ? '打开课堂记录' : '开始或结束录音';
+        const label = action === 'quickNote' ? '随手记' : action === 'records' ? '打开课堂记录' : '开始或结束录音';
         const listening = capture === action;
         return <div className="cm-shortcut-row" key={action}>
           <div><strong>{label}</strong><small>{listening ? '按 Esc 取消' :

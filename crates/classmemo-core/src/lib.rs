@@ -159,6 +159,10 @@ impl Store {
             "attachments.import" => {
                 self.import_attachment(Path::new(validation::required_str(&params, "path")?))
             }
+            "internal.importRecording" => {
+                let mut connection = self.connection()?;
+                attachments::import_recording(&mut connection, &self.root, &self.device_id, &params)
+            }
             "attachments.list" => {
                 let c = self.connection()?;
                 attachments::list(&c, &params)

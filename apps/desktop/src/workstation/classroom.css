@@ -1,11 +1,11 @@
+.cm-stop-display[hidden] { display: none; }
 .cm-classroom-entry.btn { position: relative; width: 32px; min-width: 32px; padding: 0; }
-.cm-fullscreen-room { white-space: nowrap; }
+.cm-stop-display { white-space: nowrap; }
 @media (max-width: 1180px) {
-  .cm-fullscreen-room.btn { padding-inline: 8px; }
-  .cm-fullscreen-room span { display: none; }
+  .cm-stop-display.btn { padding-inline: 8px; }
 }
 @media (max-width: 880px) {
-  .cm-fullscreen-room { margin-left: auto; }
+  .cm-stop-display { margin-left: auto; }
 }
 .cm-classroom-entry[data-open="true"]::after { content: ''; position: absolute; top: 3px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: #cd6441; }
 .cm-modal.modal { width: min(500px, calc(100vw - 28px)); background: #fffefb; }

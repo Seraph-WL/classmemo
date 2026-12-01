@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
-import { FlatList, Image, Pressable, ScrollView, Text, View } from "react-native";
+import { FlatList, Pressable, ScrollView, Text, View } from "react-native";
 import {
   CalendarDays,
   Check,
   ClipboardCheck,
   FilePenLine,
   GraduationCap,
-  Mic,
   Plus,
   Save,
 } from "lucide-react-native";
@@ -43,6 +42,7 @@ import {
 } from "../ui/context";
 import { useTheme } from "../ui/theme";
 import { RecordEditor, RecordingSetup } from "./Records";
+import { QuickNoteComposer } from "./QuickNote";
 import { HomeworkSheet } from './Homework';
 import { ClassesSheet } from "./Students";
 
@@ -77,37 +77,11 @@ export function HomeScreen() {
           day: "numeric",
           weekday: "long",
         })}
-        subtitle="从容开始今天的教学。"
       />
-      <View style={ui.hero}>
-        <View style={[ui.row, ui.between]}>
-          <View style={ui.grow}>
-            <Text style={[ui.small, { color: "#6d6254" }]}>ClassMemo</Text>
-            <Text style={ui.heroTitle}>把注意力，留给课堂。</Text>
-          </View>
-          <Image source={require("../../assets/assistant.png")} accessible={false} style={{ width: 48, height: 48 }} />
-        </View>
-        <Text style={[ui.small, { lineHeight: 21 }]}>
-          随手记下课堂观察，让零散的瞬间成为清晰的成长记录。
-        </Text>
-        <View style={ui.row}>
-          <Button
-            tone="primary"
-            icon={Mic}
-            style={ui.grow}
-            onPress={() => app.open(<RecordingSetup />)}
-          >
-            课堂录音
-          </Button>
-          <Button
-            icon={FilePenLine}
-            style={ui.grow}
-            onPress={() => app.open(<RecordEditor />)}
-          >
-            文字记录
-          </Button>
-        </View>
-      </View>
+      <Card>
+        <Text style={ui.heading}>随手记</Text>
+        <QuickNoteComposer onRecordAudio={() => app.open(<RecordingSetup />)} />
+      </Card>
       <Button icon={ClipboardCheck} onPress={() => app.open(<HomeworkSheet />)}>查看作业登记</Button>
       <View style={ui.stats}>
         {[

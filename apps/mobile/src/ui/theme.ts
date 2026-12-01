@@ -78,20 +78,6 @@ function createStyles(colors: typeof light) {
     alignItems: "center",
     justifyContent: "center",
   },
-  hero: {
-    padding: 23,
-    borderRadius: 16,
-    backgroundColor: colors.blueSoft,
-    borderWidth: 1,
-    borderColor: colors.line,
-    gap: 13,
-  },
-  heroTitle: {
-    fontSize: 22,
-    lineHeight: 32,
-    color: colors.ink,
-    fontWeight: "500",
-  },
   input: {
     backgroundColor: colors.card,
     borderWidth: 1,

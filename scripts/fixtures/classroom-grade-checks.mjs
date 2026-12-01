@@ -56,7 +56,8 @@ export async function verifyClassroomGrades(page, application, chooser) {
   await grayscale.evaluate(style => style.remove());
 
   const opening = application.waitForEvent('window');
-  await page.getByRole('button', { name: '全屏投屏', exact: true }).click();
+  await page.locator('[data-act="cm-classroom"]').click();
+  await page.getByRole('button', { name: '全屏展示座位表', exact: true }).click();
   const viewer = await opening;
   const leave = viewer.getByRole('button', { name: '退出全屏', exact: true });
   await leave.waitFor();

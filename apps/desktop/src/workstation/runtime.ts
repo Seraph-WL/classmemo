@@ -518,7 +518,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     sidebar.mount();
     renderStatus();
   };
-  upstream.UI.act["cm-records"] = () => open("records");
+  upstream.UI.act["cm-records"] = () => openTools({ page:"records", classId:"" });
   upstream.UI.act["cm-record-new"] = () => open("records", "new");
   upstream.UI.act["cm-today"] = () => open("today");
   upstream.UI.act["cm-record-audio"] = () => open("records", "record");
@@ -834,7 +834,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     }
     if (event.type === "navigate" && typeof event.page === "string") {
       const pages: Route["page"][] = ["today", "classroom", "students", "records", "questions", "papers", "lessons", "assessments", "todos", "settings", "courseware", "resources"];
-      if (pages.includes(event.page as Route["page"])) openTools({ ...context(), page: event.page as Route["page"], id: typeof event.id === "string" ? event.id : undefined, action: typeof event.action === "string" ? event.action : undefined });
+      if (pages.includes(event.page as Route["page"])) openTools({ ...(event.page === "records" && !event.action && !event.id ? {classId:""} : context()), page: event.page as Route["page"], id: typeof event.id === "string" ? event.id : undefined, action: typeof event.action === "string" ? event.action : undefined });
     }
     if (event.type === "fn.context" && typeof event.token === "string") {
       const selected = context();

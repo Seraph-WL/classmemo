@@ -43,6 +43,9 @@ export class ClassroomWindow {
       return this.replaceSnapshot(viewer, snapshot);
     }
 
+    // The first public task goes directly to the other display when one is connected.
+    // Later tasks reuse the existing window and its teacher-selected placement.
+    if (!mode && teacherBounds && screen.getAllDisplays().length > 1) mode = 'fullscreen';
     // The attachment handler belongs exclusively to the personal default session.
     const isolated = session.fromPartition('classmemo-classroom', { cache: false });
     isolated.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
@@ -72,8 +75,7 @@ export class ClassroomWindow {
       if (input.type !== 'keyDown' || input.isAutoRepeat) return;
       if (input.key === 'F11' || (input.key === 'Escape' && window.isFullScreen())) {
         event.preventDefault();
-        viewer.mode = window.isFullScreen() ? 'windowed' : 'fullscreen';
-        window.setFullScreen(viewer.mode === 'fullscreen');
+        this.setLocalMode(viewer, !window.isFullScreen() && !viewer.enteringFullscreen);
       }
     });
     window.on('enter-full-screen', () => {
@@ -104,6 +106,13 @@ export class ClassroomWindow {
     return viewer === this.current;
   }
 
+  coversDisplay(bounds: Rectangle): boolean {
+    const viewer = this.current;
+    if (!viewer || viewer.window.isDestroyed() || viewer.window.isMinimized() || !viewer.window.isVisible()) return false;
+    return !!(viewer.window.isFullScreen() || viewer.enteringFullscreen) &&
+      screen.getDisplayMatching(viewer.window.getBounds()).id === screen.getDisplayMatching(bounds).id;
+  }
+
   private replaceSnapshot(viewer: Viewer, snapshot: ClassroomSnapshot) {
     viewer.snapshot = snapshot;
     if (viewer.loaded) this.send(viewer);
@@ -132,7 +141,10 @@ export class ClassroomWindow {
       if (this.current !== viewer || viewer.window.isDestroyed()) throw new Error('课堂展示已关闭。');
       viewer.loaded = true;
       this.send(viewer);
-      viewer.window.show();
+      const openingOnStudentDisplay = viewer.mode === 'fullscreen' && viewer.teacherBounds &&
+        screen.getDisplayMatching(viewer.teacherBounds).id !== screen.getDisplayMatching(viewer.window.getBounds()).id;
+      if (openingOnStudentDisplay) viewer.window.showInactive();
+      else viewer.window.show();
       this.applyMode(viewer);
       this.changed(true);
     } catch (error) {
@@ -155,11 +167,17 @@ export class ClassroomWindow {
     this.send(viewer);
   }
 
-  leaveFullscreen(event: IpcMainEvent) {
+  setFullscreen(event: IpcMainEvent, enabled: boolean) {
     const viewer = this.senderViewer(event);
-    if (!viewer) return;
-    viewer.mode = 'windowed';
-    this.applyMode(viewer);
+    // A touch on the display controls this window exactly where it is.
+    if (viewer) this.setLocalMode(viewer, enabled);
+  }
+
+  private setLocalMode(viewer: Viewer, fullscreen: boolean) {
+    viewer.mode = fullscreen ? 'fullscreen' : 'windowed';
+    if (viewer.window.isFullScreen() === fullscreen || (fullscreen && viewer.enteringFullscreen)) return;
+    if (fullscreen) viewer.enteringFullscreen = true;
+    viewer.window.setFullScreen(fullscreen);
   }
 
   private send(viewer: Viewer) {

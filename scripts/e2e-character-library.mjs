@@ -100,7 +100,8 @@ try {
   assert.deepEqual(new Set([firstFace, secondFace]), new Set([role.frontImage, role.backImage]));
 
   const opening = session.application.waitForEvent('window');
-  await page.getByRole('button', { name: '全屏投屏', exact: true }).click();
+  await page.locator('[data-act="cm-classroom"]').click();
+  await page.getByRole('button', { name: '全屏展示座位表', exact: true }).click();
   const projection = await opening;
   await projection.locator('.room-plan .seat .stu-in image').first().waitFor();
   assert.equal(await projection.locator('.room-plan .seat .stu-in image').first().getAttribute('href'), secondFace);

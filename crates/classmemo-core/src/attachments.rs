@@ -185,6 +185,52 @@ pub fn import(c: &Connection, root: &Path, path: &Path) -> Result<Value> {
     }
     result
 }
+/// Save one external recording and its inbox record together, without starting ASR.
+pub fn import_recording(c: &mut Connection, root: &Path, device: &str, p: &Value) -> Result<Value> {
+    let path = Path::new(validation::required_str(p, "path")?);
+    if fs::metadata(path)
+        .context("Cannot read selected attachment")?
+        .len()
+        == 0
+    {
+        bail!("录音文件为空，请先在录音笔上完成保存。");
+    }
+    let tx = c.transaction()?;
+    let file: Attachment = serde_json::from_value(import(&tx, root, path)?)?;
+    let id = format!("rec_{}", file.sha256);
+    // Match older imports too, even if the teacher renamed the record or filed it in another class.
+    let prior = tx.query_row(
+        "SELECT e.id, e.deleted_at FROM entities e WHERE e.kind='record' AND
+         (e.id=? OR json_extract(e.data,'$.attachmentId') IN (SELECT id FROM attachments WHERE sha256=?))
+         ORDER BY e.deleted_at IS NOT NULL LIMIT 1",
+        params![id, file.sha256], |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?)),
+    ).optional()?;
+    if let Some((record_id, deleted)) = prior {
+        // Roll back the temporary attachment row; the verified blob is content-addressed.
+        return Ok(
+            json!({"name":file.name,"state":if deleted.is_some() {"trashed"} else {"existing"},"recordId":record_id}),
+        );
+    }
+    let mut data = json!({"title":file.name,"text":"","source":"import","status":"draft","attachmentId":file.id});
+    if let Ok(modified) = path.metadata().and_then(|m| m.modified()) {
+        data["fileModifiedAt"] = json!(chrono::DateTime::<chrono::Utc>::from(modified)
+            .to_rfc3339_opts(chrono::SecondsFormat::Millis, true));
+    }
+    if let Some(class) = p["classId"].as_str() {
+        data["classId"] = json!(class);
+    }
+    if let Some(student) = p["studentId"].as_str() {
+        data["studentIds"] = json!([student]);
+    }
+    crate::entities::put(
+        &tx,
+        device,
+        &json!({"kind":"record","id":id,"expectedRevision":0,"data":data}),
+    )?;
+    tx.commit()?;
+    Ok(json!({"name":file.name,"state":"saved","recordId":id,"attachmentId":file.id}))
+}
+
 pub fn insert(c: &Connection, a: &Attachment, uploaded: bool) -> Result<()> {
     validate(a)?;
     c.execute("INSERT INTO attachments(id,name,mime_type,size,sha256,created_at,uploaded) VALUES(?1,?2,?3,?4,?5,?6,?7)",params![a.id,a.name,a.mime_type,a.size,a.sha256,a.created_at,uploaded])?;
