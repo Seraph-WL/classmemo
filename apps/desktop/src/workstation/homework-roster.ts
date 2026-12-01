@@ -15,7 +15,7 @@ export function sortedRoster(students: RosterStudent[], query: string, order: st
 }
 export function rosterControls(
   current: () => { students: RosterStudent[]; st: Record<string, Mark> },
-  write: (changes: MarkChange[]) => MarkChange[],
+  write: (changes: MarkChange[], undoing?: boolean) => MarkChange[],
   inform: (s: string) => void,
 ) {
   const root = document.createElement('section');
@@ -53,7 +53,7 @@ export function rosterControls(
     const roster = new Set(students.map(student => student.id));
     const reversible = undo.filter(change => !changedSinceWrite.has(change.id) && roster.has(change.id) && (st[change.id] ?? null) === change.after);
     const changes = reversible.map(change => ({ id: change.id, before: change.after, after: change.before }));
-    const applied = changes.length ? write(changes) : [];
+    const applied = changes.length ? write(changes, true) : [];
     const completed = new Set(applied.map(change => change.id));
     const skipped = undo.length - reversible.length;
     undo = reversible.filter(change => !completed.has(change.id));

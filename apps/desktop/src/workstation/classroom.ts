@@ -2,7 +2,7 @@ import { installLessonTimer } from './class-timer';
 import { installClassSwitcher } from './class-switcher';
 import { registerSlideProjector } from './slide-projector';
 import { classroomHonors } from './ink-honors';
-import { classroomDailyRail } from './daily-rail';
+import { classroomDailyRail, refreshClassroomRail } from './daily-rail';
 import { inkLayout, inkScene } from './ink-room';
 import { installInkClassActions, readInkBoard } from './ink-class-actions';
 import { maxClassroomSideSpace, samePresentationContent, sanitizeClassroomSnapshot, type ClassroomSnapshot, type DesktopBridge } from '@classmemo/shared';
@@ -208,15 +208,8 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
       date = today;
       dailyRail.sync();
       if (ui.page === 'class') {
-        // Midnight refreshes duty and attendance. Keep the teacher's unfinished quick note.
-        const draft = document.querySelector<HTMLInputElement>('#rail #todoNew');
-        const focused = !!draft && document.activeElement === draft;
         u.drawScene();
-        u.Cls.renderRail();
-        if (draft && (draft.value || focused)) {
-          document.querySelector('#rail #todoNew')?.replaceWith(draft);
-          if (focused) draft.focus({preventScroll: true});
-        }
+        refreshClassroomRail(u);
       }
       else if (open && selected?.kind === 'classroom' && selected.duty && publicClassId === u.curCls()?.id) update(currentRoom(selected.title));
       if (document.querySelector('#dutyBody')) u.renderDutyModal(false);
@@ -371,7 +364,17 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     const caption = '今日值日 · ' + names;
     if (label.title !== caption) { label.textContent = caption; label.title = caption; }
   }
-  hook(u, 'renderDock', old => (...args) => { old(...args); syncDutyCaption(); if (u.Cls.view?.fit) u.fitView(); });
+  hook(u, 'renderDock', old => (...args) => {
+    old(...args);
+    const select = document.querySelector<HTMLSelectElement>('#dock select.sel');
+    if (select && 'HTMLSelectedContentElement' in window) {
+      // The native selectedcontent follows option changes while giving the title
+      // its own clipping box, separate from the arrow on a narrow toolbar.
+      select.insertAdjacentHTML('afterbegin', '<button type="button"><selectedcontent></selectedcontent></button>');
+    }
+    syncDutyCaption();
+    if (u.Cls.view?.fit) u.fitView();
+  });
   function refreshDisplayedRoom() {
     if (dutyClassId && (dutyClassId !== u.curCls()?.id || !u.isHr(dutyClassId))) dutyClassId = undefined;
     // Native update also replaces a pending viewer's first snapshot before it is shown.

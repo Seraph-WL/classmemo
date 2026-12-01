@@ -80,6 +80,14 @@
 .cm-duty-caption:hover, .cm-duty-caption:focus-visible { color: var(--ink); text-decoration: underline; }
 #app.rail-open .cm-duty-caption { display: none; }
 
+#dock .subbar select.sel {
+  flex: 0 1 auto;
+  min-inline-size: min(11rem, 100%);
+  max-inline-size: min(16rem, 100%);
+}
+#dock .subbar:has(> select) { flex-wrap: wrap; }
+#dock .subbar:has(> select) > .muted { white-space: normal; }
+
 .cm-timer-panel { display: grid; gap: 12px; min-width: 0; }
 #pop:has(.cm-timer-panel) { width: min(316px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
 .cm-timer-panel > .btn { justify-self: start; }

@@ -30,6 +30,7 @@ import {
   IconButton,
   InlineError,
   Loading,
+  SelectValue,
 } from "./ui";
 
 export function ClassSelect({
@@ -144,6 +145,7 @@ export function StudentSelect({
           value={value}
           onChange={(event) => onChange(event.target.value)}
         >
+          <SelectValue />
           <option value="">{loading ? "读取学生…" : "待确认 / 不关联"}</option>
           {!hasSelected && selected.data && (
             <option value={selected.data.id}>{selected.data.data.name}</option>

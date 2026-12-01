@@ -99,3 +99,91 @@
   flex-basis: 100%;
   color: #59645e;
 }
+
+#dock .cm-hw-check {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  color: var(--ink);
+  background: var(--panel);
+  animation: none;
+}
+.cm-hw-check-head,
+.cm-hw-check-tools,
+.cm-hw-brushes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.cm-hw-check-tools {
+  padding-block-start: 6px;
+  border-block-start: 1px solid var(--line);
+}
+.cm-hw-tally,
+.cm-hw-brush-label {
+  font-size: 12px;
+  color: var(--ink2);
+}
+.cm-hw-tally { margin-inline-end: auto; }
+.cm-hw-tally b { font-variant-numeric: tabular-nums; color: var(--ink); }
+.cm-hw-brushes {
+  gap: 2px;
+  padding: 3px;
+  margin-inline-end: auto;
+  max-inline-size: 100%;
+  border-radius: 9px;
+  background: var(--fill);
+}
+.cm-hw-brushes button {
+  min-height: 30px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--ink2);
+}
+.cm-hw-brushes [aria-pressed="true"] {
+  color: var(--ink);
+  font-weight: 650;
+  background: var(--panel);
+  box-shadow: 0 1px 3px #0002, inset 0 0 0 1px var(--line2);
+}
+.cm-hw-brushes [aria-pressed="true"][data-mark="miss"] { color: var(--red); }
+.cm-hw-brushes [aria-pressed="true"][data-mark="redo"] { color: var(--amber); }
+.cm-hw-brushes [aria-pressed="true"][data-mark="good"] { color: var(--blue); }
+.cm-hw-check-dialog.cm-modal { width: min(680px, calc(100vw - 28px)); }
+.cm-hw-check-dialog .modal-body { gap: 10px; }
+.cm-hw-scope { color: var(--ink2); overflow-wrap: anywhere; }
+.cm-hw-check-dialog .cm-hw-roster { margin: 0; min-width: 0; }
+.cm-hw-check-dialog .cm-hw-members {
+  grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr));
+  max-height: min(40vh, 360px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.cm-hw-check-dialog .cm-hw-members button {
+  grid-template-columns: fit-content(7ch) minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.cm-hw-check-dialog .cm-hw-roster button,
+.cm-hw-check-dialog .cm-hw-bar input {
+  background: var(--panel);
+  border-color: var(--line2);
+  color: var(--ink);
+}
+.cm-hw-check-dialog .cm-hw-roster button[aria-pressed="true"] {
+  background: var(--fill);
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.cm-hw-check-dialog .cm-hw-actions :is(strong, span),
+.cm-hw-check-dialog .cm-hw-members small,
+.cm-hw-check-dialog .cm-hw-members [data-mark=""] { color: var(--ink2); }
+.cm-hw-check-dialog .cm-hw-members [data-mark="miss"] { color: var(--red); }
+.cm-hw-check-dialog .cm-hw-members [data-mark="redo"] { color: var(--amber); }
+.cm-hw-check-dialog .cm-hw-members [data-mark="ok"] { color: var(--green); }
+.cm-hw-check-dialog .cm-hw-members [data-mark="good"] { color: var(--blue); }

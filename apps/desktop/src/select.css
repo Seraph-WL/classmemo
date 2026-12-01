@@ -88,6 +88,23 @@ select.ctx-chip.on {
     background-color: white;
     box-shadow: 0 0 0 2px #24625e20;
   }
+  select > button:has(> selectedcontent) {
+    display: block;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+  }
+  select > button > selectedcontent {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   select:not([multiple])::picker-icon {
     position: absolute;
     inset-inline-end: 13px;

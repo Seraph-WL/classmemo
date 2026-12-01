@@ -32,6 +32,19 @@ const oldRailStart = script.indexOf('  var d = new Date(), st = S.settings, wk =
 const classSections = script.indexOf('  if (c && isHr(c.id)) h += hrRailAtt(c)');
 if (oldRailStart < 0 || classSections <= oldRailStart) throw new Error('Cannot locate the original teacher agenda.');
 script = replaceUnique(script, script.slice(oldRailStart, classSections), "  var c = curCls(), h = '';\n");
+// The classroom uses the same direct homework marks and multi-select roster as the assignments page.
+const homeworkDockStart = script.indexOf('    var h = curHw(c), list = hwOf(c.id);');
+const homeworkDockEnd = script.indexOf("  } else if (Cls.mode === 'seat') {", homeworkDockStart);
+if (homeworkDockStart < 0 || homeworkDockEnd <= homeworkDockStart) throw Error('Cannot locate the classroom homework toolbar.');
+script = replaceUnique(script, script.slice(homeworkDockStart, homeworkDockEnd), '    sub = UI.cmHomeworkDock(c);\n');
+const homeworkClickStart = script.indexOf("  if (Cls.mode === 'hw') {\n    var h = curHw(c);");
+const homeworkClickEnd = script.indexOf('  openStudent(sid, Cls.mode', homeworkClickStart);
+if (homeworkClickStart < 0 || homeworkClickEnd <= homeworkClickStart) throw Error('Cannot locate the homework seat action.');
+script = replaceUnique(script, script.slice(homeworkClickStart, homeworkClickEnd), '');
+script = replaceUnique(script, '  if (!st) { if (c) openStudentForm(null, { cid: c.id, seat: key }); return; }',
+  "  if (Cls.mode === 'hw') { if (st) UI.cmMarkHomeworkSeat(c, sid); return; }\n  if (!st) { if (c) openStudentForm(null, { cid: c.id, seat: key }); return; }");
+script = replaceUnique(script, 'data-act="cls-mode" data-mode="hw">去检查',
+  `data-act="cm-hw-check-assignment" data-mode="hw" data-id="' + esc(hw.id) + '">去检查`);
 // Each list already owns its sorting, filters and selection. Only replace its
 // incremental slice with the desktop pager after the upstream filter has run.
 for (const [marker, call] of [
@@ -90,6 +103,9 @@ for (const expression of ['Math.floor(+p[1] / (lay.per || 1))', "Math.floor(+k.s
 }
 script = replaceUnique(script, '>回答得好 +1</button>', '>记录回答表现</button>');
 script = replaceUnique(script, 'title="让 AI 写一段生日祝福"', 'title="制作生日贺卡"');
+// A partially checked roster cannot yet report that everyone has submitted.
+script = replaceUnique(script, String.raw`: '\n全部已交';`,
+  String.raw`: (none.length ? '' : c.students.length ? '\n全部已交' : '\n班级还没有学生');`);
 script = replaceUnique(script, "document.execCommand('copy'); UI.toast('已复制');", "if (!document.execCommand('copy')) throw Error('copy failed'); UI.toast('已复制');");
 // Both the ordinary and homeroom boards retain their countdown and visual completion.
 script = replaceUnique(script, "Cls.timer = null; beep(); UI.toast('时间到！');", "Cls.timer = null; UI.toast('时间到！');");

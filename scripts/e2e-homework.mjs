@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { launchDesktop, closeDesktop } from './fixtures/desktop-session.mjs';
+import { verifyClassroomHomework } from './fixtures/classroom-homework-checks.mjs';
 const root = resolve(import.meta.dirname, '..'),
   data = await mkdtemp(join(tmpdir(), 'cm-homework-'));
 const grantFile = join(data, '登记.cmhomework');
@@ -43,6 +44,7 @@ try {
     return { classId: c.id, assignmentId: 'cm-hw-e2e', sids: c.students.slice(0, 3).map((s) => s.id) };
   });
   await page.evaluate(() => window.classmemoWorkbench.flush());
+  await verifyClassroomHomework(page, teacher, scope);
   const member = (view, id) =>
     view
       .locator('.cm-hw-members button')
@@ -178,7 +180,7 @@ try {
   assert.match(await terminal.locator('#sync').textContent(), /授权已失效/);
   assert(await terminal.locator('#roster').evaluate(el => el.inert));
   console.log(
-    'Verified teacher batch and undo, restricted enrollment, encrypted LAN updates, offline recovery after both apps restart, explicit conflict resolution, and remote revocation.',
+    'Verified classroom seat and roster registration, long assignment and exam pickers, teacher batch and undo, restricted enrollment, encrypted LAN updates, offline recovery, conflict resolution, and remote revocation.',
   );
 } finally {
   await closeDesktop(rep, repDisplay);

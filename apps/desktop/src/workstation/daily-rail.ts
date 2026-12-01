@@ -3,6 +3,17 @@ import type { Upstream } from './runtime';
 const sizeClass = () => window.innerWidth <= 1280 ? 'narrow' : 'wide';
 const storageKey = (size: string) => 'classmemo.dailyRail.' + size;
 
+// Refresh counters for the same class without discarding an unfinished quick todo.
+export function refreshClassroomRail(u: Upstream) {
+  const draft = document.querySelector<HTMLInputElement>('#rail #todoNew');
+  const focused = !!draft && document.activeElement === draft;
+  u.Cls.renderRail();
+  if (draft && (draft.value || focused)) {
+    document.querySelector('#rail #todoNew')?.replaceWith(draft);
+    if (focused) draft.focus({ preventScroll: true });
+  }
+}
+
 export function classroomDailyRail(u: Upstream, resizeRoom: () => void) {
   const expanded: Partial<Record<'narrow' | 'wide', boolean>> = {};
   for (const size of ['narrow', 'wide'] as const) {

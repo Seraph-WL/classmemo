@@ -1,11 +1,13 @@
 import {
   cloneElement,
+  createElement,
   isValidElement,
   useEffect,
   useId,
   useRef,
   type ButtonHTMLAttributes,
   type ReactNode,
+  type SelectHTMLAttributes,
 } from "react";
 import {
   AlertCircle,
@@ -173,6 +175,12 @@ export function InlineError({
     </div>
   ) : null;
 }
+export function SelectValue() {
+  return typeof window !== "undefined" && "HTMLSelectedContentElement" in window
+    ? <button type="button">{createElement("selectedcontent")}</button>
+    : null;
+}
+
 export function Field({
   label,
   hint,
@@ -187,13 +195,19 @@ export function Field({
   htmlFor?: string;
 }) {
   const labelId = useId();
-  const select = isValidElement<{ "aria-label"?: string; "aria-labelledby"?: string }>(children)
-    && children.type === "select" && !children.props["aria-label"] && !children.props["aria-labelledby"];
+  let control = children;
+  if (isValidElement<SelectHTMLAttributes<HTMLSelectElement>>(children) && children.type === "select") {
+    const props = children.props;
+    const labelProps = props["aria-label"] || props["aria-labelledby"] ? {} : { "aria-labelledby": labelId };
+    control = props.multiple || (props.size ?? 0) > 1
+      ? cloneElement(children, labelProps)
+      : cloneElement(children, labelProps, <SelectValue />, props.children);
+  }
   return (
     <div className={`field ${className}`}>
       <label className="field-control" htmlFor={htmlFor}>
         <span className="field-label" id={labelId}>{label}</span>
-        {select ? cloneElement(children, { "aria-labelledby": labelId }) : children}
+        {control}
       </label>
       {hint && <span className="field-hint">{hint}</span>}
     </div>
@@ -330,7 +344,7 @@ export function Dialog({
     const focus = () =>
       node
         ?.querySelector<HTMLElement>(
-          "input:enabled:not([type=hidden]),textarea:enabled,select:enabled,button:enabled",
+          "input:enabled:not([type=hidden]),textarea:enabled,select:enabled,button:enabled:not(select > button)",
         )
         ?.focus();
     focus();
@@ -345,7 +359,7 @@ export function Dialog({
       if (event.key === "Tab") {
         const nodes = Array.from(
           node?.querySelectorAll<HTMLElement>(
-            'button:enabled,input:enabled,textarea:enabled,select:enabled,a[href],[tabindex="0"]',
+            'button:enabled:not(select > button),input:enabled,textarea:enabled,select:enabled,a[href],[tabindex="0"]',
           ) || [],
         ).filter((el) => el.getAttribute("aria-hidden") !== "true");
         if (!nodes.length) {

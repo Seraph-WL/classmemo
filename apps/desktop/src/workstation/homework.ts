@@ -5,6 +5,7 @@ import {
   type RosterStudent,
   type SyncStatus,
 } from '@classmemo/shared';
+import { installClassroomHomework } from './classroom-homework';
 import { rosterControls } from './homework-roster';
 import type { Upstream } from './runtime';
 import './homework.css';
@@ -12,6 +13,7 @@ import './homework.css';
 export function installHomework(u: Upstream, bridge: DesktopBridge, flush: () => Promise<void>) {
   const original = u.renderHwDetail;
   if (!original) return () => {};
+  const disposeClassroomHomework = installClassroomHomework(u);
   let key = '',
     controls: ReturnType<typeof rosterControls> | undefined;
   function decorate() {
@@ -129,6 +131,7 @@ export function installHomework(u: Upstream, bridge: DesktopBridge, flush: () =>
     decorate();
   };
   return () => {
+    disposeClassroomHomework();
     u.renderHwDetail = original;
     controls = undefined;
     if (filter) u.UI.act['hw-filter'] = filter;

@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict';
+
+async function verifyDockPicker(page, application, chooser, title) {
+  const win = await application.browserWindow(page);
+  const [w, h] = await win.evaluate(win => win.getContentSize());
+  try {
+    for (const width of [1280, 1000, 720]) {
+      await win.evaluate((win, w) => win.setContentSize(w, 720), width);
+      await page.waitForFunction(w => innerWidth === w, width);
+      const box = await chooser.evaluate(select => {
+        const label = select.querySelector('selectedcontent');
+        const icon = getComputedStyle(select, '::picker-icon');
+        const rect = select.getBoundingClientRect();
+        const iconEnd = rect.right - parseFloat(icon.insetInlineEnd);
+        const iconLeft = iconEnd - parseFloat(icon.width);
+        return {
+          text: label.textContent, clipped: label.scrollWidth > label.clientWidth,
+          ellipsis: getComputedStyle(label).textOverflow, readable: label.clientWidth,
+          gap: iconLeft - label.getBoundingClientRect().right,
+          x: (iconLeft + iconEnd) / 2, y: rect.top + rect.height / 2,
+        };
+      });
+      assert(box.text.includes(title) && box.clipped && box.ellipsis === 'ellipsis', JSON.stringify({ width, ...box }));
+      assert(box.readable >= 80 && box.gap >= 4, 'room for a readable label and a separate arrow at ' + width + 'px');
+      await page.mouse.click(box.x, box.y);
+      await page.waitForFunction(() => !!document.querySelector('#dock select:open'));
+      const option = await chooser.locator('option:checked').boundingBox();
+      assert(option && option.x >= 0 && option.x + option.width <= width + 1);
+      assert((await chooser.locator('option:checked').textContent()).includes(title));
+      await page.keyboard.press('Escape');
+    }
+  } finally {
+    await win.evaluate((win, size) => win.setContentSize(...size), [w, h]);
+    await win.dispose();
+    await page.waitForFunction(w => innerWidth === w, w);
+  }
+}
+
+export async function verifyClassroomHomework(page, application, scope) {
+  const { assignmentId, classId, sids } = scope;
+  const longId = 'cm-hw-long-title', title = '跨学科综合实践项目的第三次学习记录与订正'.repeat(5);
+  const examId = await page.evaluate(({ classId, longId, title }) => {
+    const latest = window.hwOf(classId)[0];
+    window.S.hw.unshift({ id: longId, cid: classId, date: window.addDays(latest.date, 1), ct: Date.now(), title, st: {} });
+    const exam = window.gradeExams(window.curCls())[0];
+    exam.name = title;
+    window.save(true);
+    return exam.id;
+  }, { classId, longId, title });
+  await page.locator('.side [data-page="class"]').click();
+  const dock = page.locator('#dock');
+  await dock.getByRole('button', { name: '作业检查', exact: true }).click();
+  const chooser = dock.getByRole('combobox', { name: '选择作业' });
+  await chooser.selectOption(assignmentId);
+  await dock.getByRole('button', { name: '上课', exact: true }).click();
+  const expandRail = page.getByRole('button', { name: '展开课堂概况', exact: true });
+  if (await expandRail.isVisible()) await expandRail.click();
+  await page.locator('#rail').getByRole('button', { name: '去检查', exact: true }).click();
+  assert.equal(await chooser.inputValue(), longId, 'the overview opens the displayed assignment even after checking another one');
+  await verifyDockPicker(page, application, chooser, title);
+  const readMarks = id => page.evaluate(({ id, sids }) => sids.map(sid => window.hwById(id).st[sid] ?? null), { id, sids });
+  const markSeat = async (mark, id) => {
+    const brush = dock.locator('[data-act="cm-hw-brush"][data-mark="' + mark + '"]');
+    await brush.click();
+    assert.equal(await brush.getAttribute('aria-pressed'), 'true');
+    await page.locator('#stage .seat[data-sid="' + id + '"]').click();
+  };
+  const seat = page.locator('#stage .seat[data-sid="' + sids[0] + '"]');
+  const undo = dock.locator('[data-act="cm-hw-undo"]');
+  const draft = page.locator('#rail #todoNew');
+  await draft.evaluate(input => { input.value = '下节课带上练习册'; });
+  await markSeat('miss', sids[0]);
+  assert.equal(await draft.inputValue(), '下节课带上练习册', 'marking a seat preserves the unsaved class todo');
+  await draft.evaluate(input => { input.value = ''; });
+  await seat.click();
+  assert.deepEqual(await readMarks(longId), ['miss', null, null], 'a repeated seat click keeps the chosen status');
+  await undo.click();
+  assert.deepEqual(await readMarks(longId), [null, null, null], 'a repeat click does not replace the undo record');
+  await markSeat('redo', sids[0]);
+  await markSeat('none', sids[0]);
+  assert.deepEqual(await readMarks(longId), [null, null, null]);
+  await undo.click();
+  assert.deepEqual(await readMarks(longId), ['redo', null, null]);
+  // Intercept only the last hop to the OS clipboard while clicking the real action.
+  const copied = await page.evaluateHandle(() => {
+    const copy = window.copyText;
+    let text;
+    window.copyText = value => { text = value; };
+    return () => { window.copyText = copy; return text; };
+  });
+  await dock.getByRole('button', { name: '复制未交名单' }).click();
+  const message = await copied.evaluate(read => read());
+  await copied.dispose();
+  assert.match(message, /还没登记|未登记/);
+  assert.doesNotMatch(message, /全部已交/);
+  await chooser.selectOption(assignmentId);
+  assert.deepEqual(await readMarks(assignmentId), [null, null, null]);
+  assert(await undo.isDisabled(), 'a different assignment cannot undo marks on this one');
+  await chooser.selectOption(longId);
+  await dock.locator('[data-act="cm-hw-roster"]').click();
+  const roster = page.locator('.cm-hw-roster:visible');
+  const member = sid => roster.locator('[data-sid="' + sid + '"]');
+  assert.match(await member(sids[0]).innerText(), /需订正/);
+  await member(sids[1]).click(); await member(sids[2]).click();
+  await roster.locator('[data-set]').getByRole('button', { name: '优秀', exact: true }).click();
+  assert.deepEqual(await readMarks(longId), ['redo', 'good', 'good']);
+  await page.locator('#modalHost [data-act="modal-close"]').first().click();
+  // The grade mode uses another title picker in the same left-hand dock slot.
+  await dock.getByRole('button', { name: '成绩', exact: true }).click();
+  const examChooser = dock.getByRole('combobox', { name: '选择考试' });
+  await examChooser.selectOption(examId);
+  await verifyDockPicker(page, application, examChooser, title);
+  await page.evaluate(() => window.classmemoWorkbench.flush());
+  await page.locator('.side [data-page="homework"]').click();
+  await page.locator('[data-act="hw-pick"][data-id="' + longId + '"]').click();
+  for (const [idx, label] of ['需订正', '优秀', '优秀'].entries())
+    assert((await member(sids[idx]).innerText()).includes(label), 'the homework page reads the classroom marks');
+  await page.locator('[data-act="hw-pick"][data-id="' + assignmentId + '"]').click();
+}
