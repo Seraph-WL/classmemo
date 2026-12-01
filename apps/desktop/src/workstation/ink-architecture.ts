@@ -168,35 +168,9 @@ function door(L: InkLayout) {
   </g>`;
 }
 
-const studentPrints = [
-  `<rect x="-16" y="-20" width="32" height="35" fill="#e0e9e1"/><circle cx="6" cy="-11" r="5" fill="#ecc08c"/><path d="m-16 6 11-14 10 13 5-6 6 9v7h-32z" fill="#92afad"/><path d="M-16 10q13-12 32-3v8h-32Z" fill="#94a87f"/>`,
-  `<path d="M0 16Q0-7 8-17m-6 20L-9-9" fill="none" stroke="#809276" stroke-width="1.8"/><path d="M1 7Q-13 8-14-5 0-3 1 7Zm2-10Q-8-5-7-15 3-12 3-3Zm1 1Q6-14 16-13 15-3 4-2Zm-3 14Q6 2 14 5 11 13 1 12Z" fill="#a1b78b"/><path d="M6-12q-2-8 4-10 5 5-4 10Z" fill="#cbac76"/>`,
-  `<path d="M-1-2q-8-16-15-12-4 12 12 17-9 .5-7 9Q-2 15 0 3q4 12 12 9 2-9-8-10 17-3 13-16Q8-17 1-2Z" fill="#d5a57f" stroke="#af8f79"/><path d="M-.5 7 0-3m0 1-3-6m3 6 3-7" fill="none" stroke="#756f66" stroke-width="1.2"/><g fill="#f4dcaa"><circle cx="-10" cy="-7" r="2.6"/><circle cx="10" cy="-7" r="2.6"/></g>`,
-  `<rect x="-16" y="-19" width="32" height="33" fill="#c4dbe1"/><circle cx="8" cy="-11" r="4" fill="#f7dfac"/><path d="M-16 6q8-5 16-1t16-1v11h-32z" fill="#8fb3bc"/><path d="M-9 2H9L6 8H-5z" fill="#b38b76"/><path d="M0-14V1H-8zM2-10l7 11H2z" fill="#fbefda"/>`,
-];
-
-function rearDisplay(L: InkLayout) {
-  const {W, depth} = L;
-  const midpoint = W/2;
+function rearCabinet(L: InkLayout) {
+  const { W, depth } = L, midpoint = W/2;
   const w = Math.min(350,(W-2*L.WT)*.47);
-  const p = L.project(midpoint,depth,0);
-  const n = w>=245 ? 4 : 3;
-  const paperScale = Math.min(1,(w-35)/(n*50));
-  const papers = Array.from({length:n},(_,i) => {
-    const cx = (i-(n-1)/2)*(w-30)/n;
-    const tilt = [-5,3,-2,5][i];
-    return `<g transform="translate(${cx} ${-140+(i%2)*5}) rotate(${tilt}) scale(${paperScale})">
-      <rect x="-19" y="-23.5" width="41" height="53" rx=".8" fill="#657568" opacity=".25"/>
-      <rect x="-20" y="-25" width="41" height="53" rx=".8" fill="#fffae9" stroke="#a49e89" stroke-width=".8"/>
-      ${studentPrints[i]}<path d="M-9 21H7" stroke="#cabda4" stroke-width="1.3"/><circle cy="-21.5" r="2.4" fill="${['#b67e6c','#8b9faa','#b59868','#879d88'][i]}"/>
-    </g>`;
-  }).join('');
-  const wall = `<g transform="translate(${p.x} ${p.y}) scale(${p.scale})">
-    <rect x="${-w/2+2}" y="-186" width="${w}" height="99" rx="3" fill="#a5a09c" opacity=".26"/>
-    <rect x="${-w/2}" y="-189" width="${w}" height="99" rx="3" fill="url(#room-birch)" stroke="#a38e79" stroke-width="1.4"/>
-    <rect x="${-w/2+5}" y="-184" width="${w-10}" height="88.5" rx="1" fill="url(#room-felt)" stroke="#9c9d8b"/>
-    <rect x="${-w/2+5}" y="-184" width="${w-10}" height="88.5" fill="url(#room-paper)"/>${papers}
-    </g>`;
   const left = midpoint-w*.44, right = midpoint+w*.44;
   const z = depth-17;
   let cabinet = `<g opacity=".19">${level(L,0,left+2,right+3,z-4,depth,'#939091')}</g>` +
@@ -210,13 +184,13 @@ function rearDisplay(L: InkLayout) {
     cabinet += end(L,z-.3,x+1,x+doorWidth-1,7,39,'#ead0ae','#b9a48d',.8) +
       line(L,[x+doorWidth/2-5,z-.4,34],[x+doorWidth/2+5,z-.4,34],'#a69783',2.1);
   }
-  // The rear worktop stores drawing paper and a cup of pencils below the prints.
+  // The rear worktop stores drawing paper and a cup of pencils below the bulletin.
   const paperX = left+24;
   const paperStack = level(L,46,paperX,paperX+29,z+1,z+13,'#bbbfb4','#999c91',.75) +
     level(L,48,paperX+1,paperX+30,z+1.7,z+13.5,'#fff7df','#c7bca5',.65) +
     level(L,50,paperX+3,paperX+29,z+2.3,z+13.5,'#d4b694','#ad957d',.75);
   const cup = L.project(right-20,z+8,45);
-  return wall+cabinet+paperStack+`<g transform="translate(${cup.x} ${cup.y}) scale(${cup.scale})">
+  return cabinet+paperStack+`<g transform="translate(${cup.x} ${cup.y}) scale(${cup.scale})">
     <ellipse cx="1" cy=".8" rx="9.5" ry="2.6" fill="#b6a68f" opacity=".42"/>
     <path d="m-3-10-3.8-14" stroke="#b58b64" stroke-width="2.1"/><path d="m1-11 1.4-16" stroke="#8eaaa7" stroke-width="2.4"/><path d="m4-10 4.2-13" stroke="#c58e74" stroke-width="2.1"/>
     <path d="M-7-13q6.8-2.4 14 0L5.5-1.2Q0 1.3-5.2-1Z" fill="#a9bdb4" stroke="#87988c"/>
@@ -254,5 +228,5 @@ export function inkArchitecture(L: InkLayout): string {
     end(L,far,WT,span,wallHeight-5,wallHeight,'#ded9df') +
     line(L,[WT,far,wallHeight],[span,far,wallHeight],'#aaa3ae',1.4);
   return `<g class="ink-room-architecture" pointer-events="none" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
-    ${finishes}${floor(L)}${farWall}${sideWall(L,1)}${sideWall(L,-1)}${flip ? rearDisplay(L) : door(L)}${stripLights(L,far)}</g>`;
+    ${finishes}${floor(L)}${farWall}${sideWall(L,1)}${sideWall(L,-1)}${flip ? rearCabinet(L) : door(L)}${stripLights(L,far)}</g>`;
 }

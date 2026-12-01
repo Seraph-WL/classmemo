@@ -26,12 +26,16 @@ it('renders authorized duty in both views, abbreviates long names and can open o
       seating: { desks: [2], rows: 6, side: { l: 0, r: 0 } } };
     renderPresentation(root, { ...snapshot, duty: { date: '2026-11-30', ids: ['q', 't'] } });
     const board = root.querySelector<SVGGElement>('.duty-board')!;
-    expect(board).toBeTruthy();
+    expect(board).toBe(root.querySelector('[data-room-corner="卫生角"]'));
     expect(board.getAttribute('aria-controls')).toBe(root.querySelector('.room-duty')?.id);
     expect(board.querySelectorAll('text')[0].textContent).toBe('今日值日');
     expect([...board.querySelectorAll('text')].some(t => t.textContent?.includes('…'))).toBe(true);
     expect(board.querySelector('好友')).toBeNull();
     expect(root.querySelector('[data-sact]')).toBeNull();
+    board.querySelector('polyline')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const duty = root.querySelector<HTMLDetailsElement>('details.room-duty')!;
+    expect(duty.open).toBe(true);
+    duty.open = false;
     board.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     expect(root.querySelector('details.room-duty')?.hasAttribute('open')).toBe(true);
     expect(root.querySelector('.room-duty li')?.textContent).toBe(name + '（组长）');

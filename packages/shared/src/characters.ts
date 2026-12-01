@@ -139,7 +139,17 @@ function relaxedArm(x: number, coat: string, reach: boolean) {
   return `<g transform="scale(${x} 1)">${fill(sleeve, coat, 1)}${fill(hand, ink)}</g>`;
 }
 
-function studentUniform(shape: HeadShape, back: boolean, accent: string, wave: boolean) {
+// The near elbow bends around the torso as the forearm reaches the worktop.
+function deskArm(side: number, coat: string, back: boolean) {
+  const sleeve = back
+    ? 'M13 20Q18 17 24 21l6 3-1-12 5-1 3 15q1 7-5 7-6 0-13-6l-7-4Z'
+    : 'M13 19q5-1 8 6l3 4 4-.3 1 5-7 1q-4 0-6-4l-5-7Z';
+  const cuff = back ? 'M29 12l5-1-.6-4.3-5 .6Z' : 'M25 28.7l4-.4 1.1 5-4.5.7Z';
+  const hand = back ? 'M28.5 8q-1-2.5-2.5-4-2-2-1-3.5 2-1.5 4.5.5l3.5 3q1.5 2-.2 3.4Z' : 'M29 29q4-2 6 .5 2 3-1 4l-4 .2Z';
+  return `<g transform="scale(${side} 1)">${fill(sleeve, coat, 1)}${fill(cuff, paper, .8)}${fill(hand, ink)}</g>`;
+}
+
+function studentUniform(shape: HeadShape, back: boolean, accent: string, wave: boolean, seated: boolean) {
   const outfit = shape === 'curl' || shape === 'waves' || shape === 'ponytail' ? olive : charcoal;
   let details = '';
   if (back) {
@@ -170,7 +180,7 @@ function studentUniform(shape: HeadShape, back: boolean, accent: string, wave: b
   // The hands wrap the book covers at their outer edges.
   const holding = shape === 'curl' || shape === 'nib' || shape === 'ponytail';
   const hands = relaxedArm(back ? -1 : 1, outfit, !back && holding) +
-    (wave ? '' : `<g class="cm-rest-arm">${relaxedArm(back ? 1 : -1, shape === 'ribbons' ? '#e0d6c0' : outfit, !back && holding)}</g>`);
+    (wave ? '' : `<g class="cm-rest-arm">${seated ? deskArm(back ? 1 : -1, outfit, back) : relaxedArm(back ? 1 : -1, shape === 'ribbons' ? '#e0d6c0' : outfit, !back && holding)}</g>`);
   return jacket(back, outfit, shape === 'ribbons' || shape === 'swoop' ? accent : paper) + details + hands;
 }
 
@@ -262,13 +272,13 @@ function pupilOutfit(preset: CharacterPreset, back: boolean, accent: string) {
   return { coat, body: jacket(back, coat, accent) + (back ? backYoke : frontYoke) };
 }
 
-function dressedFigure(preset: CharacterPreset, back: boolean, wave: boolean, teacher: boolean, accent: string) {
+function dressedFigure(preset: CharacterPreset, back: boolean, wave: boolean, teacher: boolean, accent: string, seated: boolean) {
   const { coat, body } = preset.kind === 'teacher' ? teacherOutfit(preset.key, back, accent) : pupilOutfit(preset, back, accent);
   // The opposite hand stays free for the existing chalk / raised-hand gesture.
   const propSide = teacher || back ? -1 : 1;
   const heldSleeve = back ? 'M13 18q5-1 8 5l2 6-7 4-4-9Z' : 'M14 20q5 1 6 6 0 4-3 6l-6 2-3-5 6-4Z';
   const sleeve = `<g transform="scale(${propSide} 1)">${fill(heldSleeve, coat, 1)}</g>`;
-  const freeArm = wave ? '' : `<g class="cm-rest-arm">${relaxedArm(-propSide, coat, false)}</g>`;
+  const freeArm = wave ? '' : `<g class="cm-rest-arm">${seated ? deskArm(-propSide, coat, back) : relaxedArm(-propSide, coat, false)}</g>`;
   const x = back ? 21 : 16;
   const prop = `<g transform="scale(${propSide} 1)"><g class="cm-prop" transform="translate(${x} 23) rotate(${back ? 8 : -7})">${classroomProp(preset.key)}</g>` +
     fill(`M${x - 6} 28q2-2 3-.5l1 2q2-2 3-.4 1.6 2.1-1.7 4.4-4 2.4-6-1.1-1-2.5.7-4.4Z`, ink) + '</g>';
@@ -292,14 +302,18 @@ export function characterFigure(options: CharacterOptions): string {
   const sleep = '<g class="zz" opacity="0">' + line('M18-22h4l-4 4h4m2-13h4l-4 4h4', '#80796c', 1.5) + '</g>';
   const custom = safeCharacterImage(back ? options.look?.backImage : options.look?.frontImage);
   const wrapped = (figure: string) => `<g class="cm-character"><g${teacher ? ' transform="scale(1.63)"' : ''}>${figure}${teacher ? '' : sleep}</g></g>`;
+  const seated = !teacher && options.pose === 'seated';
   if (custom) {
-    const height = teacher ? 83 : 74;
+    // Frame the uploaded silhouette from the crown to the lap for the chair.
+    const height = seated ? 88 : teacher ? 83 : 74;
+    const width = seated ? 82 : 70;
     const arm = raisedArm(teacher, wave, !teacher && !back, accent);
-    return wrapped(`<image class="${teacher ? 't-head' : 'head'}" x="-35" y="-30" width="70" height="${height}" preserveAspectRatio="xMidYMid meet" href="${custom}"/>` + arm);
+    const portrait = `<image class="${teacher ? 't-head' : 'head'}" x="${-width / 2}" y="-30" width="${width}" height="${height}" preserveAspectRatio="xMidYMid meet" href="${custom}"/>`;
+    return wrapped((seated ? `<svg x="-41" y="-30" width="82" height="69" viewBox="-41 -30 82 69" overflow="hidden">${portrait}</svg>` : portrait) + arm);
   }
-  const dressed = preset && dressedFigure(preset, back, wave, teacher, accent);
+  const dressed = preset && dressedFigure(preset, back, wave, teacher, accent, seated);
   const arm = dressed?.arm ?? raisedArm(teacher, wave, !teacher && !back, shape === 'ribbons' ? paper : charcoal);
-  const coat = dressed?.body ?? (teacher ? teacherUniform(shape === 'bun', back, accent, wave) : studentUniform(shape, back, accent, wave));
+  const coat = dressed?.body ?? (teacher ? teacherUniform(shape === 'bun', back, accent, wave) : studentUniform(shape, back, accent, wave, seated));
   return wrapped(legs(teacher, options.pose === 'standing') + arm + `<g class="body">${coat}</g>` +
     head(shape, back, teacher, ((hash >>> 8) % 3) - 1, preset ? accent : rust) + (dressed?.prop ?? ''));
 }

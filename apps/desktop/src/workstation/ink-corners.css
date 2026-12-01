@@ -1,0 +1,11 @@
+.ink-classroom [data-room-corner][role="button"] {
+  pointer-events: bounding-box;
+  touch-action: manipulation;
+}
+.ink-classroom [data-room-corner][role="button"]:is(:focus-visible,:hover) {
+  filter: drop-shadow(0 0 2.5px #4d8b76);
+}
+.ink-classroom [data-room-corner][role="button"]:focus-visible {
+  outline: 2px solid #24725b;
+  outline-offset: 3px;
+}

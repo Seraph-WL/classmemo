@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { inkSeat } from './ink-furniture';
-import { inkLayout } from './ink-layout';
+import { chairPose, inkLayout } from './ink-layout';
 
 const figures = {
   studentFigure: () => '<g class="back-figure"/>',
@@ -26,6 +26,11 @@ it('keeps the same chair in place as pupils sit down, with the nearer furniture 
       expect(chairs(empty).length).toBeGreaterThan(0);
       expect(chairs(occupied)).toEqual(chairs(empty));
       expect(occupied.querySelector('.stu-in ' + (flip ? '.front-figure' : '.back-figure'))).toBeTruthy();
+      const origin = layout.worldSeat(key);
+      const head = layout.project(origin.x + layout.DW / 2, origin.z + chairPose.hip, chairPose.head);
+      expect(occupied.querySelector('.stu')?.getAttribute('transform')).toBe(`translate(${head.x} ${head.y})`);
+      expect(occupied.querySelector('.stu-in .seated-legs path')).toBeTruthy();
+      expect(empty.querySelector('.seated-legs')).toBeNull();
       expect(occupied.querySelector('.seat title')?.textContent).toBe(student.name);
       const front = flip ? occupied.querySelector('.desk-g') : [...occupied.querySelectorAll('.ink-chair')].at(-1);
       expect(occupied.querySelector('.stu')!.compareDocumentPosition(front!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

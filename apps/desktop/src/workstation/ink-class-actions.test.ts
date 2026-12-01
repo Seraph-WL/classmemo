@@ -102,6 +102,26 @@ it('opens a readable passage and changes both its title and text when choosing a
   expect(paragraphs().length).toBeGreaterThan(40);
 });
 
+it('pairs each reading with a prompt and each English scene with a role-play task', () => {
+  const u = scene();
+  keyboard('Enter', '[data-sact="cm-room-book"]');
+  document.querySelector<HTMLButtonElement>('[data-cm="story-3"]')!.click();
+  expect(document.querySelector('.cm-reading-question')?.textContent).toContain('叶脉');
+  const hint = document.querySelector<HTMLDetailsElement>('article details')!;
+  hint.querySelector('summary')!.click();
+  expect(hint.open).toBe(true);
+  expect(hint.textContent).toContain('叶柄');
+  u.UI.closeModal();
+  keyboard('Enter', '[data-sact="cm-room-english"]');
+  const picker = document.querySelector<HTMLSelectElement>('[data-dialogue]')!;
+  picker.selectedIndex = 2;
+  picker.dispatchEvent(new Event('change'));
+  expect(document.querySelector('[lang="en"]')?.textContent).toContain('globe');
+  expect(document.querySelector('.cm-english-task')?.textContent).toContain('陆地');
+  document.querySelector<HTMLButtonElement>('[data-cm="flip"]')!.click();
+  expect(document.querySelector('[lang="en"]')?.textContent).toContain('ocean');
+});
+
 it('reads the currently visible side only after pressing play and stops on close', () => {
   const u = scene(), speak = vi.fn(), cancel = vi.fn();
   vi.stubGlobal('speechSynthesis', { getVoices: () => [], speak, cancel });
@@ -168,4 +188,35 @@ it('opens the original timetable action from its drawn board control with the ke
   document.querySelector('#stage svg')!.innerHTML = inkBoard({W:800, FRONT:225, flip:false}, {board:{leftAct:'ctt-open'}});
   keyboard('Enter', '.cm-board-shortcut[data-sact="ctt-open"]');
   expect(timetable).toHaveBeenCalledOnce();
+});
+
+it('edits the selected sliding leaf, operates the drawn handles, and opens duty from its wall sheet', async () => {
+  const { inkBoard } = await import('./ink-board');
+  const u = scene(), svg = document.querySelector('#stage svg')!;
+  svg.innerHTML = inkBoard({W:800, FRONT:225, flip:false}, {board:{rightAct:'duty-open'}});
+  keyboard('Enter', '.cm-panel-right [data-sact="cm-write-right"]');
+  expect(document.activeElement?.getAttribute('name')).toBe('right');
+  u.UI.closeModal();
+  const assembly = svg.querySelector<SVGGElement>('.cm-ink-board')!;
+  vi.spyOn(assembly, 'getBoundingClientRect').mockReturnValue({left:0,width:320} as DOMRect);
+  const handle = svg.querySelector('.cm-panel-left .cm-board-handle')!;
+  pointer(handle,'pointerdown',155);
+  pointer(handle,'pointermove',88);
+  pointer(handle,'pointerup',88);
+  expect(assembly.style.getPropertyValue('--cm-board-progress')).toBe('1');
+  keyboard(' ','.cm-panel-right .cm-board-handle');
+  expect(u.curCls().cmChalkboard.open).toBe(false);
+  u.UI.act['duty-open'] = vi.fn();
+  keyboard('Enter','[data-sact="duty-open"]');
+  expect(u.UI.act['duty-open']).toHaveBeenCalledOnce();
+});
+
+it('opens the period ranking for the current class with escaped student names', () => {
+  const u = scene();
+  u.curCls().students = [{id:'a1',name:'<小云>'}];
+  u.S.points = [{cid:'a',sid:'a1',d:3,t:Date.now()}];
+  document.querySelector('#stage svg')!.innerHTML = '<g data-sact="cm-honors-month" tabindex="0"></g>';
+  keyboard('Enter','[data-sact="cm-honors-month"]');
+  expect(u.UI.modalCtx.title).toBe('本月之星');
+  expect(document.querySelector('.cm-honors-list li')?.textContent).toBe('1<小云>+3');
 });

@@ -1,4 +1,5 @@
 import { registerSlideProjector } from './slide-projector';
+import { classroomHonors } from './ink-honors';
 import { classroomDailyRail } from './daily-rail';
 import { inkLayout, inkScene } from './ink-room';
 import { installInkClassActions, readInkBoard } from './ink-class-actions';
@@ -20,7 +21,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     const art = u.ART;
     const oldLayout = art.layout, oldScene = art.scene;
     art.layout = inkLayout;
-    art.scene = (data: Parameters<typeof inkScene>[0]) => inkScene({ ...data, chalkboard: readInkBoard(u.curCls()) }, {
+    art.scene = (data: Parameters<typeof inkScene>[0]) => inkScene({ ...data, honors: classroomHonors(u.curCls(), u.S.points), chalkboard: readInkBoard(u.curCls()) }, {
       layout: (...args) => art.layout(...args),
       studentFigure: (...args) => art.studentFigure(...args),
       studentFront: (...args) => art.studentFront(...args),
@@ -169,6 +170,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     const today = new Date().toDateString();
     if (today !== date) {
       date = today;
+      dailyRail.sync();
       if (ui.page === 'class') { u.drawScene(); u.Cls.renderRail(); }
       else if (open && selected?.kind === 'classroom' && selected.duty && publicClassId === u.curCls()?.id) update(currentRoom(selected.title));
       if (document.querySelector('#dutyBody')) u.renderDutyModal(false);
@@ -285,7 +287,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
         rows.map(r => '<div class="cm-history-row">' + historyRow(r) + shareObservationButton(r) + '</div>').join('') + '</section>');
     }
   });
-  const dailyRail = classroomDailyRail(() => ui.pages.class.resize?.());
+  const dailyRail = classroomDailyRail(u, () => { if (ui.page === 'class') ui.pages.class.resize?.(); });
   restore.push(dailyRail.dispose);
   hook(ui.act, 'toggle-rail', () => dailyRail.toggle);
   hook(ui.pages.class, 'render', old => (...args) => {
@@ -359,10 +361,12 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     if (!preferences(u).birthdays) { board.bdays = []; board.hideRightBoard = true; }
     return board;
   });
-  hook(ui, 'shell', old => (...args) => { old(...args); status(); });
+  hook(ui, 'shell', old => (...args) => { old(...args); dailyRail.mount(); status(); });
   hook(ui, 'go', old => (...args) => {
     if (document.querySelector('#modalHost .cm-modal')) ui.closeModal();
-    return old(...args);
+    const result = old(...args);
+    dailyRail.mount();
+    return result;
   });
   return () => {
     if (document.querySelector('#modalHost .cm-modal')) ui.closeModal();

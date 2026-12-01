@@ -23,7 +23,11 @@ function readPreference(): Preference {
 export function workstationSidebar(onLayoutChanged: (dragging: boolean) => void) {
   const preference = readPreference();
   const sizeClass = () => window.innerWidth <= 1080 ? 'narrow' : 'wide';
-  const limit = () => window.innerWidth < minWidth + 480 ? iconsWidth : Math.min(maxWidth, window.innerWidth - 480);
+  const strip = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cm-overview-strip')) || 0;
+  const limit = () => {
+    const available = window.innerWidth - 480 - strip;
+    return available < minWidth ? iconsWidth : Math.min(maxWidth, available);
+  };
   const expandedWidth = () => Math.min(limit(), preference[sizeClass()].width ?? preference.wide.width ?? (window.innerWidth > 1440 ? 216 : 200));
   const savedWidth = () => {
     const compact = preference[sizeClass()].compact ?? (sizeClass() === 'narrow');

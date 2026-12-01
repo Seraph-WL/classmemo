@@ -86,8 +86,8 @@ export function publicRoomScene(snapshot: ClassroomSnapshot): SVGSVGElement {
       layout.seatX = (column, row = 0) => layout.gx0 + seatOffset(desksInRow(desks, overrides, row), tracks, column, layout.DW, layout.AISLE);
       return layout;
     },
-    studentFigure: (person: Person) => characterFigure({ seed: person.id, look: person.look, view: 'back' }),
-    studentFront: (person: Person) => characterFigure({ seed: person.id, look: person.look, view: 'front' }),
+    studentFigure: (person: Person) => characterFigure({ seed: person.id, look: person.look, pose: 'seated', view: 'back' }),
+    studentFront: (person: Person) => characterFigure({ seed: person.id, look: person.look, pose: 'seated', view: 'front' }),
     teacherFigure: () => characterFigure({ seed: teacherSeed, look: teacherLook, role: 'teacher' }),
     teacherBack: () => characterFigure({ seed: teacherSeed, look: teacherLook, role: 'teacher', view: 'back' }),
   });

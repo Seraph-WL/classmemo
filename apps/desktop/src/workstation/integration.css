@@ -27,7 +27,7 @@
 }
 
 #app[data-workspace-page] .classmemo-save-status[data-state="idle"] { display: none; }
-#app:has(> #classmemo-tools) { grid-template-columns: var(--side-w) minmax(0, 1fr); }
+#app:has(> #classmemo-tools):not(.cm-three-columns) { grid-template-columns: var(--side-w) minmax(0, 1fr); }
 #app > #classmemo-tools {
   position: relative;
   inset: auto;
@@ -57,21 +57,53 @@ body:has(#app[data-workspace-page]) :is(#drawerHost, #modalHost) { visibility: h
 #app .side-foot .nav { display: flex; align-items: center; gap: 2px; }
 #app .side-foot .nav > a { min-width: 0; flex: 1; }
 #app .side-foot .cm-utility { width: 32px; height: 32px; flex: none; padding: 0; justify-content: center; color: var(--ink2); }
-/* Reserve real layout space for both groups as the sidebar and daily rail change width. */
-#app.with-rail:not(.rail-open) { grid-template-columns: var(--side-w) minmax(0, 1fr); }
-#app.with-rail:not(.rail-open) > #rail { display: none; }
-#app .class-page > .rail-toggle {
-  display: inline-flex; grid-area: 1 / 3; justify-self: end; z-index: 6; padding-inline: 10px;
+/* The overview keeps its own edge and scroll position when the work area changes. */
+:root { --cm-overview-strip: 42px; }
+#app.cm-three-columns {
+  --cm-overview-width: var(--cm-overview-strip);
+  grid-template-columns: var(--side-w) minmax(0,1fr) var(--cm-overview-width);
 }
-#app .class-page > .rail-toggle:focus-visible { outline: 2px solid var(--ink2); outline-offset: 2px; }
-@media (max-width: 1280px) {
-  /* Leave the switch exposed while the narrow overview overlays the classroom. */
-  #app.with-rail.rail-open > #rail { top: 54px; padding-top: 16px; border-top-left-radius: 12px; }
+#app.cm-three-columns.rail-open { --cm-overview-width: clamp(248px,20vw,310px); }
+#app > .cm-overview {
+  grid-area: 1 / 3; min-width: 0; min-height: 0; display: flex; flex-direction: column;
+  border-inline-start: 1px solid var(--line); background: var(--bg); color: var(--ink);
+}
+.cm-overview > header {
+  flex: none; display: flex; min-height: 49px; align-items: center; justify-content: space-between;
+  gap: 6px; padding: 6px 10px 6px 16px; border-block-end: 1px solid var(--line2);
+}
+.cm-overview > header strong { font-size: 13px; }
+.cm-overview-toggle {
+  display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+  color: var(--ink2); border-radius: 7px; background: transparent;
+}
+.cm-overview-toggle:hover { background: var(--fill); color: var(--ink); }
+.cm-overview-toggle:focus-visible { outline: 2px solid var(--ink2); outline-offset: -2px; }
+.cm-overview[data-open="false"] > header { padding-inline: 0; justify-content: center; border-color: transparent; }
+.cm-overview[data-open="false"] > header strong { display: none; }
+.cm-overview[data-open="false"] .cm-overview-chevron { transform: translateX(20px) scaleX(-1); }
+#app .cm-overview > :is(#rail,#cm-daily-agenda) {
+  flex: 1; display: block; min-height: 0; overflow: auto; overscroll-behavior: contain;
+  position: static; width: auto; transform: none; box-shadow: none;
+  padding: 16px; background: transparent; scrollbar-width: thin; overflow-wrap: anywhere;
+}
+#app .cm-overview > :is(#rail,#cm-daily-agenda)[hidden] { display: none; }
+.cm-overview .rail-sec:first-child .rail-k:first-child { display: none; }
+#cm-daily-agenda h3 { font-size: 13px; margin: 0 0 10px; }
+#cm-daily-agenda p { font-size: 13px; line-height: 1.65; margin: 0; color: var(--ink2); }
+.cm-agenda-lesson { display: flex; gap: 12px; padding-block: 6px; font-size: 13px; }
+.cm-agenda-lesson time { flex: none; font-variant-numeric: tabular-nums; color: var(--ink2); }
+@media (max-width:1080px) {
+  #app.cm-three-columns.rail-open { --cm-overview-width: var(--cm-overview-strip); }
+  #app .cm-overview[data-open="true"] {
+    position: absolute; z-index: 55; inset: 0 0 0 auto;
+    width: min(300px,calc(100vw - 48px)); box-shadow: var(--sh-pop);
+  }
 }
 #app .class-page {
   container: classroom / inline-size;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   grid-template-rows: max-content max-content;
   align-content: start;
   align-items: start;

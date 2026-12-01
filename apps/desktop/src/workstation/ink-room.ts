@@ -1,5 +1,6 @@
+import type { ClassroomHonors } from './ink-honors';
 import { inkArchitecture } from './ink-architecture';
-import { inkBoard, type InkBoardSceneData } from './ink-board';
+import { inkBoard, rearBulletin, type InkBoardSceneData } from './ink-board';
 import { inkCorners } from './ink-corners';
 import { inkSeat, inkLectern } from './ink-furniture';
 import { inkLayout, type InkLayout } from './ink-layout';
@@ -12,7 +13,7 @@ type Bulletin = {
 };
 type Scene = Parameters<typeof inkSeat>[2] & Parameters<typeof inkCorners>[1] & InkBoardSceneData & {
   rows: number; pairs: number; per: number; extra: number; side: { l: number; r: number }; flip: boolean;
-  rowColumns?: number[]; board?: InkBoardSceneData['board'] & Bulletin;
+  honors?: ClassroomHonors; rowColumns?: number[]; board?: InkBoardSceneData['board'] & Bulletin;
 };
 type Art = Parameters<typeof inkSeat>[3] & { layout: typeof inkLayout };
 
@@ -31,31 +32,48 @@ function wallClock(L: InkLayout) {
     <path class="clock-m" d="M${x} ${y}v-${r*.73}" stroke-width="1.45"/></g><circle cx="${x}" cy="${y}" r="1.8" fill="#a56b45"/></g>`;
 }
 
-// The teacher's class honours and birthdays remain on the teacher side of the room.
 function notices(L: InkLayout, data: Scene) {
-  if (data.publicRoom || !data.board || L.W < 1000) return '';
-  const notes = data.board;
-  const notices: { title: string; names: string[]; action?: string }[] = [];
-  if (notes.stars?.length) notices.push({ title: notes.lTitle || '本周之星', names: notes.stars.map(s => s.name), action: 'pt-board' });
-  if (!notes.hideRightBoard && notes.bdays?.length) notices.push({ title: notes.rTitle || '本月寿星', names: notes.bdays.map(s => s.name) });
-  const width = Math.min(93, L.W * .061), x = L.W * .89;
-  return notices.map((note, index) => {
-    const names = note.names.join('、');
-    const cut = Array.from(names);
-    const n = Math.floor((width - 10) / 10);
-    return `<g class="wall-board" transform="translate(${x-width/2} ${134+index*36})" ${note.action ? 'data-sact="pt-board"' : ''}>
-      <title>${xml(note.title+' · '+names)}</title><rect width="${width}" height="33" rx="2" fill="#fffaf0" stroke="#cabba6"/>
-      <path d="M4 3h14" stroke="#af7957" stroke-width="2"/><text x="5" y="15" font-size="10" fill="#55493c" font-weight="650">${xml(note.title)}</text>
-      <text x="5" y="27" font-size="9" fill="#544f48">${xml(cut.length>n ? cut.slice(0,n-1).join('')+'…' : names)}</text></g>`;
+  if (data.publicRoom || !data.honors) return '';
+  const width = Math.min(200, L.W * .27);
+  return (['week','month'] as const).map((period, index) => {
+    const title = period === 'week' ? '本周之星' : '本月之星';
+    const winners = data.honors![period].slice(0,3);
+    const accent = index ? '#487777' : '#a15e39';
+    const x = L.W/2 + (index ? 29 : -29-width);
+    const y = L.FRONT - 233;
+    const text = winners.map(s => s.name).join('、') || '暂无获星同学';
+    const limit = Math.floor((width-38)/11);
+    const label = Array.from(text).length > limit ? Array.from(text).slice(0,limit-1).join('')+'…' : text;
+    return `<g class="wall-board cm-wall-fixture" role="button" tabindex="0" aria-label="${title}，查看积分" data-sact="cm-honors-${period}" transform="translate(${x} ${y})">
+      <title>${xml(title+' · '+text)}</title><rect x="2" y="3" width="${width}" height="46" rx="2" fill="#938675" opacity=".22"/>
+      <rect width="${width}" height="46" rx="2" fill="#e0c49b" stroke="#9d8569"/><rect x="3" y="3" width="${width-6}" height="40" fill="#fff4d9" stroke="#c9aa77"/>
+      <g transform="translate(18 18)"><path d="m-7 4-3 16 7-3 4 4 4-16" fill="${accent}"/><circle r="10" fill="#ddbd78" stroke="#ac8746"/><path d="m0-6 1.7 4 4.6.3-3.5 2.9 1.1 4.4L0 3.2l-3.9 2.4 1.1-4.4-3.5-2.9 4.6-.3Z" fill="#ffefb3"/></g>
+      <text x="34" y="19" font-size="14" font-weight="700" fill="${accent}">${title}</text>
+      <text x="34" y="35" font-size="11" fill="#524939">${xml(label)}</text></g>`;
   }).join('');
+}
+
+function birthdaySlip(L: InkLayout, data: Scene) {
+  const board = data.board;
+  if (data.publicRoom || board?.hideRightBoard || !board?.bdays?.length) return '';
+  const names = board.bdays.map(s => s.name).join('、');
+  const title = board.rTitle || '本月寿星';
+  return `<g transform="translate(${L.WT + 18} ${L.FRONT-231}) rotate(-2)">
+    <title>${xml(title+' · '+names)}</title><rect x="1" y="2" width="72" height="41" fill="#b3a6a0" opacity=".3"/>
+    <rect width="72" height="41" fill="#fff3e9" stroke="#c8ad99"/><circle cx="36" cy="2" r="2" fill="#a76959"/>
+    <text x="36" y="17" text-anchor="middle" font-size="10" fill="#935c4e">${xml(title)}</text>
+    <text x="36" y="32" text-anchor="middle" font-size="10" fill="#625448">${xml(Array.from(names).length>6 ? Array.from(names).slice(0,5).join('')+'…' : names)}</text></g>`;
 }
 
 function teachingWall(L: InkLayout, data: Scene) {
   // The teaching wall is behind the camera when looking out from the lectern.
-  if (L.flip) return '';
+  if (L.flip) {
+    const p = L.project(L.W/2,L.depth,0);
+    return `<g data-room-wall="rear-fixtures" transform="translate(${p.x} ${p.y}) scale(${p.scale})">${rearBulletin(L.W,data,data.duty)}</g>`;
+  }
   const origin = L.project(0, 0, L.FRONT);
   return `<g data-room-wall="teaching-fixtures" transform="translate(${origin.x} ${origin.y}) scale(${origin.scale})">` +
-    wallClock(L) + notices(L, data) + inkBoard(L, data) + '</g>';
+    wallClock(L) + notices(L, data) + birthdaySlip(L, data) + inkBoard(L, data) + '</g>';
 }
 
 export function inkScene(data: Scene, art: Art) {

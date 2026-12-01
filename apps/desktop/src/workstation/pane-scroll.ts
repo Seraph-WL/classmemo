@@ -91,7 +91,7 @@ export function nativeReadingPanes(u: Upstream) {
       if (active) observe.observe(active, { childList:true, subtree:true });
     }
     if (!split || !root) {
-      const rail = document.querySelector<HTMLElement>('#app.with-rail > #rail');
+      const rail = document.querySelector<HTMLElement>('#app.with-rail #rail');
       const panes = rail ? [{node:rail, label:visiblePage === 'class' ? '课堂侧栏' : '工作区侧栏',
         key:JSON.stringify([page,'rail',u.S?.settings?.cur])}] : [];
       memory.bind(panes);

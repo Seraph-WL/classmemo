@@ -58,7 +58,9 @@ async function verifyDailyRail() {
   await overview(true).press('Enter');
   assert.equal(await overview(false).getAttribute('aria-expanded'), 'false');
   assert.equal(await rail.isVisible(), false);
-  assert.equal((await stage.boundingBox()).width, stageWidth + railWidth);
+  const stripWidth = (await page.locator('.cm-overview').boundingBox()).width;
+  assert(stripWidth < 60 && stripWidth > 30);
+  assert(Math.abs((await stage.boundingBox()).width - (stageWidth + railWidth + 1 - stripWidth)) <= 1);
   assert.notEqual(await scene.evaluate(el => el.style.transform), transform);
   await overview(false).press('Space');
   assert.equal(await rail.locator('#todoNew').inputValue(), '下节课的待办草稿');
@@ -66,6 +68,19 @@ async function verifyDailyRail() {
   await rail.locator('#todoNew').fill('');
   await overview(true).click();
   await side.locator('[data-page="students"]').click();
+  await overview(false).click();
+  const agenda = page.locator('#cm-daily-agenda');
+  await agenda.getByRole('heading', {name:'今日课程'}).waitFor();
+  const middleEdge = await page.locator('#main').evaluate(el => el.getBoundingClientRect().right);
+  const railEdge = await agenda.evaluate(el => el.getBoundingClientRect().left);
+  assert(Math.abs(middleEdge - railEdge) <= 1);
+  await side.getByRole('link', {name:'科目资源', exact:true}).click();
+  await page.locator('#app[data-workspace-page="resources"]').waitFor();
+  assert(await agenda.isVisible());
+  assert.equal(await rail.isVisible(), false);
+  const toolsEdge = await page.locator('#app > #classmemo-tools').evaluate(el => el.getBoundingClientRect().right);
+  assert(Math.abs(toolsEdge - railEdge) <= 1);
+  await overview(true).click();
   await side.locator('[data-page="class"]').click();
   assert.equal(await overview(false).getAttribute('aria-expanded'), 'false');
 
@@ -121,11 +136,12 @@ try {
   await page.keyboard.press('Enter'); await widthIs(269,'keyboard expand');
   await drag(100,false); await page.keyboard.press('Escape'); await page.mouse.up(); await widthIs(269,'cancel drag');
   await viewport(750); await widthIs(64,'narrow automatic');
-  await toggle('展开导航栏'); await widthIs(269,'narrow manual expand'); await labelsVisible(true);
-  await separator.focus(); await page.keyboard.press('End'); await widthIs(270,'narrow maximum retains 480px');
+  await toggle('展开导航栏'); await widthIs(228,'narrow manual expand'); await labelsVisible(true);
+  await separator.focus(); await page.keyboard.press('End'); await widthIs(228,'narrow maximum retains 480px');
+  assert.equal((await page.locator('#main').boundingBox()).width, 480);
   await side.getByRole('link',{name:'成绩录入',exact:true}).click();
   const cell=page.locator('input.sc-in').first(); await cell.fill('74');
-  await drag(-70); await widthIs(200,'resize during grade entry');
+  await drag(-28); await widthIs(200,'resize during grade entry');
   assert.equal(await cell.inputValue(),'74'); assert(await cell.evaluate(n=>document.activeElement===n));
   await cell.press('Tab');
   await side.getByRole('link',{name:'今日工作台',exact:true}).click();

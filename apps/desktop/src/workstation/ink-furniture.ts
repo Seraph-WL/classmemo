@@ -1,4 +1,4 @@
-import type { InkLayout, ProjectedPoint } from './ink-layout';
+import { chairPose, type InkLayout, type ProjectedPoint } from './ink-layout';
 
 type Student = { id: string; name: string; group?: number };
 type Teacher = { label?: string; gender?: string };
@@ -116,7 +116,7 @@ function satchel(slot: number) {
 }
 
 function desk(project: Project, width: number, flip: boolean, occupied: boolean, slot: number, tint?: string) {
-  const front = 10, rear = 43, h = 48;
+  const front = 17, rear = 48, h = 48;
   const near = flip ? front : rear;
   const farLeg = flip ? rear - 4 : front + 4, nearLeg = flip ? front + 4 : rear - 4;
   const mid = width / 2, scale = project(mid, near).scale;
@@ -152,20 +152,60 @@ const plywoodBack = `<path d="M-16.7 1.4q16.7-2.8 33.4 0l-.6 9.5q-.2 2-2.4 2.2-1
 // Every chair has its back at the rear of the room, including empty chairs.
 // Split that part off so it can occlude a seated pupil from the rear camera.
 function chair(project: Project, mid: number, flip: boolean) {
-  const front = 64, rear = 88, scale = project(mid, rear).scale;
+  const { front, rear, pan } = chairPose;
+  const scale = project(mid, rear).scale;
   const left = mid - 17, right = mid + 17;
-  const uprights = strokePath(project, [[left - 1, rear + 1, 1], [left + 2, rear, 46]], [[right + 1, rear + 1, 1], [right - 2, rear, 46]]);
-  const back = tubing(uprights, 3.3 * scale) + `<g transform="${upright(project(mid, rear, 48))}">${plywoodBack}</g>`;
+  const uprights = strokePath(project, [[left - 1, rear + 1, 1], [left + 2, rear, 42]], [[right + 1, rear + 1, 1], [right - 2, rear, 42]]);
+  const back = tubing(uprights, 3.3 * scale) + `<g transform="${upright(project(mid, rear, 44))}">${plywoodBack}</g>`;
   const frame = strokePath(project, [[left, front, 1], [left + 2, front, 27]], [[right, front, 1], [right - 2, front, 27]],
     [[left, front, 9], [right, front, 9]], [[left, front, 9], [left, rear, 9]], [[right, front, 9], [right, rear, 9]]);
-  const seatPan = polygon(project, surface(left, right, front - 1, rear, 28), 'url(#ink-plywood)', `stroke="#89785e" stroke-width="${1.3 * scale}" stroke-linejoin="round"`);
+  const seatPan = polygon(project, surface(left, right, front - 1, rear, pan), 'url(#ink-plywood)', `stroke="#89785e" stroke-width="${1.3 * scale}" stroke-linejoin="round"`);
   const near = flip ? front - 1 : rear;
-  const lip = panel(project, left, near, right, near, 28, 26, '#c89a66', `stroke="#9a825e" stroke-width="${scale}"`);
+  const lip = panel(project, left, near, right, near, pan, pan - 2, '#c89a66', `stroke="#9a825e" stroke-width="${scale}"`);
   const wrap = (drawing: string) => `<g class="ink-chair">${drawing}</g>`;
   return {
-    base: wrap(shadow(project, mid, 79, 24, 16) + (flip ? back : '') + tubing(frame, 2.65 * scale) + lip + seatPan),
+    base: wrap(shadow(project, mid, chairPose.hip, 24, 16) + (flip ? back : '') + tubing(frame, 2.65 * scale) + lip + seatPan),
     back: flip ? '' : wrap(back),
   };
+}
+
+// The hips bear weight on the plywood. Thighs extend forward under the desk,
+// with shins dropping from the knees and the soles resting on the floor.
+function seatedPupil(project: Project, mid: number, flip: boolean, figure: string) {
+  const { hip, head, rear, pan } = chairPose;
+  const anchor = project(mid, hip, head);
+  const local: Project = (x, z, h) => {
+    const p = project(mid + x, z, h);
+    return { x: (p.x - anchor.x) / anchor.scale, y: (p.y - anchor.y) / anchor.scale, scale: p.scale / anchor.scale };
+  };
+  const thigh: string[] = [], shin: string[] = [];
+  const limb = (path: string, width: number, fill: string) =>
+    `<path d="${path}" stroke="#3b3935" stroke-width="${width}"/><path d="${path}" stroke="${fill}" stroke-width="${width - 2}"/>`;
+  for (const side of [-1, 1]) {
+    const knee = 41 + side * 1.5, ankle = knee + 3;
+    const x = side * 9;
+    const thighPath = strokePath(local, [[x, hip, pan + 4], [x + side * 3, knee, pan + 3]]);
+    const calfPath = strokePath(local, [[x + side * 3, knee, pan + 3], [x + side * 4, ankle, 5]]);
+    thigh.push(limb(thighPath, 10, '#575951'));
+    const heel = local(x + side * 4, ankle + 1, 3);
+    const toe = local(x + side * 5, ankle - 7, 3);
+    const sole = strokePath(local, [[x + side * 4, ankle + 1, 3], [x + side * 5, ankle - 7, 3]]);
+    const lace = { x: (heel.x + toe.x) / 2, y: (heel.y + toe.y) / 2 };
+    shin.push(limb(calfPath, 8, '#50524d') +
+      `<path d="${sole}" transform="translate(0 1)" stroke="#46443e" stroke-width="9.5"/>
+       <path d="${sole}" stroke="#d4c9b3" stroke-width="8"/>
+       <path d="M${lace.x - 2} ${lace.y}l4 .4" stroke="#858072" stroke-width="1.35"/>`);
+  }
+  // From behind, the opaque near edge of the seat hides the upper shins.
+  const edgeY = local(0, rear, pan - 2).y;
+  const calves = flip ? shin.join('') :
+    `<svg x="-40" y="${edgeY}" width="80" height="65" viewBox="-40 ${edgeY} 80 65" overflow="hidden">${shin.join('')}</svg>`;
+  const hips = local(0, hip, pan + 4);
+  return `<g class="stu" transform="translate(${anchor.x} ${anchor.y})"><g transform="scale(${anchor.scale})"><g class="stu-in">
+    <g class="seated-legs" fill="none" stroke-linecap="round" stroke-linejoin="round">${calves}${thigh.join('')}</g>
+    <ellipse cx="${hips.x}" cy="${hips.y}" rx="13.8" ry="4.5" fill="#50524b" stroke="#393934"/>
+    <g transform="scale(.81)"><svg x="-55" y="-55" width="110" height="94" viewBox="-55 -55 110 94" overflow="hidden">${figure}</svg></g>
+  </g></g></g>`;
 }
 
 function marker(kind: 'badge' | 'chip', value: string, tone: string | undefined, cx: number, y: number) {
@@ -181,7 +221,7 @@ export function inkSeat(L: InkLayout, key: string, data: RoomData, art: FigureAr
   const project: Project = (x, z, h) => L.project(origin.x + x, origin.z + z, h);
   const width = L.DW, mid = width / 2;
   const { cx, cy } = L.pos(key);
-  const scale = project(mid, 78).scale;
+  const scale = project(mid, chairPose.hip).scale;
   const student = data.seats[key];
   const status = (student && data.views?.[student.id]) || {};
   const side = /^[LR]/.test(key);
@@ -191,19 +231,19 @@ export function inkSeat(L: InkLayout, key: string, data: RoomData, art: FigureAr
   const seat = chair(project, mid, L.flip);
   const color = status.color || art.groupColor?.(student?.group || 0) || '#788b72';
   const person = student
-    ? `<g class="stu" transform="translate(${cx} ${cy})"><g transform="scale(${scale * .81})"><g class="stu-in">${L.flip ? art.studentFront(student, color) : art.studentFigure(student, color)}</g></g></g>`
+    ? seatedPupil(project, mid, L.flip, L.flip ? art.studentFront(student, color) : art.studentFigure(student, color))
     : '';
   const pieces = L.flip ? seat.base + person + table : table + seat.base + person + seat.back;
   const tag = status.tag ? `<tspan class="dtag" dx="2">${xml(status.tag)}</tspan>` : '';
   const letters = Array.from(student?.name ?? ''), limit = tag ? 4 : 5;
   const displayName = letters.length > limit ? letters.slice(0, limit - 1).join('') + '…' : letters.join('');
-  const label = L.flip ? project(mid, 10, 43) : project(mid, 88, 36);
+  const label = L.flip ? project(mid, 17, 32) : project(mid, chairPose.rear, 32);
   const name = student ? `<g transform="${upright(label)}"><text class="lbl" text-anchor="middle">${xml(displayName)}${tag}</text></g>` : '';
-  const add = !student ? `<g class="add" transform="${upright(project(mid, 78, 48))}"><circle r="12" fill="#fffbed" stroke="#a29a85" stroke-dasharray="2.5 2"/>
+  const add = !student ? `<g class="add" transform="${upright(project(mid, chairPose.hip, 48))}"><circle r="12" fill="#fffbed" stroke="#a29a85" stroke-dasharray="2.5 2"/>
     <path d="M-4.5 0h9M0-4.5v9" stroke="#766e5f" stroke-width="1.5" stroke-linecap="round"/></g>` : '';
   const [row, col] = key.split('-').map(Number);
   const number = side ? (key[0] === 'L' ? '讲台左' : '讲台右') : `${row + 1}-${col + 1}`;
-  const corner = project(L.flip ? width - 5 : 5, L.flip ? 42 : 11, 49);
+  const corner = project(L.flip ? width - 5 : 5, L.flip ? 47 : 18, 49);
   const hitTop = L.flip ? 90 : 10, hitBottom = L.flip ? 10 : 88, hitHeight = L.flip ? 75 : 48;
   const hit: Vertex[] = [[0, hitTop, hitHeight], [width, hitTop, hitHeight], [width, hitBottom, 0], [0, hitBottom, 0]];
   return `<g class="${xml(classes)}" data-seat="${xml(key)}"${student ? ` data-sid="${xml(student.id)}"` : ''}>

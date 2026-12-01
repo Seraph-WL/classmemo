@@ -44,6 +44,13 @@ function write(text: string, x: number, y: number, width: number, size: number, 
     rows.map((row, i) => '<tspan x="' + x + '" dy="' + (i ? size * 1.27 : 0) + '">' + esc(row) + '</tspan>').join('') + '</text>';
 }
 
+function hint(label: string, x: number, y: number) {
+  const width = Array.from(label).length * 12 + 12;
+  return `<g class="cm-fixture-hint" aria-hidden="true" transform="translate(${x} ${y})">
+    <rect x="${-width/2}" y="-12" width="${width}" height="18" rx="3" fill="#30463d"/>
+    <text text-anchor="middle" y="1" font-family="system-ui,sans-serif" font-size="11" fill="#fffbe9">${esc(label)}</text></g>`;
+}
+
 function lessonPanel(heading: string, items: Lesson[], width: number, progress = '') {
   const size = Math.min(14, width / 8), textSize = Math.min(12.8, width / 7.4);
   let markup = '<title>' + esc([heading, ...items.map(item => item.t), progress].filter(Boolean).join('\n')) + '</title>';
@@ -94,12 +101,17 @@ function screen(width: number, daily: DailyBoard, custom: InkBoard | undefined, 
     '<rect x="4" y="4" width="' + (width - 8) + '" height="75" rx="2" fill="url(#ink-board-glass)"/>' + content + '</g>';
 }
 
-function tag(key: string, label: string, x: number, glyph: string) {
-  const width = glyph ? 71 : 52;
-  return '<g class="cm-board-shortcut" transform="translate(' + x + ' 103)" role="button" tabindex="0" data-sact="' + key + '" aria-label="' + label + '">' +
-    '<title>' + label + '</title><rect x="-1" y="-2" width="' + (width + 2) + '" height="21" rx="4" fill="transparent"/>' +
-    '<rect width="' + width + '" height="16" rx="4" fill="#f7f3e8" stroke="#939b8e" stroke-width=".9"/>' + glyph +
-    '<text x="' + (glyph ? 43 : width / 2) + '" y="11.6" text-anchor="middle" font-size="10.4" font-weight="600" fill="#47564c">' + label + '</text></g>';
+function paperSheet(action: string, label: string, values: string[], width: number, x: number, y: number) {
+  const timetable = action === 'ctt-open', ink = timetable ? '#4c7775' : '#905d46';
+  const rows = values.slice(0, 2);
+  return `<g class="cm-board-shortcut cm-wall-fixture" role="button" tabindex="0" data-sact="${action}" aria-label="${label}" transform="translate(${x} ${y})">
+    <title>${esc([label,...values].join(' · '))}</title>
+    <rect x="1.4" y="2" width="${width}" height="56" fill="#ad9c86" opacity=".32"/><rect width="${width}" height="56" fill="#fff9e9" stroke="#b5aa96"/>
+    <rect x="${width/2-9}" y="-2.5" width="18" height="5" fill="#cab98f" opacity=".85"/>
+    ${write(label,5,15,width-10,Math.min(13,(width-10)/4),1,'font-weight="700" fill="'+ink+'"')}
+    <path d="M5 20h${width-10}m0 15H5m0 15h${width-10}" stroke="#c2c3b0" fill="none"/>
+    ${rows.map((row,i) => write(row,6,31+i*15,width-12,10,1,'fill="#514e46"')).join('')}
+    ${hint('打开'+label,width/2,-8)}</g>`;
 }
 
 const finishes = `<defs>
@@ -110,52 +122,86 @@ const finishes = `<defs>
 </defs>`;
 
 export function inkBoard(L: Layout, data: InkBoardSceneData): string {
-  const w = Math.round(Math.min(900, L.W * .62)), cw = w - 12, pw = Math.round(cw * .275), move = cw / 2 - pw;
+  const w = Math.round(Math.min(900, L.W * .62)), cw = w - 12, pw = cw / 4, move = cw / 2 - pw;
   const isPublic = !!data.publicRoom, board = data.chalkboard, open = !!board?.open;
   const custom = board && (board.left || board.right || board.screen) ? board : undefined;
   const daily = isPublic ? {} : data.board ?? {};
   const topic = data.publicTitle || '';
   const title = open ? '合上黑板' : '拉开黑板';
-  const left = custom ? chalkText(custom.left, pw) : isPublic ? '' :
-    lessonPanel(daily.leftTitle || '今日课程', daily.leftItems ?? (daily.leftLines ?? []).map(t => ({t})), pw, daily.leftProg);
-  const right = custom ? chalkText(custom.right, pw) : isPublic ? '' :
-    lessonPanel(daily.rightTitle || '今日事项', (daily.rightLines ?? []).map(t => ({t})), pw);
-  function panel(side: 'left' | 'right', text: string) {
+  const left = isPublic ? '' : lessonPanel(daily.leftTitle || '今日课程', daily.leftItems ?? (daily.leftLines ?? []).map(t => ({t})), pw, daily.leftProg);
+  const right = isPublic ? '' : lessonPanel(daily.rightTitle || '今日事项', (daily.rightLines ?? []).map(t => ({t})), pw);
+  const toggle = isPublic ? '' : ` role="button" tabindex="0" aria-label="${title}" aria-pressed="${open}"`;
+  function panel(side: 'left' | 'right') {
     const x = side === 'left' ? move : cw / 2;
-    const handle = side === 'left' ? pw - 4.5 : 4.5;
-    return '<g class="cm-panel-' + side + '"><g transform="translate(' + x + ' 0)">' +
-      '<rect width="' + pw + '" height="86" fill="url(#ink-board-slate)" stroke="#a9b2a9" stroke-width="1.8"/>' +
-      '<path d="M1.5 1.6h' + (pw - 3) + 'M1.5 84.5h' + (pw - 3) + '" fill="none" stroke="#d0d5c8" stroke-opacity=".5" stroke-width=".8"/>' +
-      '<rect x="' + (handle - 1.5) + '" y="35" width="3" height="17" rx="1.5" fill="#aeb8ac" stroke="#273e35" stroke-width=".7"/>' +
-      text + '</g></g>';
+    const handle = side === 'left' ? pw - 5 : 5;
+    const action = isPublic ? '' : ` class="cm-write-surface" data-sact="cm-write-${side}" tabindex="0" role="button" aria-label="编辑${side === 'left' ? '左' : '右'}扇板书"`;
+    return `<g class="cm-panel-${side}"><g transform="translate(${x} 0)">
+      <g${action}><rect width="${pw}" height="86" fill="url(#ink-board-slate)" stroke="#a9b2a9" stroke-width="1.8"/>
+      <path d="M2 2h${pw-4}M2 84h${pw-4}" stroke="#c4cec2" opacity=".55"/>
+      ${chalkText(board?.[side] || '',pw)}${isPublic ? '' : hint('编辑板书',pw/2,20)}</g>
+      <g class="cm-board-handle"${toggle}${isPublic ? '' : ` data-sact="${side === 'left' ? 'cm-board-toggle' : 'cm-board-toggle-right'}"`}><title>${title}</title><rect x="${handle-7}" width="14" height="86" fill="transparent"/>
+      <rect x="${handle-2}" y="30" width="4" height="26" rx="2" fill="#b9c5b8" stroke="#2c4236" stroke-width="1.2"/>${isPublic ? '' : hint('拖动或轻点把手',side === 'left' ? handle-39 : handle+39,23)}</g>
+      </g></g>`;
   }
-  const toggle = isPublic ? '' : ' role="button" tabindex="0" data-sact="cm-board-toggle" aria-label="' + title + '" aria-pressed="' + open + '"';
   const chalk = '<g stroke-linecap="round"><path d="m13 95 10 .1m3.5-.3 5.9-.2" stroke="#fff9e1" stroke-width="2.8"/>' +
     '<path d="m37 95 7.7-.7" stroke="#e7c58c" stroke-width="2.8"/><rect x="' + (w - 44) + '" y="89.5" width="21" height="5.4" rx="1.6" fill="#9c8571" stroke="#6b635a"/>' +
     '<path d="M' + (w - 43) + ' 94h19" stroke="#59655d" stroke-width="2"/></g>';
-  const editPen = '<path d="m8.4 11.8.8-3.2 5.3-5.3 2.3 2.3-5.3 5.3Zm.8-3.2 2.3 2.3" fill="none" stroke="#55665a" stroke-width="1.1"/>';
   let controls = '';
   if (!isPublic) {
-    if (daily.leftAct === 'ctt-open') controls += tag('ctt-open', '班级课表', 3, '');
-    if (daily.rightAct === 'duty-open') controls += tag('duty-open', '值日安排', 60, '');
-    controls += tag('cm-board-edit', '编辑板书', w - 71, editPen);
+    const margin = (L.W-w)/2;
+    const paperWidth = Math.min(110,margin-36), px = w + (margin-paperWidth-20)/2;
+    if (daily.leftAct === 'ctt-open') controls += paperSheet('ctt-open','班级课表',
+      daily.leftItems?.map(item=>item.t) ?? daily.leftLines ?? [],paperWidth,px,-11);
+    if (daily.rightAct === 'duty-open') controls += paperSheet('duty-open','值日安排',
+      (daily.rightLines ?? []).slice(0,1),paperWidth,px,53);
+    controls += `<g class="cm-wall-fixture" data-sact="cm-board-edit" tabindex="0" role="button" aria-label="编辑板书" transform="translate(7 87)">
+      <title>拿起粉笔，编辑板书</title><rect x="-5" y="-3" width="47" height="18" fill="transparent"/>
+      <path d="m6 7 12-.1m4 .2 7-.4" stroke="#fffbe6" stroke-width="3.8" stroke-linecap="round"/>
+      <path d="m31 7 10-1" stroke="#f3c88a" stroke-width="3.8" stroke-linecap="round"/>${hint('编辑板书',23,20)}</g>`;
   }
   return finishes + '<g class="cm-board-assembly" transform="translate(' + (L.W-w)/2 + ' ' + (L.FRONT - 173) + ')">' +
-    '<g class="cm-ink-board"' + toggle + ' style="--cm-board-progress:' + Number(open) + ';--cm-board-travel:' + move + 'px">' +
-    (isPublic ? '' : '<title>轻点黑板或拖动中缝，展开或合上智慧屏</title>') +
+    '<g class="cm-ink-board" style="--cm-board-progress:' + Number(open) + ';--cm-board-travel:' + move + 'px">' +
+    (isPublic ? '' : '<title>轻点或拖动把手，展开或合上智慧屏</title>') +
     '<rect x="1.8" y="4" width="' + w + '" height="94" rx="4" fill="#6d776a" opacity=".2"/>' +
     '<rect width="' + w + '" height="95" rx="3.3" fill="url(#ink-board-rim)" stroke="#6e7d73" stroke-width="1.6"/>' +
     '<g transform="translate(6 4.5)" font-family="Kaiti SC,STKaiti,KaiTi,serif">' +
     '<rect width="' + cw + '" height="86" fill="url(#ink-board-fixed)" stroke="#53665c"/>' +
     '<path d="M11 77q20-1.5 35-.5m-26 2.6 13 .3M' + (cw-44) + ' 73q12 1.6 29 .1" fill="none" stroke="#ced1b8" opacity=".13" stroke-linecap="round"/>' +
+    left + '<g transform="translate('+(cw-pw)+' 0)">'+right+'</g>' +
     '<g transform="translate(' + pw + ' 1.5)">' + screen(cw-2*pw, daily, custom, isPublic, topic) + '</g>' +
-    panel('left', left) + panel('right', right) +
+    panel('left') + panel('right') +
     (isPublic && !custom ? '<g class="cm-board-closed-topic">' + write(topic, cw/2, 47, cw*.53, 17, 2,
       'text-anchor="middle" fill="#f4f2db" font-weight="600"') + '</g>' : '') +
     '</g><path d="M2 2h' + (w-4) + 'M1 92h' + (w-2) + '" fill="none" stroke="#edf0df" stroke-width="1.2"/>' +
     '<rect x="-2" y="95" width="' + (w+4) + '" height="4" rx="1.8" fill="#a7b2a9" stroke="#76857b" stroke-width=".9"/>' + chalk +
-    (!isPublic ? '<g class="cm-board-toggle-sign" transform="translate(' + w/2 + ' 107)"><rect x="-35" y="-5" width="70" height="16" rx="4" fill="#e6eade" stroke="#9da995" stroke-width=".9"/>' +
-      '<text class="cm-when-closed" y="6.4" text-anchor="middle" font-size="10.4" fill="#46584c">‹ 拉开黑板 ›</text>' +
-      '<text class="cm-when-open" y="6.4" text-anchor="middle" font-size="10.4" fill="#46584c">› 合上黑板 ‹</text></g>' : '') +
     '</g>' + controls + '</g>';
+}
+
+// The rear wall stays upright as the teacher looks out from the lectern.
+export function rearBulletin(width: number, data: InkBoardSceneData, duty: {names: string[]; readOnly?: boolean} | null | undefined) {
+  const isPublic = !!data.publicRoom;
+  const board = isPublic ? {} : data.board ?? {};
+  const sharedDuty = duty && (!isPublic || duty.readOnly);
+  const w = Math.min(720,width*.62);
+  const drawingWidth = Math.min(86,w*.14);
+  const leftWidth = (w-drawingWidth-36)*.56, rightWidth = w-drawingWidth-36-leftWidth;
+  const left = isPublic ? [{t:data.publicTitle || '我们的教室'}] :
+    board.leftItems ?? (board.leftLines ?? []).map(t=>({t}));
+  const right = sharedDuty ? (duty.names.length ? duty.names.map(t=>({t})) : [{t:'今日未安排'}]) :
+    (board.rightLines ?? []).map(t=>({t}));
+  function column(x: number, title: string, items: Lesson[], width: number, action?: string) {
+    const attrs = !isPublic && action ? ` class="cm-board-shortcut cm-wall-fixture" role="button" tabindex="0" data-sact="${esc(action)}" aria-label="${esc(title)}"` : '';
+    return `<g transform="translate(${x} 5)"${attrs}><rect width="${width}" height="88" fill="transparent"/>${lessonPanel(title,items,width)}</g>`;
+  }
+  const plant = `<g transform="translate(${w-drawingWidth/2-12} 47)" fill="none" stroke="#d2d6ac" stroke-width="1.5" stroke-linecap="round">
+    <path d="M-10 33Q-4 14-2 0T8-27M-6 19Q-22 17-24 6q15-1 18 13Zm4-17Q-15-3-14-13-2-8-2 2Zm3-12Q0-24 11-30q3 12-10 20Zm-4 22Q8-4 20-1 17 10-3 12Z"/>
+    <path d="M-22 35q11-4 23-2m-17 5 11-1" opacity=".7"/></g>`;
+  return `<g class="cm-rear-bulletin" transform="translate(${-w/2} -194)" font-family="Kaiti SC,STKaiti,KaiTi,serif">
+    <rect x="2" y="4" width="${w}" height="106" fill="#969088" opacity=".26" rx="2"/>
+    <rect width="${w}" height="106" rx="2" fill="url(#room-birch)" stroke="#a08b72" stroke-width="1.6"/>
+    <rect x="4" y="4" width="${w-8}" height="97" fill="#40564e" stroke="#897b68"/>
+    ${column(9, isPublic ? '班级板报' : board.leftTitle || '班级板报',left,leftWidth,board.leftAct)}
+    ${(right.length || !isPublic) ? column(15+leftWidth, sharedDuty ? '今日值日' : board.rightTitle || '今日事项',right,rightWidth,board.rightAct) : ''}
+    ${plant}<path d="M2 103h${w-4}" stroke="#ecdcbb" stroke-width="2"/>
+    </g>`;
 }

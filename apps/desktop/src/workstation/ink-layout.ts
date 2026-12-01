@@ -1,6 +1,9 @@
 type Wings = { l: number; r: number };
 export type ProjectedPoint = { x: number; y: number; scale: number };
 
+// Local depth and height of an occupied chair, shared by its drawing and hit effects.
+export const chairPose = { front: 47, rear: 72, hip: 62, pan: 28, head: 61 };
+
 const DW = 92;
 const ROW = 146;
 const AISLE = 44;
@@ -47,7 +50,7 @@ export function inkLayout(rows: number, pairs: number, extra = 0, per = 2, side:
     },
     pos(key: string) {
       const seat = layout.worldSeat(key);
-      const head = project(seat.x + DW / 2, seat.z + 78, 64);
+      const head = project(seat.x + DW / 2, seat.z + chairPose.hip, chairPose.head);
       const start = project(seat.x + (flip ? DW : 0), seat.z + (flip ? ROW : 0));
       return { x: start.x, y: start.y, cx: head.x, cy: head.y };
     },

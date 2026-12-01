@@ -35,8 +35,8 @@ export function installBrand(upstream: Upstream): () => void {
     if (!person.characterId && !person.subject && !('label' in person) && person !== profile) delete merged.characterId;
     return { seed: 'teacher-' + (merged.gender || 'F'), role: 'teacher', look: resolveCharacterLook(merged, 'teacher', currentLibrary()) };
   };
-  replace(upstream.ART, 'studentFigure', (person: CharacterPerson) => characterFigure({ ...student(person), view: 'back' }));
-  replace(upstream.ART, 'studentFront', (person: CharacterPerson) => characterFigure(student(person)));
+  replace(upstream.ART, 'studentFigure', (person: CharacterPerson) => characterFigure({ ...student(person), pose: 'seated', view: 'back' }));
+  replace(upstream.ART, 'studentFront', (person: CharacterPerson) => characterFigure({ ...student(person), pose: 'seated' }));
   replace(upstream.ART, 'teacherBack', (person: CharacterPerson) => characterFigure({ ...teacher(person), view: 'back' }));
   replace(upstream.ART, 'teacherFigure', (person: CharacterPerson) => characterFigure(teacher(person)));
   replace(upstream.ART, 'avatar', (person: CharacterPerson, size: number, options?: { bg?: string | false }) => portrait(student(person), size, options?.bg));
