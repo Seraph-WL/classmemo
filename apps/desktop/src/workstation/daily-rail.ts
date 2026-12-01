@@ -1,19 +1,7 @@
-import { escapeMarkup as esc } from './classroom-model';
 import type { Upstream } from './runtime';
 
 const sizeClass = () => window.innerWidth <= 1280 ? 'narrow' : 'wide';
 const storageKey = (size: string) => 'classmemo.dailyRail.' + size;
-
-function agenda(u: Upstream) {
-  const today = u.todayStr(), cls = u.curCls();
-  const lessons = u.lessonsOn(today) as Upstream[];
-  const names = cls && u.isHr(cls.id) ? u.dutyOn(cls.id, today).map((s: Upstream) => esc(s.name)) : [];
-  return '<div class="rail-date">' + esc(new Date().toLocaleDateString('zh-CN', { month:'long', day:'numeric', weekday:'long' })) + '</div>' +
-    '<section class="rail-sec"><h3>今日课程</h3>' + (lessons.map(({p, slot, base, cancelled}) =>
-      '<div class="cm-agenda-lesson"><time>' + esc(p.start) + '</time><span>' + esc(p.name) + ' · ' +
-        esc(u.slotTitle(slot || base)) + (cancelled ? '（停课）' : '') + '</span></div>').join('') || '<p>今天没有排课</p>') + '</section>' +
-    (names.length ? '<section class="rail-sec"><h3>' + esc(cls.name) + ' · 今日值日</h3><p>' + names.join('、') + '</p></section>' : '');
-}
 
 export function classroomDailyRail(u: Upstream, resizeRoom: () => void) {
   const expanded: Partial<Record<'narrow' | 'wide', boolean>> = {};
@@ -24,36 +12,36 @@ export function classroomDailyRail(u: Upstream, resizeRoom: () => void) {
     } catch { /* Keep the preference in this window. */ }
   }
   let pane: HTMLElement | undefined;
-  let button: HTMLButtonElement, summary: HTMLElement, rail: HTMLElement;
-  const pageObserver = new MutationObserver(sync);
+  let button: HTMLButtonElement, rail: HTMLElement;
+  const pageObserver = new MutationObserver(() => {
+    const wasHidden = pane?.hidden;
+    sync();
+    if (wasHidden && !pane?.hidden) resizeRoom();
+  });
   function sync() {
     if (!pane?.isConnected) return;
     const app = pane.parentElement!;
-    const size = sizeClass(), open = expanded[size] ?? (size === 'wide');
     const classroom = u.UI.page === 'class' && !app.hasAttribute('data-workspace-page');
+    const size = sizeClass();
+    const open = classroom && (expanded[size] ?? (size === 'wide'));
     const label = open ? '收起今日概况' : '展开今日概况';
-    if (!open && pane.contains(document.activeElement)) button.focus({preventScroll:true});
+    if (classroom && !open && rail.contains(document.activeElement)) button.focus({preventScroll:true});
+    pane.hidden = !classroom;
     app.classList.toggle('rail-open', open);
     pane.dataset.open = String(open);
-    rail.hidden = !open || !classroom;
-    summary.hidden = !open || classroom;
-    if (!summary.hidden) {
-      const html = agenda(u);
-      if (summary.innerHTML !== html) summary.innerHTML = html;
-    }
-    button.setAttribute('aria-controls', classroom ? rail.id : summary.id);
+    rail.hidden = !open;
     button.setAttribute('aria-expanded', String(open));
     button.setAttribute('aria-label', label);
     button.title = label;
   }
   function toggle() {
-    if (!pane?.isConnected) return;
+    if (!pane?.isConnected || pane.hidden) return;
     const open = button.getAttribute('aria-expanded') !== 'true', size = sizeClass();
     expanded[size] = open;
     try { localStorage.setItem(storageKey(size), open ? 'open' : 'closed'); } catch { /* In-memory choice still works. */ }
     sync();
     resizeRoom();
-    (open ? rail.hidden ? summary : rail : button).focus({ preventScroll:true });
+    (open ? rail : button).focus({ preventScroll:true });
   }
   function onKey(event: KeyboardEvent) {
     if (event.key !== 'Escape' || event.isComposing || !pane?.isConnected || pane.dataset.open !== 'true') return;
@@ -76,13 +64,10 @@ export function classroomDailyRail(u: Upstream, resizeRoom: () => void) {
         rail = content;
         rail.tabIndex = -1;
         rail.setAttribute('aria-label', '课堂侧栏');
-        summary = document.createElement('section');
-        summary.id = 'cm-daily-agenda'; summary.tabIndex = -1;
-        summary.setAttribute('aria-label', '今日概况');
-        pane.append(rail, summary);
+        pane.append(rail);
         button = pane.querySelector('button')!;
         button.addEventListener('click', toggle);
-        app.classList.add('cm-three-columns');
+        button.setAttribute('aria-controls', rail.id);
         pageObserver.disconnect();
         pageObserver.observe(app, {attributes:true, attributeFilter:['data-workspace-page']});
       }
@@ -94,7 +79,7 @@ export function classroomDailyRail(u: Upstream, resizeRoom: () => void) {
       document.removeEventListener('keydown', onKey, true);
       pageObserver.disconnect();
       if (pane?.isConnected) {
-        pane.parentElement?.classList.remove('cm-three-columns');
+        pane.parentElement?.classList.remove('rail-open');
         pane.before(rail); rail.hidden = false; pane.remove();
       }
     },

@@ -20,7 +20,18 @@ function measurePage() {
     };
     return .2126 * linear(r) + .7152 * linear(g) + .0722 * linear(b);
   }
-  const rgb = color => color.match(/[\d.]+/g)?.map(Number);
+  // Chromium can serialize themed colors as color(srgb …) as well as rgb(…).
+  const pixel = document.createElement('canvas').getContext('2d', {willReadFrequently:true});
+  const colors = new Map();
+  function rgba(color) {
+    if (!colors.has(color)) {
+      pixel.clearRect(0, 0, 1, 1);
+      pixel.fillStyle = color;
+      pixel.fillRect(0, 0, 1, 1);
+      colors.set(color, pixel.getImageData(0, 0, 1, 1).data);
+    }
+    return colors.get(color);
+  }
   const lowContrast = [];
   let overflow = 0;
   const containers = [...document.querySelectorAll('#app .page, #app .class-page, #app #rail')];
@@ -34,13 +45,13 @@ function measurePage() {
       const label = el.textContent.trim(), box = el.getBoundingClientRect();
       if (!label || !box.width || box.top < 0 || box.top > innerHeight || box.right < 0 || box.left > innerWidth ||
           el.matches(':disabled') || el.closest('.scene-svg')) continue;
-      const fg = rgb(getComputedStyle(el).color);
+      const fg = rgba(getComputedStyle(el).color);
       let bg;
       for (let surface = el; surface; surface = surface.parentElement) {
-        const value = rgb(getComputedStyle(surface).backgroundColor);
-        if (value && (value.length === 3 || value[3] > .98)) { bg = value; break; }
+        const value = rgba(getComputedStyle(surface).backgroundColor);
+        if (value[3] >= 250) { bg = value; break; }
       }
-      if (!bg || !fg) continue;
+      if (!bg) continue;
       const a = luminance(fg), b = luminance(bg);
       const ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
       if (ratio < 3 && lowContrast.length < 7) lowContrast.push({ label: label.slice(0, 24), ratio });

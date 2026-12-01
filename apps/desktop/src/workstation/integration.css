@@ -27,7 +27,7 @@
 }
 
 #app[data-workspace-page] .classmemo-save-status[data-state="idle"] { display: none; }
-#app:has(> #classmemo-tools):not(.cm-three-columns) { grid-template-columns: var(--side-w) minmax(0, 1fr); }
+#app[data-workspace-page], #app:not(.with-rail):has(> .side) { grid-template-columns: var(--side-w) minmax(0, 1fr); }
 #app > #classmemo-tools {
   position: relative;
   inset: auto;
@@ -59,15 +59,16 @@ body:has(#app[data-workspace-page]) :is(#drawerHost, #modalHost) { visibility: h
 #app .side-foot .cm-utility { width: 32px; height: 32px; flex: none; padding: 0; justify-content: center; color: var(--ink2); }
 /* The overview keeps its own edge and scroll position when the work area changes. */
 :root { --cm-overview-strip: 42px; }
-#app.cm-three-columns {
+#app.with-rail:not([data-workspace-page]) {
   --cm-overview-width: var(--cm-overview-strip);
   grid-template-columns: var(--side-w) minmax(0,1fr) var(--cm-overview-width);
 }
-#app.cm-three-columns.rail-open { --cm-overview-width: clamp(248px,20vw,310px); }
+#app.with-rail:not([data-workspace-page]).rail-open { --cm-overview-width: clamp(248px,20vw,310px); }
 #app > .cm-overview {
   grid-area: 1 / 3; min-width: 0; min-height: 0; display: flex; flex-direction: column;
   border-inline-start: 1px solid var(--line); background: var(--bg); color: var(--ink);
 }
+#app:not(.with-rail) > .cm-overview, #app[data-workspace-page] > .cm-overview, #app > .cm-overview[hidden] { display: none; }
 .cm-overview > header {
   flex: none; display: flex; min-height: 49px; align-items: center; justify-content: space-between;
   gap: 6px; padding: 6px 10px 6px 16px; border-block-end: 1px solid var(--line2);
@@ -82,19 +83,15 @@ body:has(#app[data-workspace-page]) :is(#drawerHost, #modalHost) { visibility: h
 .cm-overview[data-open="false"] > header { padding-inline: 0; justify-content: center; border-color: transparent; }
 .cm-overview[data-open="false"] > header strong { display: none; }
 .cm-overview[data-open="false"] .cm-overview-chevron { transform: translateX(20px) scaleX(-1); }
-#app .cm-overview > :is(#rail,#cm-daily-agenda) {
+#app .cm-overview > #rail {
   flex: 1; display: block; min-height: 0; overflow: auto; overscroll-behavior: contain;
   position: static; width: auto; transform: none; box-shadow: none;
   padding: 16px; background: transparent; scrollbar-width: thin; overflow-wrap: anywhere;
 }
-#app .cm-overview > :is(#rail,#cm-daily-agenda)[hidden] { display: none; }
+#app .cm-overview > #rail[hidden] { display: none; }
 .cm-overview .rail-sec:first-child .rail-k:first-child { display: none; }
-#cm-daily-agenda h3 { font-size: 13px; margin: 0 0 10px; }
-#cm-daily-agenda p { font-size: 13px; line-height: 1.65; margin: 0; color: var(--ink2); }
-.cm-agenda-lesson { display: flex; gap: 12px; padding-block: 6px; font-size: 13px; }
-.cm-agenda-lesson time { flex: none; font-variant-numeric: tabular-nums; color: var(--ink2); }
 @media (max-width:1080px) {
-  #app.cm-three-columns.rail-open { --cm-overview-width: var(--cm-overview-strip); }
+  #app.with-rail:not([data-workspace-page]).rail-open { --cm-overview-width: var(--cm-overview-strip); }
   #app .cm-overview[data-open="true"] {
     position: absolute; z-index: 55; inset: 0 0 0 auto;
     width: min(300px,calc(100vw - 48px)); box-shadow: var(--sh-pop);

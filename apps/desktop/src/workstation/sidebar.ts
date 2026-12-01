@@ -24,8 +24,10 @@ export function workstationSidebar(onLayoutChanged: (dragging: boolean) => void)
   const preference = readPreference();
   const sizeClass = () => window.innerWidth <= 1080 ? 'narrow' : 'wide';
   const strip = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cm-overview-strip')) || 0;
+  const classroomColumns = '.with-rail:not([data-workspace-page])';
+  let hasOverview = false;
   const limit = () => {
-    const available = window.innerWidth - 480 - strip;
+    const available = window.innerWidth - 480 - (hasOverview ? strip : 0);
     return available < minWidth ? iconsWidth : Math.min(maxWidth, available);
   };
   const expandedWidth = () => Math.min(limit(), preference[sizeClass()].width ?? preference.wide.width ?? (window.innerWidth > 1440 ? 216 : 200));
@@ -85,10 +87,20 @@ export function workstationSidebar(onLayoutChanged: (dragging: boolean) => void)
   window.addEventListener('resize', onResize);
   window.addEventListener('blur', onBlur);
   window.addEventListener('keydown', onEscape, true);
+  const observeColumns = new MutationObserver(() => {
+    const visible = !!side?.parentElement?.matches(classroomColumns);
+    if (visible === hasOverview) return;
+    hasOverview = visible;
+    onResize();
+  });
   function mount() {
     stopDrag(false);
+    observeColumns.disconnect();
     side = document.querySelector<HTMLElement>('#app > .side');
     if (!side || !side.querySelector('.brand')) return;
+    const app = side.parentElement!;
+    hasOverview = app.matches(classroomColumns);
+    observeColumns.observe(app, { attributes:true, attributeFilter:['class', 'data-workspace-page'] });
     const brand = side.querySelector<HTMLElement>('.brand')!;
     side.id = 'cm-workstation-sidebar';
     side.setAttribute('aria-label', '工作台导航');
@@ -141,6 +153,7 @@ export function workstationSidebar(onLayoutChanged: (dragging: boolean) => void)
     display(savedWidth());
   }
   return { mount, dispose() {
+    observeColumns.disconnect();
     stopDrag(false);
     window.removeEventListener('resize', onResize); window.removeEventListener('blur', onBlur);
     window.removeEventListener('keydown', onEscape, true);

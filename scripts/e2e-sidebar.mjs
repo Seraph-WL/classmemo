@@ -29,7 +29,8 @@ async function drag(delta,finish=true) {
 async function widthIs(width,description) {
   await page.waitForFunction(w=>document.querySelector('#cm-workstation-sidebar')?.getBoundingClientRect().width===w,width);
   const actual=await page.evaluate(()=>{
-    const main=document.querySelector('#app > #main'), active=document.querySelector('#app > #classmemo-tools') || main;
+    const app=document.getElementById('app');
+    const active=app.querySelector(app.hasAttribute('data-workspace-page') ? ':scope > #classmemo-tools' : ':scope > #main');
     return {side:document.querySelector('#cm-workstation-sidebar').getBoundingClientRect().width, viewport:innerWidth,
       mainLeft:Math.round(active.getBoundingClientRect().left),mainWidth:Math.round(active.getBoundingClientRect().width),overflow:document.documentElement.scrollWidth-innerWidth};
   });
@@ -47,6 +48,24 @@ async function labelsVisible(expected) {
 }
 async function toggle(name) { await side.getByRole('button',{name,exact:true}).click(); }
 function overview(open) { return page.getByRole('button', {name: open ? '收起今日概况' : '展开今日概况', exact:true}); }
+async function verifyTwoColumns(destination, embedded = false) {
+  await page.waitForFunction(({ destination, embedded }) => {
+    const current = document.getElementById('app').dataset.workspacePage;
+    return embedded ? current === destination : !current && window.UI.page === destination;
+  }, {destination, embedded});
+  const main = page.locator(embedded ? '#app > #classmemo-tools' : '#app > #main');
+  await main.waitFor();
+  assert.equal(await page.locator('.cm-overview').isVisible(), false, destination + ' has no overview strip');
+  assert.equal(await page.getByRole('button', {name:/^(展开|收起)今日概况$/}).count(), 0);
+  const left = await side.evaluate(el => el.getBoundingClientRect().right);
+  const bounds = await main.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return { left:rect.left, right:rect.right, windowWidth:innerWidth };
+  });
+  assert(Math.abs(bounds.left - left) <= 1, destination + ' starts at the sidebar');
+  assert(Math.abs(bounds.right - bounds.windowWidth) <= 1, destination + ' uses the entire available width');
+  result.push({description:destination + ' uses two columns', ...bounds});
+}
 async function verifyDailyRail() {
   await viewport(1360);
   const rail = page.locator('#rail'), stage = page.locator('#stage'), scene = page.locator('#stageInner');
@@ -66,21 +85,23 @@ async function verifyDailyRail() {
   assert.equal(await rail.locator('#todoNew').inputValue(), '下节课的待办草稿');
   assert.equal((await stage.boundingBox()).width, stageWidth);
   await rail.locator('#todoNew').fill('');
-  await overview(true).click();
+  // Start with an open overview behind the embedded page.
+  await side.getByRole('link', {name:'今日工作台', exact:true}).click();
+  await verifyTwoColumns('today', true);
   await side.locator('[data-page="students"]').click();
-  await overview(false).click();
-  const agenda = page.locator('#cm-daily-agenda');
-  await agenda.getByRole('heading', {name:'今日课程'}).waitFor();
-  const middleEdge = await page.locator('#main').evaluate(el => el.getBoundingClientRect().right);
-  const railEdge = await agenda.evaluate(el => el.getBoundingClientRect().left);
-  assert(Math.abs(middleEdge - railEdge) <= 1);
+  await verifyTwoColumns('students');
   await side.getByRole('link', {name:'科目资源', exact:true}).click();
-  await page.locator('#app[data-workspace-page="resources"]').waitFor();
-  assert(await agenda.isVisible());
-  assert.equal(await rail.isVisible(), false);
-  const toolsEdge = await page.locator('#app > #classmemo-tools').evaluate(el => el.getBoundingClientRect().right);
-  assert(Math.abs(toolsEdge - railEdge) <= 1);
+  await verifyTwoColumns('resources', true);
+  await side.locator('[data-page="homework"]').click();
+  await verifyTwoColumns('homework');
+  await side.locator('[data-page="settings"]:visible').first().click();
+  await verifyTwoColumns('settings');
+  await side.locator('[data-page="class"]').click();
+  assert.equal(await overview(true).getAttribute('aria-expanded'), 'true');
+  assert.equal((await stage.boundingBox()).width, stageWidth);
   await overview(true).click();
+  await side.getByRole('link', {name:'待办与跟进', exact:true}).click();
+  await verifyTwoColumns('todos', true);
   await side.locator('[data-page="class"]').click();
   assert.equal(await overview(false).getAttribute('aria-expanded'), 'false');
 
@@ -90,6 +111,18 @@ async function verifyDailyRail() {
   assert.equal((await stage.boundingBox()).width, compactWidth);
   const panel = await rail.boundingBox(), control = await overview(true).boundingBox();
   assert(panel.y >= control.y + control.height, 'the flyout leaves its close button in view');
+  const progress = await rail.locator('.mini-bar + .num').evaluateAll(labels => labels.map(label => {
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    const rects = [...range.getClientRects()].filter(rect => rect.width && rect.height);
+    return { text:label.textContent.trim(), lines:new Set(rects.map(rect => rect.top)).size };
+  }));
+  assert(progress.length > 0, 'the demo has class progress to measure');
+  for (const fraction of progress) {
+    assert.match(fraction.text, /^\d+\/\d+$/);
+    assert.equal(fraction.lines, 1, fraction.text + ' fits on one line in the narrow overview');
+  }
+  result.push({description:'narrow classroom progress fractions', progress});
   assert(await rail.evaluate(el => el === document.activeElement));
   await page.keyboard.press('Escape');
   assert(await overview(false).evaluate(el => el === document.activeElement));
@@ -140,6 +173,8 @@ try {
   await separator.focus(); await page.keyboard.press('End'); await widthIs(228,'narrow maximum retains 480px');
   assert.equal((await page.locator('#main').boundingBox()).width, 480);
   await side.getByRole('link',{name:'成绩录入',exact:true}).click();
+  await verifyTwoColumns('scores');
+  assert.equal(await separator.getAttribute('aria-valuemax'), '270', 'only the classroom reserves its overview strip');
   const cell=page.locator('input.sc-in').first(); await cell.fill('74');
   await drag(-28); await widthIs(200,'resize during grade entry');
   assert.equal(await cell.inputValue(),'74'); assert(await cell.evaluate(n=>document.activeElement===n));
