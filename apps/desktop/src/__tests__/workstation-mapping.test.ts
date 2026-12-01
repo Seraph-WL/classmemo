@@ -328,7 +328,12 @@ describe('workbench entity mapping', () => {
       entity('native-att', 'attendance', { classId: 'class', date: '2026-11-29', students: { student: 'late' } }),
       entity('native-lesson', 'lesson', { title: '原课时', classId: 'class', date: '2026-11-30', startTime: '08:00', endTime: '08:45', status: 'planned', objectives: '保留教学目标' }),
       entity('native-todo', 'todo', { content: '待办', studentId: 'student', classId: 'class', done: false, dueAt: '2026-11-30' }));
+    db.add(entity('with-profile', 'student', { name: '完整资料', classIds: ['class'], gender: 'F', family: '双亲家庭' }));
     const repo = await repository(db), state = await repo.load(defaults());
+    const roster = state.classes[0].students as { id: string; gender?: string; family?: string }[];
+    expect(roster.find(s => s.id === 'student')?.gender).toBeUndefined();
+    expect(roster.find(s => s.id === 'student')?.family).toBeUndefined();
+    expect(roster.find(s => s.id === 'with-profile')).toMatchObject({ gender: 'F', family: '双亲家庭' });
     state.exams[0].scores.student.成绩 = 90;
     state.attendance['2026-11-29'] = {};
     state.lessons[0].title = '改过的课时'; delete state.lessons[0].start;
@@ -341,6 +346,60 @@ describe('workbench entity mapping', () => {
     expect(db.rows.get('native-todo')?.data).not.toHaveProperty('studentId');
     expect(db.rows.get('native-todo')?.data).not.toHaveProperty('classId');
     expect(db.rows.get('native-todo')?.data).not.toHaveProperty('dueAt');
+  });
+
+  it('preserves explicit presence and isolates attendance for students on two rosters', async () => {
+    const db = new Database(), date = '2026-11-29';
+    db.add(entity('a', 'class', { name: '一班' }), entity('b', 'class', { name: '英语走班' }),
+      entity('shared', 'student', { name: '小林', classIds: ['a', 'b'] }),
+      entity('single', 'student', { name: '小明', classIds: ['a'] }),
+      entity('morning', 'attendance', { date, classId: 'a', students: { shared: 'late', single: 'present' } }),
+      entity('afternoon', 'attendance', { date, classId: 'b', students: { shared: 'absent' } }));
+    const repo = await repository(db), state = await repo.load(defaults());
+    expect(state.attendance[date]).toEqual({single: 'present'});
+    expect(state.attendanceByClass[date]).toEqual({a: {shared: 'late'}, b: {shared: 'absent'}});
+    state.attendanceByClass[date].a.shared = 'present';
+    delete state.attendance[date].single;
+    await repo.save(state);
+    expect(db.rows.get('morning')?.data.students).toEqual({shared: 'present'});
+    expect(db.rows.get('afternoon')?.data.students).toEqual({shared: 'absent'});
+    expect(db.rows.get('afternoon')?.revision).toBe(1);
+    const reopened = await (await repository(db)).load(defaults());
+    expect(reopened.attendance[date]).toEqual({});
+    expect(reopened.attendanceByClass[date]).toEqual({a: {shared: 'present'}, b: {shared: 'absent'}});
+  });
+
+  it('does not move historical attendance into a transferred student’s new class or resurrect a deleted roster', async () => {
+    const db = new Database(), date = '2026-11-29';
+    db.add(entity('a', 'class', { name: '原班' }), entity('b', 'class', { name: '新班' }),
+      entity('s', 'student', { name: '小林', classIds: ['b'] }),
+      entity('old-sheet', 'attendance', { date, classId: 'a', students: { s: 'leave' } }));
+    const repo = await repository(db), state = await repo.load(defaults());
+    expect(state.attendance[date].s).toBeUndefined();
+    expect(state.attendanceByClass[date].a.s).toBe('leave');
+    state.settings.teacher.name = '张老师';
+    await repo.save(state);
+    expect(db.rows.get('old-sheet')?.revision).toBe(1);
+    expect(db.active('attendance')).toHaveLength(1);
+    state.attendance[date].s = 'present'; // The single current roster is B.
+    await repo.save(state);
+    expect(db.rows.get('old-sheet')?.revision).toBe(1);
+    expect(db.active('attendance').find(r => r.data.classId === 'b')?.data.students).toEqual({s:'present'});
+    const loaded = await repo.load(defaults());
+    expect(loaded.attendanceByClass[date].a.s).toBe('leave');
+    loaded.classes = loaded.classes.filter((c: any) => c.id !== 'a');
+    await repo.save(loaded);
+    expect(db.rows.get('old-sheet')?.deletedAt).toBeTruthy();
+    expect(db.active('attendance').find(r => r.data.classId === 'b')?.data.students).toEqual({s:'present'});
+    // A native soft delete can leave calendar rows behind. Do not expose those marks
+    // as current roster data or restore either entity while saving another preference.
+    db.rows.get('s')!.deletedAt = '2026-11-30T10:00:00Z';
+    const afterDelete = await repo.load(defaults());
+    expect(afterDelete.attendance[date]).toEqual({});
+    afterDelete.settings.teacher.name = '李老师';
+    await repo.save(afterDelete);
+    expect(db.rows.get('s')?.deletedAt).toBeTruthy();
+    expect(db.rows.get('old-sheet')?.deletedAt).toBeTruthy();
   });
 
   it('refuses an imported library entry that reuses an unreviewed photo ID', async () => {

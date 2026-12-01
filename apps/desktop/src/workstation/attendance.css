@@ -18,3 +18,5 @@
 .cm-att-row { display:flex; align-items:center; justify-content:space-between; gap:5px 10px; padding:6px 2px; border-bottom:1px solid var(--line); }
 .cm-att-row > div:first-child { flex:1 1 6em; min-width:0; overflow-wrap:anywhere; }
 .cm-att-row small { display:block; font-size:11px; color:var(--ink2); }
+.cm-att-rail .cm-att-detail { font-size:12px; }
+.cm-att-foot [hidden] { display:none; }

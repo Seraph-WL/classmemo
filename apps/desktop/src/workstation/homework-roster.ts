@@ -48,6 +48,9 @@ export function rosterControls(
     remainderButtons: HTMLButtonElement[] = [];
   const set = root.querySelector('[data-set]')!,
     rest = root.querySelector('[data-rest]')!;
+  const restLabel = rest.querySelector('strong')!;
+  const remainingStudents = (students: RosterStudent[], st: Record<string, Mark>) =>
+    students.filter(student => !selected.has(student.id) && !st[student.id]);
   const undoButton = action(set, '撤销上次登记', () => {
     const { students, st } = current();
     const roster = new Set(students.map(student => student.id));
@@ -68,9 +71,11 @@ export function rosterControls(
           .filter(change => change.before !== change.after);
         const applied = changes.length ? write(changes) : [];
         remember(applied);
-        selected.clear();
-        inform(changes.length ? '已更新 ' + applied.length + ' 人，状态相同或已变更的记录保留。' : '所选学生均已是该状态。');
+        for (const change of applied) selected.delete(change.id);
+        for (const [id, before] of selected) if (before === value) selected.delete(id);
         render();
+        if (selected.size) inform('已更新 ' + applied.length + ' 人，尚有 ' + selected.size + ' 人未写入，已保留勾选。');
+        else inform(changes.length ? '已更新 ' + applied.length + ' 人。' : '所选学生均已是该状态。');
       }),
     );
   }
@@ -79,9 +84,8 @@ export function rosterControls(
     remainderButtons.push(
       action(rest, '其余都' + homeworkLabels[value], () => {
         const { students, st } = current();
-        const applied = write(students.filter((s) => !st[s.id]).map((s) => ({ id: s.id, before: null, after: value })));
+        const applied = write(remainingStudents(students, st).map(s => ({ id: s.id, before: null, after: value })));
         remember(applied);
-        selected.clear();
         inform('已登记 ' + applied.length + ' 人。');
         render();
       }),
@@ -159,8 +163,10 @@ export function rosterControls(
       b.disabled = !selected.size;
     });
     // A filtered search must never silently fill students outside the visible roster.
+    const remaining = remainingStudents(students, st).length;
+    restLabel.textContent = (selected.size ? '未选中且未登记' : '全班未登记') + ' ' + remaining + ' 人';
     remainderButtons.forEach((b) => {
-      b.disabled = !!search.value.trim() || !students.some((s) => !st[s.id]);
+      b.disabled = !!search.value.trim() || !remaining;
       b.title = search.value.trim() ? '清除搜索后可填写全班剩余未登记学生' : '';
     });
     for (const change of undo) {

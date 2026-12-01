@@ -1,4 +1,4 @@
-import { assistantSvg, observationTopics, toggleObservationTag } from "@classmemo/shared";
+import { assistantSvg, emptyRecordListTitle, observationTopics, recordStatusLabel, toggleObservationTag } from "@classmemo/shared";
 import { useEffect, useRef, useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import { SvgXml } from "react-native-svg";
@@ -168,7 +168,7 @@ export function RecordsScreen() {
               <Badge
                 tone={item.data.status === "confirmed" ? "green" : "orange"}
               >
-                {item.data.status === "confirmed" ? "已归档" : "待整理"}
+                {recordStatusLabel(item.data)}
               </Badge>
             </View>
             <Text style={ui.text} numberOfLines={3}>
@@ -194,7 +194,7 @@ export function RecordsScreen() {
           <Card>
             <Empty
               icon={FilePenLine}
-              title={query || observationTag ? "没有找到相关记录" : "给今天的课堂留下一笔"}
+              title={query || observationTag ? "没有找到相关记录" : emptyRecordListTitle[status]}
               description={query || observationTag ? "可以清除观察标签、减少关键词或切换关联班级。" : "一段文字或录音，都可以成为了解学生的起点。没有配置模型，也能先保存原文。"}
             />
           </Card>
@@ -270,6 +270,11 @@ export function RecordEditor({ original }: { original?: Entity<RecordData> }) {
     }
   };
   const organize = async () => {
+    if (observations.length && !(await app.confirm({
+      title: "重新整理观察草稿？",
+      message: "新的整理结果会替换当前草稿中的观察和跟进内容。",
+      label: "重新整理",
+    }))) return;
     const result = await op.run(async () => {
       const saved =
         !entity || JSON.stringify(data) !== JSON.stringify(entity.data)
@@ -280,11 +285,11 @@ export function RecordEditor({ original }: { original?: Entity<RecordData> }) {
         providerId: providerId || undefined,
       });
     });
-    if (result) {
-      setData(current => ({...current, observationDraft: result.observations.length
-        ? {observations:result.observations,summary:result.summary} : undefined}));
-      if (!result.observations.length)
-        app.notify("没有发现需要归档的观察，可以手动添加。");
+    if (!result) return;
+    if (result.observations.length) {
+      setData(current => ({...current, observationDraft: {observations: result.observations, summary: result.summary}}));
+    } else {
+      app.notify(observations.length ? "本次整理未发现新观察，已保留原草稿。" : "没有发现需要归档的观察，可以手动添加。");
     }
   };
   const confirm = async () => {

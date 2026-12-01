@@ -138,3 +138,38 @@ it('keeps no-op registrations out of writes and undo, preserves remote edits, an
   expect(st).toEqual({ a: 'ok', b: 'ok' });
   expect(undo.disabled).toBe(true);
 });
+
+it('fills the rest of the class while keeping selected exceptions ready for their own mark', () => {
+  const st: Record<string, Mark> = { a: 'good' };
+  const controls = rosterControls(() => ({ students, st }), changes => applyMarks(st, students, changes), () => {});
+  const button = (label: string) => Array.from(controls.root.querySelectorAll('button')).find(b => b.textContent === label)!;
+  const selected = controls.root.querySelector<HTMLButtonElement>('[data-sid="b"]')!;
+  selected.click();
+  button('其余都未交').click();
+  expect(st).toEqual({ a: 'good', c: 'miss' });
+  expect(selected.getAttribute('aria-pressed')).toBe('true');
+  expect(button('其余都未交').disabled).toBe(true);
+  button('撤销上次登记').click();
+  expect(st).toEqual({ a: 'good' });
+  button('其余都未交').click();
+  button('已交').click();
+  expect(st).toEqual({ a: 'good', b: 'ok', c: 'miss' });
+});
+
+it('retains only unwritten choices for retry after a partial or failed registration', () => {
+  const st: Record<string, Mark> = { a: 'ok' };
+  let blocked = true;
+  const controls = rosterControls(() => ({ students, st }),
+    changes => applyMarks(st, students, changes.filter(change => !blocked || change.id === 'b')), () => {});
+  const button = (label: string) => Array.from(controls.root.querySelectorAll('button')).find(b => b.textContent === label)!;
+  button('选中当前名单').click();
+  button('已交').click();
+  button('已交').click();
+  const selected = () => Array.from(controls.root.querySelectorAll<HTMLElement>('.cm-hw-members [aria-pressed="true"]')).map(el => el.dataset.sid);
+  expect(st).toEqual({ a: 'ok', b: 'ok' });
+  expect(selected()).toEqual(['c']);
+  blocked = false;
+  button('已交').click();
+  expect(selected()).toEqual([]);
+  expect(st).toEqual({ a: 'ok', b: 'ok', c: 'ok' });
+});

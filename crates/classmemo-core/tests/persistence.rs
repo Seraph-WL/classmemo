@@ -168,6 +168,47 @@ fn confirming_after_a_student_is_archived_preserves_the_original_relationship() 
 }
 
 #[test]
+fn pending_observations_use_the_same_status_in_lists_and_summary() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let observations = json!({"observations":[{"summary":"主动回答问题"}]});
+    for (id, status, draft) in [
+        ("raw", "draft", Value::Null),
+        ("empty", "draft", json!({"observations":[]})),
+        ("prepared", "draft", observations.clone()),
+        ("legacy", "pending", Value::Null),
+        ("archived", "confirmed", observations.clone()),
+    ] {
+        let mut data = json!({"text":id, "source":"text", "status":status});
+        if !draft.is_null() {
+            data["observationDraft"] = draft;
+        }
+        call(&store, "entity.put", json!({"kind":"record","id":id,"data":data}));
+    }
+    let list = |status, offset| call(&store, "entity.list",
+        json!({"kind":"record","filters":{"status":status},"limit":1,"offset":offset}));
+    let summary = || call(&store, "workspace.summary", json!({}))["pendingRecords"].clone();
+    let first = list("pending", 0);
+    let second = list("pending", 1);
+    assert_eq!(first["total"], 2);
+    assert_eq!(second["total"], summary());
+    let mut ids = [first["items"][0]["id"].as_str().unwrap(), second["items"][0]["id"].as_str().unwrap()];
+    ids.sort();
+    assert_eq!(ids, ["legacy", "prepared"]);
+    assert_eq!(list("draft", 0)["total"], 2);
+    assert_eq!(list("confirmed", 0)["items"][0]["id"], "archived");
+    let prepared = call(&store, "entity.get", json!({"id":"prepared"}));
+    assert_eq!(prepared["data"]["status"], "draft");
+    assert_eq!(prepared["revision"], 1);
+
+    call(&store, "records.confirm", json!({"recordId":"prepared","observations":observations["observations"]}));
+    assert_eq!(summary(), 1);
+    call(&store, "entity.delete", json!({"id":"legacy"}));
+    assert_eq!(summary(), 0);
+    assert_eq!(list("pending", 0)["total"], 0);
+}
+
+#[test]
 fn observation_tag_filter_matches_the_same_student_excludes_deleted_and_paginates() {
     let d = tempfile::tempdir().unwrap();
     let s = Store::open(d.path()).unwrap();

@@ -371,6 +371,44 @@ test("reviewed question filtering is applied before pagination and preserves opt
   }
 });
 
+test("pending observations use the same status in lists and summary", async () => {
+  const db = database(":memory:");
+  try {
+    const repo = await Repository.open(db, randomUUID);
+    const preparedDraft = { observations: [{ summary: "主动回答问题" }] };
+    for (const [id, status, draft] of [
+      ["raw", "draft", undefined],
+      ["empty", "draft", { observations: [] }],
+      ["prepared", "draft", preparedDraft],
+      ["legacy", "pending", undefined],
+      ["archived", "confirmed", preparedDraft],
+    ] as const) {
+      await repo.request("entity.put", { kind: "record", id, data: {
+        text: id, source: "text", status, ...(draft && { observationDraft: draft }),
+      } });
+    }
+    const list = (status: string, offset = 0) =>
+      repo.list({ kind: "record", filters: { status }, limit: 1, offset });
+    const summary = async () => (await repo.request("workspace.summary")).pendingRecords;
+    const first = await list("pending");
+    const second = await list("pending", 1);
+    assert.equal(first.total, 2);
+    assert.equal(second.total, await summary());
+    assert.deepEqual([first.items[0].id, second.items[0].id].sort(), ["legacy", "prepared"]);
+    assert.equal((await list("draft")).total, 2);
+    assert.equal((await list("confirmed")).items[0].id, "archived");
+    const prepared = await repo.request("entity.get", { id: "prepared" });
+    assert.equal(prepared.data.status, "draft");
+    assert.equal(prepared.revision, 1);
+
+    await repo.request("records.confirm", { recordId: "prepared", observations: preparedDraft.observations });
+    assert.equal(await summary(), 1);
+    await repo.request("entity.delete", { id: "legacy" });
+    assert.equal(await summary(), 0);
+    assert.equal((await list("pending")).total, 0);
+  } finally { db.close(); }
+});
+
 test("observation themes match complete tags on the same student's archived evidence", async () => {
   const db = database(":memory:");
   try {

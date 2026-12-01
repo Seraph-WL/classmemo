@@ -21,7 +21,7 @@ try {
   await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1024, 840));
   await page.locator('#app [data-act="cm-records"]').click();
   await page.getByRole('button', { name: '新建文字记录', exact: true }).click();
-  const editor = page.getByRole('dialog', { name: '新建文字记录' });
+  let editor = page.getByRole('dialog', { name: '新建文字记录' });
   await editor.getByLabel('记录标题', {exact:true}).fill('标签归档验收');
   await editor.getByLabel('记录内容', {exact:true}).fill('同学主动说明了计算过程。');
   await editor.getByRole('button', {name:'手动添加观察'}).click();
@@ -37,6 +37,18 @@ try {
   await topics.getByLabel('补充标签 1').fill('演算习惯');
   assert.equal(await topics.getByRole('button', {name:'知识掌握'}).getAttribute('aria-pressed'), 'true');
   await page.screenshot({path:join(evidence,'observation-confirm-1024.png'),scale:'css',animations:'disabled'});
+  await editor.getByRole('button', {name:'保存记录',exact:true}).click();
+  await editor.waitFor({state:'hidden'});
+  await page.locator('#app .nav [data-act="cm-today"]').click();
+  const pendingRecord = page.getByRole('button', {name:'标签归档验收',exact:true});
+  await pendingRecord.waitFor();
+  await page.getByRole('button',{name:'查看全部',exact:true}).click();
+  await page.getByRole('tab',{name:'待确认',exact:true,selected:true}).waitFor();
+  const pendingCard = page.locator('.record-card').filter({hasText:'标签归档验收'});
+  await pendingCard.getByText('待确认',{exact:true}).waitFor();
+  await pendingCard.getByRole('button',{name:'打开记录：标签归档验收'}).click();
+  editor = page.getByRole('dialog',{name:'记录详情'});
+  assert.equal(await editor.getByLabel('观察内容 1').inputValue(),'说明计算过程');
   await editor.getByRole('button', {name:'确认归档'}).click();
   const archived = editor.getByRole('region', {name:'已归档观察'});
   await archived.getByText('演算习惯', {exact:true}).waitFor();
@@ -47,6 +59,8 @@ try {
   assert.equal(saved.total, 1);
   assert.deepEqual(saved.items[0].data.tags, ['知识掌握','演算习惯']);
   await editor.getByRole('button', {name:'关闭',exact:true}).last().click();
+  await pendingCard.waitFor({state:'hidden'});
+  await page.getByRole('tab',{name:'已归档',exact:true}).click();
   const filter = page.getByLabel('观察标签', {exact:true});
   await filter.fill('不存在的完整标签');
   await page.getByText('没有找到相关记录', {exact:true}).waitFor();

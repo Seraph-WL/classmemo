@@ -15,7 +15,11 @@ pub fn summary(c: &Connection) -> Result<Value> {
         )?;
         counts.insert((*kind).into(), json!(count));
     }
-    let pending:i64=c.query_row("SELECT COUNT(*) FROM entities WHERE kind='record' AND deleted_at IS NULL AND json_extract(data,'$.status')!='confirmed'",[],|r|r.get(0))?;
+    let pending: i64 = c.query_row(
+        &format!("SELECT COUNT(*) FROM entities WHERE kind='record' AND deleted_at IS NULL AND {}='pending'", entities::EFFECTIVE_STATUS_SQL),
+        [],
+        |r| r.get(0),
+    )?;
     let todos:i64=c.query_row("SELECT COUNT(*) FROM entities WHERE kind='todo' AND deleted_at IS NULL AND json_extract(data,'$.done')=0",[],|r|r.get(0))?;
     Ok(json!({"counts":counts,"pendingRecords":pending,"openTodos":todos}))
 }

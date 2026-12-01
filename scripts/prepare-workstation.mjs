@@ -23,6 +23,51 @@ function replaceUnique(input, marker, value) {
   if (first === -1 || first !== input.lastIndexOf(marker)) throw new Error(`Missing or ambiguous upstream marker: ${marker}`);
   return input.slice(0, first) + value + input.slice(first + marker.length);
 }
+// Optional student profile fields stay unrecorded until a teacher supplies them. Demo
+// records have explicit values of their own. Preserve those and all saved profiles.
+script = replaceUnique(script, 'function rosterParse(text) {', `function knownStudentGender(value) {
+  var key = String(value || '').trim().toLowerCase();
+  if (['女', '女生', 'f', 'female'].includes(key)) return 'F';
+  if (['男', '男生', 'm', 'male'].includes(key)) return 'M';
+  return '';
+}
+function studentGenderLabel(value) {
+  var gender = knownStudentGender(value);
+  return gender === 'F' ? '女' : gender === 'M' ? '男' : '';
+}
+function studentGenderSummary(students) {
+  var counts = { M: 0, F: 0, '': 0 };
+  students.forEach(function (student) { counts[knownStudentGender(student.gender)]++; });
+  return counts.M + counts.F ? '（男 ' + counts.M + '，女 ' + counts.F + (counts[''] ? '，性别未登记 ' + counts[''] : '') + '）' : '';
+}
+function rosterParse(text) {`);
+script = replaceUnique(script, "name: '', gender: 'M', no: nextNoIn(c0)", "name: '', gender: '', no: nextNoIn(c0)");
+script = replaceUnique(script, "d.gender !== 'F' ? 'on' : ''", "knownStudentGender(d.gender) === 'M' ? 'on' : ''");
+script = replaceUnique(script, "d.gender === 'F' ? 'on' : ''", "knownStudentGender(d.gender) === 'F' ? 'on' : ''");
+script = replaceUnique(script, 'data-g="F">女生</button></div>', 'data-g="F">女生</button><button type="button" class="\' + (!knownStudentGender(d.gender) ? \'on\' : \'\') + \'" data-act="f-gender" data-g="">未填写</button></div>');
+script = replaceUnique(script, 'id="fFam">', `id="fFam"><option value="">未填写</option>' +
+      (d.family && !FAMILY_TYPES.includes(d.family) ? '<option value="cm-original" selected>' + esc(typeof d.family === 'string' ? d.family : d.family.type || '已记录') + '</option>' : '') + '`);
+script = replaceUnique(script, "(d.family || '双亲家庭') === t", "d.family === t");
+script = replaceUnique(script, "d.family = $('#fFam').value;", "if ($('#fFam').value !== 'cm-original') d.family = $('#fFam').value;");
+script = replaceUnique(script, "gender: gi >= 0 && /女/.test(r[gi] || '') ? 'F' : 'M'", "gender: knownStudentGender(r[gi])");
+script = replaceUnique(script, "gender: /女|f/i.test(g('gender')) ? 'F' : 'M'", "gender: knownStudentGender(g('gender'))");
+script = replaceUnique(script, "(fm ? '其他' : '双亲家庭')", "(fm ? '其他' : '')");
+script = script.replaceAll("no: '', gender: 'M'", "no: '', gender: ''");
+script = replaceUnique(script, String.raw`return /^\d+$|^[男女]$/.test(x);`, String.raw`return /^\d+$/.test(x) || !!knownStudentGender(x);`);
+script = replaceUnique(script, "else if (/^[男女]$/.test(x)) p.gender = x === '女' ? 'F' : 'M';", "else if (knownStudentGender(x)) p.gender = knownStudentGender(x);");
+// CSV uses an empty cell. Visible identity fields use an empty-state marker or omit the segment.
+script = replaceUnique(script, "s.no, s.name, s.gender === 'F' ? '女' : '男',", "s.no, s.name, studentGenderLabel(s.gender),");
+for (const variable of ['s', 'st']) {
+  script = script.replaceAll("'；性别：' + (" + variable + ".gender === 'F' ? '女' : '男')",
+    "(studentGenderLabel(" + variable + ".gender) ? '；性别：' + studentGenderLabel(" + variable + ".gender) : '')");
+  script = script.replaceAll("' · ' + (" + variable + ".gender === 'F' ? '女' : '男')",
+    "(studentGenderLabel(" + variable + ".gender) ? ' · ' + studentGenderLabel(" + variable + ".gender) : '')");
+  script = script.replaceAll("(" + variable + ".gender === 'F' ? '女' : '男')", "(studentGenderLabel(" + variable + ".gender) || '—')");
+}
+script = script.replaceAll("' · ' + (st.gender === 'F' ? '女生' : '男生')",
+  "(studentGenderLabel(st.gender) ? ' · ' + studentGenderLabel(st.gender) + '生' : '')");
+script = script.replaceAll(/, boys = (?:c\.students|list)\.filter\(function \(s\) \{ return s\.gender !== 'F'; \}\)\.length/g, '');
+script = script.replaceAll("' 人（男 ' + boys + '，女 ' + (n - boys) + '）", "' 人' + studentGenderSummary(c.students) + '");
 // These forms reject an empty date or silently replace it with today when saved.
 script = script.replace(/type="date" id="(?:exDate|pgDate|mvDate|hwDate|recDate|qpPubD)"/g, '$& required');
 script = replaceUnique(script, 'data-chg="qp-date" style=', 'required data-chg="qp-date" style=');
@@ -58,6 +103,26 @@ const gradeDock = script.match(/^    var exs = gradeExams\(c\)\.slice\(\)\.rever
 if (!gradeBadges?.includes('o.tint = CH.SEQ') || !gradeDock?.includes('legend-ramp')) throw Error('Cannot locate classroom grade seats and toolbar.');
 script = replaceUnique(script, gradeBadges, '    if (grades) o.grade = grades[st.id];');
 script = replaceUnique(script, gradeDock, '    sub = UI.cmGradeDock(c);');
+// Keep explicit attendance marks readable in the original seats, student profile and CSV.
+script = replaceUnique(script, 'var ATT = { leave:', "var ATT = { present: { t: '出勤', tone: 'green' }, leave:");
+script = replaceUnique(script,
+  "if (at) { o.chip = ATT[at].t; o.chipTone = ATT[at].tone; if (at !== 'late') cls.push('ghost'); }",
+  "if (at && (at !== 'present' || mode === 'att')) { o.chip = ATT[at].t; o.chipTone = ATT[at].tone; if (at === 'leave' || at === 'absent') cls.push('ghost'); }");
+script = replaceUnique(script, "a ? ATT[a].t : '在校'", "a ? ATT[a].t : '待点名'");
+script = replaceUnique(script, "a === 'late' ? 'var(--blue)' : 'var(--green)'", "a === 'late' ? 'var(--blue)' : a === 'present' ? 'var(--green)' : 'var(--ink2)'");
+script = replaceUnique(script, '<span class="muted">在校</span>', '<span class="muted">待点名</span>');
+script = replaceUnique(script, "var mk = todayStr().slice(0, 7), n = { leave:", "var mk = todayStr().slice(0, 7), n = { present: 0, leave:");
+script = replaceUnique(script, "n.leave + n.absent + n.late === 0 ? '全勤' : (n.leave + n.absent) + '<small>天未到</small>'",
+  "n.leave + n.absent + n.late + n.present === 0 ? '暂无记录' : (n.present + n.late) + '<small>天实到</small>'");
+script = replaceUnique(script, "if (v) n[v]++; return v ? ATT[v].t : '';", "if (n[v] !== undefined) n[v]++; return v ? ATT[v].t : '未登记';");
+script = script.replaceAll('var v = S.attendance[k][st.id];', 'var v = attOf(k)[st.id];')
+  .replaceAll('var v = S.attendance[k][sid];', 'var v = attOf(k)[sid];').replaceAll('var v = S.attendance[k][s.id];', 'var v = attOf(k)[s.id];')
+  .replace('function (k) { return S.attendance[k][st.id]; }', 'function (k) { return attOf(k)[st.id]; }')
+  .replace('var day = S.attendance[ds]; Object.keys(day)', 'var day = attOf(ds); Object.keys(day)');
+script = replaceUnique(script, 'return k.indexOf(ym) === 0;', 'return k.indexOf(ym) === 0 && c.students.some(function (s) { return attOf(k, c.id)[s.id]; });');
+script = replaceUnique(script, 'delete S.attendance[k][st.id];', 'delete S.attendance[k][st.id]; delete S.attendanceByClass?.[k]?.[c.id]?.[st.id];');
+script = replaceUnique(script, 'delete S.ctt[c.id]; delete S.duty[c.id];', 'Object.values(S.attendanceByClass || {}).forEach(function (sheets) { delete sheets[c.id]; }); delete S.ctt[c.id]; delete S.duty[c.id];');
+script = replaceUnique(script, '    from.students.splice(from.students.indexOf(old), 1);', '    if (from !== to) UI.cmKeepAttendanceBeforeTransfer(d.id, from.id);\n    from.students.splice(from.students.indexOf(old), 1);');
 // Each list already owns its sorting, filters and selection. Only replace its
 // incremental slice with the desktop pager after the upstream filter has run.
 for (const [marker, call] of [

@@ -170,8 +170,11 @@ export function entitiesToWorkbench(defaultState: WorkbenchState, all: Entity[])
   const upstreamId = (kind: EntityKind, id: unknown) => typeof id === 'string' ? idMaps.get(kind)?.get(id) || id : '';
   const classes = new Map<string, JsonObject>();
   const rosterCounts = new Map<string, number>();
+  const membershipsByStudent = new Map<string, string[]>();
   for (const e of active.filter(e => e.kind === 'student')) {
-    for (const cid of array(e.data.classIds)) rosterCounts.set(cid, (rosterCounts.get(cid) || 0) + 1);
+    const memberships = array(e.data.classIds);
+    membershipsByStudent.set(e.id, memberships);
+    for (const cid of memberships) rosterCounts.set(cid, (rosterCounts.get(cid) || 0) + 1);
   }
   for (const e of active.filter(e => e.kind === 'class')) {
     const m = meta(e), raw = object(m?.value), d = e.data;
@@ -187,7 +190,9 @@ export function entitiesToWorkbench(defaultState: WorkbenchState, all: Entity[])
     for (const cid of array(d.classIds)) {
       const cls = classes.get(cid); if (!cls) continue;
       const raw = object(object(m?.classValues)[cls.id] || m?.value);
-      const value: JsonObject = m ? copy(raw) : { id: e.id, name: d.name, no: text(d.number), gender: 'M', tags: [], comments: [], note: text(d.note) };
+      const value: JsonObject = m ? copy(raw) : { id: e.id, name: d.name, no: text(d.number), tags: [], comments: [], note: text(d.note) };
+      if (!m && typeof d.gender === 'string') value.gender = d.gender;
+      if (!m && typeof d.family === 'string') value.family = d.family;
       value.id = rawId(e); value.name = d.name;
       if (d.number !== undefined) value.no = d.number;
       if (d.note !== undefined) value.note = d.note;
@@ -270,8 +275,20 @@ export function entitiesToWorkbench(defaultState: WorkbenchState, all: Entity[])
       push('lessons', value, index);
     }
     if (e.kind === 'attendance') {
+      if (!classes.has(String(d.classId))) continue;
       const day = state.attendance[d.date as string] ||= {};
-      for (const [sid, status] of Object.entries(object(d.students))) if (status !== 'present' && !has(day, upstreamId('student', sid))) day[upstreamId('student', sid)] = status;
+      for (const [sid, status] of Object.entries(object(d.students))) {
+        const memberships = membershipsByStudent.get(sid);
+        if (!memberships) continue;
+        let target = day;
+        if (memberships.length !== 1 || memberships[0] !== d.classId) {
+          // The original class owns the record even if the student transfers or shares two rosters.
+          const scoped = state.attendanceByClass ??= {};
+          const date = scoped[d.date as string] ??= {};
+          target = date[upstreamId('class', d.classId)] ??= {};
+        }
+        target[upstreamId('student', sid)] = status;
+      }
     }
   }
   for (const e of active.filter(e => e.kind === 'score')) {
@@ -450,20 +467,33 @@ export async function workbenchToEntities(state: WorkbenchState, previous: Workb
     }
     for (const [sid, row] of Object.entries(object(exam.ss))) await extension('examSubjectScores', JSON.stringify([exam.id, sid]), row, link(nativeStudentIds.get(sid), 'studentId'));
   }
-  for (const [date, statuses] of Object.entries(object(state.attendance))) {
+  const dates = new Set([...Object.keys(object(state.attendance)), ...Object.keys(object(state.attendanceByClass))]);
+  for (const date of dates) {
+    const statuses = state.attendance?.[date];
     const byClass = new Map<string, JsonObject>(), unassigned: JsonObject = {};
+    function putStatus(cid: string, sid: string, status: unknown) {
+      const values = byClass.get(cid) ?? {};
+      values[sid] = status;
+      byClass.set(cid, values);
+    }
     for (const [sid, status] of Object.entries(object(statuses))) {
       const member = students.get(sid), studentId = nativeStudentIds.get(sid);
       if (!member?.length || !studentId || !['present', 'absent', 'late', 'leave'].includes(String(status))) { unassigned[sid] = status; continue; }
-      for (const entry of member) { const cid = classIds.get(entry.cid)!; const values = byClass.get(cid) || {}; values[studentId] = status; byClass.set(cid, values); }
+      // An old unscoped mark belongs to one roster. Never copy it into every class.
+      const owner = member.find(m => m.cid === state.settings?.hr) || member[0];
+      putStatus(classIds.get(owner.cid)!, studentId, status);
+    }
+    for (const [classKey, marks] of Object.entries(object(state.attendanceByClass?.[date]))) {
+      const cid = classIds.get(classKey);
+      if (!cid) continue;
+      for (const [sid, status] of Object.entries(object(marks))) {
+        const id = nativeStudentIds.get(sid);
+        if (id) putStatus(cid, id, status);
+      }
     }
     for (const e of all.filter(e => e.kind === 'attendance' && !e.deletedAt && e.data.date === date && [...classIds.values()].includes(String(e.data.classId)))) {
-      const cid = String(e.data.classId), values = byClass.get(cid) || {};
-      for (const [sid, status] of Object.entries(object(e.data.students))) {
-        const upstreamSid = rawId(existing.get(sid) || { id: sid, data: {} } as Entity);
-        if (status === 'present' && !has(values, sid) && nativeStudentIds.has(upstreamSid)) values[sid] = 'present';
-      }
-      byClass.set(cid, values);
+      const cid = String(e.data.classId);
+      if (!byClass.has(cid)) byClass.set(cid, {});
     }
     for (const [cid, values] of byClass) {
       const native = all.find(e => e.kind === 'attendance' && e.data.classId === cid && e.data.date === date);
@@ -482,6 +512,7 @@ export async function workbenchToEntities(state: WorkbenchState, previous: Workb
   }
   const encodeCollection = async (name: string) => new TextEncoder().encode(name).length <= 100 && !name.startsWith('__') ? name : `root-${(await workstationId(name)).slice(3)}`;
   for (const [name, value] of Object.entries(state)) {
+    if (name === 'attendanceByClass') continue; // Represented by the native per-class attendance rows.
     if (name === 'attendance') { await extension('__shape', name, { name, kind: 'object' }); continue; }
     if (Array.isArray(value) || (value && typeof value === 'object')) {
       const collection = await encodeCollection(name), isArray = Array.isArray(value), kind = isArray ? 'array' : 'object';

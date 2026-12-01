@@ -29,6 +29,10 @@ type Row = {
 };
 const columns =
   "id,kind,data,revision,updated_at,deleted_at,change_id,device_id";
+const effectiveStatusSql = `CASE
+  WHEN kind='record' AND json_extract(data,'$.status')='draft'
+       AND json_array_length(data,'$.observationDraft.observations')>0 THEN 'pending'
+  ELSE json_extract(data,'$.status') END`;
 const schema = `
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS entities(id TEXT PRIMARY KEY,kind TEXT NOT NULL,data TEXT NOT NULL,revision INTEGER NOT NULL,updated_at TEXT NOT NULL,deleted_at TEXT,change_id TEXT NOT NULL,device_id TEXT NOT NULL,search_text TEXT NOT NULL);
@@ -198,8 +202,10 @@ export class Repository {
         where.push("kind='workstation' AND json_extract(data,'$.collection')=?");
         params.push(text(value, "collection"));
       } else if (key === "status") {
-        where.push("json_extract(data,'$.status')=?");
-        params.push(text(value, "status"));
+        const status = text(value, "status");
+        where.push(status === "draft" || status === "pending"
+          ? `${effectiveStatusSql}=?` : "json_extract(data,'$.status')=?");
+        params.push(status);
       } else if (["date", "dateFrom", "dateTo"].includes(key)) {
         validateDate(value);
         where.push(
@@ -454,7 +460,7 @@ export class Repository {
       return {
         counts,
         pendingRecords: (await this.database.get<{ n: number }>(
-          "SELECT COUNT(*) n FROM entities WHERE kind='record' AND deleted_at IS NULL AND json_extract(data,'$.status')!='confirmed'",
+          `SELECT COUNT(*) n FROM entities WHERE kind='record' AND deleted_at IS NULL AND ${effectiveStatusSql}='pending'`,
         ))!.n,
         openTodos: (await this.database.get<{ n: number }>(
           "SELECT COUNT(*) n FROM entities WHERE kind='todo' AND deleted_at IS NULL AND json_extract(data,'$.done')=0",

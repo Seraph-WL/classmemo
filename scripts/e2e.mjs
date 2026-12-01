@@ -8,6 +8,8 @@ await import('./e2e-character-library.mjs');
 await import('./e2e-courseware.mjs');
 
 await import('./e2e-homework.mjs');
+await import('./e2e-attendance.mjs');
+await import('./e2e-roster-import.mjs');
 
 await import('./e2e-selects.mjs');
 await import('./e2e-observation-tags.mjs');

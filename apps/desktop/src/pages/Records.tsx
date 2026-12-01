@@ -1,4 +1,4 @@
-import { assistantSvg } from "@classmemo/shared";
+import { assistantSvg, emptyRecordListTitle, recordStatusLabel } from "@classmemo/shared";
 import { useEffect, useState } from "react";
 import {
   Check,
@@ -207,7 +207,7 @@ export function RecordsPage() {
                   <Badge
                     tone={item.data.status === "confirmed" ? "green" : "orange"}
                   >
-                    {item.data.status === "confirmed" ? "已归档" : "待整理"}
+                    {recordStatusLabel(item.data)}
                   </Badge>
                 </div>
                 <p className="record-preview">
@@ -252,17 +252,15 @@ export function RecordsPage() {
             title={
               query || observationTag
                 ? "没有找到相关记录"
-                : filter === "confirmed"
-                  ? "还没有已归档记录"
-                  : "给今天的课堂，留下一笔"
+                : emptyRecordListTitle[filter]
             }
             description={
               query || observationTag
                 ? "可以清除观察标签、减少关键词或切换关联班级。"
-                : "文字和原始录音会先保存在本地。整理结果由你校对确认，再进入学生档案。"
+                : filter === "pending" ? "保存了观察草稿的记录会出现在这里。" : "文字和录音可以先保存，课后再整理。"
             }
             action={
-              <Button
+              filter === "all" && !query && !observationTag && <Button
                 tone="primary"
                 icon={Plus}
                 onClick={() => setEditor("new")}

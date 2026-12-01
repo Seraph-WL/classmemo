@@ -121,7 +121,7 @@ try {
   await profile.getByRole('button', {name: '关闭面板', exact: true}).first().click();
   await page.locator('#drawerHost .dr-tools [data-act="drawer-close"]').click();
   await page.getByRole('button', { name: '考勤', exact: true }).click();
-  const statusOf = () => page.evaluate(sid => window.attOf(window.Cls.attDate)[sid] || 'present', fixtureStudentId);
+  const statusOf = () => page.evaluate(sid => window.attOf(window.Cls.attDate)[sid], fixtureStudentId);
   const firstMark = await statusOf() === 'late' ? 'absent' : 'late';
   await page.locator('#dock [data-act="cm-att-brush"][data-mark="' + firstMark + '"]').click();
   const attendanceSeat = page.locator(`[data-sid="${fixtureStudentId}"].seat`);

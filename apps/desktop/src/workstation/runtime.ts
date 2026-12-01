@@ -14,6 +14,7 @@ import type { Route } from "../app-context";
 import { installWorkstationPagination } from "./pagination";
 import { decorateWrongQuestions, installAssessmentTools } from "./assessment-tools";
 import { installHomework } from "./homework";
+import { installRosterImport } from "./roster-import";
 import { installClassroom } from "./classroom";
 import { installSeating } from "./seating";
 import { installWelcome } from "./welcome";
@@ -853,6 +854,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   const restorePagination = installWorkstationPagination(upstream);
   const restoreAssessment = installAssessmentTools(upstream);
   const restoreHomework = installHomework(upstream, bridge, () => queue.flush());
+  const restoreRosterImport = installRosterImport(upstream);
   const restoreClassroom = installClassroom(upstream, bridge);
   const restoreAttendance = installAttendance(upstream);
   const restoreGrades = installClassroomGrades(upstream);
@@ -918,6 +920,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       if (renderRail) upstream.Cls.renderRail = renderRail;
       agenda.dispose();
       disposeCalendar();
+      restoreRosterImport();
       disposed = true; cancelRestore(); panes.dispose(); sidebar.dispose(); restoreCharacterControls(); restoreNotices(); restoreSeating(); restoreGrades(); restoreAttendance(); restoreWelcome(); restorePagination(); restoreAssessment(); restoreHomework(); restoreClassroom(); upstream.UI.go = navigate; restoreBrand(); clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
       window.open = oldOpen; window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("input", changedInput, true); document.removeEventListener("change", changedInput, true); document.removeEventListener("focusout", scheduleRefresh);

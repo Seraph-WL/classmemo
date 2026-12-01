@@ -51,9 +51,12 @@ try {
       .filter({ visible: true })
       .and(view.locator('[data-sid="' + id + '"]'));
   await member(page, scope.sids[0]).click();
-  await page.locator('[data-set]').getByRole('button', { name: '优秀', exact: true }).click();
   await page.getByRole('button', { name: '其余都未交', exact: true }).click();
+  assert.equal(await member(page, scope.sids[0]).getAttribute('aria-pressed'), 'true');
+  assert.match(await member(page, scope.sids[0]).innerText(), /未登记/);
+  assert.match(await member(page, scope.sids[1]).innerText(), /未交/);
   await page.getByRole('button', { name: '撤销上次登记' }).click();
+  await page.locator('[data-set]').getByRole('button', { name: '优秀', exact: true }).click();
   await page.evaluate(() => window.classmemoWorkbench.flush());
   assert.equal(await page.evaluate((id) => Object.keys(window.hwById(id).st).length, scope.assignmentId), 1);
   await teacher.evaluate(({ dialog }, filePath) => {
@@ -100,8 +103,15 @@ try {
     };
   });
   await terminal.waitForFunction(() => document.querySelector('#sync').textContent.includes('本机存储不可用'));
+  await member(terminal, scope.sids[1]).click();
+  const submit = terminal.locator('[data-set]').getByRole('button', { name: '已交', exact: true });
+  await submit.click();
+  assert.match(await terminal.locator('#message').innerText(), /未保存/);
+  assert.equal(await member(terminal, scope.sids[1]).getAttribute('aria-pressed'), 'true');
+  assert.match(await member(terminal, scope.sids[1]).innerText(), /未登记/);
   await terminal.evaluate(() => window.restoreHomeworkStorage());
   await terminal.waitForFunction(() => document.querySelector('#sync').dataset.state === 'connected');
+  await terminal.locator('[data-clear]').click();
   assert.equal(await terminal.evaluate(() => typeof window.classmemo), 'undefined');
   await member(terminal, scope.sids[0]).click();
   const search = terminal.getByRole('searchbox');

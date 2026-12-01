@@ -21,6 +21,11 @@ pub fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Entity> {
     })
 }
 const COLUMNS: &str = "id,kind,data,revision,updated_at,deleted_at,change_id,device_id";
+// A saved observation can be confirmed even before it is linked to a student.
+pub(crate) const EFFECTIVE_STATUS_SQL: &str = "CASE
+    WHEN kind='record' AND json_extract(data,'$.status')='draft'
+         AND json_array_length(data,'$.observationDraft.observations')>0 THEN 'pending'
+    ELSE json_extract(data,'$.status') END";
 pub fn get(c: &Connection, id: &str) -> Result<Option<Entity>> {
     validation::id(id)?;
     Ok(c.query_row(
@@ -169,16 +174,18 @@ pub fn list(c: &Connection, p: &Value) -> Result<Value> {
                     if value.is_null() {
                         continue;
                     }
-                    let status = value
+                    let text = value
                         .as_str()
                         .filter(|s| !s.is_empty() && s.len() <= 100)
                         .ok_or_else(|| {
                             anyhow::anyhow!("Invalid params: {field} filter must be text")
                         })?;
-                    (
-                        format!("json_extract(data,'$.{field}')=?"),
-                        SqlValue::Text(status.into()),
-                    )
+                    let condition = if field == "status" && matches!(text, "draft" | "pending") {
+                        format!("{EFFECTIVE_STATUS_SQL}=?")
+                    } else {
+                        format!("json_extract(data,'$.{field}')=?")
+                    };
+                    (condition, SqlValue::Text(text.into()))
                 }
                 "date" | "dateFrom" | "dateTo" => {
                     if value.is_null() {
