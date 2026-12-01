@@ -9,3 +9,29 @@
 组合衍生作品继续适用原作者的完整非商业许可，见根目录 [`LICENSE`](LICENSE) 与上游原文 [`third_party/workstation-teacher/LICENSE`](third_party/workstation-teacher/LICENSE)。集成前 ClassMemo 的原有 MIT 授权及各项第三方授权继续保留，详见 [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md)。
 
 桌面安装包的 `resources/licenses/` 同时包含上述许可、上游版本记录、修改说明和实际生产依赖清单。
+
+## 阅读角古籍数据
+
+《宋词三百首》和《论语》取自[诗泉所用的 chinese-poetry 数据版本](https://github.com/palemoky/chinese-poetry/tree/27094080669241a97ab04aabcdc061b16c4326ca)。本地副本保留题名、作者、篇章与正文，许可如下。
+
+The MIT License (MIT)
+
+Copyright (c) 2016 JackeyGao
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

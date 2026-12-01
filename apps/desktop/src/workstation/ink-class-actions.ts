@@ -1,3 +1,4 @@
+import { readingCorner } from './reading-corner';
 import { chalkboardTextLimits as limits } from '@classmemo/shared';
 import type { Upstream } from './runtime';
 import { classroomHonors, periodStart, type Point } from './ink-honors';
@@ -70,72 +71,21 @@ function editBoard(u: Upstream, field: 'left' | 'right' | 'screen' = 'left') {
   document.querySelector<HTMLElement>('#modalHost .cm-ink-editor [name="' + field + '"]')?.focus({ preventScroll: true });
 }
 
-const stories = [
-  { title: '雨天的粉笔字', question: '小满为什么停下了手？找出一个动作，和同伴说说你的理解。', clue: '她把粉笔递出去，请同学看石缝里的水。她开始顺着雨水的走向观察这条“小河”。', paragraphs: [
-    '下课时，操场上那条粉笔画的小河只剩一半。小满蹲下来，看见雨水绕过一颗石子，把岸边的白线轻轻推开。她本来想补一笔，手却停在半空。',
-    '“明天再画吗？”身后的同学问。小满把粉笔递给他，指了指水沿着石缝拐弯的地方。“等雨停。你看，它刚给我们画了一条支流。”',
-  ] },
-  { title: '借来的月亮', question: '故事里的“月亮”是怎样从一楼升上二楼的？用自己的话复述。', clue: '圆镜把窗外的光反射到墙上。两人转动镜子，光斑就沿着墙移动了。', paragraphs: [
-    '放学后，阿禾在楼梯拐角捡到一枚圆镜。她把镜面朝向窗口，墙壁上就多出一小块亮光。经过的同学停下来说，今天的月亮来得真早。',
-    '失主跑下楼，一眼看见了墙上的光斑。她们一起把镜子慢慢转了半圈，让那轮小月亮从一楼的班牌升上二楼，等它越过窗框才各自回家。',
-  ] },
-  { title: '迟到的豆芽', question: '如果你负责填写周五的观察表，你会写什么？', clue: '可以写“种皮有一条细裂缝，还没有看见芽”。把看见的变化写下来，就能跟周一的记录比较。', paragraphs: [
-    '周五的观察表上，第三组的豆子还是没有发芽。小航想在格子里画一片叶子，好让这一排看起来整齐。旁边的阿兰却写下：“种皮裂开了一点。”',
-    '周一回来，一根弯弯的白芽已经顶出了棉花。小航翻到上一页，把手指停在那个小小的“裂”字上。他第一次觉得，记录一颗豆子的安静也很有意思。',
-  ] },
-  { title: '树叶的脉络', question: '在一片落叶上，你能找到几种粗细不同的叶脉？', clue: '先沿着叶柄找到最粗的一条，再从它向两边追踪细脉。把两条相连的脉络画下来。', paragraphs: [
-    '捡起一片落叶，把背面朝上。指尖从叶柄慢慢滑向叶尖，常常能摸到一条凸起的线。沿着它向旁边看，又会发现许多更细的线。这些线就是叶脉。',
-    '在一片活着的叶子里，叶脉支撑着柔软的叶片，也运送水分和养分。不同植物的叶脉有不同的样子。你可以把两片落叶放在一起，看看哪些线像网，哪些线几乎并排向前。'
-  ] },
-];
-
-function readingCorner(u: Upstream) {
-  const cls = u.curCls();
-  if (!cls) return;
-  u.UI.modal({ title: '图书角', cls: 'cm-modal cm-ink-dialog', noFocus: true, foot: false,
-    body: '<p class="cm-ink-class"></p><div class="cm-reasons cm-reading-selection" role="group" aria-label="共读短文">' +
-      stories.map((story, i) => button('story-' + i, story.title)).join('') +
-      '</div><article class="cm-ink-page" aria-live="polite"></article>',
-    mount(host: HTMLElement) {
-      host.querySelector('.cm-ink-class')!.textContent = cls.name + ' · 班级共读';
-      const page = host.querySelector('article')!;
-      const buttons = stories.map((_, i) => action(host, 'story-' + i));
-      function read(index: number) {
-        const story = stories[index];
-        buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
-        const title = document.createElement('h3');
-        title.textContent = story.title;
-        page.replaceChildren(title);
-        for (const paragraph of story.paragraphs) {
-          const p = document.createElement('p'); p.textContent = paragraph; page.append(p);
-        }
-        const question = document.createElement('h4');
-        question.textContent = '读后聊一聊';
-        const prompt = document.createElement('p');
-        prompt.className = 'cm-reading-question';
-        prompt.textContent = story.question;
-        const clue = document.createElement('details');
-        const summary = document.createElement('summary');
-        summary.textContent = '展开阅读提示';
-        clue.append(summary, story.clue);
-        page.append(question, prompt, clue);
-      }
-      buttons.forEach((b, i) => { b.onclick = () => read(i); });
-      read(0);
-      buttons[0].focus({ preventScroll: true });
-    },
-  });
-}
-
 const dialogues = [
-  { name: '借文具', task: '一人向同桌借尺子，一人递出尺子。再用 pencil 替换 ruler，交换角色。',
+  { name: '借文具', words: 'ruler 尺子　pencil 铅笔　eraser 橡皮', task: '一人向同桌借尺子，一人递出尺子。再用 pencil 替换 ruler，交换角色。',
     lines: [['Could I borrow your ruler?', '我能借一下你的尺子吗？'], ['Of course. Here you are.', '当然可以，给你。']] },
-  { name: '挑绘本', task: '面前有海洋、太阳和小鸟三本绘本。轮流当小读者和图书管理员，说出自己的选择。',
+  { name: '挑绘本', words: 'cover 封面　page 书页　ocean 海洋', task: '面前有海洋、太阳和小鸟三本绘本。轮流当小读者和图书管理员，说出自己的选择。',
     lines: [['Which book would you like?', '你想读哪本书？'], ['The one about the sea, please.', '我想读那本关于海洋的书。']] },
-  { name: '看地球仪', task: '一人指向地球仪上的蓝色区域提问，另一人回答。然后找一片陆地，用 land 再说一次。',
+  { name: '看地球仪', words: 'globe 地球仪　ocean 海洋　land 陆地', task: '一人指向地球仪上的蓝色区域提问，另一人回答。然后找一片陆地，用 land 再说一次。',
     lines: [['What can you see on the globe?', '你在地球仪上看到了什么？'], ['I can see the ocean.', '我看到了海洋。']] },
-  { name: '说天气', task: '看一眼窗外，轮流描述今天的天气。试着用 sunny、cloudy 或 rainy 替换回答里的天气词。',
+  { name: '说天气', words: 'sunny 晴朗的　cloudy 多云的　rainy 下雨的', task: '看一眼窗外，轮流描述今天的天气。试着用 sunny、cloudy 或 rainy 替换回答里的天气词。',
     lines: [["What's the weather like today?", '今天天气怎么样？'], ["It's cloudy today.", '今天是阴天。']] },
+  { name: '交流阅读感受', words: 'character 人物　choice 选择　because 因为',
+    task: '两人选读过的同一本书。一人问最难忘的是谁，另一人用 because 说明理由，再交换。',
+    lines: [['Which character stayed with you?', '哪个人物让你印象最深？'], ['The youngest sister, because she spoke up for her friend.', '小妹妹，因为她站出来替朋友说话。']] },
+  { name: '讨论班级提案', words: 'suggest 建议　agree 同意　reason 理由',
+    task: '为班级阅读角提一项改进。一人提出建议，另一人追问理由，再一起修改提案。',
+    lines: [['What would you change about our reading corner?', '你想怎样改进我们的阅读角？'], ['I would add book reviews so we could share our favourites.', '我想加上书评，这样大家就能分享自己喜欢的书了。']] },
 ];
 
 function englishCorner(u: Upstream) {
@@ -153,7 +103,7 @@ function englishCorner(u: Upstream) {
       '</select></label><article class="cm-ink-card" aria-live="polite">' +
       '<small></small><p lang="en"></p><p class="cm-ink-translation"></p></article>' +
       '<div class="cm-buttons">' + button('speak', '听发音', true) + button('flip', '翻到回应') + button('next', '换一组') +
-      '</div><p class="cm-ink-audio-status" role="status"></p><p class="cm-english-task"></p>',
+      '</div><p class="cm-ink-audio-status" role="status"></p><p class="cm-english-task"></p><details class="cm-english-words"><summary>主题词卡</summary><p></p></details>',
     mount(host: HTMLElement) {
       host.querySelector('.cm-ink-class')!.textContent = cls.name + ' · 课堂用语';
       const card = host.querySelector('article')!, status = host.querySelector('[role="status"]')!;
@@ -165,6 +115,7 @@ function englishCorner(u: Upstream) {
         play.textContent = '听发音';
         status.textContent = '';
         const lesson = dialogues[index];
+        host.querySelector('.cm-english-words p')!.textContent = lesson.words;
         picker.selectedIndex = index;
         host.querySelector('.cm-english-task')!.textContent = '同伴练习 · ' + lesson.task;
         const [english, translation] = lesson.lines[side];

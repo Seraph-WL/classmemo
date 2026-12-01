@@ -24,3 +24,28 @@
 .cm-ink-page details, .cm-english-task { font-size: 13px; line-height: 1.7; color: #4c5a48; }
 .cm-ink-page summary { cursor: pointer; font-weight: 650; }
 .cm-english-task { margin: 0; padding: 10px 0 0; border-top: 1px solid #d4ddcf; }
+.cm-shelves { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
+.cm-shelves [aria-pressed="true"] { background:var(--ink); color:var(--bg); border-color:var(--ink); }
+.cm-reading-desk { display:grid; grid-template-columns:minmax(155px,.72fr) minmax(0,1.28fr); gap:16px; }
+.cm-reading-desk > section { display:flex; flex-direction:column; min-width:0; }
+.cm-reading-desk input { width:100%; }
+.cm-reading-count { margin:8px 4px; color:var(--ink2); font-size:12px; }
+.cm-reading-list,.cm-reading-desk article { height:min(48vh,430px); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.cm-reading-list { flex:1 1 0; min-height:0; }
+.cm-reading-list button { display:block; width:100%; padding:8px 10px; text-align:left; background:transparent; color:var(--ink); border-radius:6px; }
+.cm-reading-list button:hover { background:var(--fill); }
+.cm-reading-list button[aria-pressed="true"] { background:var(--fill2); box-shadow:inset 3px 0 #917954; }
+.cm-reading-list b,.cm-reading-list small { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.cm-reading-list small { color:var(--ink2); font-size:11px; margin-top:3px; }
+.cm-reading-desk article { padding:18px; overflow-wrap:anywhere; }
+.cm-reading-desk h3 { margin:0 0 6px; }
+.cm-reading-desk article small { color:#685b49; }
+.cm-ink-page .cm-verse { text-indent:0; margin-top:6px; font-family:Georgia,"Songti SC",serif; font-size:17px; }
+.cm-english-words { margin-top:6px; font-size:13px; }
+.cm-english-words summary { cursor:pointer; }
+.cm-english-words p { margin:8px 0; }
+@media (max-width:640px) {
+  .cm-reading-desk { grid-template-columns:minmax(0,1fr); gap:10px; }
+  .cm-reading-list { flex:none; height:95px; }
+  .cm-reading-desk article { height:min(40vh,290px); }
+}

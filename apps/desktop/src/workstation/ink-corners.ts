@@ -199,6 +199,6 @@ export function inkCorners(L: InkLayout, data: Scene): string {
   const rack = hangingTools(L) + sign(L,rackX+54,rackZ,104,40,plaque('卫生角',40,'#587b73'));
   const tools = mat(L,rackX-3,rackZ-57,114,71,'#a8b8b2','#c4cfca') + (L.flip ? rack+bucket(L) : bucket(L)+rack);
   return `<g data-room-corner="英语角"${privateAction(data, 'cm-room-english', '打开英语角，练习情景对话')}><title>英语角 · 情景对话</title>${englishStation(L)}</g>` +
-    `<g data-room-corner="图书角"${privateAction(data, 'cm-room-book', '打开图书角，选择共读短文')}><title>图书角 · 选一篇读一读</title>${readingNook(L)}</g>` +
+    `<g data-room-corner="图书角"${privateAction(data, 'cm-room-book', '打开图书角，选择阅读篇目')}><title>图书角 · 班级共读</title>${readingNook(L)}</g>` +
     `<g data-room-corner="卫生角"${dutyAction}><title>卫生角${duty ? (duty.readOnly ? ' · 今日值日名单' : ' · 本周值日表') : ''}</title>${roster}${tools}</g>`;
 }

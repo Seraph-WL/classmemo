@@ -96,16 +96,34 @@ it('opens a readable passage and changes both its title and text when choosing a
   keyboard('Enter', '[data-sact="cm-room-book"]');
   const paragraphs = () => document.querySelector('article')?.textContent ?? '';
   const first = paragraphs();
-  expect(first.length).toBeGreaterThan(40);
-  document.querySelectorAll<HTMLButtonElement>('#modalHost button[aria-pressed]')[1].click();
+  expect(first).toContain('春眠不觉晓');
+  document.querySelectorAll<HTMLButtonElement>('.cm-reading-list button')[1].click();
   expect(paragraphs()).not.toBe(first);
-  expect(paragraphs().length).toBeGreaterThan(40);
+  expect(paragraphs().length).toBeGreaterThan(30);
+});
+
+it('finds anthology texts by line and resets the shelf after an empty search', () => {
+  scene();
+  keyboard('Enter', '[data-sact="cm-room-book"]');
+  const search = document.querySelector<HTMLInputElement>('.cm-reading-desk input')!;
+  const find = (q: string) => {search.value=q;search.dispatchEvent(new Event('input'));};
+  find('明月几时有');
+  expect(document.querySelector('article')?.textContent).toContain('苏轼');
+  find('此处没有这一个篇名');
+  expect(document.querySelector('.cm-reading-list button')).toBeNull();
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>('.cm-shelves button')];
+  tabs.find(b=>b.textContent==='文言文')!.click();
+  find('不亦说乎');
+  expect(document.querySelector('article')?.textContent).toContain('学而篇');
+  tabs.find(b=>b.textContent==='名著导读')!.click();
+  expect(document.querySelector('article')?.textContent).toContain('从这里读起');
 });
 
 it('pairs each reading with a prompt and each English scene with a role-play task', () => {
   const u = scene();
   keyboard('Enter', '[data-sact="cm-room-book"]');
-  document.querySelector<HTMLButtonElement>('[data-cm="story-3"]')!.click();
+  [...document.querySelectorAll<HTMLButtonElement>('.cm-shelves button')].find(b => b.textContent==='共读短文')!.click();
+  document.querySelectorAll<HTMLButtonElement>('.cm-reading-list button')[3].click();
   expect(document.querySelector('.cm-reading-question')?.textContent).toContain('叶脉');
   const hint = document.querySelector<HTMLDetailsElement>('article details')!;
   hint.querySelector('summary')!.click();

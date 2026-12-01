@@ -155,9 +155,9 @@ export function inkBoard(L: Layout, data: InkBoardSceneData): string {
     const margin = (L.W-wallSpan)/2;
     const paperWidth = Math.min(183,margin-38), px = wallSpan + (margin-paperWidth-20)/2;
     if (daily.leftAct === 'ctt-open') controls += paperSheet('ctt-open','班级课表',
-      daily.leftItems?.map(item=>item.t) ?? daily.leftLines ?? [],paperWidth,px,-11);
+      daily.leftItems?.map(item=>item.t) ?? daily.leftLines ?? [],paperWidth,px,18);
     if (daily.rightAct === 'duty-open') controls += paperSheet('duty-open','值日安排',
-      (daily.rightLines ?? []).slice(0,1),paperWidth,px,70);
+      (daily.rightLines ?? []).slice(0,1),paperWidth,px,99);
     chalkAction = `<g class="cm-wall-fixture" data-sact="cm-board-edit" tabindex="0" role="button" aria-label="编辑板书" transform="translate(7 87)">
       <title>拿起粉笔，编辑板书</title><rect x="-5" y="-3" width="47" height="18" fill="transparent"/>
       <path d="m6 7 12-.1m4 .2 7-.4" stroke="#fffbe6" stroke-width="3.8" stroke-linecap="round"/>
