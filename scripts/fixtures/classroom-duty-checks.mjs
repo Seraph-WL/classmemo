@@ -1,3 +1,4 @@
+import { switchClass } from './class-switcher.mjs';
 import assert from 'node:assert/strict';
 
 export async function verifyClassroomDuty({ page, viewer, capture }) {
@@ -72,11 +73,11 @@ export async function verifyClassroomDuty({ page, viewer, capture }) {
     await openTools(); await option.uncheck(); await publicSign.waitFor({ state: 'detached' });
     await option.check(); await publicSign.waitFor(); await closeModal();
 
-    await page.locator('#clsBar [data-act="cls-switch"]:not(.on)').first().click();
+    await switchClass(page);
     await publicSign.waitFor({ state: 'detached' });
     assert.equal(await privateSign.count(), 0);
     await openTools(); assert.equal(await option.count(), 0); await closeModal();
-    await page.locator('#clsBar [data-act="cls-switch"][data-cid="' + fixture.cid + '"]').click();
+    await switchClass(page, fixture.cid);
     await privateSign.waitFor();
     await openTools(); assert.equal(await option.isChecked(), false); await closeModal();
     assert.equal(await publicSign.count(), 0, 'returning to the class requires a new opt-in');

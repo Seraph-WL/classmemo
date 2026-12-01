@@ -98,6 +98,23 @@ it("defers an external refresh until unsubmitted input has been removed", async 
   expect(mounted.status().dirty).toBe(false);
 });
 
+it("keeps the class picker open while syncing and reloads after dismissal", async () => {
+  const f = setup();
+  mounted = await mountWorkstation(f.bridge, () => {}, f.upstream);
+  const menu = document.createElement("div");
+  menu.setAttribute("data-class-picker-open", "");
+  document.getElementById("main")!.append(menu);
+  const previous = f.rows.get("c1")!;
+  f.rows.set("c1", { ...previous, revision: 2, data: { name: "新的班名" } });
+  f.emit({ type: "entity.changed" });
+  await delay(430);
+  expect(menu.isConnected).toBe(true);
+  expect(f.upstream.S.classes[0].name).toBe("一班");
+  menu.removeAttribute("data-class-picker-open");
+  await delay(430);
+  expect(f.upstream.S.classes[0].name).toBe("新的班名");
+});
+
 it("keeps question extensions and review flags through upstream backup normalization", async () => {
   const f = setup();
   mounted = await mountWorkstation(f.bridge, () => {}, f.upstream);

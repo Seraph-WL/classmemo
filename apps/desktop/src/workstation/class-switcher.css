@@ -1,0 +1,39 @@
+#app .class-page #clsBar {
+  container: classbar / inline-size; width:100%; min-height:34px; gap:7px; overflow:visible;
+}
+.cm-class-trigger,.cm-class-shortcuts button {
+  display:inline-flex; align-items:center; min-width:0; gap:8px;
+  padding:6px 12px; height:34px; border-radius:10px; color:var(--ink); font-size:13px;
+}
+.cm-class-trigger { anchor-name:--current-class; max-width:100%; background:var(--panel); border:1px solid var(--line2); }
+.cm-class-trigger b,.cm-class-shortcuts button { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cm-class-trigger small { flex:none; color:var(--ink2); font-size:11px; }
+.cm-class-trigger svg,.cm-class-trigger i { flex:none; }
+.cm-class-trigger:hover,.cm-class-shortcuts button:hover,#cm-class-picker button:hover { background:var(--fill); }
+.cm-class-shortcuts,.cm-class-live { display:none; }
+@container classbar (min-width: 380px) {
+  .cm-class-shortcuts { display:flex; min-width:0; max-width:60%; gap:2px; }
+  .cm-class-shortcuts button { display:block; max-width:13em; padding-inline:8px; }
+}
+@container classbar (min-width: 265px) {
+  [data-live-lesson] .cm-class-shortcuts { display:none; }
+  .cm-class-live:not(:empty) { display:block; flex:0 1 auto; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:12px; color:var(--ink2); }
+}
+#cm-class-picker {
+  position:fixed; position-anchor:--current-class; inset:auto;
+  top:calc(anchor(bottom) + 6px); left:clamp(8px,anchor(left),calc(100vw - min(300px,100vw - 16px) - 8px));
+  width:min(300px,calc(100vw - 16px)); max-height:calc(100dvh - 100px); margin:0; padding:7px;
+  background:var(--panel); color:var(--ink); border:1px solid var(--line2); border-radius:14px; box-shadow:var(--sh-pop);
+}
+#cm-class-picker:popover-open { display:flex; flex-direction:column; gap:6px; }
+#cm-class-picker input { width:100%; min-height:34px; flex:none; }
+.cm-class-options { overflow-y:auto; overscroll-behavior:contain; max-height:min(48vh,360px); min-height:0; scrollbar-width:thin; }
+.cm-class-options button { display:flex; width:100%; align-items:center; justify-content:space-between; gap:10px;
+  padding:8px 10px; text-align:left; color:var(--ink); border-radius:8px; }
+.cm-class-options button span { display:grid; gap:2px; min-width:0; overflow-wrap:anywhere; }
+.cm-class-options strong { font-size:13px; font-weight:550; }
+.cm-class-options small,.cm-class-options p { font-size:12px; color:var(--ink2); }
+.cm-class-options button[aria-current] { background:var(--fill); }
+.cm-class-options p { margin:14px 9px; }
+#cm-class-picker footer { display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px; padding-top:5px; border-top:1px solid var(--line); }
+#cm-class-picker footer button { padding:7px 9px; color:var(--ink2); font-size:12px; border-radius:7px; }

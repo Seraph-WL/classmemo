@@ -116,7 +116,7 @@ body:has(#app[data-workspace-page]) :is(#drawerHost, #modalHost) { visibility: h
   min-width: 0;
   max-width: 100% !important;
 }
-#app .class-page #clsBar { grid-column: 1; overflow-x: auto; scrollbar-width: none; }
+#app .class-page #clsBar { grid-column: 1; }
 #app .class-page .top-tools { grid-column: 2; }
 @container classroom (max-width: 940px) {
   #app .class-page #clsBar { grid-column: 1 / 3; }

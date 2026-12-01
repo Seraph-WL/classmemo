@@ -1,3 +1,4 @@
+import { installClassSwitcher } from './class-switcher';
 import { registerSlideProjector } from './slide-projector';
 import { classroomHonors } from './ink-honors';
 import { classroomDailyRail } from './daily-rail';
@@ -307,13 +308,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
   const dailyRail = classroomDailyRail(u, () => { if (ui.page === 'class') ui.pages.class.resize?.(); });
   restore.push(dailyRail.dispose);
   hook(ui.act, 'toggle-rail', () => dailyRail.toggle);
-  hook(u, 'renderClsBar', original => (...args) => {
-    original(...args);
-    document.querySelector('#clsBar .cls-gear')?.remove();
-    const status = document.querySelector('#clsBar .cls-status');
-    if (!status?.querySelector('.live')) status?.remove();
-    u.fitClsBar();
-  });
+  restore.push(installClassSwitcher(u));
   hook(ui.pages.class, 'render', old => (...args) => {
     old(...args);
     dailyRail.mount();

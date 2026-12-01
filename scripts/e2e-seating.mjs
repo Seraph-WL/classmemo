@@ -1,3 +1,4 @@
+import { switchClass } from './fixtures/class-switcher.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -134,23 +135,31 @@ try {
   assert((await x())[1] < (await x())[0]);
   await viewer.getByText('老师视角').waitFor();
   assert.equal(await seat('1-4').getAttribute('data-sid'),ids[1]);
-  await act('cls-edit');
+  const openClassSettings = async () => {
+    await page.locator('#app .nav a[data-page="students"]').click();
+    await act('stu-cls-edit');
+  };
+  const saveClassSettings = async () => {
+    await act('cf-save');
+    await page.locator('#app .nav a[data-page="class"]').click();
+  };
+  await openClassSettings();
   await form.getByLabel('每排座位列数').selectOption('3');
-  await act('cf-save');
+  await saveClassSettings();
   assert.equal(await seat('0-0').getAttribute('data-sid'), ids[0]);
   assert.equal(await seat('0-2').getAttribute('data-sid'), ids[2]);
   assert.equal(await seat('0-1').getAttribute('data-sid'), ids[1]);
   await viewer.locator('.room-plan [data-seat="1-4"]').waitFor({state:'detached'});
   const historySize = () => page.evaluate(() => window.seatUndo(window.curCls()).length);
   const changes = await historySize();
-  await act('cls-edit'); await act('cf-save');
+  await openClassSettings(); await saveClassSettings();
   assert.equal(await historySize(), changes, 'unchanged class settings should not add an undo step');
   await page.evaluate(() => { window.Cls.undo = JSON.parse(JSON.stringify(window.Cls.undo)); });
   await act('seat-undo');
   assert.equal(await seat('1-4').getAttribute('data-sid'), ids[1]);
-  await act('cls-edit');
+  await openClassSettings();
   await form.getByLabel('每排座位列数').selectOption('3');
-  await act('cf-save');
+  await saveClassSettings();
   await page.evaluate(id => {
     const cls = window.curCls();
     cls.seats[id] = '1-0';
@@ -166,19 +175,19 @@ try {
   await act('stu-save');
   const added = await seat('1-2').getAttribute('data-sid');
   assert(added);
-  const other = await page.locator('#clsBar [data-act="cls-switch"]:not(.on)').first().getAttribute('data-cid');
+  const other = await page.evaluate(() => window.S.classes.find(c => c.id !== window.curCls().id).id);
   const edit = id => page.evaluate(id => window.openStudentForm(window.stuById(id), {}), id);
   await edit(ids[1]);
   await page.locator('#fCls').selectOption(other);
   await act('stu-save');
   await flush();
-  await page.locator('#clsBar [data-act="cls-switch"][data-cid="' + other + '"]').click();
+  await switchClass(page, other);
   assert.equal(await stage.locator('.seat.has').getAttribute('data-sid'), ids[1]);
   assert.equal(await stage.locator('.seat').count(), 30);
   await edit(ids[1]);
   await act('stu-del'); await act('confirm-ok'); await flush();
   assert.equal(await stage.locator('.seat.has').count(), 0);
-  await page.locator('#clsBar [data-act="cls-switch"]:not(.on)').first().click();
+  await switchClass(page);
   await flush(); await page.reload(); await stage.locator('.scene-svg').waitFor();
   assert.equal(await seat('1-2').getAttribute('data-sid'), added);
   assert.equal(await seat('0-1').getAttribute('data-sid'), null);

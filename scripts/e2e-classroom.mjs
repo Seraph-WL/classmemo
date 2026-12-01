@@ -1,3 +1,4 @@
+import { switchClass } from './fixtures/class-switcher.mjs';
 import assert from 'node:assert/strict';
 import { verifyClassroomDuty } from './fixtures/classroom-duty-checks.mjs';
 import { verifyClassroomContexts } from './fixtures/classroom-context-checks.mjs';
@@ -223,8 +224,7 @@ try {
   await editor.getByRole('button', { name: '保存板书' }).click();
   await viewer.locator('.chalkboard').getByText('验根').waitFor();
   await capture(page, 'workbench-teacher');
-  const next = page.locator('#clsBar [data-act="cls-switch"]:not(.on)').first();
-  const otherId = await next.getAttribute('data-cid');
+  const otherId = await page.evaluate(() => window.S.classes.find(c => c.id !== window.curCls().id).id);
   const largeId = await page.evaluate(({ initial, otherId }) => {
     const cls = window.S.classes.find(c => c.id !== initial && c.id !== otherId);
     while (cls.students.length <= 200) {
@@ -233,7 +233,7 @@ try {
     }
     window.save(); return cls.id;
   }, { initial: initial.cid, otherId });
-  const switchTo = cid => page.locator('#clsBar [data-act="cls-switch"][data-cid="' + cid + '"]').click();
+  const switchTo = cid => switchClass(page,cid);
   await switchTo(largeId);
   await page.locator('.toast').filter({ hasText: '最多支持 200 人' }).waitFor();
   await viewer.waitForFunction(() => window.publicSnapshots.at(-1).kind === 'blank');
@@ -261,7 +261,7 @@ try {
   await page.locator('#stage .seat[data-sid="' + otherSid + '"]').hover();
   await page.locator('#hcard.on [data-act="open-stu"]').click();
   await page.locator('#drawerHost .dr-tools [data-act="drawer-close"]').click();
-  await page.locator('#clsBar [data-cid="' + initial.cid + '"]').click();
+  await switchTo(initial.cid);
   await viewer.waitForFunction(name => window.publicSnapshots.at(-1).className === name, initial.className);
   assert(otherId !== initial.cid);
   const seat = page.locator('#stage .seat[data-sid="' + initial.sid + '"]');

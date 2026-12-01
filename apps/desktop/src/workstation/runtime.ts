@@ -676,6 +676,8 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
         target.append(preferences);
       }
     }
+    const classRoleHint = target.querySelector('[data-chg="set-hr"]')?.closest('.field')?.querySelector('.hint');
+    if (classRoleHint) classRoleHint.textContent = '也可以在课堂左上角点当前班名，调整班主任身份。换班或取消都会保留原有记录。';
     const wallNote = target.querySelector('[data-path="hrNote"]')?.closest('.set-sec')?.querySelector('.panel-sub');
     if (wallNote) wallNote.textContent = '每行一条，点黑板上的「班级事项」可以查看留言和作业提醒。';
     if (sec === "view") target.querySelector('input[data-chg="set-anim"]')?.closest(".set-sec")?.remove();
@@ -735,7 +737,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     return !disposed && !queue.status.dirty && !hasWorkspaceDirty(bridge) &&
       !focus?.matches("input,textarea,select,[contenteditable=true]") &&
       !document.querySelector("[data-desktop-settings]")?.shadowRoot?.querySelector('[role="dialog"]') &&
-      !document.querySelector(".cm-role-options[open], #modalHost .modal, #drawerHost .drawer, #welcome, #stage.picking, html[data-cm-resizing-sidebar]") &&
+      !document.querySelector("[data-class-picker-open], .cm-role-options[open], #modalHost .modal, #drawerHost .drawer, #welcome, #stage.picking, html[data-cm-resizing-sidebar]") &&
       !document.querySelector("#classmemo-tools[data-open=true]") &&
       !upstream.Cls?.down && !upstream.QM?.run && !upstream.AI?.busy;
   };
@@ -789,7 +791,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   document.addEventListener("focusout", scheduleRefresh);
   const mutations = new MutationObserver(() => { cleanDrafts(); if (externalPending) scheduleRefresh(); });
   for (const id of ["app", "modalHost", "drawerHost"]) {
-    const node = document.getElementById(id); if (node) mutations.observe(node, { childList: true, subtree: true });
+    const node = document.getElementById(id); if (node) mutations.observe(node, { childList: true, subtree: true, attributeFilter: ["data-class-picker-open"] });
   }
   const beforeUnload = (event: BeforeUnloadEvent) => {
     cleanDrafts();
