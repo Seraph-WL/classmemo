@@ -74,7 +74,7 @@ export function publicRoomScene(snapshot: ClassroomSnapshot): SVGSVGElement {
   const teacherSeed = snapshot.scenery?.teacherIcon === 'swoop' ? 'teacher-M' : 'teacher-F';
   const teacherLook = snapshot.teacherLookIndex === undefined ? undefined : snapshot.looks?.[snapshot.teacherLookIndex];
   const rendered = inkScene({
-    publicRoom: true, publicTitle: snapshot.title || '我们的教室', chalkboard: snapshot.chalkboard,
+    publicRoom: true, publicTitle: snapshot.title || '我们的教室', chalkboard: snapshot.chalkboard, timer: snapshot.timer,
     rows, pairs: columns, per: 1, side, flip: snapshot.view === 'teacher', extra: snapshot.scenery?.sideSpace ?? 160,
     rowColumns: Array.from({ length: rows }, (_, row) => seatColumns(desksInRow(desks, overrides, row))),
     duty: snapshot.duty ? { names: publicDutyNames(snapshot), set: true, readOnly: true,

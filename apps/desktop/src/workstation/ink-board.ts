@@ -1,3 +1,4 @@
+import { formatTimer, timerSeconds, timerCaption, type LessonTimer } from '@classmemo/shared';
 import { writingWall } from './ink-layout';
 import type { InkBoard } from './ink-class-actions';
 import './ink-board.css';
@@ -12,6 +13,7 @@ export interface InkBoardSceneData {
   board?: DailyBoard;
   publicRoom?: boolean;
   publicTitle?: string;
+  timer?: LessonTimer;
   chalkboard?: InkBoard;
 }
 type Layout = { W: number; FRONT: number; flip: boolean };
@@ -75,10 +77,13 @@ function chalkText(text: string, width: number) {
     width - 20, size, 3, 'text-anchor="middle" fill="#f5f2dc" font-weight="600"');
 }
 
-function screen(width: number, daily: DailyBoard, custom: InkBoard | undefined, isPublic: boolean, topic: string) {
+function screen(width: number, daily: DailyBoard, custom: InkBoard | undefined, isPublic: boolean, topic: string, timer?: LessonTimer) {
   const cx = width / 2;
   let content: string;
-  if (custom || isPublic) {
+  if (timer) {
+    content = write(timerCaption(timer), cx, 29, width - 14, 13, 1, 'data-timer-caption text-anchor="middle" font-weight="600"') +
+      '<text data-timer-reading x="' + cx + '" y="61" text-anchor="middle" font-size="26" font-weight="670">' + formatTimer(timerSeconds(timer)) + '</text>';
+  } else if (custom || isPublic) {
     const phrase = custom ? (isPublic && !custom.open ? '' : custom.screen) : topic;
     const size = Math.min(17, width / 8);
     const rows = lines(phrase, (width - 18) / size, 3);
@@ -169,7 +174,7 @@ export function inkBoard(L: Layout, data: InkBoardSceneData): string {
     '<rect width="' + cw + '" height="86" fill="url(#ink-board-fixed)" stroke="#53665c"/>' +
     '<path d="M11 77q20-1.5 35-.5m-26 2.6 13 .3M' + (cw-44) + ' 73q12 1.6 29 .1" fill="none" stroke="#ced1b8" opacity=".13" stroke-linecap="round"/>' +
     fixedPanels +
-    '<g transform="translate(' + pw + ' 1.5)">' + screen(cw-2*pw, daily, custom, isPublic, topic) + '</g>' +
+    '<g transform="translate(' + pw + ' 1.5)">' + screen(cw-2*pw, daily, custom, isPublic, topic, data.timer) + '</g>' +
     panel('left') + panel('right') +
     (isPublic && !custom ? '<g class="cm-board-closed-topic">' + write(topic, cw/2, 47, cw*.53, 17, 2,
       'text-anchor="middle" fill="#f4f2db" font-weight="600"') + '</g>' : '') +

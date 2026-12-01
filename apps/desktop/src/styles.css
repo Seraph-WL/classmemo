@@ -1,4 +1,5 @@
 @import "./components/pagination.css";
+@import "./components/entity-search.css";
 /* ClassMemo tools render inside the classroom's ShadowRoot. The classroom
    supplies --font, --bg, --panel, --side, --fill, --fill2, --line, --line2,
    --ink and --ink2 through the host. Keep the host transparent when closed. */
@@ -2826,3 +2827,23 @@ button.timeline-tag:focus-visible {
 .collab-quote, .collab-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; margin: 4px 0; }
 .collab-quote { padding: 9px 12px; border-inline-start: 2px solid var(--sage, #699082); background: var(--fill); }
 .collab-receipt > :last-child { margin-bottom: 0; }
+
+.today-periods { list-style: none; margin: 0; padding: 4px 10px 10px; }
+.today-periods li { border-radius: 9px; }
+.today-periods li > :is(button, div) {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px;
+  padding: 8px 10px; border: 0; border-radius: inherit; background: transparent; color: inherit; text-align: start;
+}
+.today-periods li[data-current] { background: var(--green-soft); }
+.today-periods li[data-cancelled] .today-subject strong { text-decoration: line-through; }
+.today-periods small { display: block; color: var(--ink2); font-size: 12px; line-height: 1.5; }
+.today-periods strong { font-size: 14px; font-weight: 600; }
+.today-time { min-width: 41px; font-variant-numeric: tabular-nums; }
+.today-subject { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.today-period-state { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.today-periods svg { flex: none; color: var(--muted); }
+.today-periods button:focus-visible { outline: 2px solid var(--ink2); outline-offset: -2px; }
+@media (hover:hover) { .today-periods button:hover { background: var(--fill); } }
+.today-empty { margin: 0; padding: 12px 20px 20px; color: var(--ink2); }
+.today-agenda .record-title { overflow-wrap: anywhere; }
+.today-agenda .row-subtitle:empty { display: none; }

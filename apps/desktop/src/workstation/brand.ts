@@ -5,7 +5,10 @@ import type { Upstream } from './runtime';
 function portrait(options: CharacterOptions, size: number, bg?: string | false) {
   const dimension = Number.isFinite(size) && size > 0 ? size : 48;
   const color = typeof bg === 'string' && /^#(?:[a-f\d]{3}|[a-f\d]{6})$/i.test(bg) ? bg : '#f2efe9';
-  const viewport = options.look ? (options.role === 'teacher' ? '-61 -51 122 140' : '-37 -31 74 79') : options.role === 'teacher' ? '-43 -40 86 86' : '-31 -29 62 62';
+  let viewport = options.look ? (options.role === 'teacher' ? '-61 -51 122 140' : '-37 -31 74 79') : options.role === 'teacher' ? '-43 -40 86 86' : '-31 -29 62 62';
+  // A compact profile shows the face and shoulders. Preserve the teacher's
+  // chosen framing for uploaded artwork, whose subject can be anywhere.
+  if (options.role === 'teacher' && dimension <= 32 && !options.look?.frontImage) viewport = '-46 -50 92 92';
   return `<svg class="ava" width="${dimension}" height="${dimension}" viewBox="${viewport}" aria-hidden="true">${bg === false ? '' : `<rect x="-90" y="-90" width="180" height="210" fill="${color}"/>`}${characterFigure(options)}</svg>`;
 }
 

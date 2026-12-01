@@ -104,7 +104,7 @@ class WorkspaceFixture {
             ).every(
               ([key, value]) =>
                 value === undefined ||
-                (key === "deleted"
+                (key === "lessonPlansOnly" ? (e.data.upstream as { collection?: string } | undefined)?.collection !== "changes" : key === "deleted"
                   ? !!e.deletedAt === value
                   : key === "dateFrom"
                     ? String(e.data.date) >= String(value)

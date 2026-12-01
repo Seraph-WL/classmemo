@@ -309,24 +309,29 @@ try {
   await panel.locator('[data-pref="motion"]').uncheck();
   assert.equal(await page.locator('#rail [data-tpl="birthday"]').count(), 0);
   assert(!(await page.locator('#stage').textContent()).includes('本月寿星'));
-  await panel.locator('#timerMin').fill('1'); await panel.locator('#timerLabel').fill('独立思考');
-  await click('start'); assert.equal((await snapshot()).kind, 'praise');
-  await click('timer'); await viewer.getByRole('heading', { name: '独立思考' }).waitFor();
-  const firstTime = (await snapshot()).secondsRemaining;
-  await viewer.waitForFunction(t => window.publicSnapshots.at(-1).secondsRemaining < t, firstTime);
-  // Keep the production interval and expiry code. Advance only its deadline.
+  await panel.getByRole('spinbutton', { name: '倒计时分钟数' }).fill('0.2');
+  await panel.getByRole('textbox', { name: '计时用途' }).fill('独立思考');
+  await panel.getByRole('button', { name: '开始倒计时' }).click();
+  assert.equal((await snapshot()).kind, 'praise');
+  await panel.getByRole('button', { name: '单独投屏计时' }).click();
+  await viewer.getByRole('heading', { name: '独立思考' }).waitFor();
+  await panel.getByRole('button', { name: '暂停' }).click();
+  await viewer.getByText('倒计时 · 已暂停', { exact: true }).waitFor();
+  const paused = await viewer.getByRole('timer').textContent();
+  await panel.getByRole('button', { name: '继续' }).click();
+  await viewer.waitForFunction(t => document.querySelector('[role="timer"]').textContent !== t, paused);
   await page.evaluate(() => {
     window.timerAudioStarts = 0;
     const Audio = window.AudioContext;
     window.AudioContext = class extends Audio { constructor(...args) { super(...args); window.timerAudioStarts++; } };
-    window.Cls.timer.end = Date.now() + 300;
   });
-  await page.getByText('时间到！', { exact: true }).waitFor();
+  await viewer.getByText('时间到', { exact: true }).waitFor({ timeout: 15_000 });
   await viewer.getByRole('timer').getByText('00:00').waitFor();
   assert.equal(await page.evaluate(() => window.timerAudioStarts), 0, 'natural timer completion stays silent');
   await click('blank'); await viewer.waitForFunction(() => document.querySelector('main').textContent === '');
   await close(); await page.locator('[data-act="view-flip"]').click();
-  await controls(); await click('stop'); assert.equal((await snapshot()).kind, 'blank');
+  await controls(); await panel.getByRole('button', { name: '结束', exact:true }).click();
+  assert.equal((await snapshot()).kind, 'blank');
   const publicLog = await viewer.evaluate(() => JSON.stringify(window.publicSnapshots));
   for (const value of [family, rank, detail]) assert(!publicLog.includes(value));
   await click('room'); await viewer.waitForFunction(() => window.publicSnapshots.at(-1).kind === 'classroom');
@@ -350,7 +355,7 @@ try {
   await panel.getByText('展示窗口已关闭').waitFor();
   await close(); await switchTo(largeId); assert.equal(application.windows().length, 1);
   await switchTo(initial.cid); await controls();
-  await click('start'); await page.waitForTimeout(650); assert.equal(application.windows().length, 1);
+  await panel.getByRole('button', { name: '开始倒计时' }).click(); await page.waitForTimeout(650); assert.equal(application.windows().length, 1);
   const temporary = application.waitForEvent('window'); await click('room'); const alternate = await temporary;
   await alternate.getByRole('heading').waitFor(); await click('close'); await panel.getByText('展示窗口已关闭').waitFor();
   assert.equal(alternate.isClosed(), true);

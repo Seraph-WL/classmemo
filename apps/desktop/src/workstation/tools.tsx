@@ -4,14 +4,15 @@ import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { ArrowLeft } from "lucide-react";
 import { AppProvider, useApp, type Page, type Route } from "../app-context";
-import { EntitySearchDialog, TaskDialog } from "../components/controls";
+import { EntitySearchDialog } from "../components/EntitySearchDialog";
+import { TaskDialog } from "../components/controls";
 import { Button, Dialog, InlineError, Loading } from "../components/ui";
 import { ShareObservationDialog } from "../components/TeacherCollaboration";
 import { TodayPage } from "../pages/Today";
 import { StudentProfile } from "../pages/Students";
 import { request } from "../api";
 import { useResource } from "../hooks";
-import type { Entity, PaperData, AssessmentData } from "@classmemo/shared";
+import { workbenchRawId, type Entity, type PaperData, type AssessmentData } from "@classmemo/shared";
 import { RecordingBar, RecordsPage } from "../pages/Records";
 import { QuestionsPage } from "../pages/Questions";
 import { PaperPreview } from "../pages/Papers";
@@ -92,7 +93,7 @@ function SelectedDocument({ page, id, onClose, gradedQuestions }: { gradedQuesti
   return <Dialog title={title} onClose={onClose}><InlineError error={item.error || "这条记录已不存在。"} retry={item.reload} /></Dialog>;
 }
 
-function Tools({ controller, host, onClose, gradedQuestions }: { gradedQuestions: GradedQuestions; controller: ToolsController; host: HTMLElement; onClose: ReturnTo }) {
+function Tools({ controller, host, onClose, gradedQuestions, daySchedule }: { daySchedule: WorkstationRuntime["daySchedule"]; gradedQuestions: GradedQuestions; controller: ToolsController; host: HTMLElement; onClose: ReturnTo }) {
   const app = useApp();
   const [phase, setPhase] = useState<"open" | "returning" | "closed">("closed");
   const open = phase === "open";
@@ -156,7 +157,7 @@ function Tools({ controller, host, onClose, gradedQuestions }: { gradedQuestions
     const page = mainDestination(app.route);
     if (!open || page || externalRequests.current.has(app.route)) setRouteHistory([]);
     else setRouteHistory(history => history.at(-1) === app.route ? history.slice(0, -1) : [...history, previous]);
-    target.current = page ? { page, classId: app.selectedClassId || undefined, section: page === "settings" ? (app.route.action === "providers" ? "ai" : app.route.action || "ai") : undefined } : undefined;
+    target.current = page ? { page, classId: app.selectedClassId || undefined, section: page === "settings" ? (app.route.action === "providers" ? "ai" : app.route.action || "ai") : page === "class" && app.route.action === "teach" ? "daily" : undefined } : undefined;
     setPhase(page ? "returning" : "open");
   }, [app.route, app.selectedClassId, open]);
   useEffect(() => {
@@ -248,7 +249,7 @@ function Tools({ controller, host, onClose, gradedQuestions }: { gradedQuestions
     };
   }, [app.confirm, app.hasUnsavedChanges, focused, host, open, phase, settingsSlot]);
   const page = sharing ? <ShareObservationDialog sourceId={app.route.id!} onClose={() => void back()} />
-    : app.route.page === "today" ? <TodayPage integrated />
+    : app.route.page === "today" ? <TodayPage daySchedule={daySchedule} />
     : app.route.page === "students" && app.route.id ? <StudentProfile id={app.route.id} onClose={() => void back()} />
     : app.route.page === "records" ? <RecordsPage />
     : app.route.page === "questions" ? <QuestionsPage reviewOnly />
@@ -276,7 +277,13 @@ function Tools({ controller, host, onClose, gradedQuestions }: { gradedQuestions
         <div data-page-content key={`${app.route.page}:${requestId}:${app.route.action || ""}`}>{page}</div>
       </main>
     ) : phase === "returning" ? null : <div className="classmemo-floating-recording"><RecordingBar /></div>}
-    {search && <EntitySearchDialog onClose={() => setSearch(false)} />}
+    {search && <EntitySearchDialog anchor={document.querySelector<HTMLElement>("#app .side .cm-search-key")} onClose={() => setSearch(false)} openStudent={item => {
+      if (behindTools) return false;
+      const native = window as Window & { stuById?: (id: string) => unknown; openStudent?: (id: string) => void };
+      const sid = workbenchRawId(item as unknown as Entity);
+      if (!native.stuById?.(sid) || !native.openStudent) return false;
+      native.openStudent(sid); return true;
+    }} />}
     {tasks && <TaskDialog onClose={() => setTasks(false)} />}
   </>;
 }
@@ -287,7 +294,7 @@ class ToolsErrorBoundary extends Component<{ children: ReactNode }, { message: s
   render() { return this.state.message ? <div className="classmemo-tool-error" role="alert"><strong>当前页面暂时无法显示</strong><p>{this.state.message}</p><Button onClick={() => this.setState({ message: "" })}>重新打开页面</Button></div> : this.props.children; }
 }
 
-export function mountTools(controller: ToolsController, onClose: ReturnTo, gradedQuestions: GradedQuestions) {
+export function mountTools(controller: ToolsController, onClose: ReturnTo, gradedQuestions: GradedQuestions, daySchedule: WorkstationRuntime["daySchedule"]) {
   const host = document.createElement("div"); host.id = "classmemo-tools"; host.dataset.open = "false";
   document.body.append(host);
   const shadow = host.attachShadow({ mode: "open" });
@@ -295,6 +302,6 @@ export function mountTools(controller: ToolsController, onClose: ReturnTo, grade
   style.textContent = styles + mathStyles + panelStyles + selectStyles + paneStyles;
   const container = document.createElement("div"); container.className = "cm-tools-root"; shadow.append(style, container);
   const root = createRoot(container);
-  root.render(<ToolsErrorBoundary><AppProvider initialRoute={{ page: "records" }}><Tools gradedQuestions={gradedQuestions} controller={controller} host={host} onClose={onClose} /></AppProvider></ToolsErrorBoundary>);
+  root.render(<ToolsErrorBoundary><AppProvider initialRoute={{ page: "records" }}><Tools daySchedule={daySchedule} gradedQuestions={gradedQuestions} controller={controller} host={host} onClose={onClose} /></AppProvider></ToolsErrorBoundary>);
   return () => { root.unmount(); host.remove(); };
 }

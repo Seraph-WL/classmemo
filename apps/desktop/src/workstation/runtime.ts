@@ -251,7 +251,20 @@ export function createPrintProxy(bridge: DesktopBridge, onError: (message: strin
 }
 
 export type MainPage = "class" | "students" | "qpaper" | "scores" | "timetable" | "settings" | "qbank";
+export interface DayPeriod {
+  id: string;
+  period: string;
+  start: string;
+  end: string;
+  title: string;
+  room: string;
+  kind: string;
+  classId?: string;
+  changed: boolean;
+  cancelled: boolean;
+}
 export interface WorkstationRuntime {
+  daySchedule: (date: string) => DayPeriod[];
   gradedQuestions: (assessmentId: string) => Record<string, string[]>;
   returnTo: (page?: MainPage, classId?: string, section?: string) => Promise<void>;
   flush: () => Promise<void>;
@@ -490,10 +503,14 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       if (switchDemo) { switchDemo.textContent = "示例班级 · 开始录入"; demo?.replaceChildren(switchDemo); }
       const search = document.querySelector("#app .side .search");
       if (search) {
-        const key = document.createElement("button"); key.type = "button"; key.className = "cm-search-key";
-        key.dataset.act = "cm-search"; key.setAttribute("aria-label", "搜索工作空间"); key.title = "搜索工作空间";
-        key.textContent = bridge.platform === "darwin" ? "⌘K" : "Ctrl K";
-        search.append(key);
+        const trigger = document.createElement("button"); trigger.type = "button"; trigger.className = "cm-search-key";
+        trigger.dataset.act = "cm-search"; trigger.setAttribute("aria-label", "搜索工作空间"); trigger.title = "搜索工作空间";
+        trigger.setAttribute("aria-haspopup", "dialog"); trigger.setAttribute("aria-expanded", "false");
+        const icon = search.querySelector("svg");
+        if (icon) { icon.setAttribute("aria-hidden", "true"); trigger.append(icon); }
+        const label = document.createElement("span"); label.textContent = "搜索";
+        const hint = document.createElement("kbd"); hint.textContent = bridge.platform === "darwin" ? "⌘K" : "Ctrl K";
+        trigger.append(label, hint); search.replaceChildren(trigger);
       }
       const tasks = document.createElement("button"); tasks.className = "cm-utility";
       tasks.type = "button"; tasks.dataset.act = "cm-tasks"; tasks.title = "后台任务"; tasks.setAttribute("aria-label", tasks.title);
@@ -501,8 +518,8 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       foot.querySelector("nav")?.append(tasks);
     }
     document.getElementById("fsBtn")?.remove();
-    document.querySelectorAll<HTMLElement>("#app .side .nav a, #app .nav-gh, #app .side .me").forEach(link => {
-      const label = link.querySelector(".t, .me-name")?.textContent;
+    document.querySelectorAll<HTMLElement>("#app .side .nav a, #app .nav-gh").forEach(link => {
+      const label = link.querySelector(".t")?.textContent;
       if (label) { link.title = label; link.setAttribute("aria-label", label); }
     });
     sidebar.mount();
@@ -533,6 +550,15 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   if (renderRail) upstream.Cls.renderRail = function (element?: HTMLElement) {
     renderRail.call(this, element);
     const rail = element || document.getElementById("rail");
+    if (!rail || upstream.UI.page !== "class") return;
+    // The cross-class timetable and totals belong to Today. Keep this rail in the classroom context.
+    rail?.querySelector(".rail-date")?.closest(".rail-sec")?.remove();
+    rail?.querySelector('.rail-sec > .rail-k > [data-page="timetable"]')?.closest(".rail-sec")?.remove();
+    const currentClass = upstream.S.settings.cur;
+    const otherClassTodos = new Set(upstream.S.todos.filter((todo: Upstream) => todo.cid && todo.cid !== currentClass).map((todo: Upstream) => todo.id));
+    rail?.querySelectorAll<HTMLInputElement>('.todo [data-chg="todo-done"]').forEach(input => {
+      if (otherClassTodos.has(input.dataset.id)) input.closest(".todo")?.remove();
+    });
     const privacy = rail?.querySelector(".privacy");
     const storage = privacy?.querySelector("span");
     if (storage) storage.textContent = "教学数据已保存在本机";
@@ -737,7 +763,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     return !disposed && !queue.status.dirty && !hasWorkspaceDirty(bridge) &&
       !focus?.matches("input,textarea,select,[contenteditable=true]") &&
       !document.querySelector("[data-desktop-settings]")?.shadowRoot?.querySelector('[role="dialog"]') &&
-      !document.querySelector("[data-class-picker-open], .cm-role-options[open], #modalHost .modal, #drawerHost .drawer, #welcome, #stage.picking, html[data-cm-resizing-sidebar]") &&
+      !document.querySelector('[data-class-picker-open], .cm-search-key[aria-expanded="true"], .cm-role-options[open], #modalHost .modal, #drawerHost .drawer, #welcome, #stage.picking, html[data-cm-resizing-sidebar]') &&
       !document.querySelector("#classmemo-tools[data-open=true]") &&
       !upstream.Cls?.down && !upstream.QM?.run && !upstream.AI?.busy;
   };
@@ -854,6 +880,16 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   }
   return {
     flush: () => queue.flush(), context, status: () => queue.status, refresh,
+    daySchedule: date => upstream.lessonsOn(date).map((entry: Upstream): DayPeriod => {
+      const slot = entry.slot || entry.base || {};
+      const cls = slot.cid && upstream.clsById(slot.cid);
+      return {
+        id: entry.pid, period: entry.p.name, start: entry.p.start, end: entry.p.end,
+        title: cls?.name || slot.note || slot.kind || "课程", room: slot.room || "", kind: slot.kind || "",
+        classId: cls ? repository.entityId("class", cls.id) : undefined,
+        changed: entry.changed, cancelled: entry.cancelled,
+      };
+    }).sort((a: DayPeriod, b: DayPeriod) => upstream.timeMin(a.start) - upstream.timeMin(b.start)),
     gradedQuestions: (assessmentId) => {
       const eid = repository.rawKey("assessment", assessmentId);
       const pid = eid && upstream.examById(eid)?.paper;
@@ -876,11 +912,20 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       await refresh();
       if (page) {
         const cid = classId && repository.rawKey("class", classId);
-        if (cid && upstream.S.settings.cur !== cid && upstream.clsById?.(cid)) {
-          upstream.S.settings.cur = cid; upstream.save(); upstream.UI.shell();
+        const switching = cid && upstream.S.settings.cur !== cid && upstream.clsById?.(cid);
+        if (page === "class" && switching) {
+          upstream.switchCls(cid);
+        } else {
+          if (switching) {
+            upstream.S.settings.cur = cid; upstream.save(); upstream.UI.shell();
+          }
+          if (page === "students" && cid) upstream.Stu.q = "";
+          upstream.UI.go(page, section ? { sec: section } : page === "students" && cid ? { sec: cid } : undefined);
         }
-        if (page === "students" && cid) upstream.Stu.q = "";
-        upstream.UI.go(page, section ? { sec: section } : page === "students" && cid ? { sec: cid } : undefined);
+        if (page === "class" && section === "daily" && upstream.Cls.mode !== "daily") {
+          const teach = document.querySelector<HTMLElement>('#dock [data-act="cls-mode"][data-mode="daily"]');
+          if (teach) upstream.UI.act["cls-mode"](teach);
+        }
       } else if (studentDrawer && upstream.stuById?.(studentDrawer.sid)) {
         upstream.openStudent(studentDrawer.sid, studentDrawer.tab);
       }

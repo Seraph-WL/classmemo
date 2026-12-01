@@ -149,6 +149,16 @@ pub fn list(c: &Connection, p: &Value) -> Result<Value> {
                     };
                     (sql, SqlValue::Text(tag.into()))
                 }
+                "lessonPlansOnly" => {
+                    match value.as_bool() {
+                        Some(true) => (
+                            "kind='lesson' AND NOT (json_extract(data,'$.upstream.namespace') IS ? AND json_extract(data,'$.upstream.collection') IS 'changes')".into(),
+                            SqlValue::Text("teacher-workbench-v3".into()),
+                        ),
+                        Some(false) => continue,
+                        None => bail!("Invalid params: lessonPlansOnly filter must be boolean"),
+                    }
+                }
                 "homeworkId" => {
                     let id = value.as_str().filter(|s| !s.is_empty()).ok_or_else(|| {
                         anyhow::anyhow!("Invalid params: homeworkId must be text")
@@ -231,7 +241,16 @@ pub fn list(c: &Connection, p: &Value) -> Result<Value> {
     )?;
     values.push((limit as i64).into());
     values.push((offset as i64).into());
-    let mut stmt=c.prepare(&format!("SELECT {COLUMNS} FROM entities WHERE {condition} ORDER BY updated_at DESC,id ASC LIMIT ? OFFSET ?"))?;
+    let order = match p.get("orderBy") {
+        None | Some(Value::Null) => "updated_at DESC,id ASC",
+        Some(value) if value == "dueAt" && p["kind"] == "todo" => {
+            "julianday(json_extract(data,'$.dueAt')) ASC NULLS LAST,updated_at DESC,id ASC"
+        }
+        _ => bail!("Invalid params: unsupported sort order"),
+    };
+    let mut stmt = c.prepare(&format!(
+        "SELECT {COLUMNS} FROM entities WHERE {condition} ORDER BY {order} LIMIT ? OFFSET ?"
+    ))?;
     let items = stmt
         .query_map(params_from_iter(values.iter()), row)?
         .collect::<rusqlite::Result<Vec<_>>>()?;

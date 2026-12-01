@@ -60,7 +60,7 @@ const outgoingStatus: Record<TeacherOutgoing["status"], string> = {
   queued: "待发送", cancelling: "待确认撤回", delivered: "已送达", followup: "已建待办", replied: "已反馈", cancelled: "已撤回", paused: "待确认", withdrawing: "待确认作废", withdrawn: "已作废",
 };
 
-export function CollaborationInbox({ studentId }: { studentId?: string }) {
+export function CollaborationInbox({ studentId, allClasses = false }: { studentId?: string; allClasses?: boolean }) {
   const model = useTeacherCollaboration();
   const app = useApp();
   const [tab, setTab] = useState<InboxTab>("open");
@@ -68,9 +68,13 @@ export function CollaborationInbox({ studentId }: { studentId?: string }) {
   const [connections, setConnections] = useState(false);
   const [selected, setSelected] = useState("");
   const [source, setSource] = useState("");
-  const classId = studentId ? "" : app.selectedClassId;
+  const classId = allClasses || studentId ? "" : app.selectedClassId;
   const items = model.state?.items.filter(i => (!studentId || i.studentId === studentId) && (!classId || i.classId === classId)) || [];
   const membership = (id: string) => model.state?.memberships.find(m => m.id === id);
+  const classLabel = (id?: string) => {
+    const name = app.classes.find(c => c.id === id)?.data.name;
+    return name ? name + " · " : "";
+  };
   const sent = model.state?.outbox.filter(i => (!studentId || i.studentId === studentId) && (!classId || membership(i.membershipId)?.localClassId === classId)) || [];
   const active = items.filter(i => i.status !== "replied" && i.status !== "withdrawn");
   const open = active.filter(i => i.followUp);
@@ -88,9 +92,9 @@ export function CollaborationInbox({ studentId }: { studentId?: string }) {
       <InlineError error={model.error} />
       {!model.state ? !model.error && <Loading /> : !count ? <p className="subtle">{emptyLabels[tab]}</p> :
         tab === "sent" ? sent.slice(start, start + 6).map(i => <button key={i.id} className="collab-message" onClick={() => setSource(i.eventId)}>
-          <span><strong>{[i.studentName, membership(i.membershipId)?.subject || "课堂观察"].filter(Boolean).join(" · ")}</strong><small>发给 {membership(i.membershipId)?.homeroomName || "原班主任"} · {i.date}</small></span><Badge>{outgoingStatus[i.status]}</Badge>
+          <span><strong>{[i.studentName, membership(i.membershipId)?.subject || "课堂观察"].filter(Boolean).join(" · ")}</strong><small>{allClasses && classLabel(membership(i.membershipId)?.localClassId)}发给 {membership(i.membershipId)?.homeroomName || "原班主任"} · {i.date}</small></span><Badge>{outgoingStatus[i.status]}</Badge>
         </button>) : display.slice(start, start + 6).map(i => <button key={i.id} className="collab-message" onClick={() => setSelected(i.id)}>
-          <span><strong>{i.studentName} · {i.status === "withdrawn" ? "已作废的课堂观察" : i.text}</strong><small>{i.teacherName} · {i.subject} · {i.date}</small></span><Badge>{incomingStatus(i)}</Badge>
+          <span><strong>{i.studentName} · {i.status === "withdrawn" ? "已作废的课堂观察" : i.text}</strong><small>{allClasses && classLabel(i.classId)}{i.teacherName} · {i.subject} · {i.date}</small></span><Badge>{incomingStatus(i)}</Badge>
         </button>)}
       {(count > 6 || page > 0) && <Pagination page={page} total={count} pageSize={6} onChange={setPage} />}
     </div>

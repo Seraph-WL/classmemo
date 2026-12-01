@@ -24,7 +24,7 @@ export function classroomDailyRail(u: Upstream, resizeRoom: () => void) {
     const classroom = u.UI.page === 'class' && !app.hasAttribute('data-workspace-page');
     const size = sizeClass();
     const open = classroom && (expanded[size] ?? (size === 'wide'));
-    const label = open ? '收起今日概况' : '展开今日概况';
+    const label = open ? '收起课堂概况' : '展开课堂概况';
     if (classroom && !open && rail.contains(document.activeElement)) button.focus({preventScroll:true});
     pane.hidden = !classroom;
     app.classList.toggle('rail-open', open);
@@ -58,8 +58,8 @@ export function classroomDailyRail(u: Upstream, resizeRoom: () => void) {
       if (!pane?.isConnected) {
         pane = document.createElement('aside');
         pane.className = 'cm-overview';
-        pane.setAttribute('aria-label', '今日概况');
-        pane.innerHTML = '<header><strong>今日概况</strong><button type="button" class="cm-overview-toggle"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/><path class="cm-overview-chevron" d="m8.5 9 3 3-3 3"/></svg></button></header>';
+        pane.setAttribute('aria-label', '课堂概况');
+        pane.innerHTML = '<header><strong>课堂概况</strong><button type="button" class="cm-overview-toggle"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/><path class="cm-overview-chevron" d="m8.5 9 3 3-3 3"/></svg></button></header>';
         content.before(pane);
         rail = content;
         rail.tabIndex = -1;

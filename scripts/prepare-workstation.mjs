@@ -108,7 +108,13 @@ const themedCss = css.replace(/(background(?:-color)?:\s*)#fff(?:fff)?(?=\s*[;}]
 for (const [color, token] of [['#dcebfd', 'high'], ['#eef5fe', 'above'], ['#fdf3df', 'below'], ['#fdecea', 'low']]) {
   script = replaceUnique(script, "return 'background:" + color + "';", "return 'background:var(--heat-" + token + "," + color + ")';");
 }
-script = replaceUnique(script, '<div class="brand-name">教师班主任工作台</div>', '<div class="brand-name">ClassMemo</div>');
+script = replaceUnique(script, `<div class="brand-name">教师班主任工作台</div><div class="brand-sub">' + esc(brandSub()) + '</div>`, '<div class="brand-name">ClassMemo</div>');
+// The shell and refreshSide both draw this profile. Keep its name available when
+// the icon rail hides the visible label, including immediately after a rename.
+const oldProfile = `<div class="me-name">' + esc(t.name) + '</div><div class="me-sub">' + esc(meSub()) + '</div></div>`;
+const profile = `<div id="cm-profile-name" class="me-name">' + esc(t.name) + '</div><span id="cm-profile-action" hidden>个人资料</span></div>`;
+for (const end of ['</button>', "';"]) script = replaceUnique(script, oldProfile + end, profile + end);
+script = replaceUnique(script, '<button class="me" data-act="go"', '<button class="me" aria-labelledby="cm-profile-name cm-profile-action" title="个人资料" data-act="go"');
 script = replaceUnique(script, "S.settings.stage = stg; S.settings.periods = periodsPreset(stg);",
   "S.settings.stage = stg; S.settings.periods = periodsPreset(stg); S.settings.grade = $('#welcome')?.dataset.grade || '';");
 // The welcome screen preserves class order when a teacher selects a different homeroom.

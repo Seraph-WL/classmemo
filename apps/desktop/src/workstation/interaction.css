@@ -68,7 +68,6 @@
   .score-layout .exam-list { flex-direction: row; overflow: auto; padding: 2px; }
   .score-layout .exam-item { flex: 0 0 min(200px, 74%); }
 }
-.side .brand-sub, .side .me-name, .side .me-sub { overflow: hidden; text-overflow: ellipsis; }
 .cm-toast-message { overflow-wrap: anywhere; white-space: pre-wrap; }
 body > .toast {
   bottom: max(18px, env(safe-area-inset-bottom)); width: max-content;

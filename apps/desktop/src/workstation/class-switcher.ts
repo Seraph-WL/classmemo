@@ -30,11 +30,8 @@ export function installClassSwitcher(u: Upstream) {
       const focused = (document.activeElement as HTMLElement)?.closest<HTMLElement>('[data-cid]')?.dataset.cid;
       bar = host;
       signature = key;
-      const shortcuts = classes.length <= 3 ? classes.filter(c => c.id !== current.id) : [];
       host.innerHTML = '<button type="button" class="cm-class-trigger" popovertarget="cm-class-picker" aria-haspopup="dialog" title="'+esc(current.name)+' · 切换班级" aria-label="切换班级，当前'+esc(current.name)+'">'+
         '<i class="cdot"></i><b>'+esc(current.name)+'</b>'+(u.isHr(current.id) ? '<small>班主任</small>' : '')+arrow+'</button>'+
-        (shortcuts.length ? '<div class="cm-class-shortcuts">'+shortcuts.map(c =>
-          '<button type="button" data-act="cls-switch" data-cid="'+esc(c.id)+'" title="'+esc(c.name)+'">'+esc(c.name)+'</button>').join('')+'</div>' : '')+
         '<span class="cm-class-live"></span><div id="cm-class-picker" popover="auto" role="dialog" aria-label="切换班级">'+
         (classes.length >= 6 ? '<input type="search" class="inp" aria-label="搜索班级" placeholder="班名、班号或拼音首字母">' : '')+
         '<div class="cm-class-options"></div><footer><button type="button" data-act="cls-new">＋ 新建班级</button>'+
@@ -103,7 +100,6 @@ export function installClassSwitcher(u: Upstream) {
     const live = host.querySelector<HTMLElement>('.cm-class-live')!;
     const status = u.currentLesson(current.id) ? u.clsStatusText(current) : '';
     if (live.innerHTML !== status) live.innerHTML = status;
-    host.toggleAttribute('data-live-lesson', !!status);
   }
   u.renderClsBar = render;
   // The classroom grid and the bar's own container query own its width.

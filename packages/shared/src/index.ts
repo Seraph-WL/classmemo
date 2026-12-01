@@ -5,6 +5,7 @@ export * from './workstation';
 export * from './character-catalog';
 export * from './characters';
 export * from './classroom';
+export * from './lesson-timer';
 export * from './seating';
 
 export * from './homework';

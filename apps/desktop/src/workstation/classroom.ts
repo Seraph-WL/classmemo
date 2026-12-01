@@ -1,3 +1,4 @@
+import { installLessonTimer } from './class-timer';
 import { installClassSwitcher } from './class-switcher';
 import { registerSlideProjector } from './slide-projector';
 import { classroomHonors } from './ink-honors';
@@ -11,18 +12,26 @@ import { action, birthdayDialog, button, feedbackDialog, history, historyRow, re
 import { classroomView, escapeMarkup as esc, preferences, roomSnapshot, studentClass, subjectPraiseContext, undoPraise, type Praise } from './classroom-model';
 
 const labels = { slide: '教学课件', classroom: '班级座位', birthday: '生日祝福', praise: '课堂表扬', timer: '课堂计时', blank: '空白屏' };
-type Timer = { end: number; label: string };
-const remaining = (t?: Timer | null) => t ? Math.max(0, Math.ceil((t.end - Date.now()) / 1000)) : 0;
 const toolsIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 8h9m4 0h3M4 16h3m4 0h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg>';
 const displayIcon = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>';
 
 export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void {
   const ui = u.UI, restore: (() => void)[] = [];
+  const timers = installLessonTimer(u, syncProjectedTimer, () => {
+    const current = timers.current();
+    if (current) void publish({ kind: 'timer', title: current.label || '课堂计时', view: classroomView(u),
+      className: u.curCls()?.name ?? '', timer: current.clock }).catch(e => ui.toast(errorMessage(e)));
+  });
+  restore.push(timers.dispose);
+  function activeBoard() {
+    const board = readInkBoard(u.curCls()), current = timers.current();
+    return current ? { ...board, open: current.boardOpen } : board;
+  }
   if (u.ART) {
     const art = u.ART;
     const oldLayout = art.layout, oldScene = art.scene;
     art.layout = inkLayout;
-    art.scene = (data: Parameters<typeof inkScene>[0]) => inkScene({ ...data, honors: classroomHonors(u.curCls(), u.S.points), chalkboard: readInkBoard(u.curCls()) }, {
+    art.scene = (data: Parameters<typeof inkScene>[0]) => inkScene({ ...data, honors: classroomHonors(u.curCls(), u.S.points), chalkboard: activeBoard(), timer: timers.timer() }, {
       layout: (...args) => art.layout(...args),
       studentFigure: (...args) => art.studentFigure(...args),
       studentFront: (...args) => art.studentFront(...args),
@@ -32,12 +41,21 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     });
     restore.push(() => { art.layout = oldLayout; art.scene = oldScene; });
   }
-  restore.push(installInkClassActions(u));
+  restore.push(installInkClassActions(u, timers.current));
   let open = false, revision = 0, publicClassId: string | undefined;
   let dutyClassId: string | undefined, date = new Date().toDateString();
-  const currentRoom = (title?: string) => roomSnapshot(u, title, !!dutyClassId && u.curCls()?.id === dutyClassId);
+  function currentRoom(title?: string) {
+    const room = roomSnapshot(u, title, !!dutyClassId && u.curCls()?.id === dutyClassId);
+    const timer = timers.timer();
+    if (timer) {
+      room.timer = { ...timer };
+      // While the clock occupies the smartboard, keep its underlying lesson text private.
+      room.chalkboard = { ...activeBoard(), screen: '' };
+    }
+    return room;
+  }
   let pendingOpen: symbol | undefined;
-  let selected: ClassroomSnapshot | undefined, publishedTimer: Timer | undefined;
+  let selected: ClassroomSnapshot | undefined, publishedTimer: ReturnType<typeof timers.current>;
   function hook(target: Upstream, key: string, wrap: (old: (...args: any[]) => any) => (...args: any[]) => any) {
     const old = target?.[key];
     if (typeof old !== 'function') return;
@@ -133,11 +151,6 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
       if (out.textContent !== label) out.textContent = label;
       out.dataset.open = String(open);
       action(panel, 'blank').disabled = !open; action(panel, 'close').disabled = !open;
-      const seconds = remaining(u.Cls?.timer);
-      action(panel, 'timer').disabled = seconds === 0;
-      const clock = panel.querySelector<HTMLElement>('[data-clock]')!;
-      const time = seconds ? String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0') : '尚未计时';
-      if (clock.textContent !== time) clock.textContent = time;
     }
   }
   const unsubscribe = bridge.subscribeClassroom?.(value => {
@@ -152,7 +165,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     if (!open) pendingOpen = attempt;
     if (snapshot.kind === 'classroom') publicClassId = u.curCls()?.id;
     selected = snapshot;
-    publishedTimer = snapshot.kind === 'timer' ? u.Cls.timer : undefined;
+    publishedTimer = snapshot.kind === 'timer' ? timers.current() : undefined;
     try { await bridge.presentClassroom(snapshot, mode); }
     catch (error) {
       if (revision === ticket) { selected = previous; publishedTimer = previousTimer; }
@@ -184,6 +197,11 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
   function blank() {
     update({ kind: 'blank', className: '', title: '', view: classroomView(u) });
   }
+  function syncProjectedTimer() {
+    if (!(open || pendingOpen) || selected?.kind !== 'timer' || !publishedTimer) return;
+    if (!timers.has(publishedTimer)) { blank(); return; }
+    update({ ...selected, timer: { ...publishedTimer.clock } });
+  }
   const heartbeat = setInterval(() => {
     const today = new Date().toDateString();
     if (today !== date) {
@@ -193,10 +211,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
       else if (open && selected?.kind === 'classroom' && selected.duty && publicClassId === u.curCls()?.id) update(currentRoom(selected.title));
       if (document.querySelector('#dutyBody')) u.renderDutyModal(false);
     }
-    if (open && selected?.kind === 'timer') {
-      const seconds = publishedTimer === u.Cls.timer ? remaining(publishedTimer) : 0;
-      update({ ...selected, secondsRemaining: seconds });
-    }
+    timers.tick();
     if (document.querySelector('.cm-controls')) status();
   }, 500);
 
@@ -205,7 +220,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     const prefs = preferences(u);
     const cls = u.curCls();
     const boardTools = cls && u.Cls.L?.flip ? '<section class="cm-group"><h3>课堂板书</h3><div class="cm-buttons">' +
-      button('edit-board', '编辑板书') + button('slide-board', readInkBoard(cls).open ? '合上黑板' : '拉开黑板') + '</div></section>' : '';
+      button('edit-board', '编辑板书') + button('slide-board', activeBoard().open ? '合上黑板' : '拉开黑板') + '</div></section>' : '';
     const cornerTools = cls ? '<section class="cm-group"><h3>教室角落</h3><div class="cm-buttons">' +
       button('book-corner', '图书角') + button('english-corner', '英语角') +
       (u.isHr(cls.id) ? button('duty-roster', '值日表') : '') + '</div></section>' : '';
@@ -215,9 +230,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     ui.modal({ title: '课堂工具', cls: 'cm-modal cm-controls', noFocus: true, foot: false,
       body: '<section class="cm-group"><header><h3>课堂展示</h3><span data-status></span></header><input class="inp" name="topic" aria-label="公开课题" maxlength="120" placeholder="公开课题（可选）" value="' + esc(selected?.kind === 'classroom' && selected.title !== '我们的教室' ? selected.title : '') + '">' + dutyOption + '<div class="cm-buttons">' +
         button('room', '窗口投屏', true) + button('blank', '清空展示') + button('close', '关闭展示') + '</div><p class="cm-hint">窗口投屏适合拖动或共享。课堂右上角可全屏投屏，优先使用扩展屏。按 Esc 返回窗口。</p></section>' +
-        boardTools + cornerTools + '<section class="cm-group"><header><h3>课堂计时</h3><output data-clock></output></header><div class="cm-timer"><label><input id="timerMin" class="inp" type="number" min="1" max="120" value="3" aria-label="计时分钟"> 分钟</label>' +
-        '<input id="timerLabel" class="inp" maxlength="100" placeholder="用途（可选）" aria-label="计时用途">' + button('start', '开始') + '</div><div class="cm-buttons">' +
-        button('timer', '展示计时') + button('stop', '结束计时') + '</div></section>' +
+        boardTools + cornerTools + '<section class="cm-group"><h3>课堂计时</h3>' + timers.fields() + '</section>' +
         '<div class="cm-buttons cm-group">' + button('feedback', '记录课堂表现') + button('birthday', '制作生日贺卡') + '</div>' +
         '<section class="cm-group"><h3>课堂偏好</h3><div class="cm-prefs">' + pref('birthdays', '显示生日提醒') + pref('pointByDefault', '记录表现时默认加 1 分') + pref('motion', '展示贺卡时使用轻动效') + '</div></section>',
       mount(host: HTMLElement) {
@@ -236,19 +249,13 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
           bind('edit-board', () => ui.act['cm-board-edit']());
           bind('slide-board', () => {
             ui.act['cm-board-toggle']();
-            action(host, 'slide-board').textContent = readInkBoard(cls).open ? '合上黑板' : '拉开黑板';
+            action(host, 'slide-board').textContent = activeBoard().open ? '合上黑板' : '拉开黑板';
           });
         }
         bind('room', () => publish(currentRoom(host.querySelector<HTMLInputElement>('[name="topic"]')!.value.trim() || '我们的教室'), 'windowed'));
         bind('blank', blank);
         bind('close', async () => { await bridge.closeClassroom?.(); });
-        bind('start', () => { ui.act['timer-go'](action(host, 'start')); status(); });
-        bind('stop', () => { ui.act['timer-stop'](); status(); });
-        bind('timer', async () => {
-          const timer: Timer | null = u.Cls.timer;
-          if (!remaining(timer)) throw Error('请先开始计时。');
-          await publish({ kind: 'timer', title: timer!.label || '课堂倒计时', view: classroomView(u), className: u.curCls()?.name ?? '', secondsRemaining: remaining(timer) });
-        });
+        timers.sync();
         bind('feedback', () => feedbackDialog(u, publish));
         bind('birthday', () => birthdayDialog(u, bridge, publish));
         for (const input of host.querySelectorAll<HTMLInputElement>('[data-pref]')) input.onchange = () => {
@@ -313,7 +320,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     old(...args);
     dailyRail.mount();
     document.querySelector('.class-page .top-tools')?.insertAdjacentHTML('beforeend', '<button class="btn btn-light cm-classroom-entry" data-act="cm-classroom">' + toolsIcon + '</button><button class="btn btn-light cm-fullscreen-room" data-act="cm-fullscreen-room" aria-label="全屏投屏" title="打开独立学生投屏，Esc 退出全屏">' + displayIcon + '<span>全屏投屏</span></button>');
-    status();
+    status(); timers.sync();
   });
   // Resolve membership within this class, including students who also belong to another class.
   hook(u, 'dutyDay', () => (cid: string, weekday: number) => {

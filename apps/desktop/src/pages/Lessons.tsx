@@ -49,7 +49,7 @@ export function LessonsPage() {
   const dateTo = localDate(days[6]);
   const lessons = useEntities<LessonData>("lesson", {
     classId: app.selectedClassId || undefined,
-    filters: view === "week" ? { dateFrom, dateTo } : undefined,
+    filters: { lessonPlansOnly: true, ...(view === "week" ? { dateFrom, dateTo } : {}) },
     limit: view === "week" ? 100 : 30,
     offset: view === "week" ? 0 : page * 30,
   });

@@ -1,3 +1,4 @@
+import type { LessonTimer } from './lesson-timer';
 import { validDeskRows, validDeskSizes, type RoomSeating } from './seating';
 import { sanitizeCharacterLook, type CharacterLook } from './character-catalog';
 
@@ -22,6 +23,7 @@ export interface ClassroomSnapshot {
   duty?: { date: string; ids: string[] };
   scenery?: { sideSpace: number; teacherIcon: 'bun' | 'swoop' };
   secondsRemaining?: number;
+  timer?: LessonTimer;
   celebrating?: boolean;
 }
 
@@ -37,6 +39,8 @@ export function sameCharacterLook(a?: CharacterLook, b?: CharacterLook) {
 /** Ignore the timer's remaining seconds so a tick can update its text in place. */
 export function samePresentationContent(a: ClassroomSnapshot, b: ClassroomSnapshot) {
   if (a.kind !== b.kind || a.view !== b.view || a.title !== b.title || a.className !== b.className || a.message !== b.message) return false;
+  if (a.timer?.mode !== b.timer?.mode || a.timer?.milliseconds !== b.timer?.milliseconds ||
+      a.timer?.runningSince !== b.timer?.runningSince) return false;
   if (a.kind === 'classroom') return a.scenery?.sideSpace === b.scenery?.sideSpace &&
     a.scenery?.teacherIcon === b.scenery?.teacherIcon && a.teacherLookIndex === b.teacherLookIndex &&
     a.looks?.length === b.looks?.length && (a.looks ?? []).every((look, i) => sameCharacterLook(look, b.looks![i])) &&
@@ -160,6 +164,13 @@ export function sanitizeClassroomSnapshot(input: unknown): ClassroomSnapshot {
       result.studentLook = look;
     }
     if (typeof source.celebrating === 'boolean') result.celebrating = source.celebrating;
+  }
+  if ((kind === 'timer' || kind === 'classroom') && source.timer !== undefined) {
+    const { mode, milliseconds, runningSince } = record(source.timer);
+    if ((mode !== 'stopwatch' && mode !== 'countdown') || typeof milliseconds !== 'number' ||
+        !Number.isSafeInteger(milliseconds) || milliseconds < 0 || (runningSince !== null &&
+        (typeof runningSince !== 'number' || !Number.isSafeInteger(runningSince) || runningSince < 0))) throw Error('课堂计时时间无效。');
+    result.timer = { mode, milliseconds, runningSince };
   }
   if (kind === 'timer' && source.secondsRemaining !== undefined) {
     const seconds = source.secondsRemaining;

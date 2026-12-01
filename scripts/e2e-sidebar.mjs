@@ -41,13 +41,20 @@ async function widthIs(width,description) {
 async function labelsVisible(expected) {
   const nav=side.getByRole('link',{name:'课堂',exact:true});
   assert(await nav.isVisible()); assert.equal(await nav.locator('.t').isVisible(),expected);
-  for (const button of await side.locator('.nav a:visible,.nav-gh:visible,.cm-utility:visible,.me:visible,.cm-search-key:visible').all()) {
+  for (const button of await side.locator('.nav a:visible,.nav-gh:visible,.cm-utility:visible,.cm-search-key:visible').all()) {
     assert((await button.getAttribute('aria-label'))?.trim());
     assert((await button.getAttribute('title'))?.trim());
   }
+  assert.equal(await side.locator('.brand-sub,.me-sub').count(),0);
+  const profile = side.getByRole('button',{name:/个人资料$/});
+  assert(await profile.isVisible());
+  const portrait = await profile.locator('.ava').boundingBox();
+  assert.equal(portrait.width,32); assert.equal(portrait.height,32);
+  assert.equal(await profile.locator('.ava').getAttribute('viewBox'),'-46 -50 92 92');
+  assert.equal((await side.locator('.brand-mark').boundingBox()).width,40);
 }
 async function toggle(name) { await side.getByRole('button',{name,exact:true}).click(); }
-function overview(open) { return page.getByRole('button', {name: open ? '收起今日概况' : '展开今日概况', exact:true}); }
+function overview(open) { return page.getByRole('button', {name: open ? '收起课堂概况' : '展开课堂概况', exact:true}); }
 async function verifyTwoColumns(destination, embedded = false) {
   await page.waitForFunction(({ destination, embedded }) => {
     const current = document.getElementById('app').dataset.workspacePage;
@@ -56,7 +63,7 @@ async function verifyTwoColumns(destination, embedded = false) {
   const main = page.locator(embedded ? '#app > #classmemo-tools' : '#app > #main');
   await main.waitFor();
   assert.equal(await page.locator('.cm-overview').isVisible(), false, destination + ' has no overview strip');
-  assert.equal(await page.getByRole('button', {name:/^(展开|收起)今日概况$/}).count(), 0);
+  assert.equal(await page.getByRole('button', {name:/^(展开|收起)课堂概况$/}).count(), 0);
   const left = await side.evaluate(el => el.getBoundingClientRect().right);
   const bounds = await main.evaluate(el => {
     const rect = el.getBoundingClientRect();
@@ -158,6 +165,22 @@ try {
   await page.locator('[data-m="demo"]').click(); await page.locator('[data-act="w-go"]').click();
   await page.locator('#stage .scene-svg').waitFor(); await page.evaluate(()=>window.classmemoWorkbench.flush());
   await widthIs(200,'wide default'); await labelsVisible(true);
+  const classSwitch = page.getByRole('button',{name:/^切换班级/});
+  assert.equal(await page.locator('#clsBar button:visible').count(),1);
+  await classSwitch.click();
+  assert.equal(await page.getByRole('dialog',{name:'切换班级'}).locator('[data-act="cls-switch"]').count(),3);
+  await page.keyboard.press('Escape');
+  const teacherName = await page.evaluate(() => window.S.settings.teacher.name);
+  const longName = '王老师 · 跨学科教学与研究共同体';
+  const refreshProfile = name => page.evaluate(next => {
+    window.S.settings.teacher.name = next;
+    window.UI.refreshSide();
+  },name);
+  await refreshProfile(longName);
+  assert(await side.getByRole('button',{name:longName+' 个人资料'}).isVisible());
+  const label = side.locator('.me-name');
+  assert(await label.evaluate(el => el.scrollWidth > el.clientWidth));
+  await refreshProfile(teacherName);
   const previousView=await page.locator('#stageInner').evaluate(el=>el.style.transform);
   await drag(101); await widthIs(301,'pointer resize');
   await page.waitForFunction(before=>document.querySelector('#stageInner').style.transform!==before,previousView);

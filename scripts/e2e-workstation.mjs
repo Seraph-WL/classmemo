@@ -1,3 +1,4 @@
+import { pinyin } from "pinyin-pro";
 import { launchDesktop, closeDesktop } from './fixtures/desktop-session.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, rm, readFile, writeFile } from 'node:fs/promises';
@@ -271,15 +272,39 @@ try {
   await page.locator('#app .side [data-act="cm-search"]').click();
   const workspaceSearch = page.getByRole('dialog', {name:'搜索工作空间'});
   await workspaceSearch.waitFor();
-  await workspaceSearch.getByRole('searchbox', {name:'搜索工作空间'}).fill(fixtureStudentName);
-  await workspaceSearch.getByRole('button').filter({hasText:fixtureStudentName}).first().waitFor();
+  const searchBox = workspaceSearch.getByRole('combobox', {name:'搜索工作空间'});
+  const syllables = pinyin(fixtureStudentName, {type:'array', surname:'head', toneType:'none'});
+  const matchingStudent = workspaceSearch.getByRole('option').filter({hasText:fixtureStudentName}).first();
+  for (const term of [fixtureStudentName, syllables.join(''), syllables.map(s => s[0]).join('').toUpperCase(), String(selected.student.no)]) {
+    await searchBox.fill(term);
+    await matchingStudent.waitFor();
+  }
+  await searchBox.dispatchEvent('compositionstart');
+  await searchBox.press('Enter');
+  assert(await searchBox.isVisible(), 'committing a Chinese IME candidate must not open a profile');
+  await searchBox.dispatchEvent('compositionend');
+  await searchBox.fill('');
+  await searchBox.press('ArrowDown');
+  assert.equal(await workspaceSearch.locator('[aria-selected="true"]').textContent(), '课表');
   assert.equal(await workspaceSearch.getByText('工作台扩展', {exact:true}).count(), 0);
   await page.keyboard.press('Escape');
   await workspaceSearch.waitFor({state:'hidden'});
   await primary('今日工作台').click();
   await application.evaluate(({ BrowserWindow }, bounds) => BrowserWindow.getAllWindows()[0].setBounds(bounds), originalBounds);
 
-  await page.getByRole('button', {name:'进入教室', exact:true}).click();
+  // Create a dated lesson so the cross-class handoff also runs on weekends.
+  const course = await page.evaluate(() => {
+    const c = window.S.classes.find(c => c.id !== window.S.settings.cur);
+    const date = window.todayStr(), p = window.S.settings.periods[0];
+    window.S.changes.push({ id: 'agenda-handoff', date, pid: p.id, act: 'set', cid: c.id, kind: '正课' });
+    window.save();
+    return { classId: c.id, label: p.name + '，进入' + c.name + '课堂' };
+  });
+  await flush();
+  await primary('今日工作台').click();
+  await page.getByRole('button', {name:course.label, exact:true}).click();
+  await page.waitForFunction(cid => !document.getElementById('app').dataset.workspacePage && window.S.settings.cur === cid, course.classId);
+  assert.equal(await page.locator('#rail .rail-date, #rail .lsn').count(), 0);
   await page.locator('#stage .scene-svg').waitFor();
   await page.locator('#app .nav [data-act="cm-today"]').click();
   await page.getByRole('button', { name: '查看课表', exact: true }).click();

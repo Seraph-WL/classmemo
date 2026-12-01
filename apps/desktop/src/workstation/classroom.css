@@ -17,7 +17,7 @@
 .cm-field small { display: contents; font-weight: 400; color: #746e65; }
 .cm-field .inp, .cm-field .ta { width: 100%; font-weight: 400; }
 .cm-field .ta { min-height: 64px; max-height: 200px; resize: vertical; }
-.cm-reasons, .cm-buttons, .cm-birthday-tools, .cm-actions, .cm-timer { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.cm-reasons, .cm-buttons, .cm-birthday-tools, .cm-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
 .cm-reasons .btn { border-radius: 999px; font-size: 12px; padding-inline: 10px; }
 .cm-reasons [aria-pressed="true"] { background: #f8e8dc; border-color: #c89172; color: #75432d; }
 .cm-actions { justify-content: space-between; gap: 12px; }
@@ -41,9 +41,6 @@
 .cm-group header { display: flex; align-items: baseline; justify-content: space-between; }
 .cm-group [data-status], .cm-group output { font-size: 12px; color: #77736a; font-variant-numeric: tabular-nums; }
 .cm-group [data-open="true"] { color: #934b2b; }
-.cm-timer label { display: flex; align-items: center; gap: 5px; font-size: 12px; }
-.cm-timer #timerMin { width: 62px; }
-.cm-timer #timerLabel { flex: 1; min-width: 110px; }
 .cm-prefs { display: grid; gap: 9px; }
 .cm-preview-toggle { width: fit-content; border: 0; background: transparent; padding: 0; color: #595449; font-weight: 600; font-size: 13px; cursor: pointer; }
 .cm-preview-toggle::after { content: ' ▸'; color: #958d7f; }
@@ -82,3 +79,18 @@
 }
 .cm-duty-caption:hover, .cm-duty-caption:focus-visible { color: var(--ink); text-decoration: underline; }
 #app.rail-open .cm-duty-caption { display: none; }
+
+.cm-timer-panel { display: grid; gap: 12px; min-width: 0; }
+#pop:has(.cm-timer-panel) { width: min(316px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
+.cm-timer-panel > .btn { justify-self: start; }
+.cm-timer-modes { display: inline-flex; justify-self: start; gap: 2px; background: var(--fill); padding: 3px; border-radius: 9px; }
+.cm-timer-modes button { color: var(--ink2); padding: 4px 12px; border-radius: 7px; }
+.cm-timer-modes [aria-pressed="true"] { background: var(--card, var(--bg)); color: var(--ink); box-shadow: 0 1px 3px #0002; }
+.cm-timer-panel .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cm-timer-minutes, .cm-time-line { display: flex; align-items: center; gap: 8px; }
+.cm-timer-minutes { margin-top: 10px; }
+.cm-timer-minutes .inp { width: 72px; }
+.cm-time-line { justify-content: space-between; }
+.cm-time-line b { min-width: 0; overflow-wrap: anywhere; }
+.cm-time-line output, .cm-timer-trigger, [data-timer-reading] { font-variant-numeric: tabular-nums; }
+.cm-time-line output { font-size: 22px; }

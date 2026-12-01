@@ -275,6 +275,18 @@ fn business_filters_apply_before_pagination_and_total_count() {
         )["total"],
         1
     );
+    call(&s, "entity.put", json!({"kind":"lesson","data":{"title":"临时调课","date":"2026-11-30","status":"planned","upstream":{"namespace":"teacher-workbench-v3","collection":"changes"}}}));
+    let plans = call(&s, "entity.list", json!({"kind":"lesson","filters":{"date":"2026-11-30","lessonPlansOnly":true},"limit":1}));
+    assert_eq!(plans["total"], 1);
+    assert_eq!(plans["items"][0]["data"]["title"], "课程");
+    for due in ["2026-12-03", "2026-12-01T00:00:00+08:00"] {
+        call(&s, "entity.put", json!({"kind":"todo","data":{"content":"有截止日期","done":false,"dueAt":due}}));
+    }
+    let first = call(&s, "entity.list", json!({"kind":"todo","filters":{"done":false},"orderBy":"dueAt","limit":1}));
+    assert_eq!(first["total"], 3);
+    assert_eq!(first["items"][0]["data"]["dueAt"], "2026-12-01T00:00:00+08:00");
+    let last = call(&s, "entity.list", json!({"kind":"todo","filters":{"done":false},"orderBy":"dueAt","offset":2}));
+    assert!(last["items"][0]["data"].get("dueAt").is_none());
     assert!(s
         .dispatch("entity.list", json!({"filters":{"dateFrom":"not-a-date"}}))
         .is_err());

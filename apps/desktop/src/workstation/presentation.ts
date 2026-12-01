@@ -1,7 +1,7 @@
 import katex from 'katex';
 import { publicDutyNames, publicRoomScene } from './public-room';
 import swallowUrl from '../../../../assets/brand/tray.svg';
-import { splitMath, characterSvg, samePresentationContent, type ClassroomSnapshot } from '@classmemo/shared';
+import { formatTimer, timerCaption, timerSeconds, splitMath, characterSvg, samePresentationContent, type ClassroomSnapshot } from '@classmemo/shared';
 
 function element(tag: string, className: string, label?: string) {
   const node = document.createElement(tag);
@@ -47,6 +47,13 @@ function room(snapshot: ClassroomSnapshot) {
         if (text) board.append(element('p', 'board-message', text));
       }
     }
+  }
+  if (snapshot.timer && (!hasSeats || snapshot.view === 'teacher')) {
+    const line = element('p', 'projected-timer-line');
+    const caption = element('span', '', timerCaption(snapshot.timer)); caption.dataset.timerCaption = '';
+    const reading = element('output', '', formatTimer(timerSeconds(snapshot.timer)));
+    reading.dataset.timerReading = ''; reading.setAttribute('role', 'timer');
+    line.append(caption, reading); board.append(line);
   }
   section.append(board, floor);
   if (!hasSeats) return section;
@@ -124,16 +131,15 @@ function card(snapshot: ClassroomSnapshot) {
   return section;
 }
 
-function formatTime(seconds: number) {
-  const hours = Math.floor(seconds / 3600), minutes = Math.floor(seconds / 60) % 60;
-  return (hours ? hours + ':' : '') + String(minutes).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
-}
-
 function timer(snapshot: ClassroomSnapshot) {
   const section = element('section', 'timer-board');
-  const clock = element('output', 'clock', formatTime(snapshot.secondsRemaining ?? 0));
+  const clock = element('output', 'clock', formatTimer(snapshot.timer ? timerSeconds(snapshot.timer) : snapshot.secondsRemaining ?? 0));
   clock.setAttribute('role', 'timer');
-  section.append(element('h1', '', snapshot.title || '课堂倒计时'), clock);
+  section.append(element('h1', '', snapshot.title || '课堂计时'), clock);
+  if (snapshot.timer) {
+    const caption = element('p', '', timerCaption(snapshot.timer)); caption.dataset.timerCaption = '';
+    clock.dataset.timerReading = ''; section.append(caption);
+  }
   if (snapshot.message) section.append(element('p', '', snapshot.message));
   return section;
 }
@@ -159,12 +165,22 @@ function slidePage(snapshot: ClassroomSnapshot) {
 
 const lastPresentation = new WeakMap<HTMLElement, ClassroomSnapshot>();
 
+export function tickPresentationTimer(root: HTMLElement) {
+  const timer = lastPresentation.get(root)?.timer;
+  if (!timer) return;
+  const time = formatTimer(timerSeconds(timer)), caption = timerCaption(timer);
+  for (const node of root.querySelectorAll('[data-timer-reading]')) if (node.textContent !== time) node.textContent = time;
+  for (const node of root.querySelectorAll('[data-timer-caption]')) if (node.textContent !== caption) node.textContent = caption;
+}
+
 export function renderPresentation(root: HTMLElement, snapshot: ClassroomSnapshot) {
   const previous = lastPresentation.get(root);
   lastPresentation.set(root, snapshot);
-  if (previous && samePresentationContent(previous, snapshot)) {
+  if (previous && previous.timer?.mode === snapshot.timer?.mode &&
+      samePresentationContent(previous, { ...snapshot, timer: previous.timer })) {
+    if (snapshot.timer) tickPresentationTimer(root);
     if (snapshot.kind === 'timer' && previous.secondsRemaining !== snapshot.secondsRemaining)
-      root.querySelector('.clock')!.textContent = formatTime(snapshot.secondsRemaining ?? 0);
+      root.querySelector('.clock')!.textContent = formatTimer(snapshot.timer ? timerSeconds(snapshot.timer) : snapshot.secondsRemaining ?? 0);
     return;
   }
   root.dataset.mode = snapshot.kind;

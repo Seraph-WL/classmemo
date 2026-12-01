@@ -1,29 +1,12 @@
 import { homeworkLabels, type Mark, type MarkChange, type RosterStudent } from '@classmemo/shared';
-import { pinyin } from 'pinyin-pro';
+import { namePinyin, searchTerm, studentMatch } from '../student-search';
 
-const names = new Map<string, string>();
-export function initials(name: string) {
-  let value = names.get(name);
-  if (value === undefined) {
-    value = pinyin(name, { pattern: 'first', surname: 'head', toneType: 'none', separator: '' }).toLowerCase();
-    if (names.size >= 4096) names.clear();
-    names.set(name, value);
-  }
-  return value;
-}
+export function initials(name: string) { return namePinyin(name).initials; }
 const byNo = new Intl.Collator('zh-CN', { numeric: true });
 const byName = new Intl.Collator('zh-CN-u-co-pinyin');
 export function sortedRoster(students: RosterStudent[], query: string, order: string) {
-  const q = query.trim().toLowerCase();
-  const filtered = students.filter(
-    (s) =>
-      !q ||
-      s.name.toLowerCase().includes(q) ||
-      String(s.no || '')
-        .toLowerCase()
-        .includes(q) ||
-      initials(s.name).includes(q),
-  );
+  const q = searchTerm(query);
+  const filtered = students.filter(s => Number.isFinite(studentMatch(s.name, String(s.no ?? ''), q)));
   return filtered.sort((a, b) => {
     const alphabetic = () => initials(a.name).localeCompare(initials(b.name), 'en') || byName.compare(a.name, b.name);
     const numeric = () => Number(!a.no) - Number(!b.no) || byNo.compare(String(a.no || ''), String(b.no || ''));

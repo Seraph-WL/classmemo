@@ -76,7 +76,7 @@ export function RecordsPage() {
   const [page, setPage] = useState(0);
   const [filter, setFilter] = useState<
     "all" | "draft" | "pending" | "confirmed"
-  >("all");
+  >(app.route.action === "pending" ? "pending" : "all");
   const [editor, setEditor] = useState<Entity<RecordData> | "new" | null>(
     app.route.action === "new" ? "new" : null,
   );

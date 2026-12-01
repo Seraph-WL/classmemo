@@ -18,7 +18,8 @@ import {
   X,
 } from "lucide-react";
 import { AppProvider, useApp, type Page } from "./app-context";
-import { EntitySearchDialog, TaskDialog } from "./components/controls";
+import { EntitySearchDialog } from "./components/EntitySearchDialog";
+import { TaskDialog } from "./components/controls";
 import { Button, IconButton, InlineError } from "./components/ui";
 import { TodayPage } from "./pages/Today";
 import { StudentsPage } from "./pages/Students";

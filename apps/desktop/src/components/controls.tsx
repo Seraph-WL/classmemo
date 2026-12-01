@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   FileAudio,
   FileImage,
-  FileText,
   Info,
   LoaderCircle,
   Paperclip,
@@ -31,7 +30,6 @@ import {
   IconButton,
   InlineError,
   Loading,
-  SearchField,
 } from "./ui";
 
 export function ClassSelect({
@@ -516,110 +514,5 @@ export function SpeakButton({
       )}
       <InlineError error={op.error || playbackError} />
     </div>
-  );
-}
-
-const searchPages: Record<
-    string,
-    | "students"
-    | "records"
-    | "questions"
-    | "papers"
-    | "lessons"
-    | "assessments"
-    | "todos"
-  > = {
-    class: "students",
-    student: "students",
-    record: "records",
-    event: "students",
-    question: "questions",
-    paper: "papers",
-    lesson: "lessons",
-    assessment: "assessments",
-    score: "assessments",
-    todo: "todos",
-  };
-
-export function EntitySearchDialog({ onClose }: { onClose: () => void }) {
-  const [query, setQuery] = useState("");
-  const search = useDebounced(query);
-  const { data, loading, error } = useResource<{
-    items: Entity[];
-    total: number;
-  }>(`global-search:${search}`, () =>
-    search.trim()
-      ? request("entity.list", { query: search, kinds: Object.keys(searchPages), limit: 30 })
-      : Promise.resolve({ items: [], total: 0 }),
-  );
-  const { navigate } = useApp();
-  return (
-    <Dialog
-      title="搜索工作空间"
-      subtitle="查找班级、学生、记录、习题或待办"
-      onClose={onClose}
-    >
-      <SearchField
-        value={query}
-        onChange={setQuery}
-        placeholder="输入关键词…"
-        label="搜索工作空间"
-      />
-      <InlineError error={error} />
-      {loading && search ? (
-        <Loading />
-      ) : (
-        <div className="search-results">
-          {data?.items.map((item) => (
-            <button
-              className="search-result"
-              key={item.id}
-              onClick={() => {
-                onClose();
-                void navigate({
-                  page: item.kind === "event" && !item.data.studentId ? "records" : searchPages[item.kind],
-                  id: item.kind === "class" ? undefined
-                    : item.kind === "event" ? String(item.data.studentId || item.data.recordId || "")
-                    : item.kind === "score" ? String(item.data.assessmentId || "")
-                    : item.id,
-                  classId: item.kind === "class" ? item.id : undefined,
-                });
-              }}
-            >
-              <FileText size={17} color="var(--muted)" />
-              <div className="grow">
-                <div className="row-title">
-                  {String(
-                    item.data.name ||
-                      item.data.title ||
-                      item.data.stem ||
-                      item.data.content ||
-                      item.data.summary ||
-                      item.data.text ||
-                      "未命名",
-                  ).slice(0, 65)}
-                </div>
-                <div className="row-subtitle">
-                  {displayDate(item.updatedAt, true)}
-                </div>
-              </div>
-            </button>
-          ))}
-          {search && !data?.items.length && (
-            <EmptyState
-              icon={FileText}
-              compact
-              title="没有找到相关内容"
-              description="试试学生姓名、记录中的关键词或题目知识点。"
-            />
-          )}
-          {!search && (
-            <p className="field-hint mt">
-              最多展示 30 条结果，可增加关键词缩小范围。
-            </p>
-          )}
-        </div>
-      )}
-    </Dialog>
   );
 }

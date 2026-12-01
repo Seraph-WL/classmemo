@@ -204,16 +204,18 @@ function showHonors(u: Upstream, period: 'week' | 'month') {
       (rows ? '<ol class="cm-honors-list">'+rows+'</ol>' : '<p>本期还没有正积分记录。</p>')});
 }
 
-export function installInkClassActions(u: Upstream): () => void {
+export function installInkClassActions(u: Upstream, timerBoard?: () => { boardOpen: boolean } | undefined): () => void {
+  const boardIsOpen = () => timerBoard?.()?.boardOpen ?? readInkBoard(u.curCls()).open;
   const controller = new AbortController();
   const events = { capture: true, signal: controller.signal };
   function commitOpen(open: boolean) {
     const cls = u.curCls();
     if (!cls) return;
     const before = readInkBoard(cls);
-    if (before.open !== open) {
-      cls.cmChalkboard = { ...before, open };
-      u.save(true);
+    if (boardIsOpen() !== open) {
+      const temporary = timerBoard?.();
+      if (temporary) temporary.boardOpen = open;
+      else { cls.cmChalkboard = { ...before, open }; u.save(true); }
       window.dispatchEvent(new Event('cm-board-change'));
     }
     for (const el of document.querySelectorAll<SVGElement>(boardSelector)) {
@@ -226,8 +228,8 @@ export function installInkClassActions(u: Upstream): () => void {
     }
   }
   const actions: Record<string, () => void> = {
-    'cm-board-toggle': () => commitOpen(!readInkBoard(u.curCls()).open),
-    'cm-board-toggle-right': () => commitOpen(!readInkBoard(u.curCls()).open),
+    'cm-board-toggle': () => commitOpen(!boardIsOpen()),
+    'cm-board-toggle-right': () => commitOpen(!boardIsOpen()),
     'cm-write-left': () => editBoard(u,'left'),
     'cm-write-right': () => editBoard(u,'right'),
     'cm-honors-week': () => showHonors(u,'week'),
@@ -291,7 +293,7 @@ export function installInkClassActions(u: Upstream): () => void {
     const cls = u.curCls();
     if (!cls) return;
     const rect = el.getBoundingClientRect(), offset = e.clientX - rect.left - rect.width / 2;
-    const open = readInkBoard(cls).open;
+    const open = boardIsOpen();
     drag = { el, id: e.pointerId, classId: cls.id, open, startX: e.clientX,
       direction: Math.abs(offset) <= 6 ? 0 : Math.sign(offset), travel: Math.max(1, rect.width / 4), progress: Number(open), moved: false };
     el.setAttribute('data-dragging', '');

@@ -209,3 +209,6 @@ body:has(#exit-projection-fullscreen:not([hidden])) .scene-header { padding-righ
   .room-options:has(.room-duty) { flex-wrap: wrap; }
   .room-options .room-duty { flex: 1 0 100%; }
 }
+
+.projected-timer-line { display: flex; align-items: baseline; gap: .6em; flex-wrap: wrap; justify-content: center; }
+.projected-timer-line output { font-size: 1.5em; font-weight: 650; font-variant-numeric: tabular-nums; }
