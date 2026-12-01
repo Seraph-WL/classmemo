@@ -43,8 +43,8 @@ describe('public classroom snapshot', () => {
     expect(() => project({ ...base, looks: Array(202) })).toThrow();
   });
   it('allows only bounded scene spacing and an artwork choice, and only for the classroom scene', () => {
-    const scenery = { sideSpace: 260, teacherIcon: 'swoop', teacherName: 'PRIVATE', duties: ['PRIVATE'] };
-    expect(project({ ...base, scenery }).scenery).toEqual({ sideSpace: 260, teacherIcon: 'swoop' });
+    const scenery = { sideSpace: 2480, teacherIcon: 'swoop', teacherName: 'PRIVATE', duties: ['PRIVATE'] };
+    expect(project({ ...base, scenery }).scenery).toEqual({ sideSpace: 2480, teacherIcon: 'swoop' });
     expect(project({ ...base, scenery, kind: 'timer' }).scenery).toBeUndefined();
     expect(() => project({ ...base, scenery: { ...scenery, sideSpace: -10 } })).toThrow();
     expect(() => project({ ...base, scenery: { ...scenery, teacherIcon: 'name' } })).toThrow();

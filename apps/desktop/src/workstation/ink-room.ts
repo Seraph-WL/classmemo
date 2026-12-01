@@ -77,15 +77,21 @@ function birthdaySlip(L: InkLayout, data: Scene) {
   const names = board.bdays.map(s => s.name).join('、');
   const title = board.rTitle || '本月寿星';
   const width = Math.min(204,(L.W-writingWall(L.W).board)/2 - 48);
-  const summary = board.bdays.slice(0,2).map(s => s.name).join('、');
-  const chars = Math.floor((width-18)/14);
-  const preview = Array.from(summary).length > chars ? Array.from(summary).slice(0,chars-1).join('')+'…' :
-    summary + (board.bdays.length>2 ? '…' : '');
-  return `<g class="cm-wall-fixture" role="button" tabindex="0" data-sact="cm-wall-roster" aria-label="${xml(title)}，查看名单" transform="translate(${L.WT + 12} ${L.FRONT-252})">
-    <title>${xml(title+' · '+names)}</title><rect x="1" y="2" width="${width}" height="57" rx="2" fill="#b3a6a0" opacity=".3"/>
-    <rect width="${width}" height="57" rx="2" fill="#fff3e9" stroke="#c8ad99"/><circle cx="${width/2}" cy="2" r="2" fill="#a76959"/>
-    <text x="9" y="24" font-weight="700" font-size="17" fill="#935c4e">${xml(title)}</text>
-    <text x="9" y="46" font-size="14" fill="#625448">${xml(preview)}</text></g>`;
+  const birthday = title === '本月寿星';
+  const chars = Math.max(2, Math.floor((width-24)/14));
+  const letters = Array.from(names);
+  const preview = letters.length > chars ? letters.slice(0,chars-1).join('')+'…' : names;
+  const spine = birthday ? '#a36554' : '#537267';
+  const mark = birthday ? (new Date().getMonth()+1)+'月' : '★';
+  return `<g class="cm-wall-fixture" role="button" tabindex="0" data-sact="cm-wall-roster" aria-label="${xml(title)}，查看名单" transform="translate(${L.WT + 12} ${L.FRONT-249})">
+    <title>${xml(title+' · '+names)}</title>
+    <rect x="2" y="3" width="${width}" height="58" rx="3" fill="#8a7564" opacity=".28"/>
+    <rect width="${width}" height="58" rx="3" fill="#fff6df" stroke="#b29e80"/>
+    <path d="M1 3Q1 1 4 1H${width-3}V23H1Z" fill="${spine}"/>
+    <g fill="none" stroke="#735f4f" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v-7q0-4 4-4m${width-32} 11v-7q0-4 4-4"/></g>
+    <text x="9" y="17" font-size="13" fill="#fff4d9" font-weight="700">${mark}</text>
+    <text x="${width-9}" y="17" text-anchor="end" font-size="15" font-weight="650" fill="#fff4d9">${xml(title)}</text>
+    <text x="10" y="45" font-size="15" fill="#51483e">${xml(preview)}</text><path d="M3 55h${width-6}" stroke="#e1ceb0"/></g>`;
 }
 
 function teachingWall(L: InkLayout, data: Scene) {

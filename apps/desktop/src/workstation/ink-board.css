@@ -27,3 +27,6 @@
 .cm-point-entry { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 10px; margin-block-start: 8px; font-size: 13px; }
 .cm-point-entry span { overflow-wrap: anywhere; }
 .cm-point-entry time { color: var(--ink2); }
+
+.cm-board-notes { padding-inline-start: 1.4em; line-height: 1.65; overflow-wrap: anywhere; }
+.cm-board-notes li + li { margin-block-start: .6em; }

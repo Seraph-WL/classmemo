@@ -675,6 +675,8 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
         target.append(preferences);
       }
     }
+    const wallNote = target.querySelector('[data-path="hrNote"]')?.closest('.set-sec')?.querySelector('.panel-sub');
+    if (wallNote) wallNote.textContent = '每行一条，点黑板上的「班级事项」可以查看留言和作业提醒。';
     if (sec === "view") target.querySelector('input[data-chg="set-anim"]')?.closest(".set-sec")?.remove();
     if (sec === "data") {
       target.querySelector(".upgrade-tip")?.remove();

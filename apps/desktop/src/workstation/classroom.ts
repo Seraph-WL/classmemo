@@ -3,7 +3,7 @@ import { classroomHonors } from './ink-honors';
 import { classroomDailyRail } from './daily-rail';
 import { inkLayout, inkScene } from './ink-room';
 import { installInkClassActions, readInkBoard } from './ink-class-actions';
-import { samePresentationContent, sanitizeClassroomSnapshot, type ClassroomSnapshot, type DesktopBridge } from '@classmemo/shared';
+import { maxClassroomSideSpace, samePresentationContent, sanitizeClassroomSnapshot, type ClassroomSnapshot, type DesktopBridge } from '@classmemo/shared';
 import { errorMessage } from '../api';
 import type { Upstream } from './runtime';
 import { action, birthdayDialog, button, feedbackDialog, history, historyRow, refreshPrivate, shareObservationButton } from './classroom-dialogs';
@@ -47,10 +47,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     ui.act[key] = fn;
     restore.push(() => { delete ui.act[key]; });
   }
-  hook(u, 'fitView', () => () => {
-    const stage = document.getElementById('stage'), inner = document.getElementById('stageInner');
-    const layout = u.Cls.L;
-    if (!stage || !inner || !layout || !stage.clientWidth || !stage.clientHeight) return;
+  function roomBounds(stage: HTMLElement) {
     const frame = stage.getBoundingClientRect();
     let top = frame.top + 6, bottom = frame.bottom - 6;
     for (const bar of stage.parentElement!.querySelectorAll('#clsBar, .top-tools, #dock')) {
@@ -59,10 +56,30 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
       if (bar.id === 'dock') bottom = Math.min(bottom, r.top - 6);
       else top = Math.max(top, r.bottom + 6);
     }
-    const height = Math.max(1, bottom - top);
-    const s = Math.min(1.2, (stage.clientWidth - 12) / layout.W, height / layout.H);
-    const x = Math.round((stage.clientWidth - layout.W * s) / 2);
-    const y = Math.round(top - frame.top + (height - layout.H * s) / 2);
+    return { top: top - frame.top, height: Math.max(1, bottom-top), width: Math.max(1, stage.clientWidth-12) };
+  }
+  hook(u, 'sceneExtra', () => () => {
+    const stage = document.getElementById('stage'), seats = u.Cls.lay;
+    if (!stage?.clientWidth || !stage.clientHeight || !seats) return 0;
+    const base = u.ART.layout(seats.rows, seats.groups, 0, seats.per, seats.side, u.viewFlip());
+    const bounds = roomBounds(stage);
+    if (bounds.height < 24) return 0;
+    const scale = Math.min(1.2, bounds.height / base.H);
+    return Math.min(maxClassroomSideSpace, Math.max(0, Math.round(bounds.width / scale - base.W)));
+  });
+  hook(u, 'fitView', () => () => {
+    const stage = document.getElementById('stage'), inner = document.getElementById('stageInner');
+    const layout = u.Cls.L;
+    if (!stage?.clientWidth || !stage.clientHeight || !inner || !layout) return;
+    if (u.Cls.extra !== u.sceneExtra()) {
+      u.Cls.view.fit = true;
+      u.drawScene();
+      return;
+    }
+    const {width,height,top} = roomBounds(stage);
+    const s = Math.min(1.2, width / layout.W, height / layout.H);
+    const x = Math.round((stage.clientWidth - layout.W*s)/2);
+    const y = Math.round(top + (height - layout.H*s)/2);
     u.Cls.view = { x, y, s, fit: true };
     inner.style.transform = `translate(${x}px,${y}px) scale(${s})`;
   });
@@ -290,6 +307,13 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
   const dailyRail = classroomDailyRail(u, () => { if (ui.page === 'class') ui.pages.class.resize?.(); });
   restore.push(dailyRail.dispose);
   hook(ui.act, 'toggle-rail', () => dailyRail.toggle);
+  hook(u, 'renderClsBar', original => (...args) => {
+    original(...args);
+    document.querySelector('#clsBar .cls-gear')?.remove();
+    const status = document.querySelector('#clsBar .cls-status');
+    if (!status?.querySelector('.live')) status?.remove();
+    u.fitClsBar();
+  });
   hook(ui.pages.class, 'render', old => (...args) => {
     old(...args);
     dailyRail.mount();
@@ -356,8 +380,27 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     return old(s, cls) + (cls ? subjectPraiseContext(u.S.records, s.id, cls.id) : '');
   });
   hook(u, 'hrRailBirth', old => (...args) => preferences(u).birthdays ? old(...args) : '');
+  hook(u, 'boardData', original => cls => {
+    const board = original(cls);
+    if (cls && !u.isHr(cls.id)) {
+      board.leftAct = 'cm-board-progress';
+      board.rightAct = 'cm-board-homework';
+    }
+    return board;
+  });
+  for (const [handlers, key] of [[ui.act,'todo-add'],[ui.act,'todo-del'],[ui.chg,'todo-done']] as const) {
+    hook(handlers, key, original => (...args) => {
+      original(...args);
+      if (ui.page === 'class') u.drawScene();
+    });
+  }
   hook(u, 'hrBoardData', old => (...args) => {
     const board = old(...args);
+    const todos = (u.S.todos ?? []).filter((t: Upstream) => !t.done && (!t.cid || t.cid === args[0].id));
+    board.reminders = board.rightLines.slice(1); // The duty roster is already on the cleaning rack.
+    board.rightTitle = '待办';
+    board.rightLines = todos.length ? todos.map((t: Upstream) => t.text) : ['暂无待办'];
+    board.rightAct = 'cm-todos';
     if (!preferences(u).birthdays) { board.bdays = []; board.hideRightBoard = true; }
     return board;
   });

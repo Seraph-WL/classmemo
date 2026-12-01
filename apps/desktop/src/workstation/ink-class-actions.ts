@@ -198,6 +198,7 @@ export function installInkClassActions(u: Upstream): () => void {
     }
     for (const el of document.querySelectorAll<SVGElement>(boardSelector)) {
       (el.closest<SVGElement>('.cm-ink-board') ?? el).style.setProperty('--cm-board-progress', open ? '1' : '0');
+      el.closest('.cm-ink-board')?.querySelector('.cm-fixed-panels')?.toggleAttribute('inert', open);
       const hint = el.querySelector('title');
       if (hint) hint.textContent = open ? '合上黑板' : '拉开黑板';
       el.setAttribute('aria-pressed', String(open));
@@ -221,6 +222,16 @@ export function installInkClassActions(u: Upstream): () => void {
         body:'<p class="cm-hint">'+escapeMarkup(cls.name)+'</p><ul class="cm-honors-list">'+list.map(item =>
           '<li><b>'+escapeMarkup(item.name)+'</b><strong>'+escapeMarkup(item.date)+'</strong></li>').join('')+'</ul>'});
     },
+    'cm-board-progress': () => u.UI.go('progress'),
+    'cm-board-homework': () => u.UI.go('homework', {sec:u.curCls()?.id}),
+    'cm-board-reminders': () => {
+      const cls = u.curCls();
+      if (!cls || !u.isHr(cls.id)) return;
+      const notes: string[] = u.hrBoardData(cls).reminders;
+      u.UI.modal({title:'班级事项',cls:'cm-modal cm-ink-dialog',foot:false,
+        body:'<p class="cm-hint">'+escapeMarkup(cls.name)+'</p><ul class="cm-board-notes">'+
+          notes.map(note => '<li>'+escapeMarkup(note)+'</li>').join('')+'</ul>'});
+    },
     'cm-board-edit': () => editBoard(u),
     'cm-room-book': () => readingCorner(u),
     'cm-room-english': () => englishCorner(u),
@@ -230,7 +241,7 @@ export function installInkClassActions(u: Upstream): () => void {
   function activate(event: Event) {
     const el = controlOf(event.target), key = el?.getAttribute('data-sact');
     if (!el || !key) return;
-    const shortcut = key === 'duty-open' || key === 'ctt-open';
+    const shortcut = key === 'duty-open' || key === 'ctt-open' || key === 'cm-todos';
     if (!Object.hasOwn(actions, key) && !shortcut) return;
     event.preventDefault();
     event.stopPropagation();

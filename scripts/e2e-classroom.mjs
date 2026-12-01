@@ -104,6 +104,20 @@ try {
   }
   await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1000, 720));
   await page.locator('#stage [data-room-corner="图书角"]').waitFor();
+  await page.locator('[data-act="zoom-fit"]').click();
+  const margins = await page.evaluate(() => {
+    const room = document.querySelector('#stageInner').getBoundingClientRect();
+    const stage = document.querySelector('#stage').getBoundingClientRect();
+    return [room.left-stage.left, stage.right-room.right];
+  });
+  assert(margins.every(px => Math.abs(px-6) <= 1), 'fit uses the middle column width');
+  const classroomNav = page.locator('#app .nav [data-page="class"]');
+  await page.locator('.cm-fixed-panels [data-sact="ctt-open"]').click();
+  await page.waitForFunction(() => window.UI.page === 'timetable' && window.TT.view === 'class');
+  await classroomNav.click();
+  await page.locator('.cm-fixed-panels [data-sact="cm-todos"]').click();
+  await page.locator('#app[data-workspace-page="todos"]').waitFor();
+  await classroomNav.click();
   await verifyCorners(page, true, false);
   await capture(page, 'workbench-compact-corners');
   await page.locator('[data-act="view-flip"]').click();

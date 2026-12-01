@@ -1,6 +1,7 @@
 import { validDeskRows, validDeskSizes, type RoomSeating } from './seating';
 import { sanitizeCharacterLook, type CharacterLook } from './character-catalog';
 
+export const maxClassroomSideSpace = 32768;
 export const chalkboardTextLimits = { left: 80, right: 80, screen: 160 } as const;
 
 export interface ClassroomSnapshot {
@@ -132,7 +133,7 @@ export function sanitizeClassroomSnapshot(input: unknown): ClassroomSnapshot {
   }
   if (kind === 'classroom' && source.scenery !== undefined) {
     const shape = record(source.scenery);
-    if (typeof shape.sideSpace !== 'number' || !Number.isInteger(shape.sideSpace) || shape.sideSpace < 0 || shape.sideSpace > 1000 ||
+    if (typeof shape.sideSpace !== 'number' || !Number.isInteger(shape.sideSpace) || shape.sideSpace < 0 || shape.sideSpace > maxClassroomSideSpace ||
         (shape.teacherIcon !== 'bun' && shape.teacherIcon !== 'swoop')) throw Error('教室外观无效。');
     result.scenery = { sideSpace: shape.sideSpace, teacherIcon: shape.teacherIcon };
   }

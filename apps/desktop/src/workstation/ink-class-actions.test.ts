@@ -208,10 +208,10 @@ it('opens the original timetable action from its drawn board control with the ke
   expect(timetable).toHaveBeenCalledOnce();
 });
 
-it('edits the selected sliding leaf, operates the drawn handles, and opens duty from its wall sheet', async () => {
+it('edits the selected sliding leaf, operates the drawn handles, and opens tasks from the fixed chalkboard', async () => {
   const { inkBoard } = await import('./ink-board');
   const u = scene(), svg = document.querySelector('#stage svg')!;
-  svg.innerHTML = inkBoard({W:800, FRONT:225, flip:false}, {board:{rightAct:'duty-open'}});
+  svg.innerHTML = inkBoard({W:800, FRONT:225, flip:false}, {board:{rightTitle:'待办',rightAct:'cm-todos'}});
   keyboard('Enter', '.cm-panel-right [data-sact="cm-write-right"]');
   expect(document.activeElement?.getAttribute('name')).toBe('right');
   u.UI.closeModal();
@@ -224,9 +224,9 @@ it('edits the selected sliding leaf, operates the drawn handles, and opens duty 
   expect(assembly.style.getPropertyValue('--cm-board-progress')).toBe('1');
   keyboard(' ','.cm-panel-right .cm-board-handle');
   expect(u.curCls().cmChalkboard.open).toBe(false);
-  u.UI.act['duty-open'] = vi.fn();
-  keyboard('Enter','[data-sact="duty-open"]');
-  expect(u.UI.act['duty-open']).toHaveBeenCalledOnce();
+  u.UI.act['cm-todos'] = vi.fn();
+  keyboard('Enter','.cm-fixed-panels [data-sact="cm-todos"]');
+  expect(u.UI.act['cm-todos']).toHaveBeenCalledOnce();
 });
 
 it('opens the period ranking for the current class with escaped student names', () => {
