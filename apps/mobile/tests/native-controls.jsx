@@ -94,7 +94,12 @@ export const BackHandler = {
     return [...handlers].reverse().some((handler) => handler());
   },
 };
-export const Keyboard = { dismiss() {} },
+export const Keyboard = {
+    visible: false,
+    dismiss() { this.visible = false; },
+    isVisible() { return this.visible; },
+    addListener() { return {remove() {}}; },
+  },
   StyleSheet = { create: (v) => v },
   Platform = { OS: "android" },
   Linking = { openSettings: async () => {} };

@@ -4,6 +4,8 @@ import { Activity, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   BackHandler,
+  Keyboard,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -56,6 +58,22 @@ const tabs = [
   { id: "students" as const, label: "学生", screen: StudentsScreen, icon: Users },
 ];
 
+function SystemNavigation({ bottomInset }: { bottomInset: number }) {
+  const [keyboard, setKeyboard] = useState(() => Keyboard.isVisible());
+  useEffect(() => {
+    const show = Keyboard.addListener("keyboardDidShow", () => setKeyboard(true));
+    const hide = Keyboard.addListener("keyboardDidHide", () => setKeyboard(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+  // The conventional Android button strip uses 48 dp; the gesture handle has a smaller inset.
+  const buttonStrip = Platform.OS === "android" && bottomInset >= 36 && !keyboard;
+  return <>
+    <NavigationBar style={buttonStrip ? "light" : "auto"} />
+    {buttonStrip && <View accessible={false} importantForAccessibility="no" pointerEvents="none"
+      style={{position: "absolute", bottom: 0, left: 0, right: 0, height: bottomInset, backgroundColor: "#24302C"}} />}
+  </>;
+}
+
 function BrandMark({ color, size = 30 }: { color: string; size?: number }) {
   return <SvgXml width={size} height={size} xml={`<svg viewBox="0 0 40 40"><g fill="${color}"><path d="M4 5L20 9L26 15Q30 12 33 14L38 16L31 19L26 25L15 30L28 19L18 21Z"/><path d="M1 25L17 22L14 28L2 35L10 27Z"/></g></svg>`} />;
 }
@@ -82,7 +100,6 @@ function Workbench() {
   return (
     <SafeAreaView style={ui.root} edges={["top", "left", "right"]}>
       <StatusBar style="auto" />
-      <NavigationBar style="auto" />
       <View
         style={{ flex: 1, width: "100%", maxWidth: 860, alignSelf: "center" }}
       >
@@ -259,6 +276,7 @@ function Workbench() {
           </View>
         )}
       </View>
+      <SystemNavigation bottomInset={insets.bottom} />
     </SafeAreaView>
   );
 }
