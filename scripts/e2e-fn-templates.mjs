@@ -58,7 +58,9 @@ try {
   await custom.getByRole('button',{name:'启用',exact:true}).click();
   await panel.locator('summary').filter({hasText:'过程观察'}).waitFor();
   const payload={llm:{active_template_id:'historical',templates:[{id:'historical',name:'旧版家访',body:'记录家长明确提出的问题',builtin:false}],keys:{secret:'SHOULD_NOT_IMPORT'}}};
-  await panel.locator('input[type=file]').setInputFiles({name:'config.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(payload))});
+  const choosing = page.waitForEvent('filechooser');
+  await panel.getByRole('button',{name:'导入旧版整理模板'}).click();
+  await (await choosing).setFiles({name:'config.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(payload))});
   await panel.locator('summary').filter({hasText:'旧版家访'}).waitFor();
   await closeDesktop(application,displayServer); application=undefined;displayServer=undefined;
   page=await start(); await settings(page,'ai');
@@ -70,6 +72,16 @@ try {
   assert(row.data.value.templates.some(t=>t.name==='过程观察'));
   assert(!JSON.stringify(row).includes('SHOULD_NOT_IMPORT'));
   assert.equal(row.data.value.templates.find(t=>t.name==='过程观察').body,'重点提取说明理由时引用的证据。');
+  const builtIn = panel.locator('.record-card').first();
+  await builtIn.getByRole('button',{name:'编辑'}).click();
+  await panel.getByRole('button',{name:'恢复默认内容'}).click();
+  await panel.getByLabel('整理要求').fill('临时的未保存模板');
+  await panel.getByRole('button',{name:'取消',exact:true}).click();
+  const guard = page.getByRole('dialog',{name:'放弃未保存的修改？'});
+  await guard.getByRole('button',{name:'继续编辑'}).click();
+  assert.equal(await panel.getByLabel('整理要求').inputValue(),'临时的未保存模板');
+  await panel.getByRole('button',{name:'取消',exact:true}).click();
+  await guard.getByRole('button',{name:'放弃修改'}).click();
   await page.evaluate(port=>window.classmemo.request('providers.save',{profile:{
     id:'template-ui-test',name:'验收文本服务',location:'local',protocol:'openai-compatible',baseUrl:`http://127.0.0.1:${port}/v1`,
     model:'classroom',capabilities:['text'],enabled:true,defaults:['text'],

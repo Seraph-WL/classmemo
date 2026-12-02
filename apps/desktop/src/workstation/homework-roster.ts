@@ -141,7 +141,10 @@ export function rosterControls(
       const mark = st[id], label = mark ? homeworkLabels[mark] : '未登记';
       const no = String(student.no || '—');
       if (number.textContent !== no) number.textContent = no;
-      if (name.textContent !== student.name) name.textContent = student.name;
+      if (name.textContent !== student.name) {
+        name.textContent = student.name;
+        button.toggleAttribute('data-long-name', Array.from(student.name).length > 14);
+      }
       if (status.textContent !== label) {
         status.textContent = label;
         (status as HTMLElement).dataset.mark = mark || '';

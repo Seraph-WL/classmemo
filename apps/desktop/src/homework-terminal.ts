@@ -81,8 +81,28 @@ async function run() {
   });
   controls.root.querySelector<HTMLElement>('.cm-hw-members')!.tabIndex = 0;
   node('roster').append(controls.root);
+  const heading = node('title');
+  const toggle = node('title-toggle');
+  function measureHeading() {
+    const limit = 2 * parseFloat(getComputedStyle(heading).lineHeight);
+    toggle.hidden = heading.scrollHeight <= limit + 1;
+    if (toggle.hidden) heading.classList.remove('expanded');
+    const expanded = heading.classList.contains('expanded');
+    toggle.setAttribute('aria-expanded', String(expanded));
+    toggle.textContent = expanded ? '收起作业名称' : '展开作业名称';
+  }
+  toggle.onclick = () => {
+    heading.classList.toggle('expanded');
+    measureHeading();
+  };
+  const headingObserver = new ResizeObserver(measureHeading);
+  headingObserver.observe(heading);
+  window.addEventListener('pagehide', () => headingObserver.disconnect(), { once: true });
   function draw() {
-    node('title').textContent = state.snapshot.title;
+    if (heading.textContent !== state.snapshot.title) {
+      heading.textContent = state.snapshot.title;
+      measureHeading();
+    }
     node('class').textContent = state.snapshot.className + ' · ' + state.snapshot.date;
     const sync = status + ' · 本机待同步 ' + state.pending.length + ' 人';
     if (node('sync').textContent !== sync) node('sync').textContent = sync;

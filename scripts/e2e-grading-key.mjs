@@ -77,6 +77,7 @@ try {
     name: '未匹配' + name, items: [{ n: 3, ans: '答卷' + name, score: i + 1 }], comment: '答卷' + name,
   }))));
   await action('qm-paste-go').click();
+  assert.equal(await action('qm-unk-all').count(),0,'an inferred order is insufficient to assign a whole batch');
   const chosen = c1.students[8];
   await page.locator('#qmUnk1').selectOption(chosen);
   await page.locator('#qmUnk2').selectOption('');
@@ -137,6 +138,32 @@ try {
   revised = await originalState(revisedId);
   assert.deepEqual(row(revised, c2.id, other).g, [0, 3, null]);
   assert.deepEqual(errors, []);
+  // Two already marked students require confirmation. Closing the prompt keeps both rows and both photos.
+  const review = await page.evaluate(() => {
+    const {QM} = window, cls = window.clsById(QM.cid), p = window.paperById(QM.pid), m = window.ensureMark(p.id,cls.id);
+    const [one,two] = cls.students;
+    m.rows[one.id] = {a:['A'],g:[1]}; m.rows[two.id] = {a:['B'],g:[2]};
+    const image = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>';
+    QM.imgs = [one,two].map((s,i)=>({id:'img'+i,sid:s.id,name:'答卷'+i,url:image,st:'ok',msg:s.name}));
+    window.qmReview(one.id);
+    return {one:one.id,two:two.id,oneName:one.name,twoName:two.name};
+  });
+  const owner = page.locator('[data-chg="qmr-who"]');
+  await owner.selectOption(review.two);
+  const confirm = page.getByRole('dialog',{name:'交换两人的答卷？'});
+  await confirm.getByRole('button',{name:'取消'}).click();
+  assert.equal(await owner.inputValue(),review.one);
+  const readOwner = () => page.evaluate(({one,two}) => {
+    const rows = window.markOf(window.QM.pid,window.QM.cid).rows;
+    return {scores:[rows[one].g[0],rows[two].g[0]],ids:window.QM.imgs.map(x=>x.sid),labels:window.QM.imgs.map(x=>x.msg)};
+  },review);
+  assert.deepEqual((await readOwner()).scores,[1,2]); assert.deepEqual((await readOwner()).ids,[review.one,review.two]);
+  await owner.selectOption(review.two); await confirm.getByRole('button',{name:'交换答卷'}).click();
+  const moved = await readOwner();
+  assert.deepEqual(moved.scores,[2,1]); assert.deepEqual(moved.ids,[review.two,review.one]);
+  assert.ok(moved.labels[0].includes(review.twoName) && moved.labels[1].includes(review.oneName));
+  await flush();
+  assert.equal(await owner.inputValue(),review.two);
   console.log('Electron grading passed: two-class score entry and import, rename, manual/blank student picks across redraw, middle deletion/replacement, rubric revision, original scores and persisted revised marks.');
 } finally {
   await closeDesktop(app, display);

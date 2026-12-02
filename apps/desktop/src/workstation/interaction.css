@@ -1,8 +1,5 @@
+@import "../motion.css";
 :root {
-  --motion-fast: 90ms;
-  --motion-change: 155ms;
-  --motion-layer: 180ms;
-  --ease-workbench: cubic-bezier(.2,.8,.2,1);
   --on-action: #fff;
   --ink3: #696b67;
   color-scheme: light dark;
@@ -80,15 +77,23 @@ body > .toast {
 .toast[data-leaving] { opacity: 0; transition: opacity var(--motion-fast); }
 @keyframes cm-toast-in { from { opacity: 0; translate: 0 3px; } to { opacity: 1; translate: none; } }
 @keyframes cm-control-in { from { opacity: .25; } to { opacity: 1; } }
+.todo:focus-within .x, .tl-item:focus-within .del, .tbl tr:focus-within .ops,
+.chg:focus-within .x, .qm-th:focus-within .qm-x { opacity: 1; }
+@media (hover: none) {
+  .todo .x, .tl-item .del, .tbl .ops, .chg .x, .qm-th .qm-x { opacity: 1; }
+}
+:is(.btn, .seg button, .modal-x):enabled:active { opacity: .73; }
 @media (prefers-reduced-motion: no-preference) {
-  .modal, .drawer { animation-duration: var(--motion-layer); animation-timing-function: var(--ease-workbench); }
-  .mask { animation-duration: var(--motion-change); }
+  .modal, .drawer, .mxe { animation-duration: var(--motion-layer); animation-timing-function: var(--ease-workbench); }
+  .mask, .mxe-mask, .welcome { animation-duration: var(--motion-change); }
+  /* Keep the centering transform intact while an anchored card enters. */
+  .empty-class, .pick-card, .subbar, .pop { animation: cm-overlay-in var(--motion-change) var(--ease-workbench); }
   .nav a, .seg button, .btn, .modal-x, .w-mode button {
     transition: background-color var(--motion-fast), color var(--motion-fast), opacity var(--motion-fast);
   }
-  :is(.btn, .seg button, .modal-x):enabled:active { opacity: .73; }
   .spot { transition: none; }
 }
+@keyframes cm-overlay-in { from { opacity: .35; translate: 0 3px; } to { opacity: 1; translate: none; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; scroll-behavior: auto !important; }
 }

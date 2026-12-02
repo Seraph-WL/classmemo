@@ -23,6 +23,10 @@ function replaceUnique(input, marker, value) {
   if (first === -1 || first !== input.lastIndexOf(marker)) throw new Error(`Missing or ambiguous upstream marker: ${marker}`);
   return input.slice(0, first) + value + input.slice(first + marker.length);
 }
+// Changing the system preference takes effect in a live classroom, including a roll call in flight.
+script = replaceUnique(script, "var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;",
+  "var motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');\nvar REDUCED = motionPreference.matches;\nmotionPreference.addEventListener('change', function(e) { REDUCED = e.matches; });");
+script = replaceUnique(script, 'var cand = i < steps - 1 ?', 'if (REDUCED) steps = i + 1;\n    var cand = i < steps - 1 ?');
 script = replaceUnique(script, "ICON.print + '打印</button><button class=\"btn btn-sm btn-light\" data-act=\"qp-pub\"",
   "ICON.print + '打印与导出</button><button class=\"btn btn-sm btn-light\" data-act=\"qp-pub\"");
 // Optional student profile fields stay unrecorded until a teacher supplies them. Demo
@@ -144,6 +148,22 @@ for (const marker of [
   `(items.length > QW.n ? '<button class="btn btn-light" style="align-self:center" data-act="qw-more">再看 12 道（共 ' + items.length + ' 道有人错）</button>' : '')`,
   `(chg.length > 10 && !TT.allChg ? '<button class="btn btn-xs btn-ghost" data-act="chg-all" style="margin-top:6px">显示全部 ' + chg.length + ' 条</button>' : '')`,
 ]) script = replaceUnique(script, marker, 'cmPage.footer');
+// Paginate the already sorted roster, including the homeroom's all-subject
+// ranking. Search, class totals, selection and CSV export keep the full list.
+script = replaceUnique(script, 'function hrStuTable(c, list) {', `function cmRosterPage(list) {
+  var page = UI.cmPaginate('students', list, 100, [Stu.cid, Stu.q, Stu.sort, Stu.dir]);
+  if (list.length <= 100) page.footer = '';
+  return page;
+}
+function hrStuTable(c, list) {`);
+for (const [list, iteration] of [
+  ['r.list', 'r.list.forEach(function (s) {\n    var x = r.info[s.id];'],
+  ['list', 'list.forEach(function (s) {\n    var x = ri && ri.m[s.id], ch = x && pri'],
+]) script = replaceUnique(script, iteration, 'var rosterPage = cmRosterPage(' + list + ');\n  ' +
+  iteration.replace(list + '.forEach', 'rosterPage.rows.forEach'));
+script = replaceUnique(script, "$('#stuTbl').innerHTML = h + '</tbody></table>';", "$('#stuTbl').innerHTML = h + '</tbody></table>' + rosterPage.footer;");
+const rosterEnd = "return h + '</tbody></table>';\n}\n\n/* =========================================================\n   班级管理";
+script = replaceUnique(script, rosterEnd, rosterEnd.replace("'</tbody></table>';", "'</tbody></table>' + rosterPage.footer;"));
 // Preserve ordered question crops and separate answer crops through the original editor, paper snapshots and print menu.
 script = replaceUnique(script, "  if (q.from) o.from = q.from;", `  for (const key of ['extraFigureKeys', 'answerFigureKeys']) {
     if (Array.isArray(q[key]) && q[key].length) o[key] = q[key].filter(k => typeof k === 'string');
@@ -228,8 +248,13 @@ const unknownGuesses = "  var gs = QM.unk.map(function (u) { var g = qmGuess(c, 
 script = replaceUnique(script, unknownStart + '\n' + unknownGuesses, '  var gs = UI.cmUnknownSuggestions(c);');
 script = replaceUnique(script, 'id="qmUnk\' + k + \'"', 'id="qmUnk\' + k + \'" data-chg="cm-unknown-student" data-k="\' + k + \'"');
 script = replaceUnique(script, "(g && g.s.id === s.id ? ' selected' : '')", "(u.pick === s.id ? ' selected' : '')");
-script = replaceUnique(script, '(gs.some(Boolean) ?', '(QM.unk.some(function (u) { return !!u.pick; }) ?');
-script = replaceUnique(script, '都按建议对应</button>', '确认已选对应</button>');
+script = replaceUnique(script, '(gs.some(Boolean) ?', '(QM.unk.some(function (u) { return !!u.manualPick && u.manualPick === u.pick; }) ?');
+script = replaceUnique(script, '都按建议对应</button>', '确认手动选择的答卷</button>');
+// A sequence-based guess is only a suggestion. Bulk confirmation applies explicit choices.
+script = replaceUnique(script, "if (!sid) return; qmApply(p, m, u.res, sid); (u.imgs || [])",
+  "if (!sid || sid !== u.manualPick || !qmApply(p, m, u.res, sid)) return; (u.imgs || [])");
+script = replaceUnique(script, "\n  qmApply(p, m, u.res, sid); (u.imgs || [])",
+  "\n  if (!qmApply(p, m, u.res, sid)) { UI.toast('没有可写入该学生的答卷分数'); return; } (u.imgs || [])");
 script = replaceUnique(script, '已保存，其他同学已按学号重新入座', '已保存桌椅排列');
 for (const expression of ['Math.floor(+p[1] / (lay.per || 1))', "Math.floor(+k.split('-')[1] / lay.per)"]) {
   const column = expression.includes('split') ? "+k.split('-')[1]" : '+p[1]';
@@ -248,6 +273,22 @@ for (const nextLine of ['var cl = c ? currentLesson(c.id)', 'var now = classNow(
   const tail = "' };\n  }\n  " + nextLine;
   script = replaceUnique(script, "screenBottom: '时间到会有提示音" + tail, "screenBottom: '时间到将显示提醒" + tail);
 }
+// The delayed upstream autofocus must not take the focus back from an action the user just selected.
+script = replaceUnique(script, 'if (f && !o.noFocus) setTimeout(function () { f.focus(); }, 30);',
+  'if (f && !o.noFocus) setTimeout(function () { if (f.isConnected && (document.activeElement === document.body || document.activeElement === host.querySelector(".modal"))) f.focus(); }, 30);');
+// Assignments confirmed by the teacher must also refer to a student in the mark sheet's class.
+script = replaceUnique(script, 's = sid ? stuById(sid) : qmMatch(c, res.no, res.name)',
+  's = sid ? (c && c.students.find(function (student) { return student.id === sid; })) : qmMatch(c, res.no, res.name)');
+// Render the active request after its abort controller is ready, so the first click can stop it.
+script = replaceUnique(script, "c.msgs.push(bot);\n  renderThread($('#main'));\n  AIP.busy = true; AIP.ctrl = new AbortController();",
+  "c.msgs.push(bot);\n  AIP.busy = true; AIP.ctrl = new AbortController();\n  renderThread($('#main'));");
+// A reply can be saved once. Removing its comment from the student profile allows it to be saved again.
+const savedReply = "function savedReply(student, reply) { return !!student && !!reply.commentId && student.comments.some(function (comment) { return comment.id === reply.commentId; }); }\n";
+script = replaceUnique(script, "function renderThread(main) {", savedReply + "function renderThread(main) {");
+script = replaceUnique(script, `data-act="msg-save-cmt" data-i="' + i + '">' + ICON.check + '保存为评语</button>`, `data-act="msg-save-cmt" data-i="' + i + '"' + (savedReply(stuById(c.sid),m) ? ' disabled' : '') + '>' + ICON.check + (savedReply(stuById(c.sid),m) ? '已保存为评语' : '保存为评语') + '</button>`);
+script = replaceUnique(script,
+  "s.comments.push({ id: uid('c'), text: c.msgs[+el.getAttribute('data-i')].content.trim(), date: todayStr(), src: 'AI' });",
+  "var reply = c.msgs[+el.getAttribute('data-i')]; if (savedReply(s, reply)) return; reply.commentId = uid('c'); s.comments.push({ id: reply.commentId, text: reply.content.trim(), date: todayStr(), src: 'AI' }); el.disabled = true; el.textContent = '已保存为评语';");
 // Only explicitly requested single/batch subject comments use this extension.
 // Keep the base student context (and other templates using it) intact.
 const subjectContext = 'function studentContext(s) {\n  var c = clsOfStu(s.id);';
@@ -289,6 +330,8 @@ for (const footer of [
 ]) script = replaceUnique(script, footer, '');
 // The shell and refreshSide both draw this profile. Keep its name available when
 // the icon rail hides the visible label, including immediately after a rename.
+// The ClassMemo mark is static. Updating classroom data or a teacher profile must keep its SVG mounted.
+script = replaceUnique(script, "    var bm = $('.brand-mark'); if (bm) bm.outerHTML = brandMark();\n", '');
 const oldProfile = `<div class="me-name">' + esc(t.name) + '</div><div class="me-sub">' + esc(meSub()) + '</div></div>`;
 const profile = `<div id="cm-profile-name" class="me-name">' + esc(t.name) + '</div><span id="cm-profile-action" hidden>个人资料</span></div>`;
 for (const end of ['</button>', "';"]) script = replaceUnique(script, oldProfile + end, profile + end);

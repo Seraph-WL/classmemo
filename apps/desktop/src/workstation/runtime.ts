@@ -1,3 +1,6 @@
+import { installProgressEditor } from './progress-editor';
+import { installDialogBoundary } from './dialog-boundary';
+import './dialog-boundary.css';
 import { classroomAgenda } from './class-agenda';
 import { teacherAgenda, teacherPeriods, type DayPeriod, type TeacherAgenda } from './teacher-agenda';
 import { installAttendance } from './attendance';
@@ -277,6 +280,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   let externalGeneration = 0;
   let activeRefresh: Promise<void> | undefined;
   let externalTimer: ReturnType<typeof setTimeout> | undefined;
+  let scrollIdleAt = 0;
   let persistStatus: SaveStatus = { phase: "idle", dirty: false, revision: 0 };
   const dirtySource = Symbol("upstream-write"), editSource = Symbol("upstream-form");
   const drafts = new Set<HTMLElement>();
@@ -409,6 +413,8 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     };
   }
   // A delayed bank search otherwise navigates back after the teacher has already opened a paper.
+  const restoreProgressEditor = installProgressEditor(upstream);
+  const restoreDialogBoundary = installDialogBoundary(upstream.UI);
   const restoreNotices = installNotices(upstream.UI);
   const panes = nativeReadingPanes(upstream);
   const positions = new Map<string, number>();
@@ -753,7 +759,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   const safeToRefresh = () => {
     cleanDrafts();
     const focus = document.activeElement;
-    return !disposed && !queue.status.dirty && !hasWorkspaceDirty(bridge) &&
+    return !disposed && performance.now() >= scrollIdleAt && !queue.status.dirty && !hasWorkspaceDirty(bridge) &&
       !focus?.matches("input,textarea,select,[contenteditable=true]") &&
       !document.querySelector("[data-desktop-settings]")?.shadowRoot?.querySelector('[role="dialog"]') &&
       !document.querySelector('[data-class-picker-open], .cm-search-key[aria-expanded="true"], .cm-date-picker[popover], .cm-role-options[open], #modalHost .modal, #drawerHost .drawer, #welcome, #stage.picking, html[data-cm-resizing-sidebar]') &&
@@ -793,11 +799,21 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       void refreshExternal().catch(error => upstream.UI.toast(`新数据暂时未载入：${errorMessage(error)}`, 6000));
     }, 350);
   }
+  const scrolling = (event: Event) => {
+    if (!(event.target instanceof Element) || !event.target.closest('#app')) return;
+    // Keep the live scroll container mounted through trackpad momentum and
+    // keyboard scrolling. Apply newer data as soon as the viewport settles.
+    scrollIdleAt = performance.now() + 180;
+    if (externalPending) scheduleRefresh();
+  };
+  // View-only selections live in the page controller. They survive refreshing workspace data.
+  const viewChanges = new Set(['an-cmp','att-date','cls-hw','grade-exam','qb-kp','qb-sort','qm-ans-mode','qp-f','qp-fresh','qw-paper']);
   const changedInput = (event: Event) => {
     const element = event.target;
     if (!(element instanceof HTMLElement) || element.getRootNode() !== document ||
       element.closest("cm-workstation-pager, .cm-character-library .pagination, .cm-char-filters") || !element.matches("input,textarea,select,[contenteditable=true]") ||
-      element.matches('[type="search"], [type="file"], #gsearch, [data-inp$="-search"], [data-inp$="-filter"]')) return;
+      viewChanges.has(element.dataset.chg || '') ||
+      element.matches('[type="search"], [type="file"], #gsearch, [data-inp$="-q"], [data-inp$="-search"], [data-inp$="-filter"]')) return;
     const revision = queue.status.revision;
     queueMicrotask(() => {
       if (revision === queue.status.revision && element.isConnected) drafts.add(element);
@@ -808,6 +824,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   document.addEventListener("input", changedInput, true);
   document.addEventListener("change", changedInput, true);
   document.addEventListener("focusout", scheduleRefresh);
+  document.addEventListener("scroll", scrolling, { capture: true, passive: true });
   const mutations = new MutationObserver(() => { cleanDrafts(); if (externalPending) scheduleRefresh(); });
   for (const id of ["app", "modalHost", "drawerHost"]) {
     const node = document.getElementById(id); if (node) mutations.observe(node, { childList: true, subtree: true, attributeFilter: ["data-class-picker-open"] });
@@ -926,9 +943,11 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       agenda.dispose();
       disposeCalendar();
       restoreRosterImport();
-      disposed = true; cancelRestore(); panes.dispose(); sidebar.dispose(); restoreCharacterControls(); restoreNotices(); restoreSeating(); restoreGrades(); restoreAttendance(); restoreWelcome(); restorePagination(); restoreAssessment(); restoreHomework(); restoreClassroom(); upstream.UI.go = navigate; restoreBrand(); clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
+      restoreProgressEditor();
+      disposed = true; cancelRestore(); panes.dispose(); sidebar.dispose(); restoreCharacterControls(); restoreNotices(); restoreSeating(); restoreGrades(); restoreAttendance(); restoreWelcome(); restorePagination(); restoreAssessment(); restoreHomework(); restoreClassroom(); restoreDialogBoundary(); upstream.UI.go = navigate; restoreBrand(); clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
       window.open = oldOpen; window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("input", changedInput, true); document.removeEventListener("change", changedInput, true); document.removeEventListener("focusout", scheduleRefresh);
+      document.removeEventListener("scroll", scrolling, true);
       setWorkspaceDirty(bridge, dirtySource, false); setWorkspaceDirty(bridge, editSource, false);
     },
   };

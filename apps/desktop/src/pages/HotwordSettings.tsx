@@ -3,7 +3,7 @@ import { hotwordCollection, hotwordEntityId, readHotwordGroups, splitHotwords, w
 import { request, errorMessage } from "../api";
 import { useApp } from "../app-context";
 import { Button, Field, InlineError } from "../components/ui";
-import { useDirty, useResource } from "../hooks";
+import { useConfirmDiscard, useResource } from "../hooks";
 
 const load = () => request<Entity | null>("entity.get", { id: hotwordEntityId });
 type Draft = { original?: HotwordGroup; id: string; name: string; text: string; enabled: boolean };
@@ -55,7 +55,7 @@ export function HotwordSettings() {
   const importFile = useRef<HTMLInputElement>(null);
   const groups = data.data || [];
   const dirty = !!draft && (draft.name !== (draft.original?.name || "") || draft.text !== (draft.original?.words.join("、") || "") || draft.enabled !== (draft.original?.enabled ?? true));
-  useDirty(dirty);
+  const mayDiscard = useConfirmDiscard(dirty);
   const run = async (change: (groups: HotwordGroup[], stored: boolean) => HotwordGroup[], done: string) => {
     if (pending.current) return;
     pending.current = true; setBusy(true); setError("");
@@ -113,12 +113,13 @@ export function HotwordSettings() {
           </Field>
           <div className="button-group full">
             <Button small tone="primary" busy={busy} onClick={save}>保存词组</Button>
-            <Button small disabled={busy} onClick={() => { setDraft(null); setError(""); }}>取消</Button>
+            <Button small disabled={busy} onClick={async () => { if (await mayDiscard()) { setDraft(null); setError(""); } }}>取消</Button>
             {draft.original && <Button small tone="danger" disabled={busy} onClick={async () => {
               if (await app.confirm({title:"删除热词组？", message:`「${draft.original!.name}」及其中的词语将从热词库移除。`, confirmLabel:"删除词组", danger:true}))
                 await run(current => applyHotwordEdit(current, draft.id, draft.original), "热词组已删除");
             }}>删除词组</Button>}
-            {error && draft.original && <Button small onClick={() => {
+            {error && draft.original && <Button small onClick={async () => {
+              if (!await mayDiscard()) return;
               const latest = groups.find(g => g.id === draft.id);
               setDraft(latest ? draftFor(latest) : null); setError("");
             }}>重新载入此组</Button>}

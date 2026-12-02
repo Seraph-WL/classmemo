@@ -23,6 +23,7 @@ await import('./e2e-hotwords.mjs');
 await import('./e2e-seating.mjs');
 await import('./e2e-fn-templates.mjs');
 await import('./e2e-interaction.mjs');
+await import('./e2e-motion.mjs');
 await import('./e2e-workstation-layout.mjs');
 await import('./e2e-pagination.mjs');
 await import('./e2e-presentation-terminal-ux.mjs');
@@ -38,3 +39,7 @@ await import('./e2e-reminders.mjs');
 await import('./e2e-sidebar.mjs');
 
 await import('./e2e-original-practice.mjs');
+
+await import('./e2e-editor-interactions.mjs');
+await import('./e2e-workstation-editing.mjs');
+await import('./e2e-sync-conflict-editor.mjs');

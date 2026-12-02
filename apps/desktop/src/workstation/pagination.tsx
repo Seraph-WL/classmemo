@@ -4,10 +4,11 @@ import "../components/pagination.css";
 import type { Upstream } from "./runtime";
 
 const lists = {
-  qbank: { label: "题库分页", first: ".q-list .q-card" },
-  qpaper: { label: "选题区分页", first: "#qpBank .qp-bq" },
-  qwrong: { label: "错题分页", first: ".qw-items .qw-it" },
-  timetable: { label: "调课记录分页", first: ".chg-list .chg" },
+  qbank: { label: "题库分页", first: ".q-list .q-card", unit: "道" },
+  qpaper: { label: "选题区分页", first: "#qpBank .qp-bq", unit: "道" },
+  qwrong: { label: "错题分页", first: ".qw-items .qw-it", unit: "道" },
+  timetable: { label: "调课记录分页", first: ".chg-list .chg", unit: "条" },
+  students: { label: "学生名单分页", first: "#stuTbl tbody tr[data-sid]", unit: "人" },
 };
 type List = keyof typeof lists;
 type Selection = { filter: string; page: number };
@@ -19,7 +20,7 @@ class WorkstationPager extends HTMLElement {
     this.root = createRoot(this);
     this.root.render(<Pagination label={lists[list].label}
       page={Number(this.dataset.page)} pageSize={Number(this.dataset.size)} total={Number(this.dataset.total)}
-      unit={list === "timetable" ? "条" : "道"}
+      unit={lists[list].unit}
       onChange={page => this.dispatchEvent(new CustomEvent("cm-change-page", { bubbles: true, detail: page }))} />);
   }
   disconnectedCallback() {
@@ -50,10 +51,11 @@ export function installWorkstationPagination(u: Upstream) {
     if (!selection) return;
     selection.page = (event as CustomEvent<number>).detail;
     if (list === "qpaper") u.renderQpBank();
+    else if (list === "students") u.Stu.renderTable();
     else u.UI.go(list);
     const first = document.querySelector<HTMLElement>(lists[list].first);
     if (first) {
-      first.tabIndex = -1;
+      if (!first.hasAttribute("tabindex")) first.tabIndex = list === "students" ? 0 : -1;
       first.focus({ preventScroll: true });
       first.scrollIntoView({ block: "start" });
     }

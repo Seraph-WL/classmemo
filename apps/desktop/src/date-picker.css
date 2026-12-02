@@ -169,8 +169,8 @@ input[type="date"]:enabled:read-write[aria-expanded="true"] {
   .cm-date-head > :is([data-date-action="prev"], [data-date-action="next"]) { inline-size: 42px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .cm-date-picker[popover]:popover-open { animation: cm-date-appear 105ms ease-out; }
-  .cm-date-picker button { transition: background-color 90ms ease-out, color 90ms ease-out; }
+  .cm-date-picker[popover]:popover-open { animation: cm-date-appear var(--motion-fast) var(--ease-workbench); }
+  .cm-date-picker button { transition: background-color var(--motion-fast), color var(--motion-fast); }
   @keyframes cm-date-appear { from { opacity: 0; } to { opacity: 1; } }
 }
 @media (prefers-reduced-motion: reduce) {

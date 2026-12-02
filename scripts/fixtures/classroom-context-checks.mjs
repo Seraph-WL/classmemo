@@ -25,6 +25,7 @@ async function holdPublicLoad(application) {
 
 export async function verifyClassroomContexts({ application, page, panel, controls, click, close, switchTo, flush, firstClass, secondClass, largeClass }) {
   await close();
+  await panel.getByRole('alertdialog').getByRole('button',{name:'放弃修改'}).click();
   const shared = 'context-student-01', sibling = 'context-student-02', name = '林同名';
   const reasonA = '在甲班核对了单位', reasonB = '在乙班提出了新问题';
   await page.evaluate(({ shared, sibling, name, firstClass, secondClass }) => {

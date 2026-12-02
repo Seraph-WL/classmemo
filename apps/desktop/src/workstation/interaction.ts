@@ -3,12 +3,14 @@ import type { Upstream } from './runtime';
 export function enterWorkspace(element: HTMLElement | null) {
   if (!element?.animate) return;
   const previous = element.getAnimations().find(animation => animation.id === 'workspace-navigation');
-  const from = previous ? getComputedStyle(element).opacity : '.68';
+  const style = getComputedStyle(element);
+  const from = previous ? style.opacity : '.68';
   previous?.cancel();
   const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
   if (preference.matches) return;
   const animation = element.animate([{opacity: from}, {opacity: 1}], {
-    id: 'workspace-navigation', duration: 155, easing: 'cubic-bezier(.2,.8,.2,1)',
+    id: 'workspace-navigation', duration: parseFloat(style.getPropertyValue('--motion-change')) || 155,
+    easing: style.getPropertyValue('--ease-workbench').trim() || 'ease-out',
   });
   const stop = () => { if (preference.matches) animation.cancel(); };
   const cleanup = () => preference.removeEventListener('change', stop);
@@ -46,7 +48,10 @@ export function installNotices(ui: Upstream) {
           timer = setTimeout(dismiss, 100);
         }, Math.max(duration, text.length * 85));
       };
-      notice.onpointerenter = () => clearTimeout(timer);
+      notice.onpointerenter = () => {
+        clearTimeout(timer);
+        delete notice.dataset.leaving;
+      };
       notice.onpointerleave = schedule;
       schedule();
     }

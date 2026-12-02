@@ -1,7 +1,25 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import type { EntityKind, ListParams, ListResult } from "@classmemo/shared";
+import type { Entity, EntityKind, ListParams, ListResult } from "@classmemo/shared";
 import { useApp } from "./app-context";
 import { errorMessage, request } from "./api";
+
+export function useMinuteClock() {
+  const [date, setDate] = useState(() => new Date());
+  useEffect(() => {
+    // Redraw on minute boundaries and when the teacher returns after sleep.
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      clearTimeout(timer);
+      const now = new Date();
+      setDate(now);
+      timer = setTimeout(tick, 60_000 - now.getTime() % 60_000);
+    };
+    tick();
+    window.addEventListener("focus", tick);
+    return () => { clearTimeout(timer); window.removeEventListener("focus", tick); };
+  }, []);
+  return date;
+}
 
 export function useResource<T>(
   key: string,
@@ -52,6 +70,24 @@ export function useResource<T>(
     reload: useCallback(() => setReloadKey((value) => value + 1), []),
   };
 }
+// Notification, search and student-profile links may point at an item deleted on another device.
+export function useLinkedEntity<T>(id: string | undefined, open: (item: Entity<T>) => void, kinds: EntityKind[]) {
+  const { toast } = useApp();
+  const onOpen = useRef(open);
+  onOpen.current = open;
+  const kindKey = kinds.join(",");
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
+    void request<Entity<T> | null>("entity.get", { id }).then(item => {
+      if (!active) return;
+      if (item && !item.deletedAt && kindKey.split(",").includes(item.kind)) onOpen.current(item);
+      else toast("这项内容已删除或无法找到。", "error");
+    }).catch(error => { if (active) toast(errorMessage(error), "error"); });
+    return () => { active = false; };
+  }, [id, kindKey, toast]);
+}
+
 export function useEntities<T>(
   kind: EntityKind,
   params: Omit<ListParams, "kind"> = {},
@@ -118,20 +154,19 @@ export function useDirty(dirty: boolean) {
     return () => setDirty(id, false);
   }, [dirty, id, setDirty]);
 }
-export function useGuardedClose(dirty: boolean, onClose: () => void) {
+export function useConfirmDiscard(dirty: boolean) {
   const { confirm } = useApp();
   useDirty(dirty);
-  return async () => {
-    if (
-      !dirty ||
-      (await confirm({
-        title: "保留未保存的内容？",
-        message:
-          "当前修改还没有保存。选择继续编辑可保留内容，放弃后将无法恢复。",
-        confirmLabel: "放弃修改",
-        danger: true,
-      }))
-    )
-      onClose();
-  };
+  return () => !dirty || confirm({
+    title: "放弃未保存的修改？",
+    message: "这次修改还没有保存。",
+    cancelLabel: "继续编辑",
+    confirmLabel: "放弃修改",
+    danger: true,
+  });
+}
+
+export function useGuardedClose(dirty: boolean, onClose: () => void) {
+  const mayDiscard = useConfirmDiscard(dirty);
+  return async () => { if (await mayDiscard()) onClose(); };
 }

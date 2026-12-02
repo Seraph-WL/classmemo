@@ -123,6 +123,7 @@ function Workspace() {
         title: "切换班级？",
         message:
           "当前页面还有未保存的修改。切换班级前，请确认已保存需要保留的内容。",
+        cancelLabel: "继续编辑",
         confirmLabel: "放弃修改并切换",
         danger: true,
       }))

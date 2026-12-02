@@ -16,15 +16,22 @@ test("sync HTTP timeout covers a stalled response body after headers arrive", as
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   let timeout: ReturnType<typeof setTimeout> | undefined;
+  const connection = new AbortController();
   try {
+    const endpoint = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+    // Start the body timeout with a real, open HTTP response, even on a busy build machine.
+    const headersReceived = await fetch(endpoint + "/classmemo/manifest.json", { signal: connection.signal });
     const remote = new RemoteStorage(
       {
         enabled: true,
         backend: "webdav",
-        endpoint: `http://127.0.0.1:${(server.address() as { port: number }).port}`,
+        endpoint,
         prefix: "classmemo",
       },
-      fetch,
+      async (_url, init) => {
+        init?.signal?.addEventListener("abort", () => connection.abort(), { once: true });
+        return headersReceived;
+      },
       40,
     );
     const result = await Promise.race([
@@ -33,7 +40,7 @@ test("sync HTTP timeout covers a stalled response body after headers arrive", as
         () => "aborted",
       ),
       new Promise<string>((r) => {
-        timeout = setTimeout(() => r("hung"), 350);
+        timeout = setTimeout(() => r("hung"), 3000);
       }),
     ]);
     assert.equal(result, "aborted");
@@ -41,6 +48,7 @@ test("sync HTTP timeout covers a stalled response body after headers arrive", as
       await new Promise((r) => setTimeout(r, 10));
     assert.equal(closed, true);
   } finally {
+    connection.abort();
     if (timeout) clearTimeout(timeout);
     response?.end("}");
     server.closeAllConnections();

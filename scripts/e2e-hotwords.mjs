@@ -47,7 +47,9 @@ try {
   assert.equal(group.enabled,true);
   const panel = page.locator('details').filter({has:page.locator('summary').filter({hasText:'语音热词'})});
   const legacy = { hotword_groups: [{id:'from-legacy',name:'从旧版带来',enabled:false,words:['定积分','洛必达'],readonly:false}], access_token:'ignore-this-test-field' };
-  await panel.locator('input[type=file]').setInputFiles({name:'config.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(legacy))});
+  const choosing = page.waitForEvent('filechooser');
+  await panel.getByRole('button',{name:'导入旧版热词'}).click();
+  await (await choosing).setFiles({name:'config.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(legacy))});
   const imported = panel.getByRole('checkbox',{name:'启用从旧版带来'});
   await imported.waitFor();
   assert.equal(await imported.isChecked(),false);
@@ -65,6 +67,17 @@ try {
   assert.equal(merged.data.value.filter(g => g.id === 'from-legacy').length,1);
   assert(!JSON.stringify(merged.data).includes('ignore-this-test-field'));
   assert(merged.data.value.some(g => g.name === '其他设备的更新'));
+  await panel.getByLabel('启用此词组').uncheck();
+  await panel.getByRole('button',{name:'取消', exact:true}).click();
+  const guard=page.getByRole('dialog',{name:'放弃未保存的修改？'});
+  await guard.getByRole('button',{name:'继续编辑'}).click();
+  assert.equal(await panel.getByLabel('词组名称').inputValue(),'本地编辑中的名称');
+  await panel.getByRole('button',{name:'重新载入此组'}).click();
+  await guard.getByRole('button',{name:'放弃修改'}).click();
+  assert.equal(await panel.getByLabel('词组名称').inputValue(),'其他设备的更新');
+  await panel.getByRole('button',{name:'删除词组'}).click();
+  await page.getByRole('dialog',{name:'删除热词组？'}).getByRole('button',{name:'删除词组'}).click();
+  await panel.getByLabel('词组名称').waitFor({state:'hidden'});
   console.log('Verified create/disable/restart/re-enable, import from legacy configuration and concurrent editing in the real settings page.');
 } finally {
   await closeDesktop(application,displayServer);

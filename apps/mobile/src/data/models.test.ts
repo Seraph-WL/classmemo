@@ -1,109 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DatabaseSync } from "node:sqlite";
-import { randomUUID, randomBytes } from "node:crypto";
-import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { setup } from "../../tests/workspace-fixture";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createServer } from "node:http";
 import { createMobileWorkspace } from "./index";
-import type { NativeServices, SqlConnection, SqlValue } from "./contracts";
 import type {
   Task,
   Entity,
   ProviderProfile,
   OrganizeResult,
 } from "@classmemo/shared";
-async function setup() {
-  const dir = await mkdtemp(join(tmpdir(), "classmemo-models-"));
-  const raw = new DatabaseSync(join(dir, "db.sqlite"));
-  let queue: Promise<unknown> = Promise.resolve();
-  const c: SqlConnection = {
-    exec: async (sql) => {
-      raw.exec(sql);
-    },
-    run: async (sql, ...p) => {
-      raw.prepare(sql).run(...p);
-    },
-    get: async <T>(sql: string, ...p: SqlValue[]) =>
-      (raw.prepare(sql).get(...p) as T) ?? null,
-    all: async <T>(sql: string, ...p: SqlValue[]) =>
-      raw.prepare(sql).all(...p) as T[],
-  };
-  const secrets = new Map<string, string>();
-  const native: NativeServices = {
-    database: {
-      ...c,
-      transaction: <T>(fn: (c: SqlConnection) => Promise<T>) => {
-        const next = queue.then(async () => {
-          raw.exec("BEGIN IMMEDIATE");
-          try {
-            const result = await fn(c);
-            raw.exec("COMMIT");
-            return result;
-          } catch (error) {
-            raw.exec("ROLLBACK");
-            throw error;
-          }
-        });
-        queue = next.catch(() => {});
-        return next;
-      },
-    },
-    secrets: {
-      get: async (k) => secrets.get(k) ?? null,
-      set: async (k, v) => {
-        secrets.set(k, v);
-      },
-      delete: async (k) => {
-        secrets.delete(k);
-      },
-    },
-    files: {
-      readUri: async (uri) => new Uint8Array(await readFile(uri)),
-      readBlob: async (hash) => new Uint8Array(await readFile(join(dir, hash))),
-      writeBlob: async (hash, bytes) => {
-        await writeFile(join(dir, hash), bytes);
-      },
-      blobUri: (hash) => join(dir, hash),
-      hasBlob: async (hash) => {
-        try {
-          await readFile(join(dir, hash));
-          return true;
-        } catch {
-          return false;
-        }
-      },
-    },
-    crypto: {
-      uuid: randomUUID,
-      randomBytes: (n) => new Uint8Array(randomBytes(n)),
-      encrypt: async () => {
-        throw new Error("Encryption is not part of this model test");
-      },
-      decrypt: async () => {
-        throw new Error("Encryption is not part of this model test");
-      },
-    },
-    audio: {
-      speak: async () => {},
-      stop: async () => {},
-      play: async () => {},
-    },
-    fetch,
-  };
-  const workspace = await createMobileWorkspace(native);
-  return {
-    dir,
-    raw,
-    workspace,
-    native,
-    close: async () => {
-      raw.close();
-      await rm(dir, { recursive: true, force: true });
-    },
-  };
-}
 async function settled(
   workspace: Awaited<ReturnType<typeof createMobileWorkspace>>,
   id: string,
@@ -142,6 +49,33 @@ test("mobile missing ASR configuration retains the imported original audio and p
       await readFile(await env.workspace.attachmentUri(attachment.id), "utf8"),
       "original audio evidence",
     );
+  } finally {
+    await env.close();
+  }
+});
+test("retrying a recording after a task write failure commits exactly one record and one task", async () => {
+  const env = await setup();
+  try {
+    const file = join(env.dir, "lesson.wav");
+    await writeFile(file, "original lesson audio");
+    const attachment = await env.workspace.importAttachment(file, "lesson.wav", "audio/wav");
+    const params = { attachmentId: attachment.id, source: "recording" };
+    const listRecords = () => env.workspace.request<{ items: Entity[] }>("entity.list", { kind: "record" });
+    env.raw.exec("CREATE TRIGGER fail_task BEFORE INSERT ON tasks BEGIN SELECT RAISE(ABORT, 'task write interrupted'); END");
+    await assert.rejects(env.workspace.request("audio.import", params), /task write interrupted/);
+    assert.equal((await listRecords()).items.length, 0);
+    assert.deepEqual(await env.workspace.request("tasks.list"), []);
+    assert.equal(await readFile(await env.workspace.attachmentUri(attachment.id), "utf8"), "original lesson audio");
+
+    env.raw.exec("DROP TRIGGER fail_task");
+    const task = await env.workspace.request<Task>("audio.import", params);
+    await settled(env.workspace, task.id);
+    const { items } = await listRecords();
+    assert.equal(items.length, 1);
+    assert.equal(items[0].data.source, "recording");
+    assert.equal(items[0].data.attachmentId, attachment.id);
+    assert.deepEqual(task.result, { recordId: items[0].id });
+    assert.equal((await env.workspace.request<Task[]>("tasks.list")).length, 1);
   } finally {
     await env.close();
   }

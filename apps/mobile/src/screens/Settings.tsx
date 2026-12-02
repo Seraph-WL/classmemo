@@ -91,7 +91,7 @@ export function SettingsSheet() {
           </View>
         </View>
       </Card>
-      <Pressable onPress={() => app.open(<ProvidersSheet />)}>
+      <Pressable accessibilityRole="button" onPress={() => app.open(<ProvidersSheet />)}>
         <Card>
           <View style={ui.row}>
             <CloudCog size={24} color={colors.blue} />
@@ -105,7 +105,7 @@ export function SettingsSheet() {
           </View>
         </Card>
       </Pressable>
-      <Pressable onPress={() => app.open(<SyncSheet />)}>
+      <Pressable accessibilityRole="button" onPress={() => app.open(<SyncSheet />)}>
         <Card>
           <View style={ui.row}>
             <Cloud size={24} color={colors.blue} />
@@ -478,7 +478,7 @@ function ProviderEditor({ original }: { original?: ProviderProfile }) {
         {profile.capabilities.map((capability) => (
           <Toggle
             key={capability}
-            label={capabilityNames[capability]}
+            label={`默认${capabilityNames[capability]}`}
             value={profile.defaults?.includes(capability) || false}
             onChange={(checked) =>
               setProfile({
@@ -727,6 +727,11 @@ function SyncSheet() {
       );
     }
   };
+  if (!loaded) return (
+    <Sheet title="多设备同步" onClose={app.close}>
+      {status.error ? <ErrorNotice error={status.error} retry={status.reload} /> : <Loading />}
+    </Sheet>
+  );
   return (
     <Sheet
       title="多设备同步"
@@ -903,7 +908,7 @@ function SyncSheet() {
         <ErrorNotice error={conflicts.error} />
         {conflicts.data?.length ? (
           conflicts.data.map((conflict) => (
-            <Pressable
+            <Pressable accessibilityRole="button"
               key={conflict.id}
               style={ui.item}
               onPress={() => app.open(<ConflictSheet conflict={conflict} />)}
@@ -943,11 +948,15 @@ function ConflictSheet({ conflict }: { conflict: SyncConflict }) {
   const [json, setJson] = useState(
     JSON.stringify(conflict.local.data, null, 2),
   );
-  const close = useCloseGuard(
-    merge && json !== JSON.stringify(conflict.local.data, null, 2),
-  );
+  const dirty = json !== JSON.stringify(conflict.local.data, null, 2);
+  const close = useCloseGuard(dirty);
   const op = useOperation();
   const resolve = async (choice: "local" | "remote", custom = false) => {
+    if (!custom && dirty && !(await app.confirm({
+      title: "放弃手动合并的修改？",
+      message: `将采用${choice === "local" ? "本机" : "另一设备"}版本，手动编辑的文字不会保存。`,
+      label: "放弃并使用此版本", danger: true,
+    }))) return;
     const result = await op.run(async () => {
       let data;
       if (custom) {
@@ -961,6 +970,7 @@ function ConflictSheet({ conflict }: { conflict: SyncConflict }) {
       }
       return app.request("sync.resolve", {
         id: conflict.id,
+        expectedChangeId: conflict.local.changeId,
         choice,
         ...(custom ? { data } : {}),
       });

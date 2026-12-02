@@ -271,7 +271,7 @@ export function installInkClassActions(u: Upstream, timerBoard?: () => { boardOp
   // Physical taps use the upstream stage's pointerup dispatcher. Assistive clicks have no pointer sequence.
   document.addEventListener('click', e => { if (e.detail === 0) activate(e); }, events);
 
-  let drag: { el: SVGElement; id: number; classId: string; open: boolean; startX: number; direction: number; travel: number; progress: number; moved: boolean } | undefined;
+  let drag: { el: SVGElement; id: number; classId: string; open: boolean; startX: number; direction: number; travel: number; startProgress: number; progress: number; moved: boolean } | undefined;
   function release() {
     const d = drag;
     drag = undefined;
@@ -290,9 +290,15 @@ export function installInkClassActions(u: Upstream, timerBoard?: () => { boardOp
     if (!cls) return;
     const rect = el.getBoundingClientRect(), offset = e.clientX - rect.left - rect.width / 2;
     const open = boardIsOpen();
+    const panel = el.querySelector('.cm-panel-right');
+    const travel = parseFloat(el.style.getPropertyValue('--cm-board-travel'));
+    const transform = panel && getComputedStyle(panel).transform;
+    const startProgress = travel > 0 && transform && transform !== 'none'
+      ? Math.max(0, Math.min(1, new DOMMatrixReadOnly(transform).m41 / travel)) : Number(open);
     drag = { el, id: e.pointerId, classId: cls.id, open, startX: e.clientX,
-      direction: Math.abs(offset) <= 6 ? 0 : Math.sign(offset), travel: Math.max(1, rect.width / 4), progress: Number(open), moved: false };
+      direction: Math.abs(offset) <= 6 ? 0 : Math.sign(offset), travel: Math.max(1, rect.width / 4), startProgress, progress: startProgress, moved: false };
     el.setAttribute('data-dragging', '');
+    el.style.setProperty('--cm-board-progress', String(startProgress));
     el.setPointerCapture?.(e.pointerId);
     handle.focus({ preventScroll: true });
   }, events);
@@ -303,7 +309,7 @@ export function installInkClassActions(u: Upstream, timerBoard?: () => { boardOp
     if (!d.moved && Math.abs(dx) < 4) return;
     d.moved = true;
     if (!d.direction) d.direction = Math.sign(dx) * (d.open ? -1 : 1);
-    d.progress = Math.max(0, Math.min(1, Number(d.open) + dx * d.direction / d.travel));
+    d.progress = Math.max(0, Math.min(1, d.startProgress + dx * d.direction / d.travel));
     d.el.style.setProperty('--cm-board-progress', String(d.progress));
   }
   document.addEventListener('pointermove', e => {

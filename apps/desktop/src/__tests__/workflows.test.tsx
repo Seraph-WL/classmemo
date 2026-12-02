@@ -575,7 +575,7 @@ describe("teacher workbench workflows", () => {
       ),
     );
     const confirmation = await screen.findByRole("dialog", {
-      name: "保留未保存的内容？",
+      name: "放弃未保存的修改？",
     });
     await user.click(
       within(confirmation).getByRole("button", { name: "继续编辑" }),

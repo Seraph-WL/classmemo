@@ -383,9 +383,13 @@ export function TaskCard({ task }: { task: Task }) {
       {["queued", "running"].includes(task.status) && (
         <div
           className="task-progress"
-          aria-label={`进度 ${Math.round(progress)}%`}
+          role="progressbar"
+          aria-label="处理进度"
+          aria-valuenow={Math.round(progress)}
+          aria-valuemin={0}
+          aria-valuemax={100}
         >
-          <span style={{ width: `${progress}%` }} />
+          <span style={{ transform: `scaleX(${progress / 100})` }} />
         </div>
       )}
       {task.error && <p className="field-hint text-error">{task.error}</p>}

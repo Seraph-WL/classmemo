@@ -389,6 +389,11 @@ impl Store {
         let remote: Entity = serde_json::from_str(&remote)?;
         let local = entities::get(&tx, &entity_id)?
             .ok_or_else(|| anyhow::anyhow!("Conflict entity is unavailable"))?;
+        if let Some(expected) = p.get("expectedChangeId") {
+            if expected.as_str() != Some(local.change_id.as_str()) {
+                bail!("此内容刚在本机更新。请保留需要的文字，重新打开比较后再处理。");
+            }
+        }
         entities::expected(p, Some(&local))?;
         let chosen = if choice == "local" { &local } else { &remote };
         let custom = p.get("data").filter(|v| !v.is_null());

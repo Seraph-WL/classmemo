@@ -18,6 +18,7 @@ export async function importAudioFile(
     mimeType: string;
     classId?: string;
     providerId?: string;
+    source?: "import" | "recording";
   },
 ): Promise<{ attachment: Attachment; task: Task }> {
   const attachment = await workspace.importAttachment(
@@ -31,6 +32,8 @@ export async function importAudioFile(
       attachment.id,
       input.classId,
       input.providerId,
+      undefined,
+      input.source,
     );
     return { attachment, task };
   } catch (error) {
@@ -46,9 +49,11 @@ export function retryAudioAttachment(
   classId?: string,
   providerId?: string,
   recordId?: string,
+  source?: "import" | "recording",
 ): Promise<Task> {
   return workspace.request<Task>("audio.import", {
     attachmentId,
+    ...(source && { source }),
     ...(classId ? { classId } : {}),
     ...(providerId ? { providerId } : {}),
     ...(recordId ? { recordId } : {}),

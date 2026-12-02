@@ -162,6 +162,16 @@ try {
   await size(rep, terminal, 375, 740);
   await terminal.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await terminal.evaluate(() => { scrollTo(0, 0); document.querySelector('.cm-hw-members').scrollTop = 0; });
+  const expandName = terminal.getByRole('button', { name: '展开作业名称' });
+  await expandName.waitFor();
+  const collapsedHeight = await terminal.locator('#title').evaluate(el => el.clientHeight);
+  await expandName.focus();
+  await terminal.keyboard.press('Enter');
+  assert(await terminal.locator('#title').evaluate((el, before) => el.clientHeight > before, collapsedHeight));
+  await terminal.getByRole('button', { name: '收起作业名称' }).click();
+  assert.equal(await terminal.locator('#title').evaluate(el => el.clientHeight), collapsedHeight);
+  assert(await terminal.locator('[data-sid="ux-0"]').evaluate(el =>
+    el.clientWidth > el.parentElement.clientWidth * .9), 'a long full name should use the row at narrow widths');
   assert(await terminal.locator('[data-sid="ux-0"]').evaluate(card => {
     const bounds = card.getBoundingClientRect();
     return Array.from(card.children).every(child => {

@@ -1,0 +1,210 @@
+{
+  "results": {
+    "题库图片上传、查看、删除和提示词识别": {
+      "summary": "业务条件断言通过",
+      "hits": [
+        "data-act:qb-import",
+        "data-chg:qi-files",
+        "data-act:qi-vis-view",
+        "data-act:qi-vis-rm",
+        "data-act:qi-vis-clear",
+        "data-act:qi-vis-copy",
+        "data-act:qi-vis-parse"
+      ]
+    },
+    "题库本地模型识图可以停止并保留待处理图片": {
+      "summary": "业务条件断言通过",
+      "hits": [
+        "data-act:qb-import",
+        "data-chg:qi-files",
+        "data-act:qi-vis-go",
+        "data-act:qi-vis-stop"
+      ]
+    },
+    "题库文件未辨认，切换人工检查或AI整理": {
+      "summary": "业务条件断言通过",
+      "hits": [
+        "data-act:qb-import",
+        "data-chg:qi-files",
+        "data-act:qi-fail-see",
+        "data-act:qi-fail-ai"
+      ]
+    },
+    "答案卡图片上传、查看、清空、识别和逐题检查": {
+      "summary": "业务条件断言通过",
+      "hits": [
+        "data-act:qm-key-new",
+        "data-chg:qk-files",
+        "data-act:qk-vis-view",
+        "data-act:qk-vis-rm",
+        "data-act:qk-vis-clear",
+        "data-act:qk-vis-copy",
+        "data-act:qk-vis-parse",
+        "data-chg:qk-bank"
+      ]
+    },
+    "答案卡本地模型识图停止": {
+      "summary": "业务条件断言通过",
+      "hits": [
+        "data-act:qm-key-new",
+        "data-chg:qk-files",
+        "data-act:qk-vis-go",
+        "data-act:qk-vis-stop"
+      ]
+    },
+    "阅卷上传、查看、删除、清空和停止": {
+      "summary": "业务条件断言通过",
+      "hits": [
+        "data-chg:qm-files",
+        "data-act:qm-view",
+        "data-act:qm-rm",
+        "data-act:qm-clear",
+        "data-act:qm-go",
+        "data-act:qm-stop"
+      ]
+    },
+    "答卷未识别学生需要手工关联及预览": {
+      "summary": "业务条件断言通过",
+      "hits": [
+        "data-chg:cm-unknown-student",
+        "data-act:qm-unk-view"
+      ]
+    },
+    "试卷发布为考试和修改考试类型": {
+      "summary": "业务条件断言通过",
+      "hits": [
+        "data-act:qp-pub",
+        "data-act:qp-pub-t"
+      ]
+    },
+    "打印课表和生成班级错题本": {
+      "summary": "业务条件断言通过",
+      "hits": [
+        "data-act:tt-print",
+        "data-act:qw-tab",
+        "data-act:qw-print-one",
+        "data-act:qw-print-all"
+      ]
+    },
+    "评语工作流与批量保存、继续": {
+      "summary": "业务条件断言通过",
+      "hits": [
+        "data-act:open-chat",
+        "data-act:bt-copy",
+        "data-act:bt-save",
+        "data-act:batch-resume",
+        "data-act:batch-save-all"
+      ]
+    },
+    "非空成绩的对比与学科选择": {
+      "summary": "data-chg:an-cmp data-chg:an-cmp data-chg:an-cmp data-chg:an-cmp data-chg:an-cmp data-chg:an-cmp data-chg:an-cmp data-chg:an-cmp",
+      "hits": [
+        "data-chg:an-cmp"
+      ]
+    },
+    "视图切换时进入尚未录入成绩的考试": {
+      "summary": "业务条件断言通过",
+      "hits": [
+        "data-act:an-entry"
+      ]
+    },
+    "AI出题在进行时停止，收到草稿后重新生成": {
+      "summary": "业务条件断言通过",
+      "hits": [
+        "data-act:qb-ai",
+        "data-act:qa-go",
+        "data-act:qg-stop",
+        "data-act:qg-again"
+      ]
+    },
+    "变式试卷出错重试、终止、审阅题项和生成 B 卷": {
+      "summary": "业务条件断言通过",
+      "hits": [
+        "data-act:qbv-stop",
+        "data-act:qbv-retry",
+        "data-chg:qbv-pick",
+        "data-act:qbv-ok"
+      ]
+    },
+    "批改已有成绩及原答卷放大": {
+      "summary": "业务条件断言通过",
+      "hits": [
+        "data-act:qm-rev-first",
+        "data-act:qmr-zoom"
+      ]
+    },
+    "班主任总览的多学科成绩排序": {
+      "summary": "业务条件断言通过",
+      "hits": [
+        "data-act:an-mat"
+      ]
+    },
+    "座位与表现恢复学号并撤销": {
+      "summary": "业务条件断言通过",
+      "hits": [
+        "data-act:cls-mode",
+        "data-act:pick-close",
+        "data-act:seat-reset",
+        "data-act:confirm-ok",
+        "data-act:seat-undo",
+        "data-act:pt-add",
+        "data-act:pt-custom"
+      ]
+    },
+    "科任班黑板进入学科进度、作业": {
+      "summary": "业务条件断言通过",
+      "hits": [
+        "data-act:cm-board-progress",
+        "data-act:cm-board-homework"
+      ]
+    },
+    "开启投屏状态标签可返回控制、及时关闭": {
+      "summary": "业务条件断言通过",
+      "hits": [
+        "data-act:cm-classroom",
+        "data-act:cm-live"
+      ]
+    },
+    "示例数据专用沙盒内改为自己的班级": {
+      "summary": "业务条件断言通过",
+      "hits": [
+        "data-act:demo-clear",
+        "data-act:demo-clear-ok"
+      ]
+    },
+    "科任班今日概况的快速待办及备份入口": {
+      "summary": "业务条件断言通过",
+      "hits": [
+        "data-key:todo-add",
+        "data-act:todo-add",
+        "data-chg:todo-done",
+        "data-act:todo-del",
+        "data-act:cm-data"
+      ]
+    },
+    "从关联的作业直接进入该班的批改任务": {
+      "summary": "业务条件断言通过",
+      "hits": [
+        "data-act:hw-pick",
+        "data-act:hw-mark"
+      ]
+    },
+    "兼容数据备份导出、恢复错误文件与清空前取消": {
+      "summary": "业务条件断言通过",
+      "hits": [
+        "data-act:backup",
+        "data-chg:restore",
+        "data-act:wipe",
+        "data-act:modal-close"
+      ]
+    },
+    "关闭未修改表单的遮罩": {
+      "summary": "业务条件断言通过",
+      "hits": [
+        "data-act:pg-edit",
+        "data-act:modal-mask"
+      ]
+    }
+  },
+  "errors": []
+}

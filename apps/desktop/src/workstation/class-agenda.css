@@ -19,7 +19,7 @@
 }
 .cm-overview [data-agenda-toggle][aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
 @media (prefers-reduced-motion: no-preference) {
-  .cm-overview [data-agenda-toggle]::after { transition: transform 120ms ease-out; }
+  .cm-overview [data-agenda-toggle]::after { transition: transform var(--motion-fast) var(--ease-workbench); }
 }
 .cm-overview [data-agenda-toggle][aria-expanded="true"] { background: var(--fill2); color: var(--ink); }
 .cm-overview[data-open="false"] [data-agenda-toggle],

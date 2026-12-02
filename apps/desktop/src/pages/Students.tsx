@@ -34,6 +34,7 @@ import {
   useDebounced,
   useEntities,
   useGuardedClose,
+  useLinkedEntity,
   useOperation,
   useResource,
 } from "../hooks";
@@ -98,22 +99,10 @@ export function StudentsPage() {
   useEffect(() => {
     setPage(0);
   }, [search, app.selectedClassId]);
-  useEffect(() => {
-    if (!app.route.id) return;
-    let active = true;
-    void request<Entity<ClassData | StudentData> | null>("entity.get", {
-      id: app.route.id,
-    })
-      .then((entity) => {
-        if (!active || !entity) return;
-        if (entity.kind === "class") app.setSelectedClassId(entity.id);
-        else if (entity.kind === "student") setProfileId(entity.id);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [app.route.id]);
+  useLinkedEntity<ClassData | StudentData>(app.route.id, item => {
+    if (item.kind === "class") app.setSelectedClassId(item.id);
+    else setProfileId(item.id);
+  }, ["class", "student"]);
   const remove = async (item: Entity<StudentData>) => {
     if (
       !(await app.confirm({
@@ -764,7 +753,7 @@ export function StudentProfile({
     offset: tab === "scores" ? page * 20 : 0,
   });
   const close = useGuardedClose(!!summaryDraft, onClose);
-  const item = student.data;
+  const item = student.data?.kind === "student" && !student.data.deletedAt ? student.data : null;
   const summarize = async () => {
     const result = await op.run(() =>
       request<{ summary: string; sources: string[] }>("students.summarize", {
@@ -799,7 +788,8 @@ export function StudentProfile({
     const entity = await op.run(() =>
       request<Entity | null>("entity.get", { id: sourceId }),
     );
-    if (entity) setSource(entity);
+    if (entity && !entity.deletedAt) setSource(entity);
+    else if (entity !== undefined) app.toast("原始材料已删除或无法找到。", "error");
   };
   return (
     <Dialog

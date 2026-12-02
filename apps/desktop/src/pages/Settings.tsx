@@ -108,6 +108,7 @@ export function SettingsPage() {
       !(await app.confirm({
         title: "离开当前设置？",
         message: "当前设置尚未保存，离开后会放弃这些修改。",
+        cancelLabel: "继续编辑",
         confirmLabel: "放弃修改并离开",
         danger: true,
       }))
@@ -502,7 +503,7 @@ function ProviderEditor({
   onClose: () => void;
 }) {
   const app = useApp();
-  const [initial] = useState<ProviderProfile>(
+  const [baseProfile] = useState<ProviderProfile>(
     original ||
       preset || {
         id: crypto.randomUUID(),
@@ -519,7 +520,9 @@ function ProviderEditor({
   );
   const [templateId, setTemplateId] = useState(suggested);
   const template = providerPresets.find(p => p.id === templateId);
-  const [profile, setProfile] = useState(() => template ? presetProfile(template, initial.id) : initial);
+  const [initial] = useState(() => template ? presetProfile(template, baseProfile.id) : baseProfile);
+  const [profile, setProfile] = useState(initial);
+  const [appliedProfile, setAppliedProfile] = useState(initial);
   const matchingPreset = providerPresets.find(p => p.model && p.model === profile.model &&
     p.baseUrl === profile.baseUrl && (p.protocol || "openai-compatible") === profile.protocol);
   const selectableCapabilities = matchingPreset
@@ -536,13 +539,13 @@ function ProviderEditor({
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [models, setModels] = useState<string[]>([]);
   const op = useOperation();
-  const dirty =
-    JSON.stringify(profile) !== JSON.stringify(initial) ||
+  const hasEdits = (baseline: ProviderProfile) =>
+    JSON.stringify(profile) !== JSON.stringify(baseline) ||
     !!apiKey ||
     clearCredential ||
     options !==
-      (initial.options ? JSON.stringify(initial.options, null, 2) : "");
-  const close = useGuardedClose(dirty, onClose);
+      (baseline.options ? JSON.stringify(baseline.options, null, 2) : "");
+  const close = useGuardedClose(hasEdits(initial), onClose);
   const native = ["sherpa-onnx", "system-tts"].includes(profile.protocol);
   const setProtocol = (protocol: ProviderProtocol) => {
     const compatible = protocolCapabilities[protocol];
@@ -563,9 +566,17 @@ function ProviderEditor({
           : profile.baseUrl,
     });
   };
-  const applyTemplate = (id: string) => {
+  const applyTemplate = async (id: string) => {
+    if (hasEdits(appliedProfile) && !(await app.confirm({
+      title: "切换服务商预设？",
+      message: "切换会替换当前填写的设置，并清空这次输入的密钥。",
+      cancelLabel: "继续编辑",
+      confirmLabel: "切换预设",
+      danger: true,
+    }))) return;
     const next = providerPresets.find(p => p.id === id);
-    const draft = next ? presetProfile(next, initial.id) : initial;
+    const draft = next ? presetProfile(next, baseProfile.id) : baseProfile;
+    setAppliedProfile(draft);
     setTemplateId(id);
     setProfile(draft);
     setOptions(draft.options ? JSON.stringify(draft.options, null, 2) : "");
@@ -638,7 +649,7 @@ function ProviderEditor({
       <div className="form-grid">
         {!original && !preset && (
           <Field label="服务商预设" className="full" hint={template?.hint || "预设会填入服务地址、模型和对应能力。"}>
-            <select value={templateId} onChange={e => applyTemplate(e.target.value)}>
+            <select value={templateId} onChange={e => void applyTemplate(e.target.value)}>
               <option value="">自定义服务</option>
               {providerPresets.map(p => <option key={p.id} value={p.id}>
                 {p.name} · {p.capabilities.map(c => capabilityLabels[c]).join("、")}
@@ -1333,7 +1344,7 @@ function SyncSettings() {
         </div>
       </Panel>
       {conflict && (
-        <ConflictDialog conflict={conflict} onClose={() => setConflict(null)} />
+        <ConflictDialog conflict={conflict} onClose={() => { setConflict(null); conflicts.reload(); }} />
       )}
     </div>
   );
@@ -1352,11 +1363,16 @@ function ConflictDialog({
     JSON.stringify(conflict.local.data, null, 2),
   );
   const op = useOperation();
-  const close = useGuardedClose(
-    merge && json !== JSON.stringify(conflict.local.data, null, 2),
-    onClose,
-  );
+  const hasMergeDraft = json !== JSON.stringify(conflict.local.data, null, 2);
+  const close = useGuardedClose(hasMergeDraft, onClose);
   const resolve = async (choice: "local" | "remote", custom = false) => {
+    if (!custom && hasMergeDraft && !(await app.confirm({
+      title: "放弃手动合并的修改？",
+      message: "采用所选版本后，这次手动编辑的内容将被替换。",
+      cancelLabel: "继续编辑",
+      confirmLabel: "采用所选版本",
+      danger: true,
+    }))) return;
     const result = await op.run(async () => {
       let data;
       if (custom) {
@@ -1370,6 +1386,7 @@ function ConflictDialog({
       }
       return request("sync.resolve", {
         id: conflict.id,
+        expectedChangeId: conflict.local.changeId,
         choice,
         ...(custom ? { data } : {}),
       });
@@ -1397,7 +1414,7 @@ function ConflictDialog({
       footer={
         <>
           <Button onClick={() => void close()}>稍后处理</Button>
-          <Button onClick={() => setMerge(!merge)}>手动合并（高级）</Button>
+          <Button onClick={() => setMerge(!merge)}>{merge ? "收起手动合并" : "手动合并（高级）"}</Button>
           {merge && (
             <Button
               tone="primary"

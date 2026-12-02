@@ -482,3 +482,31 @@ test("a mobile jot survives a cold reopen, stays in its starting class and commi
     rmSync(dir,{recursive:true,force:true});
   }
 });
+
+test("confirming an unassigned observation and follow-up infers only one current class", async () => {
+  const db = database(":memory:");
+  try {
+    const repo = await Repository.open(db, randomUUID);
+    const put = (kind: string, data: object) => repo.request("entity.put", {kind, data});
+    const primary = await put("class", {name:"一班"});
+    const secondary = await put("class", {name:"二班"});
+    const archived = await put("class", {name:"旧班", archived:true});
+    const deleted = await put("class", {name:"已删除班"});
+    const single = await put("student", {name:"甲", classIds:[primary.id, archived.id, deleted.id]});
+    const multiple = await put("student", {name:"乙", classIds:[primary.id, secondary.id]});
+    await repo.request("entity.delete", {id:deleted.id});
+    const confirm = async (studentId: string, classId?: string) => {
+      const original = await put("record", {source:"text", text:"原文", status:"draft", classId});
+      return repo.request("records.confirm", {recordId:original.id, observations:[{studentId,summary:"读书",todos:["回访"]}]});
+    };
+    const inferred = await confirm(single.id);
+    assert.equal(inferred.events[0].data.classId,primary.id);
+    assert.equal((await repo.request("entity.list",{kind:"todo",classId:primary.id})).items[0].id,inferred.todos[0].id);
+    const mixed = await confirm(multiple.id);
+    assert.equal(mixed.events[0].data.classId,undefined);
+    assert.equal(mixed.todos[0].data.classId,undefined);
+    const explicit = await confirm(multiple.id,secondary.id);
+    assert.equal(explicit.events[0].data.classId,secondary.id);
+    assert.equal(explicit.todos[0].data.classId,secondary.id);
+  } finally { db.close(); }
+});

@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { BookOpen, ChevronRight, Plus } from "lucide-react";
 import type { LessonData, RecordData, TodoData } from "@classmemo/shared";
-import { bridge, displayDate, localDate, putEntity, request } from "../api";
+import { bridge, todoDeadline, displayDate, localDate, putEntity, request } from "../api";
 import { useApp } from "../app-context";
 import { CollaborationInbox } from "../components/TeacherCollaboration";
 import { TodayUpdateNotice } from "./DesktopUpdateSettings";
 import { Badge, Button, CheckButton, InlineError, Loading, PageHeader, Panel, TextLink } from "../components/ui";
-import { useEntities, useOperation } from "../hooks";
+import { useEntities, useMinuteClock, useOperation } from "../hooks";
 import { currentPeriod, currentTeachingPeriod, nextTeachingPeriod, periodChangeLabel, type DayPeriod, type TeacherAgenda } from "../workstation/teacher-agenda";
 
 function PeriodList({ periods, day, now }: { periods: DayPeriod[]; day: string; now?: Date }) {
@@ -60,32 +60,9 @@ function CourseSchedule({ agenda, date }: { agenda: TeacherAgenda; date: Date })
   </Panel>;
 }
 
-function dueLabel(due: string, today: string) {
-  const dayOnly = /^\d{4}-\d{2}-\d{2}$/.test(due);
-  const when = new Date(dayOnly ? due + "T12:00:00" : due);
-  if (Number.isNaN(when.getTime())) return due;
-  const day = localDate(when);
-  const time = dayOnly ? "" : " " + when.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
-  if (day === today) return "今天到期" + time;
-  return (day < today ? "已逾期 · " : "") + displayDate(when.toISOString()) + time;
-}
-
 export function TodayPage({ todayAgenda }: { todayAgenda?: (now: Date) => TeacherAgenda | undefined } = {}) {
   const app = useApp();
-  const [date, setDate] = useState(() => new Date());
-  useEffect(() => {
-    // Redraw on minute boundaries and when the teacher returns after sleep.
-    let timer: ReturnType<typeof setTimeout>;
-    const tick = () => {
-      clearTimeout(timer);
-      const now = new Date();
-      setDate(now);
-      timer = setTimeout(tick, 60_000 - now.getTime() % 60_000);
-    };
-    tick();
-    window.addEventListener("focus", tick);
-    return () => { clearTimeout(timer); window.removeEventListener("focus", tick); };
-  }, []);
+  const date = useMinuteClock();
   const today = localDate(date);
   const agenda = useMemo(() => todayAgenda?.(date), [todayAgenda, date, app.revision]);
   const lessons = useEntities<LessonData>("lesson", { filters: { date: today, lessonPlansOnly: true }, limit: 6 });
@@ -158,7 +135,7 @@ export function TodayPage({ todayAgenda }: { todayAgenda?: (now: Date) => Teache
                 }} />
                 <div className="row-main">
                   <button className="record-title" onClick={() => void app.navigate({ page: "todos", id: todo.id, classId: todo.data.classId || "" })}>{todo.data.content}</button>
-                  <div className="row-subtitle">{[todo.data.dueAt && dueLabel(todo.data.dueAt, today), className(todo.data.classId)].filter(Boolean).join(" · ")}</div>
+                  <div className="row-subtitle">{[todo.data.dueAt && todoDeadline(todo.data.dueAt, date).label, className(todo.data.classId)].filter(Boolean).join(" · ")}</div>
                 </div>
               </div>) : !todos.error && <p className="subtle">没有待跟进的事项</p>}
             <Button small icon={Plus} onClick={() => void app.navigate({ page: "todos", action: "new", classId: "" })}>添加待办</Button>

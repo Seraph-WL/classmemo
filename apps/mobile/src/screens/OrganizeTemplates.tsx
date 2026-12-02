@@ -102,11 +102,10 @@ export function OrganizeTemplatesSheet() {
       working.current = false;
     }
   };
-  const close = useCloseGuard(
-    !!draft &&
-      (draft.value.name !== (draft.original?.name || "") ||
-        draft.value.body !== (draft.original?.body || "")),
-  );
+  const dirty = !!draft &&
+    (draft.value.name !== (draft.original?.name || "") || draft.value.body !== (draft.original?.body || ""));
+  const close = useCloseGuard(dirty);
+  const returnToList = useCloseGuard(dirty, () => updateDraft(undefined));
   const stale =
     draft && (draft.source.row?.revision ?? 0) !== (source?.row?.revision ?? 0);
   return (
@@ -155,7 +154,7 @@ export function OrganizeTemplatesSheet() {
             >
               保存模板
             </Button>
-            <Button disabled={op.busy} onPress={() => updateDraft(undefined)}>
+            <Button disabled={op.busy} onPress={returnToList}>
               返回模板列表
             </Button>
             {op.error && stale && (

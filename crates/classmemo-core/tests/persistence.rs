@@ -132,6 +132,35 @@ fn relationship_search_pagination_and_tombstone_restore() {
 }
 
 #[test]
+fn confirming_without_a_class_uses_each_students_only_current_class() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let put = |kind, data| call(&store, "entity.put", json!({"kind":kind,"data":data}))["id"].clone();
+    let a = put("class", json!({"name":"三班"}));
+    let b = put("class", json!({"name":"四班"}));
+    let past = put("class", json!({"name":"上学期","archived":true}));
+    let only = put("student", json!({"name":"甲","classIds":[a,past]}));
+    let shared = put("student", json!({"name":"乙","classIds":[a,b]}));
+    let archive = |class: Option<&Value>| {
+        let mut source = json!({"source":"text","status":"draft","text":"同学表现"});
+        if let Some(id) = class { source["classId"] = id.clone(); }
+        let id = put("record", source);
+        call(&store, "records.confirm", json!({"recordId":id,"observations":[
+            {"studentId":only,"summary":"独立完成","todos":["回访"]},
+            {"studentId":shared,"summary":"主动提问","todos":["回复"]},
+            {"candidateName":"尚未关联","summary":"小组发言","todos":["确认姓名"]}
+        ]}))
+    };
+    let result = archive(None);
+    for kind in ["todos", "events"] {
+        assert_eq!(result[kind][0]["data"]["classId"], a);
+        assert!(result[kind][1]["data"]["classId"].is_null());
+        assert!(result[kind][2]["data"]["classId"].is_null());
+    }
+    assert_eq!(archive(Some(&a))["events"][1]["data"]["classId"], a);
+}
+
+#[test]
 fn confirmation_is_atomic_preserves_raw_text_and_is_repeat_safe() {
     let d = tempfile::tempdir().unwrap();
     let s = Store::open(d.path()).unwrap();

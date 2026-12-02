@@ -67,6 +67,7 @@ export class ModelService {
     kind: string,
     work: Job["work"],
     result?: unknown,
+    newRecording?: { id: string; data: Data },
   ): Promise<Task> {
     const task: Task = {
       id: this.native.crypto.uuid(),
@@ -77,9 +78,15 @@ export class ModelService {
       updatedAt: now(),
       ...(result ? { result } : {}),
     };
+    const record = newRecording
+      ? await this.repo.createRecordingWithTask(newRecording.id, newRecording.data, task)
+      : undefined;
+    if (!newRecording) await this.repo.saveStored("tasks", task);
     const controller = new AbortController();
     this.controllers.set(task.id, controller);
-    await this.update(task);
+    this.tasks.set(task.id, task);
+    if (record) this.emit({ type: "entity.changed", entity: record });
+    this.emit({ type: "task.updated", task });
     this.queue.push({ id: task.id, controller, work });
     this.schedule();
     return task;
@@ -287,25 +294,22 @@ export class ModelService {
         );
       case "audio.import": {
         const source = await this.attachment(text(p.attachmentId, "附件ID"));
-        let record: Entity;
+        const recordId = p.recordId ? text(p.recordId, "记录ID") : this.native.crypto.uuid();
+        let newRecording: { id: string; data: Data } | undefined;
         if (p.recordId) {
-          record = await this.requiredRecord(text(p.recordId, "记录ID"));
+          const record = await this.requiredRecord(recordId);
           if (record.data.attachmentId !== source.attachment.id)
             throw new Error("重试记录与音频附件不一致");
         } else {
           const data: Data = {
             text: "",
-            source: "import",
+            source: p.source === "recording" ? "recording" : "import",
             status: "pending",
             attachmentId: source.attachment.id,
             title: source.attachment.name,
           };
           if (p.classId) data.classId = p.classId;
-          record = await this.repo.request("entity.put", {
-            kind: "record",
-            data,
-          });
-          this.emit({ type: "entity.changed", entity: record });
+          newRecording = { id: recordId, data };
         }
         return this.enqueue(
           "asr",
@@ -327,14 +331,14 @@ export class ModelService {
                 source.attachment,
                 source.bytes,
                 signal,
-                await this.transcriptionHotwords(record),
+                await this.transcriptionHotwords(await this.requiredRecord(recordId)),
               );
             if (signal.aborted) throw new Error("任务已取消");
             text(transcript, "转写内容");
-            const latest = await this.requiredRecord(record.id);
+            const latest = await this.requiredRecord(recordId);
             const saved = await this.repo.request("entity.put", {
               kind: "record",
-              id: record.id,
+              id: recordId,
               expectedRevision: latest.revision,
               data: {
                 ...latest.data,
@@ -346,9 +350,10 @@ export class ModelService {
               },
             });
             this.emit({ type: "entity.changed", entity: saved });
-            return { recordId: record.id, text: transcript };
+            return { recordId, text: transcript };
           },
-          { recordId: record.id },
+          { recordId },
+          newRecording,
         );
       }
       case "tts.stop": {

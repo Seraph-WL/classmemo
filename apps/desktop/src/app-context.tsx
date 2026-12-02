@@ -49,6 +49,7 @@ interface ConfirmOptions {
   title: string;
   message: string;
   confirmLabel?: string;
+  cancelLabel?: string;
   danger?: boolean;
 }
 interface Toast {
@@ -176,6 +177,7 @@ export function AppProvider({ children, initialRoute = { page: "today" } }: { ch
         !(await confirm({
           title: "还有未保存的修改",
           message: "离开当前页面将放弃尚未保存的内容。",
+          cancelLabel: "继续编辑",
           confirmLabel: "放弃修改并离开",
           danger: true,
         }))
@@ -396,7 +398,7 @@ export function AppProvider({ children, initialRoute = { page: "today" } }: { ch
           footer={
             <>
               <Button onClick={() => finishConfirmation(false)}>
-                继续编辑
+                {confirmation.cancelLabel || "取消"}
               </Button>
               <Button
                 tone={confirmation.danger ? "danger" : "primary"}

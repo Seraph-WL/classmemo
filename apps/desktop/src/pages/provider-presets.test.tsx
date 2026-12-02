@@ -30,7 +30,7 @@ it('sets the correct transcription protocol and clears the previous provider key
   fireEvent.change(modal.getByLabelText('服务商预设'), {target:{value:'deepseek'}});
   fireEvent.change(modal.getByLabelText('API 密钥'), {target:{value:'first-test-key'}});
   fireEvent.change(modal.getByLabelText('服务商预设'), {target:{value:'doubao-asr'}});
-  expect(modal.getByLabelText('API 密钥')).toHaveProperty('value','');
+  await waitFor(() => expect(modal.getByLabelText('API 密钥')).toHaveProperty('value',''));
   expect(modal.getByLabelText('接口协议')).toHaveProperty('value','doubao');
   expect(modal.queryByRole('checkbox',{name:'视觉识别'})).toBeNull();
   fireEvent.change(modal.getByLabelText('API 密钥'), {target:{value:'second-test-key'}});

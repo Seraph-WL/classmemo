@@ -39,6 +39,7 @@ import {
   useDebounced,
   useEntities,
   useGuardedClose,
+  useLinkedEntity,
   useOperation,
 } from "../hooks";
 import {
@@ -97,17 +98,8 @@ export function RecordsPage() {
   useEffect(() => {
     if (app.route.action === "new") setEditor("new");
     if (app.route.action === "record") setRecordingSetup(true);
-    if (!app.route.id) return;
-    let live = true;
-    void request<Entity<RecordData> | null>("entity.get", { id: app.route.id })
-      .then((value) => {
-        if (live && value?.kind === "record") setEditor(value);
-      })
-      .catch((error) => app.toast(String(error), "error"));
-    return () => {
-      live = false;
-    };
-  }, [app.route.id, app.route.action]);
+  }, [app.route.action]);
+  useLinkedEntity<RecordData>(app.route.id, setEditor, ["record"]);
   const remove = async (item: Entity<RecordData>) => {
     if (
       !(await app.confirm({
@@ -404,6 +396,7 @@ export function RecordEditor({
     if (observations.length && !(await app.confirm({
       title: "重新整理观察草稿？",
       message: "新的整理结果会替换当前草稿中的观察和跟进内容。",
+      cancelLabel: "继续编辑",
       confirmLabel: "重新整理",
     }))) return;
     const result = await op.run(async () => {
@@ -468,6 +461,7 @@ export function RecordEditor({
       if (!merged && !(await app.confirm({
         title: "同一处内容已在两端修改",
         message: "读取最新版本会替换本机未保存的内容。可先取消并复制需要保留的文字。",
+        cancelLabel: "继续编辑",
         confirmLabel: "放弃本机修改并读取",
         danger: true,
       }))) return;

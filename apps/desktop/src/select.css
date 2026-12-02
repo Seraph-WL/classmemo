@@ -28,7 +28,7 @@ select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) {
   text-overflow: ellipsis;
   overflow: hidden;
   cursor: pointer;
-  transition: border-color 120ms, background-color 120ms;
+  transition: border-color var(--motion-fast), background-color var(--motion-fast);
 }
 
 select:not([multiple]):is(:not([size]), [size="0"], [size="1"]):enabled:hover {

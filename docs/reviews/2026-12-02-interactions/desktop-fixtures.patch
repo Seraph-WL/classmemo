@@ -1,0 +1,439 @@
+--- /dev/null
++++ b/apps/desktop/src/__tests__/qa-edge-states.test.tsx
+@@ -0,0 +1,94 @@
++import {act,cleanup,fireEvent,render,screen,waitFor,within} from '@testing-library/react';
++import {afterEach,beforeEach,expect,it,vi} from 'vitest';
++import {TodayPage} from '../pages/Today';
++import {TodosPage} from '../pages/Todos';
++import {LessonsPage} from '../pages/Lessons';
++import {SettingsSection} from '../pages/Settings';
++import {ShortcutSettings} from '../pages/ShortcutSettings';
++import {RecorderImport} from '../components/RecorderImport';
++import {Pagination} from '../components/Pagination';
++import {DesktopUpdateSettings} from '../pages/DesktopUpdateSettings';
++import {defaultShortcuts} from '@classmemo/shared';
++const app=vi.hoisted(()=>({providers:[] as any[],route:{},tasks:[],classes:[],classesTotal:0,selectedClassId:'',summary:{counts:{}},revision:0,navigate:vi.fn(),setDirty:vi.fn(),refresh:vi.fn(),toast:vi.fn(),subscribeEvent:vi.fn(()=>()=>{}),confirm:vi.fn(async()=>true)}));
++vi.mock('../app-context',()=>({useApp:()=>app}));
++const req=vi.fn();
++const btn=(name:string)=>screen.getByRole('button',{name,exact:true});
++const click=(name:string)=>fireEvent.click(btn(name));
++const row=(kind:string,data:any,id=kind)=>({id,kind,data,revision:1,updatedAt:'2026-12-02T10:00:00Z',changeId:'initial'});
++const none={total:0,items:[]};
++beforeEach(()=>{app.providers=[];req.mockReset();vi.stubGlobal('classmemo',{request:req,subscribe:()=>()=>{},platform:'darwin'});});
++afterEach(()=>{cleanup();vi.unstubAllGlobals();});
++it('opens each Today shortcut with its exact target, including empty-workspace help',async()=>{
++ const rows:any={lesson:row('lesson',{title:'当天教案'}),pending:row('record',{title:'待核课记'},'pending'),draft:row('record',{title:'未完草稿'},'draft')};
++ req.mockImplementation(async(m,p)=>{if(m==='entity.list'){const r=rows[p.filters?.status||p.kind];return r?{total:1,items:[r]}:none;}return true;});
++ render(<TodayPage/>);
++ for(const text of ['建立我的班级','当天教案','待核课记','未完草稿','体验示例工作空间']){fireEvent.click(await screen.findByRole('button',{name:text}));}
++ expect(app.navigate).toHaveBeenCalledWith(expect.objectContaining({page:'lessons',id:'lesson'}));
++ expect(app.navigate).toHaveBeenCalledWith(expect.objectContaining({page:'records',id:'draft'}));
++ await waitFor(()=>expect(req).toHaveBeenCalledWith('workspace.demo',{}));
++});
++it.each(['todo','lesson','trash'])('moves beyond the first page of %s and requests the correct offset',async kind=>{
++ req.mockImplementation(async(m,p)=>m==='entity.list'?{items:[row(p.kind,{title:'教案',date:'2026-12-02',content:'已录入',done:false})],total:96}:[]);
++ if(kind==='todo')render(<TodosPage/>);
++ if(kind==='lesson'){render(<LessonsPage/>);fireEvent.click(screen.getByRole('tab',{name:'课程列表'}));}
++ if(kind==='trash'){render(<SettingsSection section="data"/>);click('查看已删除内容');}
++ fireEvent.click(await screen.findByRole('button',{name:'下一页'}));
++ await waitFor(()=>expect(req.mock.calls.some(([m,p])=>m==='entity.list'&&p.offset>0)).toBe(true));
++});
++it('submits both compact and desktop jump controls',()=>{
++ const change=vi.fn();render(<Pagination page={0} total={1200} pageSize={10} onChange={change}/>);
++ fireEvent.change(screen.getByRole('textbox',{name:'当前页码'}),{target:{value:'9'}});click('前往');
++ fireEvent.change(screen.getByRole('textbox',{name:'跳转页码'}),{target:{value:'14'}});click('跳转');
++ expect(change.mock.calls).toEqual([[8],[13]]);
++});
++it('queues an available model and configures and removes an installed local speech engine',async()=>{
++ req.mockImplementation(async(m)=>m==='models.catalog'?[{id:'can',name:'可下载模型',available:true},{id:'ready',name:'本机识别',installed:true,modelPath:'/qa',engine:'qa'}]:true);
++ render(<SettingsSection section="providers"/>);
++ fireEvent.click(await screen.findByRole('button',{name:'下载模型'}));
++ await waitFor(()=>expect(req).toHaveBeenCalledWith('models.install',{id:'can'}));
++ fireEvent.click(await screen.findByRole('button',{name:'创建语音服务'}));
++ const modal=within(await screen.findByRole('dialog'));expect(modal.getByLabelText('服务名称')).toHaveProperty('value','本机识别');
++ fireEvent.click(modal.getByRole('button',{name:'取消'}));
++ fireEvent.click(await screen.findByRole('button',{name:'移除模型本机识别'}));await waitFor(()=>expect(req).toHaveBeenCalledWith('models.remove',{id:'ready'}));
++});
++it('records shortcut keys and routes denied microphone permission to the right system pane',async()=>{
++ const api=window.classmemo as any; const keys=Object.fromEntries(Object.entries(defaultShortcuts).map(([k,v])=>[k,{accelerator:v,active:true}]));
++ Object.assign(api,{getShortcuts:async()=>keys,setShortcut:vi.fn(async()=>keys),getFnHold:async()=>({enabled:true,status:'microphone',supported:true}),openPermissionSettings:vi.fn(async()=>{})});
++ render(<ShortcutSettings/>);
++ const edit=await screen.findByRole('button',{name:'修改随手记快捷键'});await waitFor(()=>expect(edit.hasAttribute('disabled')).toBe(false));
++ fireEvent.click(edit);fireEvent.keyDown(edit,{key:'Tab',code:'Tab'});fireEvent.blur(edit);
++ fireEvent.click(edit);fireEvent.keyDown(edit,{key:'p',code:'KeyP',metaKey:true,shiftKey:true});
++ await waitFor(()=>expect(api.setShortcut).toHaveBeenCalledWith('quickNote','CommandOrControl+Shift+P'));
++ fireEvent.click(await screen.findByRole('button',{name:'打开系统权限设置'}));expect(api.openPermissionSettings).toHaveBeenCalledWith('microphone');
++});
++it('accepts a manual download request when an update is available',async()=>{
++ const api=window.classmemo as any;api.updateDesktop=vi.fn(async()=>({current:'1',version:'2',phase:'available'}));
++ render(<DesktopUpdateSettings/>);fireEvent.click(await screen.findByRole('button',{name:'下载更新'}));
++ expect(api.updateDesktop).toHaveBeenCalledWith('download');
++});
++it('reopens import results, selects an ASR service and navigates to a duplicate original',async()=>{
++ app.providers=['语音甲','语音乙'].map((name,i)=>({id:'m'+i,name,enabled:true,location:'local',capabilities:['asr']}));
++ const original=row('record',{source:'audio',text:'原始录音'},'existing');
++ req.mockImplementation(async m=>m==='entity.get'?original:true);
++ Object.assign(window.classmemo,{importRecordings:async()=>({rows:[{state:'saved',recordId:'new',attachmentId:'aud',name:'第一段'},{state:'existing',recordId:'existing',name:'已有录音'}]})});
++ const onOpen=vi.fn();render(<RecorderImport getContext={async()=>({})} onOpen={onOpen}/>);
++ click('导入录音');fireEvent.click(await screen.findByRole('button',{name:'查看导入结果'}));click('完成');
++ click('查看导入结果');click('打开已有记录');await waitFor(()=>expect(onOpen).toHaveBeenCalledWith(original));
++ click('查看导入结果');fireEvent.change(screen.getByLabelText('转写服务'),{target:{value:'m1'}});click('转写 1 段录音');
++ await waitFor(()=>expect(req).toHaveBeenCalledWith('audio.import',{recordId:'new',attachmentId:'aud',providerId:'m1'}));
++ click('查看导入结果');click('关闭面板');
++});
++it('compares two offline copies, edits the merge, postpones resolution and explicitly chooses either copy',async()=>{
++ const example={id:'cf',local:row('todo',{content:'本机的文字',done:false}),remote:row('todo',{content:'其他设备的文字',done:false}),createdAt:'2026-12-02'};
++ req.mockImplementation(async(m,p)=>m==='sync.status'?{enabled:true,config:{enabled:true,backend:'webdav',endpoint:'http://127.0.0.1:9'},pending:0}:m==='sync.conflicts'?[example]:true);
++ render(<SettingsSection section="sync"/>);
++ fireEvent.click(await screen.findByRole('button',{name:'管理已保存凭据'}));fireEvent.click(screen.getByLabelText('清除已保存的 WebDAV 密码'));fireEvent.click(screen.getByLabelText('清除已保存的 WebDAV 密码'));click('立即同步');
++ await waitFor(()=>expect(req).toHaveBeenCalledWith('sync.run',{}));
++ fireEvent.click(await screen.findByRole('button',{name:'比较与处理'}));click('手动合并（高级）');
++ fireEvent.change(screen.getByLabelText('合并后的数据 JSON'),{target:{value:'{"content":"合并","done":false}'}});click('保存合并版本');
++ await waitFor(()=>expect(req.mock.calls.some(([m,p])=>m==='sync.resolve'&&p.data?.content==='合并')).toBe(true));
++ await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());click('比较与处理');click('稍后处理');
++ await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());click('比较与处理');click('使用其他设备版本');
++ await waitFor(()=>expect(req.mock.calls.some(([m,p])=>m==='sync.resolve'&&p.choice==='remote')).toBe(true));
++ await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());click('比较与处理');click('关闭面板');
++});
+--- /dev/null
++++ b/apps/desktop/src/pages/AuditDetailedFlows.test.tsx
+@@ -0,0 +1,88 @@
++import {act,cleanup,fireEvent,render,screen,waitFor,within} from '@testing-library/react';
++import {vi,it,expect,beforeEach,afterEach} from 'vitest';
++import {QuestionsPage,QuestionRecognition} from './Questions';
++import {StudentProfile} from './Students';
++import {AssessmentDetail} from './Assessments';
++import {CoursewarePage} from './Courseware';
++import {RecordEditor,RecordsPage} from './Records';
++import {TaskDialog,SpeakButton} from '../components/controls';
++const app=vi.hoisted(()=>({providers:[],tasks:[],classes:[],setDirty:vi.fn(),refresh:vi.fn(),navigate:vi.fn(),toast:vi.fn(),confirm:async()=>true,selectedClassId:'c',revision:0,route:{}}));
++vi.mock('../app-context',()=>({useApp:()=>app}));
++const cls={id:'c',kind:'class',data:{name:'一班'}};
++const eventData={summary:'阅读表现',studentId:'s',classId:'c',upstream:{namespace:'teacher-workbench-v3',collection:'records',value:{source:'classmemo-praise',reason:'阅读表现'}}};
++const entities=new Map();
++let request, counts;
++function row(id,kind,data){const r={id,kind,data,updatedAt:'2026-09-12',revision:1};entities.set(id,r);return r;}
++beforeEach(()=>{
++  entities.clear();counts={};app.route={};app.tasks=[];app.classes=[cls];app.providers=[{id:'p',name:'模型',location:'local',capabilities:['vision','text','asr','tts'],enabled:true}];
++  row('s','student',{name:'顾同学',classIds:['c'],summary:'旧小结',summarySources:['q']});row('q','question',{stem:'计算 1+2',type:'short',answer:'3',reviewed:true});
++  row('e','event',eventData);row('t','todo',{content:'带本子',done:false});row('ex','assessment',{title:'考试',maxScore:100,date:'2026-09-01',classIds:['c']});
++  row('r','record',{title:'对话记录',text:'原文',source:'text',status:'draft'});row('sc','score',{assessmentId:'ex',studentId:'s',score:81,maxScore:100,wrongQuestionIds:['q']});
++  request=vi.fn(async(method,p={})=>{
++    if(method==='entity.get')return entities.get(p.id)||null;
++    if(method==='entity.list'){const arr=[...entities.values()].filter(e=>e.kind===p.kind);return {items:arr,total:counts[p.kind]??arr.length};}
++    if(method==='entity.put')return row(p.id||'new',p.kind,p.data);
++    if(method==='entity.delete'){entities.delete(p.id);return true;}
++    if(method==='attachments.list')return [{id:'fig',mimeType:'image/png',name:'图.png'}];
++    if(method==='students.summarize')return{summary:'草稿',sources:['q']};
++    if(method==='tts.speak')return{attachmentId:'a'};
++    return {};
++  });
++  vi.stubGlobal('classmemo',{request,subscribe:()=>()=>{},attachmentUrl:()=>'about:blank',getRuntimeInfo:async()=>({}),readAttachmentDataUrl:async()=>'data:image/png,',teacherCollaboration:async()=>({items:[],outbox:[],members:[],grants:[],memberships:[],invites:[]})});
++});
++afterEach(()=>{cleanup();vi.unstubAllGlobals();});
++async function btn(name){const nodes=await screen.findAllByRole('button',{name});const el=nodes.at(-1);await waitFor(()=>expect(el.disabled).toBe(false));fireEvent.click(el);}
++const change=(el,value)=>fireEvent.change(el,{target:{value}});
++const closeTop=()=>fireEvent.keyDown(document,{key:'Escape'});
++const opt=async(label,v='p')=>change(await screen.findByRole('combobox',{name:label}),v);
++it('desktop assessment empty, score edits, model selection, deletion and later pages',async()=>{
++  const sc=entities.get('sc');entities.delete('sc');
++  const open=()=>render(<AssessmentDetail assessment={entities.get('ex')} onClose={()=>{}}/>);
++  open();await btn('录入第一条成绩');await opt(/关联学生/,'s');
++  const fields=screen.getAllByRole('spinbutton');change(fields[0],'65');change(fields[1],'90');await opt(/视觉|批改/);
++  await btn(/保存.*成绩|确认保存/);await waitFor(()=>expect(request.mock.calls.some(([m,p])=>m==='entity.put'&&p.kind==='score'&&p.data.score===65)).toBe(true));
++  cleanup();entities.set('sc',sc);counts.score=62;open();await btn('录入成绩 / 批改建议');closeTop();await btn('下一页');await btn('删除成绩');await waitFor(()=>expect(request.mock.calls.some(([m])=>m==='entity.delete')).toBe(true));
++});
++it('desktop student draft accepts and discards edits, opens evidence, feedback, three pages and sharing',async()=>{
++  counts.event=counts.score=counts.todo=41;render(<StudentProfile id="s" onClose={()=>{}}/>);
++  await btn(/小结依据/);closeTop();await opt(/文本/);await btn('生成小结');await btn('放弃草稿');await btn('生成小结');change(await screen.findByRole('textbox',{name:/小结草稿/}),'确认的小结');await btn('来源 1');closeTop();
++  await btn('确认保存小结');await waitFor(()=>expect(entities.get('s').data.summary).toBe('确认的小结'));
++  await btn('分享给班主任');await screen.findByText(/还没有可用的班主任连接/);closeTop();await btn('下一页');await btn('上一页');
++  fireEvent.click(screen.getByRole('tab',{name:'跟进事项'}));await btn('下一页');
++  fireEvent.click(screen.getByRole('tab',{name:'测评与错题'}));await btn('下一页');await btn('查看第 1 题');await screen.findByText('计算 1+2');
++});
++it('desktop courseware version, discard, accept and abort AI suggestions',async()=>{
++  let resolve;let isDeferred=false;
++  window.AIC={complete:vi.fn(async(_m,{signal})=>isDeferred?new Promise((res,rej)=>{resolve=res;signal.addEventListener('abort',()=>rej(Error('已停止')));}):'页草稿')};
++  render(<CoursewarePage/>);await screen.findByRole('button',{name:'AI 拟写本页'});
++  const date=document.querySelector('input[type=date]');change(date,'2027-02-06');
++  await btn('AI 拟写本页');await btn('舍弃');await btn('AI 拟写本页');await btn('采用本稿');expect(screen.getByDisplayValue('页草稿')).toBeTruthy();
++  isDeferred=true;await btn('AI 拟写本页');await btn('停止生成');expect(window.AIC.complete).toHaveBeenCalledTimes(3);
++});
++it('desktop task dialog cancels, revisits record and audio handles play/pause/end/error',async()=>{
++  app.tasks=[{id:'one',kind:'asr',status:'running',result:{recordId:'r'},progress:0.4,updatedAt:'2026-01-01'}];
++  const close=vi.fn();render(<TaskDialog onClose={close}/>);await btn('取消任务');await btn('查看记录');closeTop();await waitFor(()=>expect(close).toHaveBeenCalled());cleanup();
++  vi.spyOn(HTMLMediaElement.prototype,'play').mockResolvedValue();vi.spyOn(HTMLMediaElement.prototype,'pause').mockImplementation(()=>{});
++  render(<SpeakButton text="朗读这句话"/>);await btn('朗读');await waitFor(()=>expect(document.querySelector('audio')).toBeTruthy());const audio=document.querySelector('audio');
++  fireEvent.play(audio);await screen.findByRole('button',{name:'停止朗读'});fireEvent.pause(audio);fireEvent.ended(audio);fireEvent.error(audio);await screen.findByText(/无法读取生成的语音附件/);
++});
++it('desktop question collection edits attachment classification, cancels editor, pages and removes, chooses both recognition services',async()=>{
++  counts.question=42;entities.get('q').data.attachmentIds=['fig'];render(<QuestionsPage/>);
++  await btn('下一页');await btn('上一页');await btn(/编辑题目/);const box=await screen.findByRole('checkbox',{name:/作为试卷附图/});fireEvent.click(box);expect(box.checked).toBe(true);await btn('取消');
++  await btn(/编辑题目/);closeTop();await btn('删除题目');await waitFor(()=>expect(entities.has('q')).toBe(false));cleanup();
++  const files=[{id:'f1',name:'照片.png',mimeType:'image/png'},{id:'f2',name:'教案.txt',mimeType:'text/plain'}];
++  render(<QuestionRecognition resource={{files,initialDrafts:[],defaults:{},answerIds:[],saveReviewed:vi.fn()}} onClose={()=>{}}/>);
++  const choice=screen.queryByDisplayValue('ai');if(choice)change(choice.closest('select'),'ai');
++  await opt('文字 / Word 文档整理服务');await opt('图片 / PDF 视觉识别服务');await btn('移除教案.txt');await waitFor(()=>expect(screen.queryByRole('button',{name:'移除教案.txt'})).toBeNull());
++});
++it('desktop recordings use original imported records, page archives and select providers before transcribing',async()=>{
++  let subscriber;app.subscribeEvent=fn=>{subscriber=fn;return ()=>{};};app.audio={state:'idle'};app.route={action:'record'};counts.record=60;
++  window.classmemo.importRecordings=async()=>({retryToken:'again',rows:[{name:'已有.m4a',state:'existing',recordId:'r'}]});
++  render(<RecordsPage/>);await opt(/语音转写/);closeTop();await btn('下一页');await btn('导入录音');await btn('打开已有记录');
++  await screen.findByText(/记录标题/);cleanup();
++  const r=entities.get('r');r.data={...r.data,source:'import',attachmentId:'fig',transcript:'新转写'};render(<RecordEditor original={r} onClose={()=>{}}/>);
++  await opt(/语音转写/);await opt(/文本理解/);await btn('采用最新转写为正文');
++  await waitFor(()=>expect(screen.getByDisplayValue('新转写')).toBeTruthy());
++  act(()=>subscriber({type:'audio.transcript',recordId:r.id}));await btn('读取更新');cleanup();
++  r.data.status='confirmed';counts.event=41;render(<RecordEditor original={r} onClose={()=>{}}/>);await btn('下一页');expect(request.mock.calls.some(([m,p])=>m==='entity.list'&&p.offset>0)).toBe(true);
++});
+--- a/apps/desktop/src/resources/resource-ui.test.tsx
++++ b/apps/desktop/src/resources/resource-ui.test.tsx
+@@ -270,0 +271,109 @@
++
++import { act } from 'react';
++import { DocumentFiles } from './Library';
++import { PaperCrop } from './PaperCrop';
++import { BankImport } from './BankImport';
++import { mountCornerFile } from '../workstation/corner-file-pane';
++vi.mock('./crop-image',()=>({cropPdfImage:vi.fn(async()=>'data:image/jpeg;base64,QUJD')}));
++const btn=(name,root=screen)=>fireEvent.click(root.getByRole('button',{name,exact:true}));
++const setv=(el,value)=>fireEvent.change(el,{target:{value}});
++const change=(name,value,root=screen)=>setv(root.getByLabelText(name),value);
++const turnPage=(name,n)=>btn('第 '+n+' 页',within(screen.getByRole('navigation',{name})));
++const scan = async(id,page)=>({image:'test-page-'+id,page,total:12});
++const sampleFiles=[{id:'body',name:'正文.pdf',mimeType:'application/pdf'},{id:'old-answer',name:'附件.pdf',mimeType:'application/pdf'}];
++
++it('extra: real paper editor handles precision selection, reordering, removal and return',async()=>{
++ Object.assign(api,{previewResourcePage:scan});app.confirm.mockResolvedValue(true);
++ const close=vi.fn();render(<PaperCrop files={sampleFiles} answerIds={[]} start={{id:'body',page:1}} number={3} onClose={close} onDone={vi.fn()}/>);
++ await screen.findByAltText('正文.pdf 第 1 页原图');
++ setv(screen.getAllByRole('combobox')[0],'old-answer');await screen.findByAltText('附件.pdf 第 1 页原图');
++ btn('放大原页');btn('适应整页');btn('截取整页');await screen.findByAltText('题图片段 1');
++ fireEvent.click(screen.getByText('精确设置选区')); change('左边界（%）','10');btn('截取指定区域');await screen.findByAltText('题图片段 2');
++ fireEvent.click(screen.getAllByRole('button',{name:'下移片段'})[0]);fireEvent.click(screen.getAllByRole('button',{name:'移除片段'})[0]);expect(screen.queryByAltText('题图片段 2')).toBeNull();
++ btn('关闭面板');await waitFor(()=>expect(close).toHaveBeenCalled());
++});
++it('extra: document originals and corner playback failures, retry and save',async()=>{
++ Object.assign(api,{previewResourcePage:scan,saveAttachmentCopy:vi.fn(async()=>true),attachmentUrl:id=>'local://'+id});api.request.mockResolvedValue(sampleFiles);
++ const view=render(<DocumentFiles row={libraryRow('exam')} onClose={vi.fn()}/>);
++ await screen.findByText('答案 · 附件.pdf');change('原件','old-answer');btn('另存原件');await waitFor(()=>expect(api.saveAttachmentCopy).toHaveBeenCalledWith('old-answer'));view.unmount();
++ for(const kind of ['audio','image']){
++  const host=document.createElement('div');document.body.append(host);let dispose;
++  act(()=>{dispose=mountCornerFile(host,{id:'abc'+kind,name:'学习材料.'+kind,kind},vi.fn())});
++  const v=within(host),media=await (kind==='audio'?v.findByLabelText('学习材料.audio'):v.findByAltText('学习材料.image'));
++  btn('另存原件',v);fireEvent.error(media);await v.findByRole('alert');btn('重试',v);
++  await waitFor(()=>expect(v.queryByRole('alert')).toBeNull());act(()=>dispose());host.remove();
++ }
++});
++it('extra: complete imported paper metadata, cancel and browse multi-page local catalogue',async()=>{
++ Object.assign(app,{navigate:vi.fn(),confirm:vi.fn(async()=>true)});
++ api.request.mockImplementation(async(method)=>method==='attachments.list'?sampleFiles:null);
++ const rows=Array.from({length:10},(_,i)=>{const r=libraryRow('exam');return {...r,id:'r'+i,data:{...r.data,key:'r'+i,value:{...r.data.value,title:'资料'+i,questionIds:['q1','q2'],paperId:'paper'+i}}}});
++ render(<Library selection={defaultSelection} library={rows} {...callbacks}/>);
++ turnPage('本地资料分页',2);
++ fireEvent.click(screen.getAllByRole('button',{name:'预览已校对试卷'})[0]);expect(app.navigate).toHaveBeenCalled();
++ fireEvent.click(screen.getAllByRole('button',{name:/查看题目/})[0]);await screen.findByRole('dialog');turnPage('列表分页',2);await waitFor(()=>expect(api.request).toHaveBeenCalledWith('entity.get',{id:'q2'}));btn('关闭面板');
++ fireEvent.click(screen.getAllByRole('button',{name:'编辑资料'})[0]);const d=within(screen.getByRole('dialog'));
++ for(const [l,v] of [['资料名称','高二复习资料'],['来源网址（选填）','https://example.org'],['试卷年份','2024'],['地区 / 卷型','北京'],['教材章节','三角函数'],['大纲 / 覆盖范围','三角恒等式']]) change(l,v,d);
++ const tags=d.getByText('知识点',{selector:'span.field-label'}).closest('label').querySelector('input');setv(tags,'三角');fireEvent.keyDown(tags,{key:'Enter'});btn('取消',d);
++ await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());expect(api.request.mock.calls.some(([m])=>m==='entity.put')).toBe(false);
++});
++it('extra: filter all textbook dimensions and browse Ministry standards',async()=>{
++ render(<TextbookShelf selection={defaultSelection} library={[]} {...callbacks}/>);
++ const grade=screen.getByLabelText('书架年级'),edition=screen.getByLabelText('书架版本');
++ setv(grade,grade.options[1]?.value||'');setv(edition,edition.options[1]?.value||'');change('阅读方式','本机 PDF');
++ fireEvent.click(screen.getByText(/课程标准/,{selector:'summary'}));btn('教育部发布页');await waitFor(()=>expect(api.openExternal).toHaveBeenCalled());
++});
++it('extra: create a dated lesson and browse all original packs',async()=>{
++ api.request.mockResolvedValue({items:[],total:0});
++ const view=render(<RangeLinks selection={defaultSelection} onSelect={vi.fn()}/>);change('关联对象','lesson');change('新课程日期','2026-12-14');expect(screen.getByLabelText('新课程日期').value).toBe('2026-12-14');view.unmount();
++ render(<ResourceCatalog selection={defaultSelection} library={[]} {...callbacks}/>);btn('全部练习包');turnPage('原创练习包分页',2);expect(within(screen.getByRole('navigation',{name:'原创练习包分页'})).getByRole('button',{name:'第 2 页'}).getAttribute('aria-current')).toBe('page');
++});
++it('extra: switch local Zhiti paper and batches, replace directory and return',async()=>{
++ const questions=Array.from({length:81},(_,i)=>({key:'q'+i,number:i+1}));const catalog={token:'t',issues:[],papers:['p1','p2'].map(key=>({key,title:key,subject:'数学',grade:defaultSelection.grade,questions}))};
++ Object.assign(api,{pickZhitiLibrary:vi.fn(async()=>catalog)});render(<BankImport selection={defaultSelection} onClose={vi.fn()}/>);
++ btn('选择知题数据目录');await screen.findByLabelText('知题试卷');change('知题试卷','p2');change('本次校对范围','2');btn('更换目录');await waitFor(()=>expect(api.pickZhitiLibrary).toHaveBeenCalledTimes(2));btn('返回文件导入');await screen.findByRole('button',{name:'选择题库文件'});
++});
++it('extra: update and roll back taxonomy, credit copied selected text, prereqs and pagination',async()=>{
++ const base={stage:'初中',grade:'七年级',chapter:'有理数',domain:'代数',volume:'上册',description:'说明',mastery:[],standards:[],prerequisites:[]};
++ const topics=[{...base,id:'a',name:'一元',prerequisites:[{id:'b',name:'二元',strength:'hard'}]},{...base,id:'b',name:'二元'}];
++ const state={installed:true,commit:'saved',version:'v1',previous:'v0',available:'v2',topics,questions:Array.from({length:7},(_,i)=>({id:'q'+i,topicId:'a',stem:'诊断'+i,figures:[],type:'fill',difficulty:'easy',answer:'1',explanation:'解'}))};
++ api.taxonomy.mockResolvedValue(state);render(<TaxonomyExplorer subject="math" selection={defaultSelection} basket={[]} choose={vi.fn()} onTopic={vi.fn()}/>);
++ await screen.findByLabelText('知识图谱知识点');btn('使用 v2');await waitFor(()=>expect(api.taxonomy).toHaveBeenCalledWith('math','update','v2'));btn('切换到 v0');await waitFor(()=>expect(api.taxonomy).toHaveBeenCalledWith('math','rollback',undefined));
++ change('知识图谱知识点','a');turnPage('知识点练习分页',2);await screen.findByRole('heading',{name:'诊断3'});
++ const section=screen.getByRole('region',{name:'学科知识点与诊断练习'}),r=document.createRange();r.selectNodeContents(screen.getByText('一元',{selector:'h4'}));window.getSelection().removeAllRanges();window.getSelection().addRange(r);const clipboard={setData:vi.fn()};fireEvent.copy(section,{clipboardData:clipboard});expect(clipboard.setData).toHaveBeenCalledWith('text/plain',expect.stringContaining('CC BY-NC'));
++ fireEvent.click(screen.getByText('掌握标准与先修知识点'));btn('二元（先修）');expect(screen.getByLabelText('知识图谱知识点').value).toBe('b');
++});
++async function fillOfficialQuestion(){
++ await screen.findByAltText('试题原页');const d=within(screen.getByRole('dialog'));const locate=d.getByLabelText('按题定位');
++ setv(locate,locate.options[1].value);await d.findByAltText('试题原页');
++ const sliders=d.getAllByRole('slider'); sliders.forEach((s,i)=>setv(s,(i%2===0?'21':'901')));
++ btn('预览选区',d);await d.findByAltText('截取后的题图');change('题号或标题','阅读测试题',d);change('参考答案','答案 B',d);change('解析（选填）','解析内容',d);
++ fireEvent.click(d.getByRole('checkbox',{name:/已核对/}));btn('选入题篮',d);
++}
++it('extra: crop and verify actual senior paper reader before pushing into question basket',async()=>{
++ const section=paperSections.find(x=>x.source==='gkm-2025-I'&&x.subject==='数学');
++ Object.assign(api,{previewResourcePage:scan,importImage:vi.fn(async()=>({id:'fig1'}))});const pick=vi.fn();
++ render(<OfficialReader id="doc" section={section} capacity={10} onClose={vi.fn()} onPick={pick}/>);
++ await fillOfficialQuestion();await waitFor(()=>expect(pick).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({answer:'答案 B'})})));
++});
++import { paperSources } from './paper-sources';
++it('extra: reading an actual catalogue transcription, year and dataset pager through QuestionStudio',async()=>{
++ const selection={...defaultSelection,stage:'高中',subject:'语文'};
++ api.readExamDataset.mockImplementation(async(id)=>{
++   const set=datasets.find(x=>x.id===id)!;
++   return JSON.stringify({example:Array.from({length:Math.max(...set.indices)+1},(_,i)=>({year:Object.keys(set.years)[0],category:'测试卷',question:'语言材料'+i,answer:['甲']}))});
++ });
++ api.request.mockImplementation(async(method)=>method==='entity.get'?null:{items:[],total:0});
++ render(<QuestionStudio selection={selection} library={[]} download={vi.fn()} {...callbacks}/>);
++ btn('读取本学科高考真题');await screen.findByLabelText('在本题集内搜索');
++ change('查找试卷','OpenLMLab');fireEvent.click(screen.getAllByRole('button',{name:'阅读题目'})[0]);
++ await waitFor(()=>expect(screen.getByLabelText('题集')).toBe(document.activeElement));
++ turnPage('题集分页',2);fireEvent.click(screen.getAllByRole('button',{name:'选入题篮'})[0]);btn('所选题入库');await waitFor(()=>expect(api.request.mock.calls.some(c=>c[0]==='entity.batch')).toBe(true));
++});
++it('extra: pick an official question into the actual studio basket, with checked title and answer',async()=>{
++ Object.assign(api,{previewResourcePage:scan,importImage:vi.fn(async()=>({id:'fig3'}))});
++ const paper=paperSources.find(x=>x.id==='gkm-2025-I')!,row=libraryRow('exam');row.data.key=paper.id;
++ render(<QuestionStudio selection={{...defaultSelection,stage:'高中',subject:'数学'}} library={[row]} download={vi.fn()} {...callbacks}/>);
++ change('查找试卷',paper.title);const read=screen.getAllByRole('button',{name:'打开本机试卷'})[0];
++ fireEvent.click(read);await fillOfficialQuestion();await screen.findByText('已选 1 题');
++});
+--- a/apps/desktop/src/components/TeacherCollaboration.test.tsx
++++ b/apps/desktop/src/components/TeacherCollaboration.test.tsx
+@@ -105,0 +106,35 @@
++
++it("audits withdrawn detail dismissal, sent pagination, queued cancellation and choosing between scoped recipients",async()=>{
++  const sent=Array.from({length:8},(_,i)=>({...item,id:'sent'+i,eventId:'event-'+i,membershipId:'pair',status:'queued',reason:''}));
++  const second={...membership,id:'pair2',homeroomName:'新班主任'};
++  const call=setup(q=>({ ...empty,memberships:[membership,second],items:[{...item,status:'withdrawn'}],outbox:sent}));
++  render(<CollaborationInbox/>);fireEvent.click(await screen.findByRole('tab',{name:'已处理'}));
++  fireEvent.click(await screen.findByRole('button',{name:/已作废的课堂观察/}));fireEvent.keyDown(document,{key:'Escape'});
++  fireEvent.click(await screen.findByRole('tab',{name:'已发送'}));fireEvent.click(await screen.findByRole('button',{name:'下一页'}));
++  fireEvent.click((await screen.findAllByRole('button',{name:/小文.*数学/}))[0]);
++  await screen.findByRole('button',{name:'撤销待发送'});fireEvent.click(screen.getByRole('button',{name:'撤销待发送'}));await waitFor(()=>expect(call.mock.calls.some(([q])=>q.op==='cancel')).toBe(true));
++  const select=screen.getByRole('combobox',{name:'接收这条观察的班主任'});fireEvent.change(select,{target:{value:'pair2'}});expect(select.value).toBe('pair2');
++  fireEvent.keyDown(document,{key:'Escape'});await waitFor(()=>expect(screen.queryByRole('combobox',{name:'接收这条观察的班主任'})).toBeNull());
++});
++
++it("audits invite creation, selectable copy, close and revoking both relationships on the connections screen",async()=>{
++  const {workstationId}=await import('@classmemo/shared');const {TeacherConnections}=await import('./TeacherConnections');
++  const values=new Map(await Promise.all(Object.entries({hr:'c',teacher:{name:'王老师'},term:'',termEnd:''}).map(async([k,v])=>[await workstationId('extension','settings',k),v])));
++  const run=vi.fn(async(q)=>q.op==='issue'?{...empty,invitation:'INVITE-CODE'}:empty);
++  // Use a controlled invite; no live invite is issued and the real clipboard stays untouched.
++  vi.stubGlobal('classmemo',{request:async(_m,{id})=>({kind:'workstation',data:{value:values.get(id)}})});
++  Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:vi.fn(async()=>{})}});
++  render(<TeacherConnections model={{state:{...empty,members:[{...membership,state:'active'}],memberships:[membership]},busy:false,error:'',run}} onClose={()=>{}}/>);
++  fireEvent.click(screen.getByRole('button',{name:'解除授权'}));fireEvent.click(screen.getByRole('button',{name:'断开连接'}));await waitFor(()=>expect(run.mock.calls.map(([q])=>q.op)).toEqual(expect.arrayContaining(['revoke','disconnect'])));
++  fireEvent.click(screen.getByRole('tab',{name:'邀请任课老师'}));
++  await screen.findByLabelText(/邀请哪位任课老师/);for(const [field,value] of [['邀请哪位任课老师','曹老师'],['任教学科','语文'],['任教学期','第一学期'],['授权截止日期','2027-09-01']])fireEvent.change(screen.getByLabelText(new RegExp(field)),{target:{value}});
++  fireEvent.click(screen.getByRole('button',{name:'生成一次性邀请'}));
++  const code=await screen.findByRole('textbox',{name:/一次性邀请码/});fireEvent.focus(code);fireEvent.click(screen.getByRole('button',{name:'复制邀请码'}));
++  await waitFor(()=>expect(navigator.clipboard.writeText).toHaveBeenCalled());fireEvent.click(screen.getByRole('button',{name:'完成'}));expect(screen.queryByRole('textbox',{name:/一次性邀请码/})).toBeNull();
++});
++
++it("opens and dismisses connection management directly from an unpaired observation",async()=>{
++  setup(()=>empty);render(<ShareObservationDialog sourceId="event-1" onClose={()=>{}}/>);
++  fireEvent.click(await screen.findByRole('button',{name:'使用班主任邀请'}));await screen.findByRole('dialog',{name:'教师协作连接'});fireEvent.keyDown(document,{key:'Escape'});
++  await waitFor(()=>expect(screen.queryByRole('dialog',{name:'教师协作连接'})).toBeNull());
++});
+--- /dev/null
++++ b/apps/desktop/src/workstation/tools-coverage-extra.test.tsx
+@@ -0,0 +1,93 @@
++import { act, fireEvent, waitFor, within } from "@testing-library/react";
++import { beforeEach, afterEach, expect, it, vi } from "vitest";
++import { mountTools, createToolsController } from "./tools";
++
++let dispose: (() => void) | undefined;
++const student = { id:"s205", kind:"student", data:{name:"周雨", number:"201", classIds:["c1"]}, updatedAt:"2026-12-01T01:00:00Z" };
++const rpc = vi.fn(async (method:string, params:Record<string,unknown> = {}):Promise<unknown> => {
++  if (method === "entity.list" && params.kind === "student") return {items:[student], total:1};
++  if (method === "entity.list") return {items:[], total:0};
++  if (method === "entity.get") return params.id === "wait" ? new Promise(()=>{}) : null;
++  if (method === "audio.status") return {state:"idle"};
++  if (method === "providers.list" || method === "tasks.list") return [];
++  return {};
++});
++const subscribe = vi.fn(() => () => {});
++beforeEach(() => {
++  document.body.innerHTML='<div id="app"><nav class="side"><button class="cm-search-key" data-act="cm-search">搜索</button><button data-act="cm-tasks">处理任务</button></nav><div id="main"></div><div id="rail"></div></div>';
++  Object.assign(window,{classmemo:{request:rpc,subscribe},stuById:(id:string) => id === "s205" ? student : null,openStudent:vi.fn()});
++  if (!HTMLElement.prototype.showPopover) Object.defineProperty(HTMLElement.prototype,"showPopover",{configurable:true,value:()=>{}});
++  if (!Element.prototype.scrollIntoView) Object.defineProperty(Element.prototype,"scrollIntoView",{configurable:true,value:()=>{}});
++});
++afterEach(() => {
++  if(dispose) act(dispose);
++  dispose = undefined;
++  document.body.replaceChildren();
++});
++async function start() {
++  const controller = createToolsController(), didClose = vi.fn(async () => {});
++  await act(async () => {dispose=mountTools(controller,didClose,()=>[],()=>undefined);});
++  const host = document.getElementById("classmemo-tools")!;
++  const ui = within(host.shadowRoot!.querySelector(".cm-tools-root") as HTMLElement);
++  return {controller,didClose,host,ui};
++}
++
++it("returns from a selected document during loading and after its entity is missing",async()=>{
++  const {controller,didClose,ui}=await start();
++  for (const id of ["wait","gone"]) {
++    await act(async()=>controller.open({page:"papers",id}));
++    const dialog=within(await ui.findByRole("dialog",{name:"试卷预览"}));
++    if (id === "gone") expect(await dialog.findByText("这条记录已不存在。")).toBeTruthy();
++    fireEvent.click(dialog.getByRole("button",{name:"关闭面板"}));
++    await waitFor(()=>expect(ui.queryByRole("dialog",{name:"试卷预览"})).toBeNull());
++  }
++  expect(didClose).toHaveBeenCalledTimes(2);
++});
++
++it("returns to the workspace from the unresolved bank-import range", async()=>{
++  const {controller,didClose,ui} = await start();
++  const fallback = rpc.getMockImplementation()!;
++  rpc.mockImplementation((method,params)=>method === "entity.get" ? new Promise(()=>{}) : fallback(method,params));
++  try {
++    await act(async()=>controller.open({page:"questions",action:"bank-import"}));
++    const dialog=within(await ui.findByRole("dialog",{name:"导入题库"}));
++    fireEvent.click(dialog.getByRole("button",{name:"关闭面板"}));
++    await waitFor(()=>expect(didClose).toHaveBeenCalledTimes(1));
++    expect(ui.queryByRole("dialog",{name:"导入题库"})).toBeNull();
++  } finally { rpc.mockImplementation(fallback); }
++});
++
++it("opens and dismisses tasks via the sidebar, dismisses search back to the trigger, then selects a pinyin suggestion with a mouse", async()=>{
++  const {ui,host}=await start();
++  fireEvent.click(document.querySelector('[data-act="cm-tasks"]')!);
++  const tasks=within(await ui.findByRole("dialog",{name:"处理任务"}));
++  expect(tasks.getByText("当前没有处理任务")).toBeTruthy();
++  fireEvent.click(tasks.getByRole("button",{name:"关闭面板"}));
++  expect(ui.queryByRole("dialog",{name:"处理任务"})).toBeNull();
++  const anchor=document.querySelector('button.cm-search-key')!;
++  fireEvent.click(anchor);
++  fireEvent.click((await ui.findByRole("button",{name:"关闭搜索"})));
++  expect(document.activeElement).toBe(anchor);
++  expect(ui.queryByRole("combobox")).toBeNull();
++  fireEvent.click(anchor);
++  const search=await ui.findByRole("combobox");
++  fireEvent.change(search,{target:{value:"zy"}});
++  const suggestion=await ui.findByRole("option",{name:/周雨/});
++  expect(fireEvent.mouseDown(suggestion)).toBe(false);
++  expect(host.shadowRoot!.activeElement).toBe(search);
++  fireEvent.click(suggestion);
++  expect(window.openStudent).toHaveBeenCalledWith("s205");
++  expect(ui.queryByRole("combobox")).toBeNull();
++});
++
++it("recovers from an unavailable event subscription in the actual tools boundary and opens the task dialog after retry",async()=>{
++  const logged=vi.spyOn(console,"error").mockImplementation(()=>{});
++  subscribe.mockImplementationOnce(()=>{throw Error("本地服务未连接")});
++  const {ui}=await start();
++  expect(await ui.findByText("本地服务未连接")).toBeTruthy();
++  fireEvent.click(ui.getByRole("button",{name:"重新打开页面"}));
++  await waitFor(()=>expect(ui.queryByRole("alert")).toBeNull());
++  fireEvent.click(document.querySelector('[data-act="cm-tasks"]')!);
++  expect(await ui.findByRole("dialog",{name:"处理任务"})).toBeTruthy();
++  expect(logged).toHaveBeenCalled();
++});
+--- a/apps/desktop/src/__tests__/workflows.test.tsx
++++ b/apps/desktop/src/__tests__/workflows.test.tsx
+@@ -410 +410 @@
+-    await user.click(within(summary).getByRole("button", { name: "我已查看" }));
++    await user.click(within(summary).getByRole("button", { name: "关闭面板" }));

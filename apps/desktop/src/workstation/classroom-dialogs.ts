@@ -38,7 +38,8 @@ export function refreshPrivate(u: Upstream) {
 export function feedbackDialog(u: Upstream, publish: Publish, sid?: string, initialReason = '') {
   const reasons = ['认真倾听', '表达清楚', '提出问题', '协助同伴', '坚持尝试'];
   u.UI.hideCard();
-  u.UI.modal({ title: '记录课堂表现', cls: 'cm-modal', noFocus: true, foot: false,
+  let hasDraft = () => false;
+  u.UI.modal({ title: '记录课堂表现', cls: 'cm-modal', noFocus: true, foot: false, hasUnsavedChanges: () => hasDraft(),
     body: roster(u, sid) + '<div class="cm-field"><label for="cm-reason">具体表现</label><div class="cm-reasons">' +
       reasons.map(r => button('reason', r)).join('') + '</div><input class="inp" id="cm-reason" name="reason" maxlength="240" placeholder="选择一项，或写下观察到的行为" value="' + esc(initialReason) + '"></div>' +
       '<label class="cm-field">补充观察 <small>仅老师可见</small><textarea class="ta" name="detail" rows="2" maxlength="2400" placeholder="可填写当时的情境或学生的做法"></textarea></label>' +
@@ -64,6 +65,11 @@ export function feedbackDialog(u: Upstream, publish: Publish, sid?: string, init
       const save = action(host, 'save');
       const drafts = new Map<string, { reason: string; detail: string; point: boolean }>();
       let current = student.value;
+      const prefilled = new Map([[current,initialReason]]);
+      const edited = (id: string, text: string, note: string, award: boolean) => !!note.trim() ||
+        (!!text.trim() && (text !== (prefilled.get(id) || '') || award !== preferences(u).pointByDefault));
+      hasDraft = () => edited(current,reason.value,detail.value,point.checked) ||
+        [...drafts].some(([id,draft]) => id !== current && edited(id,draft.reason,draft.detail,draft.point));
       const highlight = () => {
         host.querySelectorAll('[data-cm="reason"]').forEach(b => b.setAttribute('aria-pressed', String(b.textContent === reason.value)));
         save.disabled = !reason.value.trim();
@@ -89,7 +95,7 @@ export function feedbackDialog(u: Upstream, publish: Publish, sid?: string, init
         if (save.disabled) return;
         try {
           savePraise(u, current, reason.value, detail.value, point.checked);
-          drafts.delete(current);
+          drafts.delete(current); prefilled.delete(current);
           restore();
           refreshPrivate(u);
           u.UI.toast('已保存表现记录');

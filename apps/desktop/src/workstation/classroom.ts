@@ -80,6 +80,9 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
   hook(u, 'sceneExtra', () => () => {
     const stage = document.getElementById('stage'), seats = u.Cls.lay;
     if (!stage?.clientWidth || !stage.clientHeight || !seats) return 0;
+    // Fit the existing scene while the separator follows the pointer. Rebuild the
+    // illustrated side walls once at the final width, after release or cancellation.
+    if (document.documentElement.hasAttribute('data-cm-resizing-sidebar') && u.Cls.L) return u.Cls.extra;
     const base = u.ART.layout(seats.rows, seats.groups, 0, seats.per, seats.side, u.viewFlip());
     const bounds = roomBounds(stage);
     if (bounds.height < 24) return 0;

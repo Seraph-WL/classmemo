@@ -35,6 +35,7 @@ import {
   useDebounced,
   useEntities,
   useGuardedClose,
+  useLinkedEntity,
   useOperation,
   useResource,
 } from "../hooks";
@@ -79,20 +80,7 @@ export function AssessmentsPage() {
   useEffect(() => {
     setPage(0);
   }, [search, app.selectedClassId]);
-  useEffect(() => {
-    if (!app.route.id) return;
-    let live = true;
-    void request<Entity<AssessmentData> | null>("entity.get", {
-      id: app.route.id,
-    })
-      .then((value) => {
-        if (live && value?.kind === "assessment") setDetail(value);
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [app.route.id]);
+  useLinkedEntity<AssessmentData>(app.route.id, setDetail, ["assessment"]);
   const remove = async (item: Entity<AssessmentData>) => {
     if (
       !(await app.confirm({

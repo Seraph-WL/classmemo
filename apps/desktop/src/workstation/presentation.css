@@ -1,3 +1,4 @@
+@import "../motion.css";
 .lesson-slide { background: white; border-radius: 12px; padding: clamp(22px,5vw,72px); flex: 1; white-space: pre-wrap; overflow-wrap: anywhere; font-size: clamp(20px,3vw,48px); line-height: 1.5; }
 .lesson-slide h1 { font-size: 1.4em; margin-bottom: .65em; }
 .lesson-slide img { max-width: 48%; max-height: 38vh; object-fit: contain; }
@@ -141,7 +142,7 @@ body:has(#projection-fullscreen:not([hidden])) .scene-header { padding-right: 96
 .recipient { margin-top: .2em; line-height: 1.18; font-size: clamp(38px, 6vw, 118px); font-weight: 760; }
 .card-copy { min-width: 0; border-left: 2px solid #d4c9b3; padding-left: clamp(20px, 3.5vw, 80px); }
 .card-message { text-wrap: balance; margin-top: 1em; font-size: clamp(21px, 2.7vw, 52px); line-height: 1.65; }
-.celebrating .card-emblem { animation: settle .6s ease-out both; }
+.celebrating .card-emblem { animation: settle var(--motion-layer) var(--ease-workbench) both; }
 @keyframes settle { from { transform: rotate(-9deg) scale(.87); } to { transform: rotate(7deg) scale(1); } }
 .timer-board {
   display: grid;
@@ -158,6 +159,10 @@ body:has(#projection-fullscreen:not([hidden])) .scene-header { padding-right: 96
 .timer-board h1 { font-size: clamp(24px, 3.5vw, 68px); font-weight: 600; }
 .timer-board p { font-size: clamp(16px, 2vw, 42px); color: #dfd9c8; }
 .timer-board .clock { color: #ffd76e; font: 650 clamp(58px, 12vw, 235px)/1.12 system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.045em; }
+@media (prefers-reduced-motion: no-preference) {
+  .mode-changed { animation: show-mode var(--motion-change) var(--ease-workbench); }
+}
+@keyframes show-mode { from { opacity: .7; } to { opacity: 1; } }
 @media (max-width: 680px) {
   .card { grid-template-columns: minmax(120px, .68fr) minmax(0, 1.2fr); padding: 6%; column-gap: 5%; }
   .card-copy { padding-left: 12px; }

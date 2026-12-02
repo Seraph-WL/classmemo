@@ -86,10 +86,10 @@
 :is(.stack, .grid, .settings-grid) > .panel + .panel { margin-block-start: 0; }
 .toast-stack { max-height: 45dvh; overflow-y: auto; }
 .toast { white-space: normal; }
+.button:enabled:active, .icon-button:enabled:active { opacity: .72; }
 @media (prefers-reduced-motion: no-preference) {
   .classmemo-tools-content > [data-page-content] { animation: cm-tool-enter var(--motion-change,155ms) var(--ease-workbench,ease-out); }
-  .check-button.checked > svg { animation: cm-tool-enter var(--motion-fast,90ms) ease-out; }
-  .button:enabled:active, .icon-button:enabled:active { opacity: .72; }
+  .check-button.checked > svg { animation: cm-tool-enter var(--motion-fast) var(--ease-workbench); }
   @keyframes cm-tool-enter { from { opacity: .55; transform: translateY(2px); } to { opacity: 1; transform: none; } }
 }
 @media (prefers-color-scheme: dark) {
@@ -142,7 +142,7 @@
   .cm-pref-card .cm-shortcut-row { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .cm-pref-switch span::after { transition: transform var(--motion-fast, 90ms) ease-out; }
+  .cm-pref-switch span::after { transition: transform var(--motion-fast) var(--ease-workbench); }
 }
 
 .cm-reminder-options { border: 0; padding: 0; margin: 12px 0 0; min-width: 0; display: grid; gap: 16px; justify-items: start; }

@@ -99,13 +99,7 @@ export function message(error: unknown) {
 }
 export const dateString = (date = new Date()) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-export const formatDate = (date?: string) =>
-  date
-    ? new Date(date).toLocaleDateString("zh-CN", {
-        month: "numeric",
-        day: "numeric",
-      })
-    : "未设置";
+export { formatDate } from "./date";
 
 export function MobileProvider({
   workspace,
@@ -235,6 +229,7 @@ export function MobileProvider({
       }).catch(() => {});
       const result = await importAudioFile(workspace, {
         ...pending,
+        source: "recording",
         mimeType: "audio/mp4",
       });
       completeImport(result.task);
@@ -258,10 +253,13 @@ export function MobileProvider({
             pendingAudio.attachment.id,
             pendingAudio.classId,
             pendingAudio.providerId,
+            undefined,
+            "recording",
           )
         : (
             await importAudioFile(workspace, {
               ...pendingAudio,
+              source: "recording",
               mimeType: "audio/mp4",
             })
           ).task;
@@ -279,13 +277,17 @@ export function MobileProvider({
   useEffect(() => {
     let alive = true;
     void Promise.allSettled([
-      workspace
-        .request<
-          ListResult<ClassData>
-        >("entity.list", { kind: "class", limit: 100 })
-        .then((result) => {
-          if (alive) setClasses(result.items);
-        }),
+      (async () => {
+        const result: Entity<ClassData>[] = [];
+        while (alive) {
+          const page = await workspace.request<ListResult<ClassData>>("entity.list", {
+            kind: "class", limit: 100, offset: result.length,
+          });
+          result.push(...page.items);
+          if (!page.items.length || result.length >= page.total) break;
+        }
+        if (alive) setClasses(result);
+      })(),
       workspace
         .request<WorkspaceSummary>("workspace.summary")
         .then((result) => {
@@ -473,7 +475,13 @@ export function useResource<T>(key: string, loader: () => Promise<T>) {
       alive = false;
     };
   }, [key, revision, nonce]);
-  return { data, error, loading, reload: () => setNonce((value) => value + 1) };
+  const sameQuery = previous.current === key;
+  return {
+    data: sameQuery ? data : undefined,
+    error: sameQuery ? error : "",
+    loading: !sameQuery || loading,
+    reload: () => setNonce((value) => value + 1),
+  };
 }
 export function useEntities<T = Record<string, unknown>>(
   kind: EntityKind,
@@ -528,18 +536,18 @@ export function useOperation() {
   };
   return { busy, error, run };
 }
-export function useCloseGuard(dirty: boolean) {
+export function useCloseGuard(dirty: boolean, onLeave?: () => void) {
   const app = useMobile();
   return async () => {
     if (
       !dirty ||
       (await app.confirm({
         title: "还有未保存的内容",
-        message: "继续编辑可以保留内容，放弃后将关闭这个页面。",
+        message: "放弃后将丢失本次修改。",
         label: "放弃修改",
         danger: true,
       }))
     )
-      app.close();
+      (onLeave ?? app.close)();
   };
 }

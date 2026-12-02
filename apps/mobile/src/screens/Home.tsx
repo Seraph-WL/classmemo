@@ -22,6 +22,7 @@ import {
   ClassSelect,
   Empty,
   ErrorNotice,
+  SearchInput,
   Header,
   IconButton,
   Input,
@@ -37,6 +38,7 @@ import {
   formatDate,
   useCloseGuard,
   useEntities,
+  useDebounced,
   useMobile,
   useOperation,
 } from "../ui/context";
@@ -52,7 +54,7 @@ export function HomeScreen() {
   const today = dateString();
   const lessons = useEntities<LessonData>("lesson", {
     classId: app.classId || undefined,
-    filters: { date: today },
+    filters: { date: today, lessonPlansOnly: true },
     limit: 5,
   });
   const todos = useEntities<TodoData>("todo", {
@@ -72,11 +74,7 @@ export function HomeScreen() {
     >
       <Header
         title="今日工作台"
-        eyebrow={new Date().toLocaleDateString("zh-CN", {
-          month: "long",
-          day: "numeric",
-          weekday: "long",
-        })}
+        eyebrow={formatDate(new Date(), { weekday: true })}
       />
       <Card>
         <Text style={ui.heading}>随手记</Text>
@@ -95,7 +93,7 @@ export function HomeScreen() {
           </View>
         ))}
       </View>
-      {!app.classes.length && (
+      {app.summary?.counts.class === 0 && (
         <Card>
           <Empty
             icon={GraduationCap}
@@ -111,39 +109,20 @@ export function HomeScreen() {
       )}
       <Card>
         <View style={[ui.row, ui.between]}>
-          <Text style={ui.heading}>今日课程</Text>
+          <Text style={[ui.heading, ui.grow]}>今日课程</Text>
+          <Button small onPress={() => app.open(<LessonsSheet />)}>全部课程</Button>
           <IconButton
             icon={Plus}
             label="安排课程"
             onPress={() => app.open(<LessonEditor />)}
           />
         </View>
-        <ErrorNotice error={lessons.error} />
+        <ErrorNotice error={lessons.error} retry={lessons.reload} />
         {lessons.data?.items.length ? (
           lessons.data.items.map((lesson) => (
-            <Pressable
-              key={lesson.id}
-              style={ui.item}
-              onPress={() => app.open(<LessonEditor original={lesson} />)}
-            >
-              <CalendarDays size={19} color={colors.blue} />
-              <View style={ui.grow}>
-                <Text style={[ui.text, { fontWeight: "500" }]}>
-                  {lesson.data.title}
-                </Text>
-                <Text style={ui.small}>
-                  {lesson.data.startTime || "时间待定"}
-                  {lesson.data.endTime ? `–${lesson.data.endTime}` : ""}
-                </Text>
-              </View>
-              <Badge
-                tone={lesson.data.status === "completed" ? "green" : "blue"}
-              >
-                {lesson.data.status === "completed" ? "已完成" : "计划中"}
-              </Badge>
-            </Pressable>
+            <LessonRow key={lesson.id} lesson={lesson} />
           ))
-        ) : (
+        ) : lessons.error ? null : lessons.loading ? <Loading /> : (
           <Empty
             icon={CalendarDays}
             title="今天还没有课程安排"
@@ -158,13 +137,14 @@ export function HomeScreen() {
             全部待办
           </Button>
         </View>
-        <ErrorNotice error={todos.error || op.error} />
+        <ErrorNotice error={todos.error || op.error} retry={todos.error ? todos.reload : undefined} />
         {todos.data?.items.length ? (
           todos.data.items.map((todo) => (
             <View style={ui.item} key={todo.id}>
               <Pressable
                 accessibilityRole="checkbox" accessibilityState={{checked:todo.data.done}}
                 accessibilityLabel={`完成 ${todo.data.content}`}
+                hitSlop={8}
                 style={{
                   width: 20,
                   height: 20,
@@ -187,7 +167,7 @@ export function HomeScreen() {
                     .then(app.refresh)
                 }
               />
-              <Pressable
+              <Pressable accessibilityRole="button"
                 style={ui.grow}
                 onPress={() => app.open(<TodoEditor original={todo} />)}
               >
@@ -200,7 +180,7 @@ export function HomeScreen() {
               </Pressable>
             </View>
           ))
-        ) : (
+        ) : todos.error ? null : todos.loading ? <Loading /> : (
           <Empty
             icon={ClipboardCheck}
             title="把牵挂变成后续行动"
@@ -224,10 +204,10 @@ export function HomeScreen() {
             全部记录
           </Button>
         </View>
-        <ErrorNotice error={records.error} />
+        <ErrorNotice error={records.error} retry={records.reload} />
         {records.data?.items.length ? (
           records.data.items.map((record) => (
-            <Pressable
+            <Pressable accessibilityRole="button"
               style={ui.item}
               key={record.id}
               onPress={() => app.open(<RecordEditor original={record} />)}
@@ -242,7 +222,7 @@ export function HomeScreen() {
               <Text style={ui.small}>{formatDate(record.updatedAt)}</Text>
             </Pressable>
           ))
-        ) : (
+        ) : records.error ? null : records.loading ? <Loading /> : (
           <Empty
             icon={FilePenLine}
             title="留下一个课堂瞬间"
@@ -259,6 +239,63 @@ export function HomeScreen() {
         ClassMemo · 本地优先，让教学记录自然发生
       </Text>
     </ScrollView>
+  );
+}
+
+function LessonRow({ lesson, showDate = false }: { lesson: Entity<LessonData>; showDate?: boolean }) {
+  const { colors, ui } = useTheme();
+  const app = useMobile();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      style={ui.item}
+      onPress={() => app.open(<LessonEditor original={lesson} />)}
+    >
+      <CalendarDays size={19} color={colors.blue} />
+      <View style={ui.grow}>
+        <Text style={[ui.text, { fontWeight: "500" }]}>
+          {lesson.data.title}
+        </Text>
+        <Text style={ui.small}>
+          {showDate && `${lesson.data.date} · `}{lesson.data.startTime || "时间待定"}
+          {lesson.data.endTime ? `–${lesson.data.endTime}` : ""}
+        </Text>
+      </View>
+      <Badge
+        tone={lesson.data.status === "completed" ? "green" : "blue"}
+      >
+        {lesson.data.status === "completed" ? "已完成" : "计划中"}
+      </Badge>
+    </Pressable>
+  );
+}
+
+function LessonsSheet() {
+  const { ui } = useTheme();
+  const app = useMobile();
+  const [page, setPage] = useState(0);
+  const [query, setQuery] = useState("");
+  const search = useDebounced(query.trim());
+  const lessons = useEntities<LessonData>("lesson", {
+    classId: app.classId || undefined, filters: { lessonPlansOnly: true }, query: search,
+    limit: 25, offset: page * 25,
+  });
+  useEffect(() => setPage(0), [search, app.classId]);
+  return (
+    <Sheet title="全部课程" onClose={app.close} scroll={false}>
+      <FlatList data={lessons.data?.items || []} keyExtractor={item => item.id}
+        contentContainerStyle={ui.content}
+        ListHeaderComponent={<View style={ui.stack}>
+          <SearchInput value={query} onChange={setQuery} placeholder="搜索课程"/>
+          <ErrorNotice error={lessons.error} retry={lessons.reload}/>
+        </View>}
+        renderItem={({ item }) => <LessonRow lesson={item} showDate/>}
+        ListEmptyComponent={lessons.loading ? <Loading/> : !lessons.error ?
+          <Empty icon={CalendarDays} title={search ? "没有找到课程" : "还没有课程安排"}
+            description={search ? "试试其他课程名称或关键词。" : "回到工作台即可安排课程。"}/> : undefined}
+        ListFooterComponent={<Pagination page={page} total={lessons.data?.total} unit="节" onChange={setPage}/>}
+      />
+    </Sheet>
   );
 }
 
@@ -304,7 +341,7 @@ export function TodosSheet() {
                 { id: "done", label: "已完成" },
               ]}
             />
-            <ErrorNotice error={todos.error || op.error} />
+            <ErrorNotice error={todos.error || op.error} retry={todos.error ? todos.reload : undefined} />
           </View>
         }
         renderItem={({ item }) => (
@@ -312,6 +349,8 @@ export function TodosSheet() {
             <Pressable
               accessibilityRole="checkbox"
               accessibilityState={{ checked: item.data.done }}
+              accessibilityLabel={item.data.content}
+              hitSlop={8}
               onPress={() =>
                 void op
                   .run(
@@ -332,14 +371,14 @@ export function TodosSheet() {
                 borderRadius: 6,
                 borderWidth: 1,
                 borderColor: colors.line,
-                backgroundColor: item.data.done ? colors.blue : "#fff",
+                backgroundColor: item.data.done ? colors.blue : colors.card,
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              {item.data.done && <Check size={15} color="#fff" />}
+              {item.data.done && <Check size={15} color={colors.onAccent} />}
             </Pressable>
-            <Pressable
+            <Pressable accessibilityRole="button"
               style={ui.grow}
               onPress={() => app.open(<TodoEditor original={item} />)}
             >
@@ -358,7 +397,7 @@ export function TodosSheet() {
           </View>
         )}
         ListEmptyComponent={
-          todos.loading ? (
+          todos.error ? undefined : todos.loading ? (
             <Loading />
           ) : (
             <Empty

@@ -52,6 +52,20 @@ pub fn confirm(c: &Connection, device: &str, p: &Value) -> Result<Value> {
         let mut data = json!({"recordId":id,"summary":validation::required_str(observation,"summary")?,"tags":observation.get("tags").cloned().unwrap_or(json!([])),"sentiment":observation.get("sentiment").cloned().unwrap_or(json!("neutral")),"severity":observation.get("severity").cloned().unwrap_or(json!("mid")),"occurredAt":now()});
         if let Some(class) = original.data.get("classId").filter(|v| !v.is_null()) {
             data["classId"] = class.clone();
+        } else if let Some(student) = observation["studentId"].as_str() {
+            let only_class: Option<String> = c.query_row(
+                "SELECT CASE WHEN COUNT(DISTINCT class.id) = 1 THEN MIN(class.id) END
+                 FROM entities student JOIN json_each(student.data, '$.classIds') membership
+                 JOIN entities class ON class.id = membership.value
+                 WHERE student.id = ?1 AND student.kind = 'student' AND student.deleted_at IS NULL
+                   AND class.kind = 'class' AND class.deleted_at IS NULL
+                   AND COALESCE(json_extract(class.data,'$.archived'),0)=0",
+                [student],
+                |row| row.get(0),
+            )?;
+            if let Some(id) = only_class {
+                data["classId"] = json!(id);
+            }
         }
         for key in ["studentId", "candidateName"] {
             if let Some(value) = observation.get(key).filter(|v| !v.is_null()) {

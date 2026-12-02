@@ -152,7 +152,7 @@ export function RecordsScreen() {
         </View>
       }
       renderItem={({ item }) => (
-        <Pressable onPress={() => app.open(<RecordEditor original={item} />)}>
+        <Pressable accessibilityRole="button" onPress={() => app.open(<RecordEditor original={item} />)}>
           <Card>
             <View style={[ui.row, ui.between]}>
               <View style={ui.row}>
@@ -191,7 +191,7 @@ export function RecordsScreen() {
         </Pressable>
       )}
       ListEmptyComponent={
-        records.loading ? (
+        records.error ? undefined : records.loading ? (
           <Loading />
         ) : (
           <Card>
@@ -341,9 +341,11 @@ export function RecordEditor({ original }: { original?: Entity<RecordData> }) {
       }))
     )
       return;
-    const result = await op.run(() =>
-      app.request<Entity<RecordData>>("entity.get", { id: entity.id }),
-    );
+    const result = await op.run(async () => {
+      const latest = await app.request<Entity<RecordData> | null>("entity.get", { id: entity.id });
+      if (!latest || latest.deletedAt) throw new Error("原始记录已移除，当前编辑仍保留在页面上。");
+      return latest;
+    });
     if (result) {
       setEntity(result);
       setData(result.data);
@@ -525,9 +527,15 @@ export function RecordEditor({ original }: { original?: Entity<RecordData> }) {
                       all.map((old, i) => (i === index ? value : old)),
                     )
                   }
-                  onRemove={() =>
-                    setObservations((all) => all.filter((_, i) => i !== index))
-                  }
+                  onRemove={async () => {
+                    const hasContent = !!(item.summary.trim() || item.studentId || item.candidateName ||
+                      item.tags?.length || item.todos?.some(text => text.trim()));
+                    if (hasContent && !(await app.confirm({
+                      title: `移除第 ${index + 1} 条观察？`, message: "这条草稿的学生关联、标签和后续跟进也会移除。",
+                      label: "移除观察", danger: true,
+                    }))) return;
+                    setObservations((all) => all.filter((_, i) => i !== index));
+                  }}
                 />
               ))}
               <Button
@@ -627,8 +635,8 @@ function ObservationEditor({
           return (
             <Pressable key={tag} accessibilityRole="checkbox" accessibilityState={{ checked }}
               onPress={() => onChange({ ...item, tags: toggleObservationTag(item.tags || [], tag) })}
-              style={{ paddingHorizontal: 11, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: checked ? colors.blue : colors.line, backgroundColor: checked ? colors.blue : "#fff" }}>
-              <Text style={{ color: checked ? "#fff" : colors.text }}>{tag}</Text>
+              style={{ paddingHorizontal: 11, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: checked ? colors.blue : colors.line, backgroundColor: checked ? colors.blue : colors.card }}>
+              <Text style={{ color: checked ? colors.onAccent : colors.text }}>{tag}</Text>
             </Pressable>
           );
         })}
@@ -954,7 +962,8 @@ export function TasksSheet() {
                         id: result.recordId,
                       }),
                     );
-                    if (record) app.open(<RecordEditor original={record} />);
+                    if (record && !record.deletedAt) app.open(<RecordEditor original={record} />);
+                    else if (record !== undefined) app.notify("原始记录已移除或尚未同步到本机。");
                   }}
                 >
                   查看原始记录

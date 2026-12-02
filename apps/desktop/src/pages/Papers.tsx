@@ -32,6 +32,7 @@ import {
   useDebounced,
   useEntities,
   useGuardedClose,
+  useLinkedEntity,
   useOperation,
 } from "../hooks";
 import { ClassSelect, MathText } from "../components/controls";
@@ -68,18 +69,7 @@ export function PapersPage() {
   useEffect(() => {
     setPage(0);
   }, [search, app.selectedClassId]);
-  useEffect(() => {
-    if (!app.route.id) return;
-    let live = true;
-    void request<Entity<PaperData> | null>("entity.get", { id: app.route.id })
-      .then((value) => {
-        if (live && value?.kind === "paper") setPreview(value);
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [app.route.id]);
+  useLinkedEntity<PaperData>(app.route.id, setPreview, ["paper"]);
   const exportPaper = async (
     paper: Entity<PaperData>,
     format: "pdf" | "print",

@@ -241,7 +241,7 @@ export function Info({ children }: { children: string }) {
   const { ui } = useTheme();
   return (
     <View style={ui.info}>
-      <Text style={[ui.small, { color: "#758fa4" }]}>{children}</Text>
+      <Text style={ui.small}>{children}</Text>
     </View>
   );
 }
@@ -260,12 +260,12 @@ export function Badge({
         {
           backgroundColor:
             tone === "green"
-              ? "#eef6f1"
+              ? colors.greenSoft
               : tone === "orange"
-                ? "#faf4e9"
+                ? colors.orangeSoft
                 : tone === "blue"
                   ? colors.blueSoft
-                  : "#f1f4f7",
+                  : tone === "red" ? colors.dangerSoft : colors.bg,
         },
       ]}
     >
@@ -406,13 +406,15 @@ export function Sheet({
   const insets = useSafeAreaInsets();
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
   useEffect(() => {
     const listener = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (!busy) void closeRef.current();
+      if (!busyRef.current) void closeRef.current();
       return true;
     });
     return () => listener.remove();
-  }, [busy]);
+  }, []);
   return (
     <KeyboardAvoidingView
       style={ui.sheet}
@@ -429,6 +431,7 @@ export function Sheet({
         <IconButton
           icon={X}
           label="关闭页面"
+          disabled={busy}
           onPress={() => {
             if (!busy) void onClose();
           }}
@@ -521,16 +524,17 @@ function ChoiceSheet({
     <Sheet title={title} onClose={app.close} scroll={false}>
       <FlatList
         data={options.filter((option) =>
-          option.label.toLowerCase().includes(query.toLowerCase()),
+          option.label.toLowerCase().includes(query.trim().toLowerCase()),
         )}
         keyExtractor={(item) => item.id}
         contentContainerStyle={ui.content}
         ListHeaderComponent={
-          <SearchInput
-            value={query}
-            onChange={setQuery}
-            placeholder="搜索选项"
-          />
+          options.length > 7 ? <SearchInput value={query} onChange={setQuery} placeholder="搜索选项" /> : undefined
+        }
+        ListEmptyComponent={
+          <Empty title={query ? "没有匹配的选项" : "暂无可选项"}
+            description={query ? "试试其他关键词。" : "返回查看可用设置。"}
+            action={query ? <Button small onPress={() => setQuery("")}>清除搜索</Button> : undefined} />
         }
         renderItem={({ item }) => (
           <Pressable accessibilityRole="button" accessibilityState={{selected:item.id === selected}} onPress={() => onSelect(item.id)} style={ui.item}>
@@ -636,7 +640,7 @@ export function StudentSelect({
           )
         }
       >
-        <Text style={ui.text}>
+        <Text numberOfLines={2} style={[ui.text, ui.grow]}>
           {selected.data?.data.name || "待确认 / 不关联"}
         </Text>
         <ChevronDown size={15} color={colors.muted} />
@@ -683,11 +687,11 @@ export function EntityPicker({
             <Button small onPress={() => onSelect(null)}>
               不关联 / 待确认
             </Button>
-            <ErrorNotice error={entities.error} />
+            <ErrorNotice error={entities.error} retry={entities.reload} />
           </View>
         }
         renderItem={({ item }) => (
-          <Pressable style={ui.item} onPress={() => onSelect(item)}>
+          <Pressable accessibilityRole="button" style={ui.item} onPress={() => onSelect(item)}>
             <Text style={[ui.text, ui.grow]}>
               {String(
                 item.data.name || item.data.title || item.data.stem || item.id,
@@ -697,7 +701,7 @@ export function EntityPicker({
           </Pressable>
         )}
         ListEmptyComponent={
-          entities.loading ? (
+          entities.error ? undefined : entities.loading ? (
             <Loading />
           ) : (
             <Empty
@@ -808,12 +812,12 @@ export function Toggle({
           borderRadius: 5,
           borderWidth: 1,
           borderColor: value ? colors.blue : "#cad7e1",
-          backgroundColor: value ? colors.blue : "#fff",
+          backgroundColor: value ? colors.blue : colors.card,
           alignItems: "center",
           justifyContent: "center",
         }}
       >
-        {value && <Check size={13} color="#fff" />}
+        {value && <Check size={13} color={colors.onAccent} />}
       </View>
       <Text style={[ui.text, ui.grow, { fontSize: 12 }]}>{label}</Text>
     </Pressable>

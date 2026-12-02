@@ -71,11 +71,13 @@ try {
   await page.getByRole('region', {name:'已归档观察'}).getByText('演算习惯').waitFor();
   await page.getByRole('dialog', {name:'记录详情'}).getByRole('button',{name:'关闭',exact:true}).last().click();
   await page.locator('#app .side [data-act="go"][data-page="students"]').click();
-  const rosterId = await page.evaluate(async id => {
+  const rosterStudent = await page.evaluate(async id => {
     const s = await window.classmemo.request('entity.get', {id});
-    return s.data.upstream?.value?.id || s.data.upstream?.key || id;
+    return {id:s.data.upstream?.value?.id || s.data.upstream?.key || id, name:s.data.name};
   }, studentId);
-  await page.locator(`tr[data-act="open-stu"][data-sid="${rosterId}"]`).first().click();
+  // A record without an associated class can refer to a student outside the roster's initial class.
+  await page.locator('#stuQ').fill(rosterStudent.name);
+  await page.locator(`tr[data-act="open-stu"][data-sid="${rosterStudent.id}"]`).first().click();
   await page.getByRole('button', {name:'观察与跟进'}).click();
   const studentProfile = page.getByRole('dialog', {name:/学生档案/});
   await studentProfile.getByRole('button', {name:'按标签筛选：演算习惯'}).click();

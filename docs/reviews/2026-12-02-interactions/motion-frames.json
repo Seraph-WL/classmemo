@@ -1,0 +1,405 @@
+{
+  "measurement": {
+    "application": "ClassMemo",
+    "platform": "macOS 26.5.2",
+    "runtime": "Electron 45.5.0",
+    "windowCssPixels": [
+      1360,
+      820
+    ],
+    "script": "scripts/e2e-motion.mjs",
+    "timing": "requestAnimationFrame interval in milliseconds",
+    "over33msThreshold": 33.4,
+    "over50msThreshold": 50,
+    "loadAverageWindowsMinutes": [
+      1,
+      5,
+      15
+    ]
+  },
+  "baseline_0_2_34": {
+    "environment": {
+      "cpu": "Apple M1 Pro",
+      "arch": "arm64",
+      "memoryGiB": 16,
+      "loadAtStart": [
+        14.85,
+        16.32,
+        14.03
+      ],
+      "loadAtEnd": [
+        14.02,
+        16.03,
+        13.98
+      ]
+    },
+    "seats": 46,
+    "svgNodes": 6161,
+    "classroomIdle": {
+      "frames": 120,
+      "medianMs": 8.3,
+      "p95Ms": 10.3,
+      "p99Ms": 10.3,
+      "worstMs": 10.4,
+      "over33ms": 0,
+      "over50ms": 0,
+      "worstFrame": 51,
+      "roomReplacements": 0,
+      "longFrames": [
+        {
+          "ms": 68,
+          "scripts": []
+        }
+      ]
+    },
+    "classroomResize": {
+      "frames": 292,
+      "medianMs": 9.5,
+      "p95Ms": 50.7,
+      "p99Ms": 59.7,
+      "worstMs": 76.9,
+      "over33ms": 102,
+      "over50ms": 27,
+      "worstFrame": 249,
+      "roomReplacements": 105,
+      "longFrames": [
+        {
+          "ms": 73,
+          "scripts": []
+        },
+        {
+          "ms": 64,
+          "scripts": []
+        },
+        {
+          "ms": 63,
+          "scripts": []
+        }
+      ]
+    },
+    "resizedWidth": 212,
+    "boardOpening": 0.7756285222433632,
+    "boardGrab": 1,
+    "pickMidpointError": 184,
+    "noticeReadableOnHover": false,
+    "rosterPaintMs": 343,
+    "rosterRows": 501,
+    "rosterScroll": {
+      "frames": 181,
+      "medianMs": 8.3,
+      "p95Ms": 16.6,
+      "p99Ms": 273,
+      "worstMs": 350,
+      "over33ms": 4,
+      "over50ms": 4,
+      "worstFrame": 10,
+      "roomReplacements": 0,
+      "longFrames": [
+        {
+          "ms": 348,
+          "scripts": [
+            {
+              "fn": "",
+              "invoker": "FrameRequestCallback",
+              "ms": 15,
+              "source": "",
+              "offset": -1
+            }
+          ]
+        },
+        {
+          "ms": 273,
+          "scripts": []
+        }
+      ]
+    },
+    "scrollRange": 21938,
+    "rosterReplacements": 2,
+    "overflow": [
+      {
+        "size": 720,
+        "scheme": "dark",
+        "overflow": 0,
+        "dialogVisible": true
+      },
+      {
+        "size": 720,
+        "scheme": "light",
+        "overflow": 0,
+        "dialogVisible": true
+      },
+      {
+        "size": 1024,
+        "scheme": "dark",
+        "overflow": 0,
+        "dialogVisible": true
+      },
+      {
+        "size": 1024,
+        "scheme": "light",
+        "overflow": 0,
+        "dialogVisible": true
+      },
+      {
+        "size": 1440,
+        "scheme": "dark",
+        "overflow": 0,
+        "dialogVisible": true
+      },
+      {
+        "size": 1440,
+        "scheme": "light",
+        "overflow": 0,
+        "dialogVisible": true
+      }
+    ],
+    "honorsLiveReduction": false,
+    "roomReadState": {
+      "zoom": "false",
+      "open": false,
+      "focus": false,
+      "top": 0
+    },
+    "beforeScrollTop": 62,
+    "visibleNodesOnBlank": 0
+  },
+  "current_0_2_35": {
+    "environment": {
+      "cpu": "Apple M1 Pro",
+      "arch": "arm64",
+      "memoryGiB": 16,
+      "loadAtStart": [
+        20.61,
+        17.48,
+        14.61
+      ],
+      "loadAtEnd": [
+        17.6,
+        16.96,
+        14.47
+      ]
+    },
+    "seats": 46,
+    "svgNodes": 6161,
+    "classroomIdle": {
+      "frames": 120,
+      "medianMs": 8.3,
+      "p95Ms": 8.9,
+      "p99Ms": 9.6,
+      "worstMs": 10.1,
+      "over33ms": 0,
+      "over50ms": 0,
+      "worstFrame": 110,
+      "roomReplacements": 0,
+      "longFrames": [
+        {
+          "ms": 65,
+          "scripts": []
+        }
+      ]
+    },
+    "classroomResize": {
+      "frames": 262,
+      "medianMs": 8.4,
+      "p95Ms": 16.8,
+      "p99Ms": 17.5,
+      "worstMs": 33.4,
+      "over33ms": 1,
+      "over50ms": 0,
+      "worstFrame": 77,
+      "roomReplacements": 0,
+      "longFrames": []
+    },
+    "resizedWidth": 212,
+    "boardOpening": 0.8276321464165987,
+    "boardGrab": 0.8276321464165987,
+    "pickMidpointError": 0,
+    "noticeReadableOnHover": true,
+    "rosterPaintMs": 89,
+    "rosterRows": 101,
+    "rosterScroll": {
+      "frames": 180,
+      "medianMs": 8.3,
+      "p95Ms": 10.3,
+      "p99Ms": 10.4,
+      "worstMs": 10.4,
+      "over33ms": 0,
+      "over50ms": 0,
+      "worstFrame": 29,
+      "roomReplacements": 0,
+      "longFrames": []
+    },
+    "scrollRange": 3991,
+    "rosterReplacements": 0,
+    "lastRosterPage": "第 5 页",
+    "firstAfterSort": "probe-499",
+    "searchMatches": 1,
+    "overflow": [
+      {
+        "size": 720,
+        "scheme": "dark",
+        "overflow": 0,
+        "dialogVisible": true
+      },
+      {
+        "size": 720,
+        "scheme": "light",
+        "overflow": 0,
+        "dialogVisible": true
+      },
+      {
+        "size": 1024,
+        "scheme": "dark",
+        "overflow": 0,
+        "dialogVisible": true
+      },
+      {
+        "size": 1024,
+        "scheme": "light",
+        "overflow": 0,
+        "dialogVisible": true
+      },
+      {
+        "size": 1440,
+        "scheme": "dark",
+        "overflow": 0,
+        "dialogVisible": true
+      },
+      {
+        "size": 1440,
+        "scheme": "light",
+        "overflow": 0,
+        "dialogVisible": true
+      }
+    ],
+    "honorsLiveReduction": true,
+    "roomReadState": {
+      "zoom": "true",
+      "open": true,
+      "focus": true,
+      "top": 62
+    },
+    "beforeScrollTop": 62,
+    "visibleNodesOnBlank": 0
+  },
+  "current_0_2_35_pagination_recheck": {
+    "environment": {
+      "cpu": "Apple M1 Pro",
+      "arch": "arm64",
+      "memoryGiB": 16,
+      "loadAtStart": [
+        11.9,
+        15.47,
+        14.05
+      ],
+      "loadAtEnd": [
+        10.17,
+        14.91,
+        13.87
+      ]
+    },
+    "seats": 46,
+    "svgNodes": 6161,
+    "classroomIdle": {
+      "frames": 120,
+      "medianMs": 8.3,
+      "p95Ms": 9.7,
+      "p99Ms": 10,
+      "worstMs": 10.2,
+      "over33ms": 0,
+      "over50ms": 0,
+      "worstFrame": 77,
+      "roomReplacements": 0,
+      "longFrames": [
+        {
+          "ms": 62,
+          "scripts": []
+        }
+      ]
+    },
+    "classroomResize": {
+      "frames": 259,
+      "medianMs": 8.4,
+      "p95Ms": 16.8,
+      "p99Ms": 18.4,
+      "worstMs": 33.3,
+      "over33ms": 0,
+      "over50ms": 0,
+      "worstFrame": 77,
+      "roomReplacements": 0,
+      "longFrames": []
+    },
+    "resizedWidth": 212,
+    "boardOpening": 0.8276321464165987,
+    "boardGrab": 0.8276321464165987,
+    "pickMidpointError": 0,
+    "noticeReadableOnHover": true,
+    "rosterPaintMs": 90,
+    "rosterRows": 101,
+    "rosterScroll": {
+      "frames": 180,
+      "medianMs": 8.3,
+      "p95Ms": 9.9,
+      "p99Ms": 10.3,
+      "worstMs": 10.3,
+      "over33ms": 0,
+      "over50ms": 0,
+      "worstFrame": 9,
+      "roomReplacements": 0,
+      "longFrames": []
+    },
+    "scrollRange": 3991,
+    "rosterReplacements": 0,
+    "studentsReached": 500,
+    "lastRosterPage": "第 5 页",
+    "firstAfterSort": "probe-499",
+    "searchMatches": 1,
+    "overflow": [
+      {
+        "size": 720,
+        "scheme": "dark",
+        "overflow": 0,
+        "dialogVisible": true
+      },
+      {
+        "size": 720,
+        "scheme": "light",
+        "overflow": 0,
+        "dialogVisible": true
+      },
+      {
+        "size": 1024,
+        "scheme": "dark",
+        "overflow": 0,
+        "dialogVisible": true
+      },
+      {
+        "size": 1024,
+        "scheme": "light",
+        "overflow": 0,
+        "dialogVisible": true
+      },
+      {
+        "size": 1440,
+        "scheme": "dark",
+        "overflow": 0,
+        "dialogVisible": true
+      },
+      {
+        "size": 1440,
+        "scheme": "light",
+        "overflow": 0,
+        "dialogVisible": true
+      }
+    ],
+    "honorsLiveReduction": true,
+    "roomReadState": {
+      "zoom": "true",
+      "open": true,
+      "focus": true,
+      "top": 62
+    },
+    "beforeScrollTop": 62,
+    "visibleNodesOnBlank": 0
+  }
+}

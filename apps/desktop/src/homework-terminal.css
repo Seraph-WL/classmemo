@@ -1,3 +1,4 @@
+@import "./motion.css";
 :root {
   color-scheme: light;
   font-family: system-ui, 'Microsoft YaHei', sans-serif;
@@ -34,6 +35,9 @@ body { margin: 0; background: var(--canvas); color: var(--ink); overflow-wrap: a
 main { max-width: 1000px; margin: 24px auto; padding: clamp(16px, 2.4vw, 28px); background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }
 header small, header p, #counts, .cm-hw-actions strong, .cm-hw-actions span, .cm-hw-members small, .cm-hw-members span { color: var(--muted); }
 h1 { font-size: clamp(22px, 3vw, 30px); margin: .4em 0; line-height: 1.35; }
+#title:not(.expanded) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#title-toggle { color: var(--accent); background: transparent; border: 0; padding: 0 .35em; margin: -.25em 0 .4em; font: inherit; font-size: 14px; min-height: 40px; cursor: pointer; }
+#title-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 header p { margin: 0; }
 #sync, #counts, #conflicts, #message { font-size: 14px; line-height: 1.6; }
 #sync { background: var(--notice); border-radius: 6px; padding: 8px 12px; }
@@ -57,6 +61,12 @@ header p { margin: 0; }
 @media (max-width: 600px) {
   main { margin: 0; border: 0; border-radius: 0; min-height: 100vh; }
   #roster .cm-hw-members { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #roster .cm-hw-members button[data-long-name] { grid-column: 1 / -1; }
   #roster input { max-width: none; flex-basis: 100%; }
   .cm-hw-actions[data-set] strong, .cm-hw-actions[data-rest] strong { flex-basis: 100%; }
+}
+
+button:enabled:active { opacity: .76; }
+@media (prefers-reduced-motion: no-preference) {
+  button { transition: background-color var(--motion-fast), border-color var(--motion-fast), opacity var(--motion-fast); }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { installGradingKey } from './grading-key';
+import { installGradingKey, matchGradingStudent } from './grading-key';
 import type { Upstream } from './runtime';
 
 function fixture(ids: string[]) {
@@ -54,5 +54,19 @@ describe('graded answer key identity', () => {
     expect(paper.items).toHaveLength(2);
     expect(u.QM.unk[0].manualPick).toBe('student');
     expect(u.UI.toast).toHaveBeenCalled();
+  });
+});
+
+describe('in-class answer ownership', () => {
+  const cls = { students:[{id:'a',name:'陈宇',no:'1'},{id:'b',name:'陈宇',no:'11'},{id:'c',name:'陈宇宁',no:'211'}] };
+  it('uses exact identifiers and checks both when the answer sheet supplies both', () => {
+    expect(matchGradingStudent(cls,'1','?')?.id).toBe('a');
+    expect(matchGradingStudent(cls,'11','陈宇')?.id).toBe('b');
+    expect(matchGradingStudent(cls,'1','陈宇宁')).toBeNull();
+    expect(matchGradingStudent({students:[cls.students[2]]},'11','')).toBeNull();
+    expect(matchGradingStudent(cls,'','宇宁')).toBeNull();
+    expect(matchGradingStudent(cls,'','陈宇')).toBeNull();
+    expect(matchGradingStudent(cls,'','陈宇宁')?.id).toBe('c');
+    expect(matchGradingStudent(null,'1','陈宇')).toBeNull();
   });
 });

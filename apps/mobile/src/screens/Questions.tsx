@@ -47,6 +47,7 @@ import {
 import { useTheme } from "../ui/theme";
 import {
   completePhotoInbox,
+  reviewedQuestion,
   isPhotoInbox,
   savePhotoInbox,
 } from "../ui/photoInbox";
@@ -130,12 +131,12 @@ export function QuestionsScreen() {
               { id: "pending", label: "待识别 / 校对" },
             ]}
           />
-          <ErrorNotice error={questions.error} />
+          <ErrorNotice error={questions.error} retry={questions.reload} />
         </View>
       }
       renderItem={({ item }) => <QuestionCard item={item} />}
       ListEmptyComponent={
-        questions.loading ? (
+        questions.error ? undefined : questions.loading ? (
           <Loading />
         ) : (
           <Card>
@@ -232,7 +233,7 @@ function QuestionCard({ item }: { item: Entity<QuestionData> }) {
         {item.data.stem}
       </Text>
       {item.data.figureAttachmentIds?.filter(id => !item.data.answerFigureAttachmentIds?.includes(id)).map(id => <AttachmentBlock key={id} id={id} />)}
-      {item.data.options?.map((option, index) => (
+      {["single", "multiple"].includes(item.data.type) && item.data.options?.map((option, index) => (
         <Text key={index} style={ui.small}>
           {String.fromCharCode(65 + index)}. {option}
         </Text>
@@ -374,16 +375,9 @@ function QuestionEditor({ original }: { original?: Entity<QuestionData> }) {
   const op = useOperation();
   const save = async () => {
     const result = await op.run(async () => {
-      if (!data.stem.trim() || !data.answer.trim())
-        throw new Error("请补全题干和参考答案。");
-      if (
-        ["single", "multiple"].includes(data.type) &&
-        (data.options?.filter(Boolean).length || 0) < 2
-      )
-        throw new Error("选择题至少需要两个选项。");
       return app.request("entity.put", {
         kind: "question",
-        data: { ...data, reviewed: true },
+        data: reviewedQuestion(data),
         ...(original
           ? { id: original.id, expectedRevision: original.revision }
           : {}),
@@ -467,7 +461,7 @@ export function RecognizeSheet({
   const app = useMobile();
   const cameraPermission = useCapturePermission("相机", ImagePicker.getCameraPermissionsAsync, ImagePicker.requestCameraPermissionsAsync);
   const [inbox, setInbox] = useState(originalInbox);
-  const [attachment, setAttachment] = useState<Attachment | null>(null);
+  const [pickedAttachment, setAttachment] = useState<Attachment | null>(null);
   const [text, setText] = useState(
     originalInbox?.data.stem === "待识别照片"
       ? ""
@@ -485,10 +479,7 @@ export function RecognizeSheet({
         ? app.request("attachments.list", { ids: [sourceId] })
         : Promise.resolve([]),
   );
-  useEffect(() => {
-    const photo = storedPhoto.data?.[0];
-    if (photo && photo.id === sourceId) setAttachment(photo);
-  }, [storedPhoto.data, sourceId]);
+  const attachment = pickedAttachment ?? storedPhoto.data?.find(photo => photo.id === sourceId);
   const currentPhotoSaved =
     !!attachment && !!inbox?.data.attachmentIds?.includes(attachment.id);
   const savedText =
@@ -526,12 +517,12 @@ export function RecognizeSheet({
       if (selected.canceled || !selected.assets[0]) return null;
       const asset = selected.assets[0];
       cameraPermission.dismiss();
-      setInbox(undefined);
       const captured = await app.workspace.importAttachment(
         asset.uri,
         asset.fileName || `拍题-${Date.now()}.jpg`,
         asset.mimeType || "image/jpeg",
       );
+      setInbox(undefined);
       setAttachment(captured);
       setProviderId("");
       const saved = await savePhotoInbox(app.workspace, captured, { text });
@@ -642,7 +633,11 @@ export function RecognizeSheet({
             small
             tone="danger"
             icon={Trash2}
-            onPress={() => {
+            onPress={async () => {
+              if (!(await app.confirm({
+                title: `移除第 ${active + 1} 题？`, message: "这道题的校对内容会被移除，原始材料仍会保留。",
+                label: "移除题目", danger: true,
+              }))) return;
               setDrafts((all) => all.filter((_, index) => index !== active));
               setActive(Math.max(0, active - 1));
             }}

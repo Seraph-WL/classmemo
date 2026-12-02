@@ -1,0 +1,14 @@
+#modalHost .cm-discard-warning {
+  padding: 12px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  background: var(--panel,Canvas);
+  border-bottom: 1px solid var(--line,GrayText);
+}
+:is(tr,td,th)[data-act]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}

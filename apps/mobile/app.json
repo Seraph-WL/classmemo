@@ -35,7 +35,15 @@
       "expo-sqlite",
       "expo-secure-store",
       "expo-document-picker",
-      ["expo-build-properties", { "android": { "usesCleartextTraffic": true } }]
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true,
+            "extraProguardRules": "-keep class androidx.work.impl.WorkDatabase_Impl { public <init>(); }"
+          }
+        }
+      ]
     ]
   }
 }

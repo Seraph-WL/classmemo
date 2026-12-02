@@ -96,8 +96,8 @@ function SelectedDocument({ page, id, onClose, gradedQuestions }: { gradedQuesti
   const item = useResource<Entity<PaperData | AssessmentData> | null>(page + id, () => request("entity.get", { id }));
   const title = page === "papers" ? "试卷预览" : "成绩评语与错题";
   if (!item.data && item.loading) return <Dialog title={title} onClose={onClose}><Loading /></Dialog>;
-  if (item.data?.kind === "paper" && page === "papers") return <PaperPreview paper={item.data as Entity<PaperData>} onClose={onClose} />;
-  if (item.data?.kind === "assessment" && page === "assessments") return <AssessmentDetail assessment={item.data as Entity<AssessmentData>} onClose={onClose} feedback graded={gradedQuestions(id)} />;
+  if (item.data?.kind === "paper" && !item.data.deletedAt && page === "papers") return <PaperPreview paper={item.data as Entity<PaperData>} onClose={onClose} />;
+  if (item.data?.kind === "assessment" && !item.data.deletedAt && page === "assessments") return <AssessmentDetail assessment={item.data as Entity<AssessmentData>} onClose={onClose} feedback graded={gradedQuestions(id)} />;
   return <Dialog title={title} onClose={onClose}><InlineError error={item.error || "这条记录已不存在。"} retry={item.reload} /></Dialog>;
 }
 
@@ -151,7 +151,7 @@ function Tools({ controller, host, onClose, gradedQuestions, todayAgenda }: { to
     else await close();
   };
   const close = async (after?: () => void) => {
-    if (app.hasUnsavedChanges() && !(await app.confirm({ title: "放弃未保存的修改？", message: "离开当前页面会放弃本次修改。", confirmLabel: "放弃修改并返回", danger: true }))) return;
+    if (app.hasUnsavedChanges() && !(await app.confirm({ title: "放弃未保存的修改？", message: "离开当前页面会放弃本次修改。", cancelLabel: "继续编辑", confirmLabel: "放弃修改并返回", danger: true }))) return;
     replay.current = after || null;
     target.current = undefined;
     setPhase("returning"); setSearch(false); setTasks(false);
@@ -245,7 +245,7 @@ function Tools({ controller, host, onClose, gradedQuestions, todayAgenda }: { to
         void closeRef.current(replayClick);
       } else if (settingsSlot && app.hasUnsavedChanges()) {
         event.preventDefault(); event.stopPropagation();
-        void app.confirm({ title: "还有未保存的设置", message: "离开会放弃本次修改。", confirmLabel: "放弃修改并离开", danger: true })
+        void app.confirm({ title: "还有未保存的设置", message: "离开会放弃本次修改。", cancelLabel: "继续编辑", confirmLabel: "放弃修改并离开", danger: true })
           .then(ok => { if (ok) replayClick(); });
       }
     };

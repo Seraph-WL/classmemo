@@ -15,7 +15,7 @@ import {
 import type { Entity, LessonData } from "@classmemo/shared";
 import { localDate, putEntity, request, weekDates } from "../api";
 import { useApp } from "../app-context";
-import { useEntities, useGuardedClose, useOperation } from "../hooks";
+import { useEntities, useLinkedEntity, useGuardedClose, useOperation } from "../hooks";
 import { ClassSelect } from "../components/controls";
 import {
   Badge,
@@ -56,18 +56,7 @@ export function LessonsPage() {
   useEffect(() => {
     setPage(0);
   }, [view, app.selectedClassId]);
-  useEffect(() => {
-    if (!app.route.id) return;
-    let live = true;
-    void request<Entity<LessonData> | null>("entity.get", { id: app.route.id })
-      .then((value) => {
-        if (live && value?.kind === "lesson") setEditor(value);
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [app.route.id]);
+  useLinkedEntity<LessonData>(app.route.id, setEditor, ["lesson"]);
   const shift = (direction: number) => {
     const next = new Date(anchor);
     next.setDate(next.getDate() + direction * 7);

@@ -95,12 +95,12 @@ function Workbench() {
                 onPress={() => app.open(<TasksSheet />)}
               />
               {activeTasks > 0 && (
-                <View
+                <View pointerEvents="none"
                   style={{
                     position: "absolute",
                     right: 2,
                     top: 1,
-                    width: 13,
+                    minWidth: 13, paddingHorizontal: 2,
                     height: 13,
                     borderRadius: 7,
                     backgroundColor: colors.blue,
@@ -109,7 +109,7 @@ function Workbench() {
                   }}
                 >
                   <Text style={{ fontSize: 8, color: colors.onAccent }}>
-                    {activeTasks}
+                    {activeTasks > 99 ? "99+" : activeTasks}
                   </Text>
                 </View>
               )}
@@ -133,6 +133,8 @@ function Workbench() {
           ]}
         >
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`切换班级，当前${selectedClass?.data.name || "全部班级"}`}
             onPress={() => app.open(<ClassesSheet />)}
             style={[ui.row, { maxWidth: "70%" }]}
           >
@@ -298,7 +300,7 @@ function Workbench() {
           </View>
         )}
         {!!app.notification && (
-          <View style={ui.toast} accessibilityLiveRegion="polite">
+          <View style={ui.toast} pointerEvents={app.notification.length > 80 ? "auto" : "none"} accessibilityLiveRegion="polite">
             <ScrollView style={{ maxHeight: 150 }} keyboardShouldPersistTaps="handled">
               <Text style={[ui.text, { fontSize: 12 }]}>{app.notification}</Text>
             </ScrollView>
@@ -341,7 +343,7 @@ function Startup() {
             <BookMarked size={27} color={colors.onAccent} strokeWidth={1.5} />
           </View>
           <Text style={[ui.brand, { fontSize: 24 }]}>ClassMemo</Text>
-          <Text style={ui.small}>正在打开你的本地教学工作空间</Text>
+          <Text style={ui.small}>{error ? "工作空间未能打开" : "正在打开本地工作空间"}</Text>
           {!error && <ActivityIndicator color={colors.blue} />}
         </View>
         <ErrorNotice error={error} />

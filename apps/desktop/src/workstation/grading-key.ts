@@ -92,7 +92,62 @@ function saveEditedKey(u: Upstream, paper: Upstream, title: string, items: Upstr
   return paper;
 }
 
+type StudentIdentity = { id: string; name: string; no?: string };
+
+export function matchGradingStudent<T extends StudentIdentity>(cls: { students: T[] } | null, no: unknown, name: unknown) {
+  const clean = (value: unknown) => String(value ?? '').trim().replace(/^[?？]+$/, '');
+  const number = clean(no), fullName = clean(name);
+  if (!cls || (!number && !fullName)) return null;
+  const matches = cls.students.filter(student =>
+    (!number || number === clean(student.no)) && (!fullName || fullName === clean(student.name)));
+  return matches.length === 1 ? matches[0] : null;
+}
+
+function changeAnswerOwner(u: Upstream, select: HTMLSelectElement) {
+  const {pid,cid} = u.QM, from = u.QMR?.sid, to = select.value;
+  const paper = u.paperById(pid), mark = u.markOf(pid,cid);
+  const student = (sid: string) => u.clsById(cid)?.students.find((pupil: StudentIdentity) => pupil.id === sid);
+  select.value = from || '';
+  if (!from || from === to || !paper || !mark || !student(from) || !student(to)) return;
+  const source = mark.rows[from], destination = mark.rows[to];
+  if (!source) { u.UI.toast('这位学生还没有可更改归属的答卷'); return; }
+  const sameContext = () => u.UI.page === 'qmark' && u.QM.pid === pid && u.QM.cid === cid;
+  const apply = () => {
+    if (!sameContext()) return;
+    if (mark !== u.markOf(pid,cid) || source !== mark.rows[from] || destination !== mark.rows[to] ||
+        !student(to) || !student(from)) {
+      u.UI.toast('答卷已更新，请重新核对归属'); u.qmReview(from); return;
+    }
+    mark.rows[to] = source;
+    if (destination) mark.rows[from] = destination; else delete mark.rows[from];
+    for (const image of u.QM.imgs) {
+      if (image.sid !== from && image.sid !== to) continue;
+      image.sid = image.sid === from ? to : from;
+      image.msg = student(image.sid).name + ' · ' + u.fmtNum(u.rowTotal(paper,mark.rows[image.sid]) || 0) + ' 分';
+    }
+    mark.ut = Date.now(); u.save(); u.qmReview(to);
+    u.UI.toast(destination ? '已交换两人的答卷和分数' : '已更改答卷归属');
+  };
+  if (!destination) { apply(); return; }
+  let confirmed = false;
+  u.UI.modal({
+    title:'交换两人的答卷？',
+    body:'<p data-swap-description></p>',
+    foot:'<button class="btn btn-light" data-act="modal-close" autofocus>取消</button><button type="button" class="btn btn-dark" data-swap-confirm>交换答卷</button>',
+    mount(host: HTMLElement) {
+      host.querySelector('[data-swap-description]')!.textContent = student(to).name + ' 已有答卷。交换后，两人的照片和分数将一起互换。';
+      host.querySelector<HTMLButtonElement>('[data-swap-confirm]')!.onclick = () => {
+        confirmed = true; u.UI.closeModal(); apply();
+      };
+    },
+    onClose() { if (!confirmed && sameContext()) u.qmReview(from); },
+  });
+}
+
 export function installGradingKey(u: Upstream) {
+  const originalMatch = u.qmMatch, originalChange = u.UI.chg['qmr-who'];
+  u.qmMatch = matchGradingStudent;
+  u.UI.chg['qmr-who'] = (select: HTMLSelectElement) => changeAnswerOwner(u,select);
   u.UI.cmSaveEditedKey = saveEditedKey.bind(null, u);
   u.UI.cmUnknownSuggestions = (cls: Upstream) => {
     const students = new Set(u.studentsOf(cls.id).map((s: Upstream) => s.id));
@@ -119,6 +174,7 @@ export function installGradingKey(u: Upstream) {
     document.getElementById(select.id)?.focus({ preventScroll: true });
   };
   return () => {
+    u.qmMatch = originalMatch; u.UI.chg['qmr-who'] = originalChange;
     delete u.UI.cmSaveEditedKey;
     delete u.UI.cmUnknownSuggestions;
     delete u.UI.chg['cm-unknown-student'];

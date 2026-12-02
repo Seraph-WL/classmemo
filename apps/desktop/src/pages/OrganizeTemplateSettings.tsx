@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { defaultOrganizeTemplates, importLegacyTemplates, isBuiltinTemplate, removeOrganizeTemplate, templateEntityId, templateWrite, workspaceTemplates, type Entity, type OrganizeTemplate, type OrganizeTemplates } from '@classmemo/shared';
 import { errorMessage, request } from '../api';
 import { useApp } from '../app-context';
-import { useDirty, useResource } from '../hooks';
+import { useConfirmDiscard, useResource } from '../hooks';
 import { Button, Field, InlineError } from '../components/ui';
 
 export function OrganizeTemplateSettings() {
@@ -21,7 +21,7 @@ export function OrganizeTemplateSettings() {
     if (!data.data) return;
     setError(''); setDraft({...data.data, original, template: original || {id:crypto.randomUUID(),name:'',body:''}});
   };
-  useDirty(!!draft && (draft.template.name !== (draft.original?.name || '') || draft.template.body !== (draft.original?.body || '')));
+  const mayDiscard = useConfirmDiscard(!!draft && (draft.template.name !== (draft.original?.name || '') || draft.template.body !== (draft.original?.body || '')));
   const save = async (next:OrganizeTemplates, row:Entity|null, message:string) => {
     if (pending.current) return;
     pending.current = true; setBusy(true); setError('');
@@ -59,14 +59,14 @@ export function OrganizeTemplateSettings() {
         <Field label="整理要求" className="full"><textarea rows={5} value={draft.template.body} onChange={e=>setDraft({...draft,template:{...draft.template,body:e.target.value}})}/></Field>
         <div className="button-group full">
           <Button small tone="primary" onClick={() => void save({...draft.config, templates: draft.original ? draft.config.templates.map(t=>t.id === draft.template.id ? draft.template : t) : [...draft.config.templates,draft.template]}, draft.row,'整理模板已保存')}>保存模板</Button>
-          <Button small onClick={() => {setDraft(undefined);setError('');}}>取消</Button>
+          <Button small onClick={async () => {if (await mayDiscard()) {setDraft(undefined);setError('');}}}>取消</Button>
           {isBuiltinTemplate(draft.template.id) ? <Button small onClick={()=>setDraft({...draft,template:{...defaultOrganizeTemplates().templates.find(t=>t.id===draft.template.id)!}})}>恢复默认内容</Button> : draft.original && <Button small tone="danger" onClick={async () => {
             const next = removeOrganizeTemplate(draft.config, draft.template.id);
             const activeName = next.templates.find(t => t.id === next.activeId)!.name;
             if (await app.confirm({title:'删除整理模板？',message:`删除后将使用「${activeName}」。`,confirmLabel:'删除模板',danger:true}))
               await save(next, draft.row, '整理模板已删除');
           }}>删除模板</Button>}
-          {error && (draft.row?.revision || 0) !== (data.data.row?.revision || 0) && <Button small onClick={()=>edit(config.templates.find(t=>t.id===draft.template.id))}>重新载入编辑</Button>}
+          {error && (draft.row?.revision || 0) !== (data.data.row?.revision || 0) && <Button small onClick={async () => {if (await mayDiscard()) edit(config.templates.find(t=>t.id===draft.template.id));}}>重新载入编辑</Button>}
         </div>
       </fieldset>}
     </>}

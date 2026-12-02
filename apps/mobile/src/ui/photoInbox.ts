@@ -27,26 +27,22 @@ export function savePhotoInbox(
     },
   });
 }
+export function reviewedQuestion(data: QuestionData): QuestionData {
+  if (!data.stem.trim() || !data.answer.trim()) throw new Error("请补全题干和参考答案。");
+  const { options, ...other } = data;
+  if (data.type !== "single" && data.type !== "multiple") return { ...other, reviewed: true };
+  const choices = (options || []).map(option => option.trim());
+  while (choices.at(-1) === "") choices.pop();
+  if (choices.length < 2 || choices.some(option => !option)) throw new Error("选择题至少需要两个选项，每行一个，不能留空。");
+  return { ...other, options: choices, reviewed: true };
+}
+
 export function completePhotoInbox(
   workspace: MobileWorkspace,
   drafts: QuestionData[],
   inbox?: Entity<QuestionData>,
 ) {
-  if (
-    !drafts.length ||
-    drafts.some((question) => !question.stem.trim() || !question.answer.trim())
-  ) {
-    throw new Error("请逐题补全题干与参考答案。");
-  }
-  if (
-    drafts.some(
-      (question) =>
-        ["single", "multiple"].includes(question.type) &&
-        (question.options?.filter((option) => option.trim()).length || 0) < 2,
-    )
-  ) {
-    throw new Error("每道选择题至少需要两个有效选项。");
-  }
+  if (!drafts.length) throw new Error("请先添加题目。");
   const operations: {
     method: "entity.put" | "entity.delete";
     params: Record<string, unknown>;
@@ -55,8 +51,7 @@ export function completePhotoInbox(
     params: {
       kind: "question",
       data: {
-        ...data,
-        reviewed: true,
+        ...reviewedQuestion(data),
         ...(inbox
           ? {
               source:

@@ -251,11 +251,26 @@ export function Tabs<T extends string>({
 }) {
   return (
     <div className="tabs" role="tablist" aria-label={label}>
-      {options.map((option) => (
+      {options.map((option, index) => (
         <button
           type="button"
           role="tab"
           aria-selected={value === option.id}
+          tabIndex={value === option.id ? 0 : -1}
+          onKeyDown={event => {
+            if (event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
+            let next: number;
+            switch (event.key) {
+              case "ArrowLeft": next = (index + options.length - 1) % options.length; break;
+              case "ArrowRight": next = (index + 1) % options.length; break;
+              case "Home": next = 0; break;
+              case "End": next = options.length - 1; break;
+              default: return;
+            }
+            event.preventDefault();
+            event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+            onChange(options[next].id);
+          }}
           className={`tab ${value === option.id ? "active" : ""}`}
           key={option.id}
           onClick={() => onChange(option.id)}
@@ -306,6 +321,23 @@ export function CheckButton({
   );
 }
 
+// Editors and their confirmation dialogs can live in different workbench shadow roots.
+const openDialogs: HTMLElement[] = [];
+let previousOverflow = "";
+
+function deepActiveElement(): HTMLElement | null {
+  let element = document.activeElement;
+  while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement;
+  return element instanceof HTMLElement ? element : null;
+}
+
+function dialogControls(node: HTMLElement) {
+  const selector = 'button:enabled:not(select > button), input:enabled:not([type="hidden"]), textarea:enabled, select:enabled, a[href], [tabindex]';
+  return Array.from(node.querySelectorAll<HTMLElement>(selector)).filter(el =>
+    el.tabIndex >= 0 && !el.closest('[hidden], [inert], [aria-hidden="true"]') &&
+    (!el.checkVisibility || el.checkVisibility({ visibilityProperty: true })));
+}
+
 export function Dialog({
   title,
   subtitle,
@@ -337,56 +369,44 @@ export function Dialog({
     const node = ref.current;
     if (!node) return;
     const root = node.getRootNode() as Document | ShadowRoot;
-    const previous = root.activeElement as HTMLElement | null;
-    const body = document.body;
-    const scroll = body.style.overflow;
-    body.style.overflow = "hidden";
-    const focus = () =>
-      node
-        ?.querySelector<HTMLElement>(
-          "input:enabled:not([type=hidden]),textarea:enabled,select:enabled,button:enabled:not(select > button)",
-        )
-        ?.focus();
-    focus();
+    const previous = deepActiveElement();
+    if (!openDialogs.length) previousOverflow = document.body.style.overflow;
+    openDialogs.push(node);
+    document.body.style.overflow = "hidden";
+    const controls = dialogControls(node);
+    const first = controls.find(el => el.matches('.modal-body input, .modal-body textarea, .modal-body select'))
+      || controls.find(el => el.closest('.modal-footer')) || controls[0] || node;
+    first.focus({ preventScroll: true });
     const handle = (event: KeyboardEvent) => {
-      const dialogs = root.querySelectorAll('[role="dialog"]');
-      if (dialogs[dialogs.length - 1] !== node) return;
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || openDialogs.at(-1) !== node) return;
+      // A date picker inside the editor owns its own Escape and Tab behavior.
+      const innerDialog = event.composedPath().find(el => el instanceof Element && el.matches('[role="dialog"]'));
+      if (innerDialog && innerDialog !== node) return;
       if (event.key === "Escape" && !busyRef.current) {
         event.preventDefault();
         event.stopPropagation();
         onCloseRef.current();
       }
       if (event.key === "Tab") {
-        const nodes = Array.from(
-          node?.querySelectorAll<HTMLElement>(
-            'button:enabled:not(select > button),input:enabled,textarea:enabled,select:enabled,a[href],[tabindex="0"]',
-          ) || [],
-        ).filter((el) => el.getAttribute("aria-hidden") !== "true");
-        if (!nodes.length) {
+        const nodes = dialogControls(node);
+        const active = deepActiveElement();
+        const outside = !active || !nodes.includes(active);
+        if (outside || (event.shiftKey ? active === nodes[0] : active === nodes.at(-1))) {
           event.preventDefault();
-          return;
-        }
-        if (
-          event.shiftKey &&
-          (root.activeElement === nodes[0] ||
-            root.activeElement === node)
-        ) {
-          event.preventDefault();
-          nodes[nodes.length - 1].focus();
-        } else if (
-          !event.shiftKey &&
-          root.activeElement === nodes[nodes.length - 1]
-        ) {
-          event.preventDefault();
-          nodes[0].focus();
+          (event.shiftKey ? nodes.at(-1) || node : nodes[0] || node).focus();
         }
       }
     };
     root.addEventListener("keydown", handle as EventListener);
+    // Disabling a focused form field can move focus to the document body.
+    if (root !== document) document.addEventListener("keydown", handle);
     return () => {
       root.removeEventListener("keydown", handle as EventListener);
-      body.style.overflow = scroll;
-      if (previous?.isConnected) previous.focus();
+      if (root !== document) document.removeEventListener("keydown", handle);
+      const wasTop = openDialogs.at(-1) === node;
+      openDialogs.splice(openDialogs.indexOf(node), 1);
+      if (!openDialogs.length) document.body.style.overflow = previousOverflow;
+      if (wasTop && previous?.isConnected) previous.focus({ preventScroll: true });
     };
   }, []);
   return (

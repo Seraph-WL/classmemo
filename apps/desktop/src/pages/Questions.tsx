@@ -36,6 +36,7 @@ import {
   useDebounced,
   useEntities,
   useGuardedClose,
+  useLinkedEntity,
   useOperation,
 } from "../hooks";
 import {
@@ -90,23 +91,10 @@ export function QuestionsPage({ reviewOnly = false }: { reviewOnly?: boolean } =
   useEffect(() => {
     setPage(0);
   }, [search]);
-  useEffect(() => {
-    if (!app.route.id) return;
-    let live = true;
-    void request<Entity<QuestionData> | null>("entity.get", {
-      id: app.route.id,
-    })
-      .then((value) => {
-        if (live && value?.kind === "question") {
-          if (value.data.source === "photo-inbox" && !value.data.reviewed) setRecognize(value);
-          else setEditor(value);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [app.route.id]);
+  useLinkedEntity<QuestionData>(app.route.id, item => {
+    if (item.data.source === "photo-inbox" && !item.data.reviewed) setRecognize(item);
+    else setEditor(item);
+  }, ["question"]);
   const remove = async (item: Entity<QuestionData>) => {
     if (
       !(await app.confirm({

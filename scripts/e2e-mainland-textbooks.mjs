@@ -62,7 +62,7 @@ async function checkReaderNavigation() {
       const pages = {
         "/": [200, '<a href="/nested/books/reading">打开同站正文</a>'],
         "/nested/books/reading": [200, "<h1>正文页</h1>"],
-        "/restricted": [403, "<h1>出版方人工验证</h1>"],
+        "/404.html": [403, "<h1>出版方人工验证</h1>"],
       };
       const [status, html] = pages[path] || [404, "<p>Missing</p>"];
       return new Response(html, { status, headers: { "Content-Type": "text/html;charset=utf-8" } });
@@ -80,7 +80,7 @@ async function checkReaderNavigation() {
     await missing.close();
     const [gated] = await Promise.all([
       application.waitForEvent("window"),
-      page.evaluate(() => window.classmemo.openPublisherBook("https://jc.pep.com.cn/restricted")),
+      page.evaluate(() => window.classmemo.openPublisherBook("https://jc.pep.com.cn/404.html")),
     ]);
     await gated.getByRole("heading", { name: "出版方人工验证" }).waitFor();
     await gated.close();
@@ -115,6 +115,18 @@ try {
   let reader;
   for (let attempt = 0; attempt < 80; attempt++) {
     reader = application.windows().find((window) => window.url().startsWith(bookUrl));
+    if (!reader) {
+      for (const window of application.windows()) {
+        if (window === page || window.isClosed()) continue;
+        const recovered = await window.title().catch(() => "") === "出版社访问状态";
+        const restricted = window.url().startsWith("https://book.pep.com.cn/") &&
+          await window.locator("h1").filter({ hasText: /Forbidden|访问受限|验证/i }).count() > 0;
+        if (recovered || restricted) {
+          reader = window;
+          break;
+        }
+      }
+    }
     if (reader) break;
     await page.waitForTimeout(500);
   }
@@ -122,11 +134,14 @@ try {
   assert.equal(await reader.evaluate(() => typeof window.classmemo), "undefined");
   await reader.waitForFunction(() =>
     [...document.querySelectorAll("input")].some(el => el.value === "1/118") ||
-    /验证|访问受限/.test(document.title) || document.title === "出版社访问状态",
+    /Forbidden|验证|访问受限/i.test(document.title) || document.title === "出版社访问状态",
   );
-  if (/验证|访问状态|访问受限/.test(await reader.title())) {
+  if (/Forbidden|验证|访问状态|访问受限/i.test(await reader.title())) {
     await reader.screenshot({ path: join(output, "mainland-publisher-access.png") });
-    console.log("Publisher requires a manual access check. Kept the publisher's page intact.");
+    console.log("Publisher did not serve the live book:", await reader.title(), await reader.locator("h1").first().textContent().catch(() => ""));
+    if (await reader.title() === "出版社访问状态") {
+      await reader.getByRole("link", { name: "出版社教材目录" }).waitFor();
+    }
   } else {
     await reader.keyboard.press("ArrowRight");
     await reader.waitForFunction(() => [...document.querySelectorAll("input")].some(el => el.value === "2-3/118"));

@@ -175,10 +175,12 @@ try {
   const teacherName = await page.evaluate(() => window.S.settings.teacher.name);
   const longName = '王老师 · 跨学科教学与研究共同体';
   const refreshProfile = name => page.evaluate(next => {
+    const logo = document.querySelector('#cm-workstation-sidebar .brand-mark');
     window.S.settings.teacher.name = next;
     window.UI.refreshSide();
+    return logo?.isConnected;
   },name);
-  await refreshProfile(longName);
+  assert.equal(await refreshProfile(longName), true, 'updating a profile must retain the unchanged sidebar logo');
   assert(await side.getByRole('button',{name:longName+' 个人资料'}).isVisible());
   const label = side.locator('.me-name');
   assert(await label.evaluate(el => el.scrollWidth > el.clientWidth));

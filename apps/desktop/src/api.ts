@@ -50,7 +50,7 @@ export function localDate(date = new Date()): string {
 }
 export function displayDate(value?: string, withTime = false): string {
   if (!value) return "未设置";
-  const date = new Date(value);
+  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? value + "T12:00:00" : value);
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleString(
     "zh-CN",
@@ -65,6 +65,18 @@ export function displayDate(value?: string, withTime = false): string {
       : { month: "numeric", day: "numeric" },
   );
 }
+export function todoDeadline(due: string, now: Date) {
+  const allDay = /^\d{4}-\d{2}-\d{2}$/.test(due);
+  const when = new Date(allDay ? due + "T12:00:00" : due);
+  if (Number.isNaN(when.getTime())) return { overdue: false, label: due };
+  const today = localDate(now);
+  const day = localDate(when);
+  const overdue = allDay ? day < today : when.getTime() < now.getTime();
+  const time = allDay ? "" : " " + when.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
+  const date = day === today ? (overdue ? "今天" : "今天到期") : displayDate(due);
+  return { overdue, label: (overdue ? "已逾期 · " : "") + date + time };
+}
+
 export function weekDates(anchor = new Date()): Date[] {
   const start = new Date(anchor);
   start.setHours(12, 0, 0, 0);

@@ -165,6 +165,32 @@ function slidePage(snapshot: ClassroomSnapshot) {
 
 const lastPresentation = new WeakMap<HTMLElement, ClassroomSnapshot>();
 
+// Published material can change while someone is reading the student's display.
+// Restore only viewing controls for the same class and camera; do not retain old content.
+function roomReadingPosition(root: HTMLElement) {
+  const options = ['.room-duty', '.room-names:not(.room-duty)'];
+  const expanded = options.filter(selector => root.querySelector<HTMLDetailsElement>(selector)?.open);
+  const focus = ['.duty-board', '.room-floor', '.room-zoom', ...options.map(s => s + ' > summary')]
+    .find(selector => root.querySelector(selector) === root.ownerDocument.activeElement);
+  const top = (selector: string) => root.querySelector(selector)?.scrollTop || 0;
+  const boardTop = top('.chalkboard'), floorTop = top('.room-floor'), optionsTop = top('.room-options');
+  const floorLeft = root.querySelector('.room-floor')?.scrollLeft || 0;
+  const zoomed = root.querySelector('.room-floor')?.classList.contains('zoomed');
+  return () => {
+    if (zoomed) root.querySelector<HTMLButtonElement>('.room-zoom')?.click();
+    for (const selector of expanded) {
+      const details = root.querySelector<HTMLDetailsElement>(selector);
+      if (details) details.open = true;
+    }
+    const board = root.querySelector('.chalkboard'), floor = root.querySelector('.room-floor');
+    if (board && boardTop) board.scrollTop = boardTop;
+    if (floor && zoomed) { floor.scrollTop = floorTop; floor.scrollLeft = floorLeft; }
+    const options = root.querySelector('.room-options');
+    if (options && optionsTop) options.scrollTop = optionsTop;
+    if (focus) root.querySelector<HTMLElement>(focus)?.focus({preventScroll:true});
+  };
+}
+
 export function tickPresentationTimer(root: HTMLElement) {
   const timer = lastPresentation.get(root)?.timer;
   if (!timer) return;
@@ -183,8 +209,12 @@ export function renderPresentation(root: HTMLElement, snapshot: ClassroomSnapsho
       root.querySelector('.clock')!.textContent = formatTimer(snapshot.timer ? timerSeconds(snapshot.timer) : snapshot.secondsRemaining ?? 0);
     return;
   }
+  const restore = previous?.kind === 'classroom' && snapshot.kind === 'classroom' &&
+    previous.className === snapshot.className && previous.view === snapshot.view ? roomReadingPosition(root) : undefined;
   root.dataset.mode = snapshot.kind;
   if (snapshot.kind === 'blank') { root.replaceChildren(); return; }
   const content = snapshot.kind === 'slide' ? slidePage(snapshot) : snapshot.kind === 'classroom' ? room(snapshot) : snapshot.kind === 'timer' ? timer(snapshot) : card(snapshot);
+  if (previous && previous.kind !== snapshot.kind && snapshot.kind !== 'classroom') content.classList.add('mode-changed');
   root.replaceChildren(header(snapshot), content);
+  restore?.();
 }

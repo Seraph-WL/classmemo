@@ -8,12 +8,14 @@ import {
   Trash2,
 } from "lucide-react";
 import type { Entity, TodoData } from "@classmemo/shared";
-import { displayDate, localDate, putEntity, request } from "../api";
+import { displayDate, todoDeadline, localDate, putEntity, request } from "../api";
 import { useApp } from "../app-context";
 import {
   useDebounced,
   useEntities,
   useGuardedClose,
+  useLinkedEntity,
+  useMinuteClock,
   useOperation,
 } from "../hooks";
 import { ClassSelect, StudentSelect } from "../components/controls";
@@ -44,6 +46,7 @@ function dueFields(value?: string) {
 
 export function TodosPage() {
   const app = useApp();
+  const now = useMinuteClock();
   const [tab, setTab] = useState<"open" | "done" | "all">("open");
   const [classFilter, setClassFilter] = useState("");
   const [query, setQuery] = useState("");
@@ -63,18 +66,7 @@ export function TodosPage() {
   useEffect(() => {
     setPage(0);
   }, [tab, search, classFilter]);
-  useEffect(() => {
-    if (!app.route.id) return;
-    let live = true;
-    void request<Entity<TodoData> | null>("entity.get", { id: app.route.id })
-      .then((value) => {
-        if (live && value?.kind === "todo") setEditor(value);
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [app.route.id]);
+  useLinkedEntity<TodoData>(app.route.id, setEditor, ["todo"]);
   const toggle = async (todo: Entity<TodoData>) => {
     if (
       await op.run(
@@ -153,10 +145,7 @@ export function TodosPage() {
         ) : todos.data?.items.length ? (
           <div className="panel-body" style={{ paddingTop: 8 }}>
             {todos.data.items.map((todo) => {
-              const overdue =
-                todo.data.dueAt &&
-                dueFields(todo.data.dueAt).date < localDate() &&
-                !todo.data.done;
+              const deadline = todo.data.dueAt && todoDeadline(todo.data.dueAt, now);
               return (
                 <div
                   className={`list-row ${todo.data.done ? "completed" : ""}`}
@@ -197,10 +186,9 @@ export function TodosPage() {
                       )}
                     </p>
                   </div>
-                  {todo.data.dueAt && (
-                    <Badge tone={overdue ? "orange" : ""}>
-                      {overdue ? "待处理 · " : ""}
-                      {displayDate(todo.data.dueAt, !!dueFields(todo.data.dueAt).time)}
+                  {deadline && (
+                    <Badge tone={deadline.overdue && !todo.data.done ? "orange" : ""}>
+                      {todo.data.done ? displayDate(todo.data.dueAt, !!dueFields(todo.data.dueAt).time) : deadline.label}
                     </Badge>
                   )}
                   <IconButton

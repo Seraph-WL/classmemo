@@ -118,6 +118,7 @@ export function ResourcesPage({
     if (dirty && !(await app.confirm({
       title: "切换教学范围？",
       message: "当前范围有尚未保存的编辑。切换后将载入所选学段和学科的范围。",
+      cancelLabel: "继续编辑",
       confirmLabel: "放弃编辑并切换",
     }))) return;
     const updated = await saveResourcePreference(profile, {

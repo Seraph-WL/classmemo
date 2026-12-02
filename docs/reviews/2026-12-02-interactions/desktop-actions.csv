@@ -1,0 +1,503 @@
+操作类别,操作标识,验证程度,触发记录或缺口,可见入口,源码原型行号
+act,ai-home,命中真实事件处理器,ai,ai,10698
+act,ai-key-eye,已核实旧委托由现用入口替代,runtime.ts 以原生模型设置页替换旧 AI 设置表单,,13355
+act,ai-more,命中真实事件处理器,qwrong,qwrong,11152
+act,ai-prompt,命中真实事件处理器,qwrong,qwrong,11157
+act,ai-send,命中真实事件处理器,ai,ai,10541
+act,ai-stop,实测点击,e2e-workstation-editing.mjs,,10696
+act,ai-test,已核实旧委托由现用入口替代,runtime.ts 以原生模型设置页替换旧 AI 设置表单,,13356
+act,ai-test-vision,已核实旧委托由现用入口替代,runtime.ts 以原生模型设置页替换旧 AI 设置表单,,13366
+act,ai-tpl,命中真实事件处理器,ai / analysis / class / homework / students,ai / analysis / class / homework / students,10564
+act,an-cls,命中真实事件处理器,analysis,analysis,9816
+act,an-entry,条件流程断言通过,视图切换时进入尚未录入成绩的考试,,9819
+act,an-mat,条件流程断言通过,班主任总览的多学科成绩排序,,9820
+act,an-pick,命中真实事件处理器,analysis,analysis,9817
+act,an-scope,命中真实事件处理器,analysis,analysis,9815
+act,att-clear,已核实旧委托由现用入口替代,attendance.ts 使用 cm-att-finish，共用 finish 函数,,7851
+act,att-export,命中真实事件处理器,class,class,7852
+act,backup,条件流程断言通过,兼容数据备份导出、恢复错误文件与清空前取消,,13378
+act,batch-resume,条件流程断言通过,评语工作流与批量保存、继续,,10824
+act,batch-save-all,条件流程断言通过,评语工作流与批量保存、继续,,10830
+act,bt-copy,条件流程断言通过,评语工作流与批量保存、继续,,10825
+act,bt-save,条件流程断言通过,评语工作流与批量保存、继续,,10826
+act,cf-auto,已核实旧委托由现用入口替代,混合桌型与座列设置 seating.ts 的 renderControls,,9238
+act,cf-order,已核实旧委托由现用入口替代,混合桌型与座列设置 seating.ts 的 renderControls,,9254
+act,cf-per,已核实旧委托由现用入口替代,混合桌型与座列设置 seating.ts 的 renderControls,,9233
+act,cf-save,命中真实事件处理器,settings / students,settings / students,9266
+act,cf-step,已核实旧委托由现用入口替代,混合桌型与座列设置 seating.ts 的 renderControls,,9248
+act,cf-stu,命中真实事件处理器,settings / students,settings / students,9260
+act,chat-copy-prompt,实测点击,e2e-workstation-editing.mjs,,10749
+act,chat-del,命中真实事件处理器,ai,ai,10699
+act,chat-regen,命中真实事件处理器,ai,ai,10742
+act,chat-retry,实测点击,e2e-workstation-editing.mjs,,10748
+act,chat-word,命中真实事件处理器,ai,ai,10730
+act,chg-all,已核实旧委托由现用入口替代,prepare-workstation.mjs 移除截断列表；pagination.tsx 的调课记录分页已实测,,8002
+act,chg-del,命中真实事件处理器,timetable,timetable,8003
+act,chip-one,命中真实事件处理器,ai / analysis / class / homework / students,ai / analysis / class / homework / students,10608
+act,cls-color,命中真实事件处理器,settings,settings,13302
+act,cls-del,命中真实事件处理器,settings / students,settings / students,9307
+act,cls-edit,命中真实事件处理器,settings,settings,9232
+act,cls-mode,条件流程断言通过,座位与表现恢复学号并撤销,class,7350
+act,cls-move,命中真实事件处理器,settings,settings,13303
+act,cls-new,命中真实事件处理器,settings / students,settings / students,9231
+act,cls-switch,实测点击,e2e-classroom-corners.mjs / e2e-classroom.mjs / e2e-seating.mjs,,7028
+act,cm-att-brush,命中真实事件处理器,class,class,集成层
+act,cm-att-finish,命中真实事件处理器,class,class,集成层
+act,cm-att-roster,命中真实事件处理器,class,class,集成层
+act,cm-att-undo,命中真实事件处理器,class,class,集成层
+act,cm-bank-import,命中真实事件处理器,qbank / qpaper,qbank / qpaper,集成层
+act,cm-board-edit,命中真实事件处理器,class,,集成层
+act,cm-board-homework,条件流程断言通过,科任班黑板进入学科进度、作业,,集成层
+act,cm-board-progress,条件流程断言通过,科任班黑板进入学科进度、作业,,集成层
+act,cm-board-reminders,命中真实事件处理器,class,,集成层
+act,cm-board-toggle,命中真实事件处理器,class,,集成层
+act,cm-board-toggle-right,命中真实事件处理器,class,,集成层
+act,cm-classroom,条件流程断言通过,开启投屏状态标签可返回控制、及时关闭,class,集成层
+act,cm-courseware,命中真实事件处理器,progress,progress,集成层
+act,cm-data,条件流程断言通过,科任班今日概况的快速待办及备份入口,,集成层
+act,cm-exam-range,命中真实事件处理器,scores,scores,集成层
+act,cm-export,命中真实事件处理器,qpaper,qpaper,集成层
+act,cm-feedback,命中真实事件处理器,scores,scores,集成层
+act,cm-fullscreen-room,实测点击,e2e-classroom.mjs,,集成层
+act,cm-grade-mode,命中真实事件处理器,class,class,集成层
+act,cm-honors-month,命中真实事件处理器,class,,集成层
+act,cm-honors-week,命中真实事件处理器,class,,集成层
+act,cm-hw-brush,命中真实事件处理器,class,class,集成层
+act,cm-hw-check-assignment,命中真实事件处理器,class,class,集成层
+act,cm-hw-roster,命中真实事件处理器,class,class,集成层
+act,cm-hw-undo,实测点击,e2e-homework.mjs,,集成层
+act,cm-lessons,命中真实事件处理器,progress / timetable,progress / timetable,集成层
+act,cm-live,条件流程断言通过,开启投屏状态标签可返回控制、及时关闭,,集成层
+act,cm-praise,命中真实事件处理器,analysis / class / homework / students,analysis / class / homework / students,集成层
+act,cm-record-audio,实测点击,e2e-workstation.mjs,,集成层
+act,cm-record-new,命中真实事件处理器,analysis / class / homework / students,analysis / class / homework / students,集成层
+act,cm-records,实测点击,e2e-fn-templates.mjs / e2e-interaction.mjs / e2e-motion.mjs / e2e-observation-tags.mjs / e2e-quick-note.mjs / e2e-recorder-import.mjs / e2e-recording-permission.mjs / e2e-selects.mjs / e2e-workstation.mjs,,集成层
+act,cm-resources,命中真实事件处理器,qbank / qpaper,qbank / qpaper,集成层
+act,cm-review,命中真实事件处理器,qbank / qpaper,qbank / qpaper,集成层
+act,cm-room-book,命中真实事件处理器,class,,集成层
+act,cm-room-english,命中真实事件处理器,class,,集成层
+act,cm-seat-layout,命中真实事件处理器,class,class,集成层
+act,cm-seat-save,命中真实事件处理器,class,class,集成层
+act,cm-share-observation,实测点击,e2e-teacher-collaboration.mjs,,集成层
+act,cm-stop-display,命中真实事件处理器,class,class,集成层
+act,cm-student,命中真实事件处理器,analysis / class / homework / students,analysis / class / homework / students,集成层
+act,cm-timer-mode,命中真实事件处理器,class,class,集成层
+act,cm-timer-pause,命中真实事件处理器,class,class,集成层
+act,cm-timer-present,命中真实事件处理器,class,class,集成层
+act,cm-today,实测点击,e2e-editor-interactions.mjs / e2e-observation-tags.mjs / e2e-quick-note.mjs / e2e-sidebar.mjs / e2e-teacher-agenda.mjs / e2e-teacher-collaboration.mjs / e2e-workstation.mjs,,集成层
+act,cm-todos,命中真实事件处理器,class,class,集成层
+act,cm-wall-roster,命中真实事件处理器,class,,集成层
+act,cm-write-left,命中真实事件处理器,class,,集成层
+act,cm-write-right,命中真实事件处理器,class,,集成层
+act,cmt-add,命中真实事件处理器,analysis / class / homework / students,analysis / class / homework / students,8849
+act,cmt-del,命中真实事件处理器,analysis / class / homework,analysis / class / homework,8853
+act,confirm-ok,条件流程断言通过,座位与表现恢复学号并撤销,analysis / class / homework / qbank / qpaper / scores / settings / students,5784
+act,copy-prompt,命中真实事件处理器,ai / analysis / class / homework / students,ai / analysis / class / homework / students,10652
+act,copy-txt,命中真实事件处理器,analysis / class / homework,analysis / class / homework,8854
+act,ctt-cell,命中真实事件处理器,timetable,timetable,8242
+act,ctt-custom-ok,命中真实事件处理器,timetable,timetable,8271
+act,ctt-open,命中真实事件处理器,class / settings,settings,7762
+act,ctt-paste,命中真实事件处理器,timetable,timetable,8323
+act,ctt-paste-ok,命中真实事件处理器,timetable,timetable,8344
+act,ctt-pick,命中真实事件处理器,timetable,timetable,8270
+act,ctt-print,命中真实事件处理器,timetable,timetable,8352
+act,ctx-me,命中真实事件处理器,ai,ai,10536
+act,day-note,命中真实事件处理器,timetable,timetable,8019
+act,day-off-ok,命中真实事件处理器,timetable,timetable,8020
+act,dc-per,已核实旧委托由现用入口替代,seating.ts 将 #dcPer 替换成混合桌型控件,,7387
+act,demo-clear,条件流程断言通过,示例数据专用沙盒内改为自己的班级,,7375
+act,demo-clear-ok,条件流程断言通过,示例数据专用沙盒内改为自己的班级,,7388
+act,dr-hw,命中真实事件处理器,analysis / class / homework / students,analysis / class / homework / students,8842
+act,dr-tab,命中真实事件处理器,analysis / class / homework / students,analysis / class / homework / students,8768
+act,drawer-close,实测点击,e2e-classroom.mjs / e2e-workstation.mjs,analysis / class / homework / students,5783
+act,duty-auto,命中真实事件处理器,class / settings,class / settings,7799
+act,duty-clear,命中真实事件处理器,class / settings,class / settings,7798
+act,duty-del,命中真实事件处理器,class / settings,class / settings,7794
+act,duty-open,命中真实事件处理器,class / settings,class / settings,7766
+act,duty-plus,命中真实事件处理器,class / settings,class / settings,7787
+act,duty-print,命中真实事件处理器,class,class,7823
+act,ex-cls,命中真实事件处理器,scores,scores,9544
+act,ex-part-add,命中真实事件处理器,scores,scores,9569
+act,ex-part-del,命中真实事件处理器,scores,scores,9568
+act,ex-part-preset,命中真实事件处理器,scores,scores,9570
+act,ex-split,命中真实事件处理器,scores,scores,9559
+act,ex-sub,命中真实事件处理器,scores,scores,9548
+act,ex-sub-all,命中真实事件处理器,scores,scores,9553
+act,ex-type,命中真实事件处理器,scores,scores,9543
+act,exam-del,命中真实事件处理器,scores,scores,9610
+act,exam-edit,命中真实事件处理器,scores,scores,9576
+act,exam-new,命中真实事件处理器,scores,scores,9575
+act,exam-pick,命中真实事件处理器,scores,scores,9504
+act,exam-save,命中真实事件处理器,scores,scores,9577
+act,f-board,命中真实事件处理器,analysis / class / homework / settings / students,analysis / class / homework / settings / students,8998
+act,f-gender,命中真实事件处理器,analysis / class / homework / settings / students,analysis / class / homework / settings / students,8682
+act,f-tag,命中真实事件处理器,analysis / class / homework / settings / students,analysis / class / homework / settings / students,8683
+act,fullscreen,已核实旧委托由现用入口替代,runtime.ts 移除 #fsBtn，课堂投屏接管,,5761
+act,go,实测点击,e2e-character-library.mjs / e2e-classroom.mjs / e2e-courseware.mjs / e2e-editor-interactions.mjs / e2e-fn-templates.mjs / e2e-grading-key.mjs / e2e-homework.mjs / e2e-hotwords.mjs / e2e-interaction.mjs / e2e-local-ocr.mjs / e2e-motion.mjs / e2e-observation-tags.mjs / e2e-resource-profile.mjs / e2e-roster-import.mjs / e2e-seating.mjs / e2e-selects.mjs / e2e-sidebar.mjs / e2e-sync-conflict-editor.mjs / e2e-teacher-agenda.mjs / e2e-teacher-collaboration.mjs / e2e-workstation-editing.mjs / e2e-workstation.mjs,ai / analysis / class / homework / qbank / qmark / qpaper / qwrong / settings / students / timetable,5776
+act,go-analysis,命中真实事件处理器,class / scores,class / scores,9822
+act,go-paper,命中真实事件处理器,qmark,qmark,12236
+act,go-wrong,命中真实事件处理器,qmark,qmark,12237
+act,hr-toggle,命中真实事件处理器,settings,settings,7678
+act,hw-all,已核实旧委托由现用入口替代,homework.ts 显式移除旧批量按钮，使用现有多选状态,,8522
+act,hw-cls,命中真实事件处理器,homework,homework,8563
+act,hw-copy-miss,命中真实事件处理器,class / homework,class / homework,7157
+act,hw-cycle,已核实旧委托由现用入口替代,homework.ts 将整个 .hw-grid 替换成可直接选状态的名单,,8512
+act,hw-del,命中真实事件处理器,homework,homework,8527
+act,hw-edit,命中真实事件处理器,homework,homework,8561
+act,hw-export,命中真实事件处理器,homework,homework,8531
+act,hw-filter,命中真实事件处理器,homework,homework,8510
+act,hw-kind,命中真实事件处理器,homework,homework,8562
+act,hw-mark,条件流程断言通过,从关联的作业直接进入该班的批改任务,,8509
+act,hw-new,命中真实事件处理器,class / homework,class / homework,8560
+act,hw-pick,条件流程断言通过,从关联的作业直接进入该班的批改任务,homework,8511
+act,hw-rest-ok,已核实旧委托由现用入口替代,homework.ts 移除 hw-rest-ok，使用批量选择按钮,,7150
+act,hw-save,命中真实事件处理器,homework,homework,8565
+act,hw-sug,命中真实事件处理器,homework,homework,8562
+act,imp-go,实测点击,e2e-roster-import.mjs / e2e-seating.mjs,,8902
+act,imp-template,命中真实事件处理器,students,students,8901
+act,load-demo,命中真实事件处理器,settings,settings,13409
+act,modal-close,条件流程断言通过,兼容数据备份导出、恢复错误文件与清空前取消,ai / analysis / class / homework / progress / qbank / qmark / qpaper / qwrong / scores / settings / students / timetable,5781
+act,modal-mask,条件流程断言通过,关闭未修改表单的遮罩,,5782
+act,msg-copy,命中真实事件处理器,ai,ai,10728
+act,msg-save-cmt,命中真实事件处理器,ai,ai,10738
+act,msg-word,命中真实事件处理器,ai,ai,10729
+act,mx-open,命中真实事件处理器,qbank / qmark / qpaper,qbank / qmark / qpaper,6536
+act,mxe-close,命中真实事件处理器,qbank / qmark / qpaper,qbank / qmark / qpaper,6492
+act,mxe-ins,命中真实事件处理器,qbank / qmark / qpaper,qbank / qmark / qpaper,6494
+act,mxe-ok,命中真实事件处理器,qbank / qmark / qpaper,qbank / qmark / qpaper,6467
+act,mxe-tab,命中真实事件处理器,qbank / qmark / qpaper,qbank / qmark / qpaper,6493
+act,nav-grp,命中真实事件处理器,ai / analysis / class / homework / progress / qbank / qmark / qpaper / qwrong / scores / settings / students / timetable,ai / analysis / class / homework / progress / qbank / qmark / qpaper / qwrong / scores / settings / students / timetable,5671
+act,open-chat,条件流程断言通过,评语工作流与批量保存、继续,ai,10697
+act,open-stu,命中真实事件处理器,analysis / class / homework / students,analysis / class / homework / students,8651
+act,pb-add,命中真实事件处理器,class,class,7657
+act,pb-all,命中真实事件处理器,class,class,7629
+act,pb-clear,命中真实事件处理器,class,class,7628
+act,pb-custom,命中真实事件处理器,class,class,7658
+act,pb-give,命中真实事件处理器,class,class,7635
+act,pb-grp,命中真实事件处理器,class,class,7630
+act,pb-off,命中真实事件处理器,class,class,7627
+act,pb-on,命中真实事件处理器,class,class,7626
+act,pb-undo,命中真实事件处理器,class,class,7664
+act,per-add,命中真实事件处理器,settings,settings,13329
+act,per-del,命中真实事件处理器,settings,settings,13318
+act,per-preset,命中真实事件处理器,settings,settings,13335
+act,pg-cell,命中真实事件处理器,progress,progress,8408
+act,pg-date-ok,命中真实事件处理器,progress,progress,8419
+act,pg-done-cur,命中真实事件处理器,class,class,7357
+act,pg-edit,条件流程断言通过,关闭未修改表单的遮罩,progress,8420
+act,pg-export,命中真实事件处理器,progress,progress,8444
+act,pg-save,命中真实事件处理器,progress,progress,8435
+act,pg-undo,命中真实事件处理器,progress,progress,8418
+act,pick,命中真实事件处理器,class,class,7218
+act,pick-all,命中真实事件处理器,ai,ai,10609
+act,pick-close,条件流程断言通过,座位与表现恢复学号并撤销,,5723
+act,pick-good,实测点击,e2e-classroom.mjs,,7259
+act,pt-add,条件流程断言通过,座位与表现恢复学号并撤销,,7112
+act,pt-all,命中真实事件处理器,class,class,7118
+act,pt-board,命中真实事件处理器,class,class,7129
+act,pt-custom,条件流程断言通过,座位与表现恢复学号并撤销,,7113
+act,pt-del,命中真实事件处理器,class / students,class / students,8848
+act,pt-export,命中真实事件处理器,class,class,7141
+act,pt-quick,实测点击,e2e-classroom.mjs,,7117
+act,qa-diff,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11453
+act,qa-go,条件流程断言通过,AI出题在进行时停止，收到草稿后重新生成,qbank / qpaper,11454
+act,qa-kp,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11450
+act,qa-n,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11452
+act,qa-type,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11451
+act,qb-add,命中真实事件处理器,qbank,qbank,11431
+act,qb-ai,条件流程断言通过,AI出题在进行时停止，收到草稿后重新生成,qbank / qpaper,11436
+act,qb-del,命中真实事件处理器,qbank,qbank,11427
+act,qb-edit,命中真实事件处理器,qbank,qbank,11423
+act,qb-f,命中真实事件处理器,qbank,qbank,11398
+act,qb-import,条件流程断言通过,题库图片上传、查看、删除和提示词识别 / 题库文件未辨认，切换人工检查或AI整理 / 题库本地模型识图可以停止并保留待处理图片,qbank / qpaper,11470
+act,qb-more,已核实旧委托由现用入口替代,题库分页,,11402
+act,qb-new,命中真实事件处理器,qbank,qbank,11422
+act,qb-sel-all,命中真实事件处理器,qbank,qbank,11406
+act,qb-sel-del,命中真实事件处理器,qbank,qbank,11409
+act,qb-sel-kp,命中真实事件处理器,qbank,qbank,11413
+act,qb-sel-kp-ok,命中真实事件处理器,qbank,qbank,11417
+act,qb-sel-none,命中真实事件处理器,qbank,qbank,11405
+act,qb-sel-paper,命中真实事件处理器,qbank,qbank,11408
+act,qb-var,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11432
+act,qbv-copy,命中真实事件处理器,qpaper,qpaper,12104
+act,qbv-ok,条件流程断言通过,变式试卷出错重试、终止、审阅题项和生成 B 卷,,12109
+act,qbv-parse,命中真实事件处理器,qpaper,qpaper,12105
+act,qbv-retry,条件流程断言通过,变式试卷出错重试、终止、审阅题项和生成 B 卷,,12106
+act,qbv-stop,条件流程断言通过,变式试卷出错重试、终止、审阅题项和生成 B 卷,,12107
+act,qe-ans-l,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11122
+act,qe-diff,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11124
+act,qe-img-del,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11127
+act,qe-judge,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11123
+act,qe-kp-add,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11125
+act,qe-opt-add,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11120
+act,qe-opt-del,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11121
+act,qe-save,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11131
+act,qe-type,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11109
+act,qg-again,条件流程断言通过,AI出题在进行时停止，收到草稿后重新生成,,11237
+act,qg-copy,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11234
+act,qg-do,命中真实事件处理器,qbank / qpaper / qwrong,qbank / qpaper / qwrong,11239
+act,qg-parse,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11235
+act,qg-stop,条件流程断言通过,AI出题在进行时停止，收到草稿后重新生成,,11236
+act,qi-back,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11534
+act,qi-diff,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11541
+act,qi-fail-ai,条件流程断言通过,题库文件未辨认，切换人工检查或AI整理,,11535
+act,qi-fail-see,条件流程断言通过,题库文件未辨认，切换人工检查或AI整理,,11536
+act,qi-go,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11732
+act,qi-parse,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11717
+act,qi-sample,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11533
+act,qi-tab,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11532
+act,qi-vis-clear,条件流程断言通过,题库图片上传、查看、删除和提示词识别,,11670
+act,qi-vis-copy,条件流程断言通过,题库图片上传、查看、删除和提示词识别,,11672
+act,qi-vis-go,条件流程断言通过,题库本地模型识图可以停止并保留待处理图片,,11682
+act,qi-vis-parse,条件流程断言通过,题库图片上传、查看、删除和提示词识别,,11673
+act,qi-vis-rm,条件流程断言通过,题库图片上传、查看、删除和提示词识别,,11669
+act,qi-vis-stop,条件流程断言通过,题库本地模型识图可以停止并保留待处理图片,,11671
+act,qi-vis-view,条件流程断言通过,题库图片上传、查看、删除和提示词识别,,11668
+act,qk-add,命中真实事件处理器,qmark,qmark,12715
+act,qk-cls,命中真实事件处理器,qmark,qmark,12714
+act,qk-del,命中真实事件处理器,qmark,qmark,12716
+act,qk-save,命中真实事件处理器,qmark,qmark,12728
+act,qk-to-seg,命中真实事件处理器,qmark,qmark,12719
+act,qk-to-tbl,命中真实事件处理器,qmark,qmark,12717
+act,qk-vis-clear,条件流程断言通过,答案卡图片上传、查看、清空、识别和逐题检查,,12836
+act,qk-vis-copy,条件流程断言通过,答案卡图片上传、查看、清空、识别和逐题检查,,12856
+act,qk-vis-go,条件流程断言通过,答案卡本地模型识图停止,,12859
+act,qk-vis-parse,条件流程断言通过,答案卡图片上传、查看、清空、识别和逐题检查,,12857
+act,qk-vis-rm,条件流程断言通过,答案卡图片上传、查看、清空、识别和逐题检查,,12835
+act,qk-vis-stop,条件流程断言通过,答案卡本地模型识图停止,,12837
+act,qk-vis-view,条件流程断言通过,答案卡图片上传、查看、清空、识别和逐题检查,,12834
+act,qkt-add,命中真实事件处理器,qmark,qmark,12727
+act,qkt-del,命中真实事件处理器,qmark,qmark,12726
+act,qm-add-cls,命中真实事件处理器,qmark,qmark,12239
+act,qm-add-cls-ok,命中真实事件处理器,qmark,qmark,12244
+act,qm-clear,条件流程断言通过,阅卷上传、查看、删除、清空和停止,,12365
+act,qm-go,条件流程断言通过,阅卷上传、查看、删除、清空和停止,,12547
+act,qm-import,命中真实事件处理器,qmark,qmark,12608
+act,qm-import-ok,命中真实事件处理器,qmark,qmark,12618
+act,qm-key-edit,实测点击,e2e-grading-key.mjs,,12652
+act,qm-key-new,条件流程断言通过,答案卡图片上传、查看、清空、识别和逐题检查 / 答案卡本地模型识图停止,qmark,11847
+act,qm-paste-go,命中真实事件处理器,qmark,qmark,12404
+act,qm-per,命中真实事件处理器,qmark,qmark,12363
+act,qm-pick,命中真实事件处理器,qmark,qmark,12208
+act,qm-print-sheet,命中真实事件处理器,qmark,qmark,12238
+act,qm-prompt,命中真实事件处理器,qmark,qmark,12393
+act,qm-prompt-copy,命中真实事件处理器,qmark,qmark,12403
+act,qm-rev,命中真实事件处理器,qmark,qmark,12912
+act,qm-rev-first,条件流程断言通过,批改已有成绩及原答卷放大,,12913
+act,qm-rm,条件流程断言通过,阅卷上传、查看、删除、清空和停止,,12364
+act,qm-stop,条件流程断言通过,阅卷上传、查看、删除、清空和停止,,12367
+act,qm-unk-all,实测点击,e2e-grading-key.mjs,,12536
+act,qm-unk-ok,实测点击,e2e-grading-key.mjs,,12530
+act,qm-unk-skip,实测点击,e2e-grading-key.mjs,,12542
+act,qm-unk-view,条件流程断言通过,答卷未识别学生需要手工关联及预览,,12529
+act,qm-view,条件流程断言通过,阅卷上传、查看、删除、清空和停止,,12366
+act,qmr-go,命中真实事件处理器,qmark,qmark,12915
+act,qmr-zoom,条件流程断言通过,批改已有成绩及原答卷放大,,12914
+act,qp-add,命中真实事件处理器,qpaper,qpaper,11805
+act,qp-all,命中真实事件处理器,qpaper,qpaper,11837
+act,qp-b,命中真实事件处理器,qpaper,qpaper,12131
+act,qp-b-go,命中真实事件处理器,qpaper,qpaper,12142
+act,qp-bmore,已核实旧委托由现用入口替代,题篮分页,,11803
+act,qp-cls,命中真实事件处理器,qpaper,qpaper,11850
+act,qp-del,命中真实事件处理器,qpaper,qpaper,11886
+act,qp-dup,命中真实事件处理器,qpaper,qpaper,11881
+act,qp-edit,命中真实事件处理器,qpaper,qpaper,11855
+act,qp-kind,命中真实事件处理器,qpaper,qpaper,11849
+act,qp-mark,命中真实事件处理器,qpaper,qpaper,11880
+act,qp-mv,命中真实事件处理器,qpaper,qpaper,11853
+act,qp-new,命中真实事件处理器,qpaper,qpaper,11846
+act,qp-new-key,命中真实事件处理器,qpaper,qpaper,11847
+act,qp-new-menu,命中真实事件处理器,qpaper,qpaper,11842
+act,qp-pick,命中真实事件处理器,qpaper,qpaper,11836
+act,qp-pick-close,命中真实事件处理器,qpaper,qpaper,11841
+act,qp-print,命中真实事件处理器,qpaper,qpaper,11879
+act,qp-print-menu,命中真实事件处理器,qpaper,qpaper,11875
+act,qp-pub,条件流程断言通过,试卷发布为考试和修改考试类型,qpaper,11894
+act,qp-pub-cls,命中真实事件处理器,qpaper,qpaper,11905
+act,qp-pub-ok,命中真实事件处理器,qpaper,qpaper,11907
+act,qp-pub-t,条件流程断言通过,试卷发布为考试和修改考试类型,,11906
+act,qp-rm,命中真实事件处理器,qpaper,qpaper,11854
+act,qp-sec-ok,命中真实事件处理器,qpaper,qpaper,11874
+act,qp-sec-score,命中真实事件处理器,qpaper,qpaper,11869
+act,qp-smart,命中真实事件处理器,qpaper,qpaper,11937
+act,qp-swap,命中真实事件处理器,qpaper,qpaper,11861
+act,qp-unadd,命中真实事件处理器,qpaper,qpaper,11806
+act,qp-var,命中真实事件处理器,qpaper,qpaper,11859
+act,qs-diff,命中真实事件处理器,qpaper,qpaper,11967
+act,qs-go,命中真实事件处理器,qpaper,qpaper,11990
+act,qs-kind,命中真实事件处理器,qpaper,qpaper,11964
+act,qs-kp,命中真实事件处理器,qpaper,qpaper,11965
+act,qs-mode,命中真实事件处理器,qpaper,qpaper,11972
+act,qs-n,命中真实事件处理器,qpaper,qpaper,11966
+act,qs-to,命中真实事件处理器,qpaper,qpaper,11968
+act,qv-go,命中真实事件处理器,qbank / qpaper / qwrong,qbank / qpaper / qwrong,11290
+act,qv-mode,命中真实事件处理器,qbank / qpaper / qwrong,qbank / qpaper / qwrong,11272
+act,qv-n,命中真实事件处理器,qbank / qpaper / qwrong,qbank / qpaper / qwrong,11274
+act,qv-quick,命中真实事件处理器,qbank / qpaper / qwrong,qbank / qpaper / qwrong,11285
+act,qv-to,命中真实事件处理器,qbank / qpaper / qwrong,qbank / qpaper / qwrong,11273
+act,qw-ai,命中真实事件处理器,qwrong,qwrong,13137
+act,qw-basket,命中真实事件处理器,qwrong,qwrong,13024
+act,qw-basket-clear,命中真实事件处理器,qwrong,qwrong,13025
+act,qw-basket-go,命中真实事件处理器,qwrong,qwrong,13026
+act,qw-cls,命中真实事件处理器,qwrong,qwrong,12980
+act,qw-more,已核实旧委托由现用入口替代,错题分页,,13014
+act,qw-practice,命中真实事件处理器,qwrong,qwrong,13089
+act,qw-print-all,条件流程断言通过,打印课表和生成班级错题本,qwrong,13082
+act,qw-print-one,条件流程断言通过,打印课表和生成班级错题本,qwrong,13081
+act,qw-range,命中真实事件处理器,qwrong,qwrong,12982
+act,qw-sid,命中真实事件处理器,qwrong,qwrong,13056
+act,qw-stu-practice,命中真实事件处理器,qwrong,qwrong,13058
+act,qw-tab,条件流程断言通过,打印课表和生成班级错题本,qwrong,12979
+act,qw-var,命中真实事件处理器,qwrong,qwrong,13023
+act,qw-who,命中真实事件处理器,qwrong,qwrong,13015
+act,qw-who-copy,命中真实事件处理器,qwrong,qwrong,13022
+act,qwp-go,命中真实事件处理器,qwrong,qwrong,13112
+act,qwp-kind,命中真实事件处理器,qwrong,qwrong,13111
+act,qwp-kp,命中真实事件处理器,qwrong,qwrong,13108
+act,qwp-n,命中真实事件处理器,qwrong,qwrong,13110
+act,rec-add,命中真实事件处理器,analysis / class,analysis / class,9103
+act,rec-del,实测点击,e2e-classroom.mjs,,9110
+act,sc-cls,命中真实事件处理器,scores,scores,9434
+act,sc-imp-go,命中真实事件处理器,scores,scores,9675
+act,score-export,命中真实事件处理器,scores,scores,9616
+act,score-import,命中真实事件处理器,scores,scores,9631
+act,seat-reset,条件流程断言通过,座位与表现恢复学号并撤销,,7191
+act,seat-undo,条件流程断言通过,座位与表现恢复学号并撤销,class,7187
+act,set-days,命中真实事件处理器,settings,settings,13313
+act,set-gender,命中真实事件处理器,settings,settings,13299
+act,set-rs-add,命中真实事件处理器,settings,settings,13348
+act,set-rs-del,命中真实事件处理器,settings,settings,13347
+act,set-sec,命中真实事件处理器,settings,settings,13163
+act,set-sub-add,命中真实事件处理器,settings,settings,13292
+act,set-sub-del,命中真实事件处理器,settings,settings,13291
+act,set-sub-preset,命中真实事件处理器,settings,settings,13298
+act,set-view,命中真实事件处理器,settings,settings,13272
+act,side-pop,命中真实事件处理器,class,class,7206
+act,side-step,命中真实事件处理器,class,class,7207
+act,stu-add,命中真实事件处理器,students,students,8649
+act,stu-cls,命中真实事件处理器,students,students,8647
+act,stu-cls-edit,命中真实事件处理器,students,students,8645
+act,stu-del,命中真实事件处理器,analysis / class / homework / students,analysis / class / homework / students,8726
+act,stu-edit,命中真实事件处理器,analysis / class / homework / students,analysis / class / homework / students,8650
+act,stu-export,命中真实事件处理器,students,students,8934
+act,stu-import,命中真实事件处理器,students,students,8861
+act,stu-save,命中真实事件处理器,analysis / class / homework / settings / students,analysis / class / homework / settings / students,8696
+act,stu-sort,命中真实事件处理器,students,students,8648
+act,timer,命中真实事件处理器,class,class,7262
+act,timer-add,命中真实事件处理器,class,class,7285
+act,timer-go,命中真实事件处理器,class,class,7276
+act,timer-stop,命中真实事件处理器,class,class,7286
+act,todo-add,条件流程断言通过,科任班今日概况的快速待办及备份入口,,7576
+act,todo-del,条件流程断言通过,科任班今日概况的快速待办及备份入口,,7575
+act,toggle-rail,已核实旧委托由现用入口替代,daily-rail.ts 移除 .rail-toggle，概况栏按钮直接切换,,5785
+act,tpl-copy,命中真实事件处理器,ai / analysis / class / homework / students,ai / analysis / class / homework / students,10636
+act,tpl-go,命中真实事件处理器,ai / analysis / class / homework / students,ai / analysis / class / homework / students,10630
+act,tpl-tab,命中真实事件处理器,ai,ai,10535
+act,tt-cell,命中真实事件处理器,timetable,timetable,8026
+act,tt-day,命中真实事件处理器,timetable,timetable,8006
+act,tt-ics,命中真实事件处理器,timetable,timetable,8122
+act,tt-kind,命中真实事件处理器,timetable,timetable,8051
+act,tt-move-open,命中真实事件处理器,timetable,timetable,8057
+act,tt-print,条件流程断言通过,打印课表和生成班级错题本,timetable,8102
+act,tt-save,命中真实事件处理器,timetable,timetable,8077
+act,tt-scope,命中真实事件处理器,timetable,timetable,8056
+act,tt-view,命中真实事件处理器,timetable,timetable,8179
+act,tt-week,命中真实事件处理器,timetable,timetable,8001
+act,tt-who,命中真实事件处理器,timetable,timetable,8047
+act,view-flip,命中真实事件处理器,class,class,7368
+act,w-g,实测点击,e2e-welcome.mjs,,13440
+act,w-go,实测点击,e2e-attendance.mjs / e2e-character-library.mjs / e2e-classroom-corners.mjs / e2e-classroom.mjs / e2e-courseware.mjs / e2e-date-picker.mjs / e2e-editor-interactions.mjs / e2e-english-listening.mjs / e2e-exam-archive.mjs / e2e-fn-templates.mjs / e2e-grading-key.mjs / e2e-homework.mjs / e2e-hotwords.mjs / e2e-interaction.mjs / e2e-local-ocr.mjs / e2e-mainland-textbooks.mjs / e2e-motion.mjs / e2e-observation-tags.mjs / e2e-original-practice.mjs / e2e-pagination.mjs / e2e-pane-scrolling.mjs / e2e-paper-crop.mjs / e2e-presentation-terminal-ux.mjs / e2e-quick-note.mjs / e2e-recorder-import.mjs / e2e-recording-permission.mjs / e2e-reminders.mjs / e2e-resource-profile.mjs / e2e-roster-import.mjs / e2e-seating.mjs / e2e-selects.mjs / e2e-sidebar.mjs / e2e-sync-conflict-editor.mjs / e2e-taxonomy.mjs / e2e-teacher-agenda.mjs / e2e-teacher-collaboration.mjs / e2e-welcome.mjs / e2e-workstation-editing.mjs / e2e-workstation-layout.mjs / e2e-workstation.mjs / e2e-zhiti.mjs,,13451
+act,w-mode,实测点击,e2e-attendance.mjs / e2e-classroom-corners.mjs / e2e-classroom.mjs / e2e-courseware.mjs / e2e-date-picker.mjs / e2e-editor-interactions.mjs / e2e-english-listening.mjs / e2e-exam-archive.mjs / e2e-fn-templates.mjs / e2e-grading-key.mjs / e2e-homework.mjs / e2e-hotwords.mjs / e2e-interaction.mjs / e2e-local-ocr.mjs / e2e-mainland-textbooks.mjs / e2e-motion.mjs / e2e-observation-tags.mjs / e2e-original-practice.mjs / e2e-pagination.mjs / e2e-pane-scrolling.mjs / e2e-paper-crop.mjs / e2e-presentation-terminal-ux.mjs / e2e-quick-note.mjs / e2e-recorder-import.mjs / e2e-recording-permission.mjs / e2e-resource-profile.mjs / e2e-selects.mjs / e2e-sidebar.mjs / e2e-sync-conflict-editor.mjs / e2e-taxonomy.mjs / e2e-teacher-agenda.mjs / e2e-welcome.mjs / e2e-workstation-editing.mjs / e2e-workstation-layout.mjs / e2e-workstation.mjs / e2e-zhiti.mjs,,13446
+act,w-per,已核实旧委托由现用入口替代,seating.ts 将 #wPer 替换成混合桌型控件,,13445
+act,wipe,条件流程断言通过,兼容数据备份导出、恢复错误文件与清空前取消,,13415
+act,zoom-fit,命中真实事件处理器,class,class,7367
+act,zoom-in,命中真实事件处理器,class,class,7365
+act,zoom-out,命中真实事件处理器,class,class,7366
+inp,cf-roster,命中真实事件处理器,settings / students,settings / students,9255
+inp,cls-field,命中真实事件处理器,settings,settings,13301
+inp,ctt-paste-inp,命中真实事件处理器,timetable,timetable,8334
+inp,ex-part-full,命中真实事件处理器,scores,scores,9567
+inp,ex-part-name,命中真实事件处理器,scores,scores,9566
+inp,f-name,命中真实事件处理器,analysis / class / homework / settings / students,analysis / class / homework / settings / students,8957
+inp,gsearch,已核实旧委托由现用入口替代,runtime.ts 将旧 .search 替换为侧栏搜索面板,,5788
+inp,imp-preview,命中真实事件处理器,students,students,8889
+inp,per-field,命中真实事件处理器,settings,settings,13314
+inp,qb-q,命中真实事件处理器,qbank,qbank,11401
+inp,qe-f,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11117
+inp,qe-kp,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11118
+inp,qe-opt,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11119
+inp,qi-ans,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11539
+inp,qi-score,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11540
+inp,qk-f,命中真实事件处理器,qmark,qmark,12712
+inp,qk-title,命中真实事件处理器,qmark,qmark,12711
+inp,qkt,命中真实事件处理器,qmark,qmark,12720
+inp,qm-cell,命中真实事件处理器,qmark,qmark,12265
+inp,qmr-a,命中真实事件处理器,qmark,qmark,12924
+inp,qmr-g,命中真实事件处理器,qmark,qmark,12930
+inp,qp-q,命中真实事件处理器,qpaper,qpaper,11802
+inp,qp-score,命中真实事件处理器,qpaper,qpaper,11852
+inp,qp-title,命中真实事件处理器,qpaper,qpaper,11848
+inp,sc-imp-prev,命中真实事件处理器,scores,scores,9669
+inp,set,命中真实事件处理器,settings,settings,13170
+inp,set-rs-d,命中真实事件处理器,settings,settings,13346
+inp,set-sub-full,命中真实事件处理器,settings,settings,13290
+inp,stu-q,命中真实事件处理器,students,students,8646
+chg,ai-mask,命中真实事件处理器,ai,ai,10540
+chg,ai-provider,已核实旧委托由现用入口替代,runtime.ts 以原生模型设置页替换旧下拉框,,13350
+chg,an-cmp,条件流程断言通过,非空成绩的对比与学科选择,,9818
+chg,att-date,命中真实事件处理器,class,class,7850
+chg,cf-hr,命中真实事件处理器,settings / students,settings / students,9210
+chg,cls-hw,命中真实事件处理器,class,class,7149
+chg,cm-unknown-student,条件流程断言通过,答卷未识别学生需要手工关联及预览,,集成层
+chg,ctt-cont,命中真实事件处理器,timetable,timetable,8257
+chg,ctt-paste-inp,命中真实事件处理器,timetable,timetable,8343
+chg,ctx-cls,命中真实事件处理器,ai,ai,10537
+chg,ctx-exam,命中真实事件处理器,ai,ai,10539
+chg,ctx-sid,命中真实事件处理器,ai,ai,10538
+chg,duty-add,命中真实事件处理器,class / settings,class / settings,7788
+chg,ex-own,命中真实事件处理器,scores,scores,9558
+chg,f-cls,命中真实事件处理器,analysis / class / homework / settings / students,analysis / class / homework / settings / students,8999
+chg,grade-exam,命中真实事件处理器,class,class,7356
+chg,imp-file,命中真实事件处理器,students,students,8895
+chg,mv-check,命中真实事件处理器,timetable,timetable,8057
+chg,pb-row,命中真实事件处理器,class,class,7634
+chg,pick-count,命中真实事件处理器,ai / analysis / class / homework / students,ai,10605
+chg,qb-kp,命中真实事件处理器,qbank,qbank,11399
+chg,qb-sel,命中真实事件处理器,qbank,qbank,11404
+chg,qb-sort,命中真实事件处理器,qbank,qbank,11400
+chg,qbv-pick,条件流程断言通过,变式试卷出错重试、终止、审阅题项和生成 B 卷,,12108
+chg,qe-img,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11126
+chg,qg-pick,命中真实事件处理器,qbank / qpaper / qwrong,qbank / qpaper / qwrong,11238
+chg,qi-files,条件流程断言通过,题库图片上传、查看、删除和提示词识别 / 题库文件未辨认，切换人工检查或AI整理 / 题库本地模型识图可以停止并保留待处理图片,qbank / qpaper,11531
+chg,qi-pick,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11537
+chg,qi-type,命中真实事件处理器,qbank / qpaper,qbank / qpaper,11538
+chg,qk-bank,条件流程断言通过,答案卡图片上传、查看、清空、识别和逐题检查,,12718
+chg,qk-files,条件流程断言通过,答案卡图片上传、查看、清空、识别和逐题检查 / 答案卡本地模型识图停止,qmark,12747
+chg,qk-type,命中真实事件处理器,qmark,qmark,12713
+chg,qkt,命中真实事件处理器,qmark,qmark,12725
+chg,qm-ans-mode,命中真实事件处理器,qmark,qmark,12264
+chg,qm-files,条件流程断言通过,阅卷上传、查看、删除、清空和停止,qmark,12326
+chg,qm-imp,命中真实事件处理器,qmark,qmark,12617
+chg,qmr-who,命中真实事件处理器,qmark,qmark,12937
+chg,qp-b,命中真实事件处理器,qpaper,qpaper,12141
+chg,qp-date,命中真实事件处理器,qpaper,qpaper,11851
+chg,qp-f,命中真实事件处理器,qpaper,qpaper,11800
+chg,qp-fresh,命中真实事件处理器,qpaper,qpaper,11801
+chg,qs-fresh,命中真实事件处理器,qpaper,qpaper,11969
+chg,qs-shuf,命中真实事件处理器,qpaper,qpaper,11973
+chg,qs-weak,命中真实事件处理器,qpaper,qpaper,11970
+chg,qw-paper,命中真实事件处理器,qwrong,qwrong,12981
+chg,qwp,命中真实事件处理器,qwrong,qwrong,13109
+chg,restore,条件流程断言通过,兼容数据备份导出、恢复错误文件与清空前取消,,13386
+chg,set-anim,已核实旧委托由现用入口替代,runtime.ts 明确移除 set-anim，改用系统设置,,13345
+chg,set-hr,命中真实事件处理器,settings,settings,13289
+chg,set-stage,命中真实事件处理器,settings,settings,13271
+chg,todo-done,条件流程断言通过,科任班今日概况的快速待办及备份入口,,7574
+chg,tpl-cls,命中真实事件处理器,ai,ai,10607
+key,ai-send,命中真实事件处理器,ai,ai,10541
+key,ctt-custom,命中真实事件处理器,timetable,timetable,8275
+key,f-tag-new,命中真实事件处理器,analysis / class / homework / settings / students,analysis / class / homework / settings / students,8688
+key,gsearch,已核实旧委托由现用入口替代,runtime.ts 将旧 .search 替换为侧栏搜索面板,,5796
+key,qm-cell,命中真实事件处理器,qmark,qmark,12279
+key,rec-add,命中真实事件处理器,analysis / class,analysis / class,9109
+key,todo-add,条件流程断言通过,科任班今日概况的快速待办及备份入口,,7577

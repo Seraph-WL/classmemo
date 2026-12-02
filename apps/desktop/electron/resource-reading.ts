@@ -175,7 +175,7 @@ export async function openPublisherBook(
       void wc.loadURL(recoveryPage(detail)).catch(() => {});
     }
     wc.on("did-navigate", (_event, url, status) => {
-      if (!allowed(url)) return;
+      if (!allowed(url) || status === 401 || status === 403) return;
       if (status === 404 || status === 410 || new URL(url).pathname.endsWith("/404.html")) {
         recover("出版社未找到此页面，链接可能已更新。");
       }

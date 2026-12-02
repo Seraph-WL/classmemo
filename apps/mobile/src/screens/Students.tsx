@@ -104,7 +104,7 @@ export function StudentsScreen() {
         </View>
       }
       renderItem={({ item }) => (
-        <Pressable onPress={() => app.open(<StudentProfile id={item.id} />)}>
+        <Pressable accessibilityRole="button" onPress={() => app.open(<StudentProfile id={item.id} />)}>
           <Card>
             <View style={ui.row}>
               <View style={ui.avatar}>
@@ -131,20 +131,20 @@ export function StudentsScreen() {
         </Pressable>
       )}
       ListEmptyComponent={
-        students.loading ? (
+        students.error ? undefined : students.loading ? (
           <Loading />
         ) : (
           <Card>
             <Empty
               icon={Users}
-              title={query ? "没有找到这位学生" : "从你的第一个班级开始"}
+              title={query ? "没有找到这位学生" : app.classes.length ? "还没有学生" : "从你的第一个班级开始"}
               description={
                 query
                   ? "试试姓名、学号或别名。"
-                  : "先创建班级，然后添加学生。观察、待办和测评会逐步汇入学生档案。"
+                  : app.classes.length ? "点上方「添加学生」建立学生档案。" : "先创建班级，然后添加学生。"
               }
               action={
-                !query ? (
+                !query && !app.classes.length ? (
                   <Button icon={Plus} onPress={() => app.open(<ClassEditor />)}>
                     新建班级
                   </Button>
@@ -213,12 +213,12 @@ export function ClassesSheet() {
             >
               查看全部班级的学生
             </Button>
-            <ErrorNotice error={classes.error} />
+            <ErrorNotice error={classes.error} retry={classes.reload} />
           </View>
         }
         renderItem={({ item }) => (
           <View style={ui.item}>
-            <Pressable
+            <Pressable accessibilityRole="button"
               style={ui.grow}
               onPress={() => {
                 app.setClassId(item.id);
@@ -241,13 +241,13 @@ export function ClassesSheet() {
           </View>
         )}
         ListEmptyComponent={
-          classes.loading ? (
+          classes.error ? undefined : classes.loading ? (
             <Loading />
           ) : (
             <Empty
               icon={GraduationCap}
-              title="还没有班级"
-              description="创建一个班级，开始管理学生和教学记录。"
+              title={search ? "没有找到这个班级" : "还没有班级"}
+              description={search ? "试试班级名称中的其他字。" : "创建班级后就可以添加学生。"}
             />
           )
         }
@@ -339,7 +339,7 @@ function StudentEditor({ original }: { original?: Entity<StudentData> }) {
   const [initial] = useState<StudentData>(
     original?.data || {
       name: "",
-      classIds: app.classId ? [app.classId] : [],
+      classIds: app.classId ? [app.classId] : app.classes.length === 1 ? [app.classes[0].id] : [],
       aliases: [],
       number: "",
       note: "",
@@ -462,7 +462,7 @@ export function StudentProfile({ id }: { id: string }) {
     const source = await op.run(() =>
       app.request<Entity>("entity.get", { id: sourceId }),
     );
-    if (!source) {
+    if (!source || source.deletedAt) {
       app.notify("原始材料尚未同步到本机或已删除。");
       return;
     }
@@ -606,6 +606,8 @@ export function StudentProfile({ id }: { id: string }) {
               <Pressable
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: !!item.data.done }}
+                accessibilityLabel={String(item.data.content)}
+                hitSlop={8}
                 onPress={() =>
                   void op
                     .run(
@@ -628,10 +630,10 @@ export function StudentProfile({ id }: { id: string }) {
                   borderColor: colors.line,
                   alignItems: "center",
                   justifyContent: "center",
-                  backgroundColor: item.data.done ? colors.blue : "#fff",
+                  backgroundColor: item.data.done ? colors.blue : colors.card,
                 }}
               >
-                {!!item.data.done && <Check size={16} color="#fff" />}
+                {!!item.data.done && <Check size={16} color={colors.onAccent} />}
               </Pressable>
               <Text
                 style={[
@@ -674,7 +676,7 @@ export function StudentProfile({ id }: { id: string }) {
           )
         }
         ListEmptyComponent={
-          items.loading ? (
+          items.error ? undefined : items.loading ? (
             <Loading />
           ) : (
             <Empty

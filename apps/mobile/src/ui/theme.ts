@@ -3,19 +3,21 @@ const light = {
   bg: "#f4f6f8",
   card: "#ffffff",
   ink: "#2c4052",
-  text: "#60788c",
+  text: "#526c80",
   muted: "#5a6d7b",
-  blue: "#547fa5",
+  blue: "#466d90",
   blueSoft: "#edf3f8",
   line: "#e4ebf1",
-  green: "#668a79",
-  orange: "#ae8b59",
+  green: "#446e58",
+  orange: "#7c5a30",
   red: "#a45347",
+  greenSoft: "#eef6f1", orangeSoft: "#faf4e9",
   onAccent: "#ffffff", dangerSoft: "#fcf2ef",
 };
 const dark: typeof light = {
   bg: "#1c2429", card: "#253037", ink: "#eaf1f2", text: "#c2d0d3", muted: "#a4b5ba",
   blue: "#91bad2", blueSoft: "#2b414c", line: "#405158", green: "#a5cbb8",
+  greenSoft: "#293e35", orangeSoft: "#413729",
   orange: "#e2bc82", red: "#f1b0a5", onAccent: "#142731", dangerSoft: "#48312f",
 };
 function createStyles(colors: typeof light) {

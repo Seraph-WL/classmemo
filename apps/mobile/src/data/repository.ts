@@ -219,6 +219,12 @@ export class Repository {
           params.push(tag);
           if (p.studentId) params.push(p.studentId);
         } else throw new Error("只有课堂记录和观察支持主题标签筛选");
+      } else if (key === "lessonPlansOnly") {
+        if (typeof value !== "boolean") throw new Error("课程计划筛选必须是布尔值");
+        if (value) {
+          where.push("kind='lesson' AND NOT (json_extract(data,'$.upstream.namespace') IS ? AND json_extract(data,'$.upstream.collection') IS 'changes')");
+          params.push("teacher-workbench-v3");
+        }
       } else if (key === "homeworkId") {
         where.push("kind='workstation' AND json_extract(data,'$.collection')='__hwStatus' AND json_extract(data,'$.value.aid')=?");
         params.push(text(value, "homeworkId"));
@@ -523,7 +529,18 @@ export class Repository {
           for (const key of ["studentId", "candidateName"])
             if (obs[key]) data[key] = obs[key];
           if (record.data.classId) data.classId = record.data.classId;
-          if (obs.studentId) students.add(obs.studentId);
+          if (obs.studentId) {
+            students.add(obs.studentId);
+            if (!data.classId) {
+              const classes = await db.all<{ id: string }>(
+                `SELECT c.id FROM entity_links l JOIN entities c ON c.id=l.target_id
+                 WHERE l.entity_id=? AND l.relation='class' AND c.kind='class'
+                 AND c.deleted_at IS NULL AND COALESCE(json_extract(c.data,'$.archived'),0)=0 LIMIT 2`,
+                obs.studentId,
+              );
+              if (classes.length === 1) data.classId = classes[0].id;
+            }
+          }
           const event = await this.mutate(
             "entity.put",
             { kind: "event", data },
@@ -794,6 +811,8 @@ export class Repository {
       const conflict: SyncConflict = JSON.parse(raw.payload);
       const local = (await this.get(conflict.entityId, db))!;
       this.expected(p, local);
+      if (p.expectedChangeId !== undefined && p.expectedChangeId !== local.changeId)
+        throw new Error("此内容刚在本机更新。请保留需要的文字，重新打开比较后再处理。");
       if (!["local", "remote"].includes(p.choice))
         throw new Error("请选择local或remote");
       const chosen = p.choice === "local" ? local : conflict.remote;
@@ -820,6 +839,13 @@ export class Repository {
         `SELECT payload FROM ${table} ORDER BY rowid DESC`,
       )
     ).map((r) => JSON.parse(r.payload));
+  }
+  async createRecordingWithTask(id: string, data: Data, task: Task): Promise<Entity> {
+    return this.database.transaction(async db => {
+      const record = await this.mutate("entity.put", { kind: "record", id, data, expectedRevision: 0 }, db);
+      await this.saveStored("tasks", task, db);
+      return record;
+    });
   }
   async saveStored<T extends { id: string }>(
     table: "providers" | "tasks",
