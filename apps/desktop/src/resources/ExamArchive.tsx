@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { bridge } from "../api";
 import { useOperation } from "../hooks";
@@ -141,6 +141,53 @@ function normalize(text: string) {
         )[numeral],
     );
 }
+type OpenPaper = (paper: PaperSource, stillSelected: () => boolean) => Promise<void>;
+
+function PaperRow({ paper, local, onRead }: { paper: PaperSource; local: boolean; onRead: OpenPaper }) {
+  const op = useOperation();
+  const visible = useRef(false);
+  const [percent, setPercent] = useState<number>();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!op.busy) return;
+    const timeout = setTimeout(() => setSlow(true), 5000);
+    return () => clearTimeout(timeout);
+  }, [op.busy]);
+  useEffect(() => {
+    visible.current = true;
+    return () => { visible.current = false; };
+  }, []);
+  const read = () => op.run(async () => {
+    setPercent(undefined);
+    setSlow(false);
+    const unsubscribe = bridge().subscribe?.(event => {
+      if (visible.current && event.type === "resource.download" && event.source === paper.id && typeof event.percent === "number")
+        setPercent(event.percent);
+    });
+    try {
+      await onRead(paper, () => visible.current);
+    } finally {
+      unsubscribe?.();
+    }
+  });
+  return <div className="resource-row">
+    <div>
+      <Badge>{paper.format}</Badge>
+      <h3>{paper.title}</h3>
+      <p>{paper.publisher} · PDF · {paper.bytes < 1048576
+        ? Math.ceil(paper.bytes / 1024) + " KiB" : (paper.bytes / 1048576).toFixed(1) + " MiB"}</p>
+      {op.busy && slow && (!local || percent !== undefined) && <p role="status">可以继续备课，下载完成后可在「本地资料」打开。</p>}
+      <InlineError error={op.error} retry={read} />
+    </div>
+    <div className="button-group">
+      <ExternalButton url={paper.sourceUrl}>来源</ExternalButton>
+      <Button small busy={op.busy} onClick={() => void read()}>
+        {op.busy ? (percent !== undefined ? "下载中 " + percent + "%" : local ? "正在打开…" : "正在获取试卷…")
+          : local ? "打开本机试卷" : "下载并阅读"}
+      </Button>
+    </div>
+  </div>;
+}
 export function ExamArchive({
   selection,
   hasLocal,
@@ -150,7 +197,7 @@ export function ExamArchive({
 }: {
   selection: ResourceSelection;
   hasLocal: (id: string) => boolean;
-  onRead: (item: PaperSource) => Promise<void>;
+  onRead: OpenPaper;
   onDataset: (item: ExamDataset, year: string) => Promise<void>;
   onPractice?: () => void;
 }) {
@@ -328,31 +375,7 @@ export function ExamArchive({
       )}
       {rows.slice(start, start + pageSize).map((row) => {
         if (row.kind === "paper") {
-          const p = row.item;
-          return (
-            <div className="resource-row" key={p.id}>
-              <div>
-                <Badge>{p.format}</Badge>
-                <h3>{p.title}</h3>
-                <p>
-                  {p.publisher} · PDF ·{" "}
-                  {p.bytes < 1048576
-                    ? Math.ceil(p.bytes / 1024) + " KiB"
-                    : (p.bytes / 1048576).toFixed(1) + " MiB"}
-                </p>
-              </div>
-              <div className="button-group">
-                <ExternalButton url={p.sourceUrl}>来源</ExternalButton>
-                <Button
-                  small
-                  disabled={op.busy}
-                  onClick={() => void op.run(() => onRead(p))}
-                >
-                  {hasLocal(p.id) ? "打开本机试卷" : "下载并阅读"}
-                </Button>
-              </div>
-            </div>
-          );
+          return <PaperRow key={row.item.id} paper={row.item} local={hasLocal(row.item.id)} onRead={onRead} />;
         }
         if (row.kind === "dataset") {
           const d = row.item,

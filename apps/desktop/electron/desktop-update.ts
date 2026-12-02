@@ -27,6 +27,7 @@ export class DesktopUpdates {
   private state: DesktopUpdate;
   private lastCheckAt?: number;
   private timer?: ReturnType<typeof setTimeout>;
+  private pendingDownload?: { version: string; nativeReady: boolean };
 
   checkWhenDue() {
     const elapsed = this.lastCheckAt === undefined ? Infinity : Date.now() - this.lastCheckAt;
@@ -58,7 +59,8 @@ export class DesktopUpdates {
   constructor(private readonly current: string, private readonly engine: UpdateEngine | undefined,
     private readonly artifactSuffix: string, private readonly prepareInstall: () => Promise<string | undefined>,
     private readonly lockWorkspace: (locked: boolean) => void,
-    private readonly notifyVersion?: (version: string) => void, private readonly preview = false) {
+    private readonly notifyVersion?: (version: string) => void, private readonly preview = false,
+    private readonly nativeMac?: { on(event: 'update-downloaded', listener: () => void): unknown }) {
     this.state = engine ? { current, phase: 'idle' } :
       { current, phase: 'unsupported', detail: '此版本请从发布页下载更新。' };
     if (!engine) return;
@@ -71,13 +73,25 @@ export class DesktopUpdates {
         this.state = { ...this.state, percent: Math.max(0, Math.min(100, Math.round(progress.percent))) };
       }
     });
-    // Squirrel can reject a downloaded archive after the HTTP request has completed.
+    // On Mac the download promise ends when the ZIP reaches Squirrel, before native verification finishes.
+    if (!this.preview) nativeMac?.on('update-downloaded', () => {
+      if (!this.pendingDownload) return;
+      this.pendingDownload.nativeReady = true;
+      if (this.state.phase === 'verifying') this.markReady(this.pendingDownload.version);
+    });
     engine.on('error', error => {
-      if (['downloading', 'ready', 'installing'].includes(this.state.phase)) this.fail(error);
+      if (['downloading', 'verifying', 'ready', 'installing'].includes(this.state.phase)) this.fail(error);
     });
   }
 
+  private markReady(version: string) {
+    this.pendingDownload = undefined;
+    this.state = { current: this.current, phase: 'ready', version };
+    this.notifyVersion?.(version);
+  }
+
   private fail(error: unknown) {
+    this.pendingDownload = undefined;
     const installing = this.installing;
     const wasPrepared = installing || this.state.phase === 'ready';
     if (installing) this.lockWorkspace(false);
@@ -102,6 +116,7 @@ export class DesktopUpdates {
     const candidates = files.filter(file => file.url.endsWith(archiveType));
     if (!candidates.length || candidates.some(file => !file.url.endsWith(this.artifactSuffix) || !file.sha512)) {
       this.state = { current: this.current, phase: 'error', detail: '此版本缺少与本机架构匹配的安装包或校验值。' };
+      if (this.preview) this.notifyVersion?.('');
       return;
     }
     this.state = { current: this.current, phase: 'available', version };
@@ -115,24 +130,28 @@ export class DesktopUpdates {
 
   async handle(action: UpdateAction): Promise<DesktopUpdate> {
     if (!['status', 'check', 'download', 'install'].includes(action)) throw Error('更新操作无效。');
-    if (action === 'status' || !this.engine || ['checking', 'downloading', 'installing'].includes(this.state.phase)) return this.snapshot();
+    if (action === 'status' || !this.engine || ['checking', 'downloading', 'verifying', 'installing'].includes(this.state.phase)) return this.snapshot();
     if (action === 'check' && this.state.phase !== 'ready') {
       this.lastCheckAt = Date.now();
       this.state = { current: this.current, phase: 'checking' };
       void this.check().catch(error => this.fail(error));
-    } else if (action === 'download' && !this.preview && this.state.phase === 'available') {
+    } else if (action === 'download' && !this.preview && this.state.phase === 'available' && this.state.version) {
       const version = this.state.version;
+      const attempt = { version, nativeReady: !this.nativeMac };
+      this.pendingDownload = attempt;
       this.state = { current: this.current, phase: 'downloading', version, percent: 0 };
       void this.engine.downloadUpdate().then(() => {
-        if (this.state.phase !== 'downloading' || this.state.version !== version) return;
-        this.state = { current: this.current, phase: 'ready', version };
-        if (version) this.notifyVersion?.(version);
-      }).catch(error => this.fail(error));
+        if (this.pendingDownload !== attempt) return;
+        if (attempt.nativeReady) this.markReady(version);
+        else this.state = { current: this.current, phase: 'verifying', version };
+      }).catch(error => { if (this.pendingDownload === attempt) this.fail(error); });
     } else if (action === 'install' && this.state.phase === 'ready') {
-      this.state = { ...this.state, phase: 'installing', detail: undefined };
+      const preparing: DesktopUpdate = { ...this.state, phase: 'installing', detail: undefined };
+      this.state = preparing;
       this.lockWorkspace(true);
       try {
-        const blocked = await this.prepareInstall();
+        const blocked = await this.prepareInstall().catch(() => '暂时无法确认录音和后台任务的状态。更新已保留，请稍后再试。');
+        if (this.state !== preparing) return this.snapshot();
         if (blocked) {
           this.lockWorkspace(false);
           this.state = { ...this.state, phase: 'ready', detail: blocked };
@@ -140,7 +159,7 @@ export class DesktopUpdates {
           this.engine.quitAndInstall(false, true);
         }
       } catch (error) {
-        this.fail(error);
+        if (this.state === preparing) this.fail(error);
       }
     }
     return this.snapshot();

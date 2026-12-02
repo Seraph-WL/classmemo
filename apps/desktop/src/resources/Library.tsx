@@ -1,4 +1,6 @@
 import { matchesResourceText } from "./textbook-model";
+import { downloadPaper, downloadPaperSupplement } from "./official-download";
+import { paperSources, paperSupplements } from "./paper-sources";
 import { BankImport } from "./BankImport";
 import { useEffect, useState } from "react";
 import type {
@@ -83,8 +85,10 @@ function PackReader({ row, onClose }: { row: Row; onClose: () => void }) {
 export function PdfReader({
   id,
   onExtract,
+  onRepair,
 }: {
   id: string;
+  onRepair?: () => Promise<void>;
   onExtract?: (image: string, page: number) => Promise<void>;
 }) {
   const [page, setPage] = useState(1);
@@ -133,7 +137,7 @@ export function PdfReader({
       )}
       <InlineError
         error={extract.error || result.error}
-        retry={result.reload}
+        retry={onRepair && result.error ? () => void extract.run(onRepair) : result.reload}
       />
     </>
   );
@@ -153,13 +157,34 @@ export function DocumentFiles({
   onExtract?: (file: Attachment, page: number, original: Attachment) => Promise<void>;
 }) {
   const op = useOperation();
-  const files = useResource("resource-files:" + row.id, () =>
+  const files = useResource("resource-files:" + row.id + ":" + row.revision, () =>
     request<Attachment[]>("attachments.list", {
       ids: row.data.value.attachmentIds,
     }),
   );
-  const [active, setActive] = useState(row.data.value.attachmentIds[0]);
-  const file = files.data?.find((f) => f.id === active);
+  const [choice, setActive] = useState(row.data.value.attachmentIds[0]);
+  const [repairCount, setRepairCount] = useState(0);
+  const official = paperSources.find(p => p.id === row.data.key);
+  const supplements = paperSupplements(row.data.key);
+  const selected = supplements.find(s => choice === s.id);
+  const active = selected || row.data.value.attachmentIds.includes(choice) ? choice : row.data.value.attachmentIds[0];
+  const remote = useResource("resource-extra:" + row.id + ":" + active,
+    async () => selected ? downloadPaperSupplement(row.data.key, row.data.value.attachmentIds[0], selected.id) : undefined,
+    { refreshOnWorkspaceChange: false });
+  const file = selected ? (remote.data?.sha256 === selected.sha256 ? remote.data : undefined)
+    : files.data?.find(f => f.id === active);
+  const missing = supplements.filter(s => !files.data?.some(f => f.sha256 === s.sha256));
+  const option = selected ? files.data?.find(f => f.sha256 === selected.sha256)?.id ?? active : active;
+  const linkedSupplement = supplements.find(s => s.sha256 === file?.sha256);
+  const officialBody = official && (file ? file.sha256 === official.sha256 : active === row.data.value.attachmentIds[0]);
+  const repair = official && (linkedSupplement || officialBody) ? async () => {
+    const id = linkedSupplement
+      ? (await downloadPaperSupplement(official.id, row.data.value.attachmentIds[0], linkedSupplement.id)).id
+      : (await downloadPaper(official, row.data.value, true)).data.value.attachmentIds[0];
+    setActive(id);
+    setRepairCount(n => n + 1);
+    files.reload();
+  } : undefined;
   return (
     <section className="resource-reading-page" aria-label="本机原件阅读">
       <div className="row between">
@@ -170,16 +195,19 @@ export function DocumentFiles({
         <Button onClick={onClose}>返回资料</Button>
       </div>
       <Field label="原件">
-        <select value={active} onChange={(e) => setActive(e.target.value)}>
+        <select value={option} onChange={(e) => setActive(e.target.value)}>
           {files.data?.map((f) => (
             <option value={f.id} key={f.id}>
               {row.data.value.answerIds.includes(f.id) ? "答案 · " : ""}
               {f.name}
             </option>
           ))}
+          {missing.map(s => <option key={s.id} value={s.id}>{s.title}（按需下载）</option>)}
         </select>
       </Field>
-      {files.loading && !file ? (
+      {selected && remote.error ? <InlineError error={remote.error} retry={remote.reload} />
+        : selected && !file ? <Loading label="正在读取本卷附册…" />
+        : files.loading && !file ? (
         <Loading />
       ) : file ? (
         <>
@@ -199,10 +227,11 @@ export function DocumentFiles({
           </Button>
           {file.mimeType === "application/pdf" ? (
             <PdfReader
-              key={file.id}
+              key={file.id + ":" + repairCount}
               id={file.id}
+              onRepair={repair}
               onExtract={
-                !onExtract || row.data.value.answerIds.includes(file.id)
+                !onExtract || selected?.kind === "answer" || row.data.value.answerIds.includes(file.id)
                   ? undefined
                   : async (image, page) => {
                       const scan = await bridge().importImage(
@@ -218,7 +247,7 @@ export function DocumentFiles({
           )}
         </>
       ) : (
-        <p>原件未同步到本机。</p>
+        <div><p>原件未同步到本机。</p>{repair && <Button small busy={op.busy} onClick={() => void op.run(repair)}>重新获取原件</Button>}</div>
       )}
       <InlineError error={op.error || files.error} />
     </section>
@@ -487,7 +516,7 @@ export function Library({
       app.toast("部分原件尚未同步到本机。", "error");
       return;
     }
-    const range = teachingRange({ ...r, questionIds: [], resourceIds: [] });
+    const range = teachingRange(r);
     setIntake({
       ...(pageImage && original && page ? { sourcePage: { file: original, page, previewId: pageImage.id } } : {}),
       files,
@@ -623,7 +652,7 @@ export function Library({
               <p>知识点　{r.knowledgePoints.join("、")}</p>
             )}
             <div className="button-group">
-              {r.attachmentIds.length > 0 && (
+              {(r.attachmentIds.length > 0 || paperSources.some(p => p.id === row.data.key)) && (
                 <Button
                   small
                   icon={BookOpen}
@@ -641,7 +670,7 @@ export function Library({
                 small
                 onClick={() =>
                   onSelect({
-                    ...teachingRange({ ...r, resourceIds: [] }),
+                    ...teachingRange(r),
                     questionIds: r.questionIds,
                     resourceIds: [row.id],
                   })

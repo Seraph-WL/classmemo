@@ -17,7 +17,7 @@ import { createQuickNote } from './quick-note';
 import { registerShortcuts } from './shortcuts';
 import { createFnHold } from './fn-hold';
 import { microphoneAccess, openPermissionSettings, requireRecordingAccess } from './recording-permission';
-import { powerMonitor, systemPreferences } from 'electron';
+import { autoUpdater as nativeMacUpdater, powerMonitor, systemPreferences } from 'electron';
 import { DesktopUpdates, restartBlocker } from './desktop-update';
 import { DesktopReminders, openReminderSettings } from './desktop-reminders';
 import type { SyncStatus, Task } from '@classmemo/shared';
@@ -341,7 +341,8 @@ async function ready() {
     }, locked => {
       if (window && !window.isDestroyed()) window.setEnabled(!locked);
     }, version => send({ type: 'desktop.update-version', version }),
-    app.isPackaged && JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8')).classmemoBuild === 'preview');
+    app.isPackaged && JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8')).classmemoBuild === 'preview',
+    process.platform === 'darwin' ? nativeMacUpdater : undefined);
   updates.startAutomaticChecks();
   powerMonitor.on('resume', () => { if (!quitting) updates?.checkWhenDue(); });
   ipcMain.handle('classmemo:update-desktop', (event, action) => {
@@ -457,7 +458,7 @@ async function ready() {
   ipcMain.handle('classmemo:taxonomy', (event, subject, action, expected) => { trusted(event); return manageTaxonomy(subject, action, expected); });
   ipcMain.handle('classmemo:read-exam-dataset', (event, id) => { trusted(event); return readExamDataset(id); });
   ipcMain.handle('classmemo:open-publisher-book', (event, address) => { trusted(event); return openPublisherBook(window!, address); });
-  ipcMain.handle('classmemo:download-official-paper', (event, id) => { trusted(event); return downloadOfficialPaper(worker, id); });
+  ipcMain.handle('classmemo:download-official-paper', (event, id) => { trusted(event); return downloadOfficialPaper(worker, id, percent => send({ type: 'resource.download', source: id, percent })); });
   ipcMain.handle('classmemo:save-attachment-copy', (event, id) => { trusted(event); return exportResourceFile(worker, window!, id); });
   ipcMain.handle('classmemo:export-courseware', async (event, data, format: unknown = 'pptx') => {
     trusted(event); validateDeck(data);

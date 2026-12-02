@@ -13,7 +13,7 @@ import { TextbookShelf } from "./TextbookShelf";
 import { TaxonomyExplorer } from "./TaxonomyExplorer";
 
 const api = vi.hoisted(() => ({
-  request: vi.fn(), pickFiles: vi.fn(), readExamDataset: vi.fn(), taxonomy: vi.fn(), openExternal: vi.fn(),
+  request: vi.fn(), downloadOfficialPaper: vi.fn(), previewResourcePage: vi.fn(), pickFiles: vi.fn(), readExamDataset: vi.fn(), taxonomy: vi.fn(), openExternal: vi.fn(),
 }));
 const app = vi.hoisted(() => ({
   revision: 0, setDirty: vi.fn(), toast: vi.fn(), refresh: vi.fn(), confirm: vi.fn(),
@@ -22,11 +22,13 @@ vi.mock("../app-context", () => ({ useApp: () => app }));
 vi.mock("../api", async (importOriginal) => ({
   ...await importOriginal<typeof import("../api")>(),
   request: api.request,
-  bridge: () => api,
+  bridge: () => ({ ...api, previewResourcePage: api.previewResourcePage.getMockImplementation() ? api.previewResourcePage : undefined }),
 }));
 afterEach(cleanup);
 beforeEach(() => {
   api.request.mockReset();
+  api.previewResourcePage.mockReset();
+  api.downloadOfficialPaper.mockReset();
   api.pickFiles.mockReset();
   api.readExamDataset.mockReset();
   api.taxonomy.mockReset();
@@ -267,4 +269,25 @@ it("finds older PDFs by subject, year, region and title and keeps the practice b
   fireEvent.click(archive.getByRole("button",{name:"按本学科知识点找练习"}));
   await screen.findByRole("heading",{name:"数学知识点与诊断练习"});
   expect(screen.getByText("已选 1 题")).toBeTruthy();
+});
+
+it("opens a combined paper after the question PDF arrives and leaves independent answers for later", async () => {
+  const row = libraryRow("exam");
+  api.previewResourcePage.mockResolvedValue({ image: "paper.jpg" });
+  api.request.mockImplementation(async (method, params) => method === "entity.get" ? null : { ...row, data: params.data });
+  let finish!: (file: { id: string }) => void;
+  api.downloadOfficialPaper.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  render(<ResourceCatalog selection={{ ...defaultSelection, subject: "历史" }} library={[]} {...callbacks} />);
+  const archive = within(document.querySelector(".exam-archive") as HTMLElement);
+  fireEvent.change(archive.getByLabelText("考试地区"), { target: { value: "江西" } });
+  fireEvent.change(archive.getByLabelText("阅读方式"), { target: { value: "local" } });
+  fireEvent.click(archive.getByRole("button", { name: "下载并阅读" }));
+  await waitFor(() => expect(api.downloadOfficialPaper).toHaveBeenCalledWith("jx-2025-civics-history"));
+  expect(archive.getByRole("button", { name: "正在获取试卷…" }).getAttribute("aria-busy")).toBe("true");
+  finish({ id: "body" });
+  await screen.findByAltText("试题原页");
+  expect(api.downloadOfficialPaper).toHaveBeenCalledTimes(1);
+  expect(api.request).toHaveBeenCalledWith("entity.put", expect.objectContaining({ data: expect.objectContaining({
+    value: expect.objectContaining({ attachmentIds: ["body"], answerIds: [] }),
+  }) }));
 });

@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { workstationId } from "@classmemo/shared";
 import { bridge } from "../api";
+import { downloadPaperSupplement } from "./official-download";
+import { PdfReader } from "./Library";
 import { Button, Dialog, Field, InlineError, Loading, Pagination } from "../components/ui";
 import { useOperation, useResource } from "../hooks";
 import {
   paperSources as papers,
   paperSections as sections,
+  paperSupplements,
 } from "./paper-sources";
 import fuzhouCrops from "./exam-crops.json";
 import regionalCrops from "./regional-crops.json";
@@ -57,18 +60,22 @@ export function OfficialReader({
     () => readPage(page),
     { refreshOnWorkspaceChange: false },
   );
-  const solution = useResource(
-    "official-answers:" + (section.answerFileId ?? id) + ":" + answerMode + ":" + answerPage,
+  const answerFile = useResource(
+    "answer-file:" + id + ":" + section.answerFileId + ":" + answerMode,
     async () => {
       if (!answerMode) return;
-      if (!section.answerFileId) return readPage(answerPage);
-      const download = bridge().downloadOfficialPaper;
-      if (!download) throw Error("独立答案下载服务不可用。");
-      const file = await download(section.answerFileId);
-      return readPage(answerPage, file.id);
+      return section.answerFileId
+        ? (await downloadPaperSupplement(doc.id, id, section.answerFileId)).id : id;
     },
     { refreshOnWorkspaceChange: false },
   );
+  const answerId = answerMode ? answerFile.data : undefined;
+  const solution = useResource(
+    "official-answers:" + answerId + ":" + answerPage,
+    async () => answerId ? readPage(answerPage, answerId) : undefined,
+    { refreshOnWorkspaceChange: false },
+  );
+  const transcript = paperSupplements(doc.id).find(s => s.kind === "transcript");
   const indexed = crops.filter(
     (c) => c.source === section.source && c.subject === section.subject,
   );
@@ -211,16 +218,18 @@ export function OfficialReader({
               <Pagination label="答案页" unit="页" firstNumber={section.answerStart}
                 page={answerPage - section.answerStart} total={section.lastPage - section.answerStart + 1} pageSize={1}
                 onChange={index => setAnswerPage(section.answerStart + index)}/>
-              {solution.loading ? (
-                <Loading />
+              {answerFile.loading || solution.loading ? (
+                <Loading label="正在读取参考答案…" />
               ) : (
                 solution.data && render(solution.data.image, "官方参考答案页")
               )}
-              <InlineError error={solution.error} />
+              <InlineError error={answerFile.error} retry={answerFile.reload} />
+              <InlineError error={solution.error} retry={solution.reload} />
             </>
           )}
         </details>
       )}
+      {transcript && <Transcript paper={doc.id} original={id} supplement={transcript.id} />}
       {scan.loading ? (
         <Loading />
       ) : (
@@ -377,4 +386,16 @@ export function OfficialReader({
       <InlineError error={scan.error || op.error} />
     </Dialog>
   );
+}
+
+function Transcript({ paper, original, supplement }: { paper: string; original: string; supplement: string }) {
+  const [open, setOpen] = useState(false);
+  const file = useResource("transcript:" + original + ":" + open,
+    async () => open ? downloadPaperSupplement(paper, original, supplement) : undefined,
+    { refreshOnWorkspaceChange: false });
+  return <details open={open} onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>查看听力原文</summary>
+    {open && (file.loading ? <Loading label="正在读取听力原文…" /> : file.data && <PdfReader id={file.data.id} />)}
+    {open && <InlineError error={file.error} retry={file.reload} />}
+  </details>;
 }

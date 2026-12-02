@@ -9,7 +9,8 @@ import { Button, InlineError, Panel, TextLink } from '../components/ui';
 const releases = 'https://github.com/Seraph-WL/classmemo/releases/latest';
 const labels: Record<DesktopUpdate['phase'], string> = {
   idle: '已开启自动更新，发现新版本会在后台下载。', checking: '正在检查更新…', current: '已是最新版本。',
-  available: '有新版本可下载。', downloading: '正在后台下载，可以继续使用工作台。', ready: '退出 ClassMemo 时会安装更新。也可以现在重启。',
+  available: '有新版本可下载。', downloading: '正在后台下载，可以继续使用工作台。', verifying: '下载完成，正在验证安装包。',
+  ready: '退出 ClassMemo 时会安装更新。也可以现在重启。',
   unpublished: '此平台暂未发布更新包，工作台会继续自动检查。',
   installing: '正在准备重启安装…', error: '更新未完成。', unsupported: '当前运行方式支持手动更新。',
 };
@@ -54,12 +55,20 @@ export function DesktopUpdateSettings() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const mounted = useRef(false);
+  const pendingRequest = useRef<symbol | undefined>(undefined);
   const refresh = async (action: UpdateAction) => {
+    if (action === 'status' && pendingRequest.current) return;
+    const request = Symbol(action);
+    pendingRequest.current = request;
     try {
       const next = await bridge().updateDesktop?.(action);
       if (!next) throw Error('此版本需要从正式发布页下载安装包。');
-      if (mounted.current) { setStatus(next); setError(''); }
-    } catch (failure) { if (mounted.current) setError(errorMessage(failure)); }
+      if (mounted.current && request === pendingRequest.current) { setStatus(next); setError(''); }
+    } catch (failure) {
+      if (mounted.current && request === pendingRequest.current) setError(errorMessage(failure));
+    } finally {
+      if (request === pendingRequest.current) pendingRequest.current = undefined;
+    }
   };
   useEffect(() => {
     mounted.current = true;
@@ -69,7 +78,7 @@ export function DesktopUpdateSettings() {
   const phase = status?.phase;
   useEffect(() => {
     if (!phase || phase === 'unsupported') return;
-    const timer = setInterval(() => void refresh('status'), ['checking', 'downloading', 'installing'].includes(phase) ? 700 : 5000);
+    const timer = setInterval(() => void refresh('status'), ['checking', 'downloading', 'verifying', 'installing'].includes(phase) ? 700 : 5000);
     return () => clearInterval(timer);
   }, [phase]);
   const act = async (action: UpdateAction) => {
@@ -81,7 +90,7 @@ export function DesktopUpdateSettings() {
       await refresh(action);
     } finally { if (mounted.current) setBusy(false); }
   };
-  const active = busy || phase === 'checking' || phase === 'downloading' || phase === 'installing';
+  const active = busy || phase === 'checking' || phase === 'downloading' || phase === 'verifying' || phase === 'installing';
   const checkable = phase && (['idle', 'current', 'error', 'unpublished', 'checking'].includes(phase) || (status?.preview && phase === 'available'));
   const description = phase === 'current' && status?.preview ? '暂时没有比此体验版更新的正式版。' :
     phase === 'idle' && status?.preview ? '会自动检查正式版。首次换用正式版时，请从发布页安装。' :
@@ -95,7 +104,7 @@ export function DesktopUpdateSettings() {
     </div>
     <div className="cm-update-state">
       <div role="status">
-        {status?.version && ['available','downloading','ready','installing'].includes(status.phase) &&
+        {status?.version && ['available','downloading','verifying','ready','installing'].includes(status.phase) &&
           <strong>新版本 {status.version}</strong>}
         <p>{description}</p>
         {status?.lastCheckAt && <small>上次检查 {new Date(status.lastCheckAt).toLocaleString('zh-CN', {

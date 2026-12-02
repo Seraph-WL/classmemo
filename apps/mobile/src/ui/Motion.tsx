@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, Animated, Easing, type ViewProps } from "react-native";
 
 export function useMotionEnabled() {
@@ -21,7 +21,11 @@ export function useMotionEnabled() {
 export function MotionSurface({ enabled, transitionKey, children, style, ...props }: ViewProps & {
   enabled: boolean; transitionKey: string; children: ReactNode;
 }) {
-  const progress = useRef(new Animated.Value(1)).current;
+  const [progress] = useState(() => new Animated.Value(1));
+  const animatedStyle = useMemo(() => ({
+    opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [.65, 1] }),
+    transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [3, 0] }) }],
+  }), [progress]);
   const previousKey = useRef<string | undefined>(undefined);
   const inFlight = useRef(false);
   useLayoutEffect(() => {
@@ -41,8 +45,5 @@ export function MotionSurface({ enabled, transitionKey, children, style, ...prop
     animation.start(({ finished }) => { if (current && finished) inFlight.current = false; });
     return () => { current = false; animation.stop(); };
   }, [enabled, transitionKey, progress]);
-  return <Animated.View {...props} style={[style, enabled && {
-    opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [.65, 1] }),
-    transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [3, 0] }) }],
-  }]}>{children}</Animated.View>;
+  return <Animated.View {...props} style={[style, enabled && animatedStyle]}>{children}</Animated.View>;
 }

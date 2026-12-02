@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Presentation, Save } from "lucide-react";
+import { request } from "../api";
 import { useApp } from "../app-context";
 import { TagInput } from "../components/controls";
 import {
@@ -63,6 +64,18 @@ export function ResourcesPage({
     });
   }
   const library = useResource("teaching-resources", listResources);
+  useEffect(() => {
+    if (!reader || library.loading || !library.data || library.data.some(row => row.id === reader.row.id)) return;
+    // A freshly downloaded book can open before its library refresh arrives.
+    let active = true;
+    void request<LocalReader["row"] | null>("entity.get", { id: reader.row.id }).then(row => {
+      if (active && (!row || row.deletedAt)) {
+        closeReader();
+        app.toast("这份资料已移除，已返回目录。");
+      }
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [reader, library.data, library.loading, app.toast]);
   const stored = useResource("teaching-profile", loadResourceProfile);
   const [tab, setTab] = useState<(typeof sections)[number]["id"]>(
     app.route.action === "exam-range" ? "links" : "catalog",
@@ -140,7 +153,7 @@ export function ResourcesPage({
     <div className="teaching-resources" ref={frame}>
       {reader && (
         <DocumentFiles
-          row={reader.row}
+          row={library.data?.find(row => row.id === reader.row.id) ?? reader.row}
           onClose={closeReader}
           onExtract={
             reader.onExtract

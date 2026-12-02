@@ -93,7 +93,7 @@ export const defaultSelection: ResourceSelection = {
 export const libraryCollection = "teachingResources";
 const settingsCollection = "teachingPreferences";
 
-export function teachingRange(value: ResourceSelection): TeachingRange {
+export function teachingRange(value: TeachingRange): TeachingRange {
   const {
     stage,
     subject,

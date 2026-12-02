@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Activity, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   BackHandler,
@@ -32,7 +32,6 @@ import {
   MobileProvider,
   message,
   useMobile,
-  type MobileTab,
 } from "./src/ui/context";
 import { MotionSurface, useMotionEnabled } from "./src/ui/Motion";
 import { useTheme } from "./src/ui/theme";
@@ -47,10 +46,10 @@ import { ClassesSheet, StudentsScreen } from "./src/screens/Students";
 import { SettingsSheet } from "./src/screens/Settings";
 
 const tabs = [
-  { id: "home" as const, label: "工作台", icon: LayoutDashboard },
-  { id: "records" as const, label: "记录", icon: FilePenLine },
-  { id: "questions" as const, label: "题库", icon: BookOpen },
-  { id: "students" as const, label: "学生", icon: Users },
+  { id: "home" as const, label: "工作台", screen: HomeScreen, icon: LayoutDashboard },
+  { id: "records" as const, label: "记录", screen: RecordsScreen, icon: FilePenLine },
+  { id: "questions" as const, label: "题库", screen: QuestionsScreen, icon: BookOpen },
+  { id: "students" as const, label: "学生", screen: StudentsScreen, icon: Users },
 ];
 
 function Workbench() {
@@ -221,15 +220,17 @@ function Workbench() {
             app.sheets.length ? "no-hide-descendants" : "auto"
           }
         >
-          {app.route.tab === "home" ? (
-            <HomeScreen />
-          ) : app.route.tab === "records" ? (
-            <RecordsScreen />
-          ) : app.route.tab === "questions" ? (
-            <QuestionsScreen />
-          ) : (
-            <StudentsScreen />
-          )}
+          {tabs.filter(tab => app.visitedTabs.includes(tab.id)).map(tab => {
+            const visible = tab.id === app.route.tab;
+            return (
+              <Activity key={tab.id} mode={visible ? "visible" : "hidden"}>
+                <View style={{ flex: 1 }} accessibilityElementsHidden={!visible}
+                  importantForAccessibility={visible ? "auto" : "no-hide-descendants"}>
+                  <tab.screen />
+                </View>
+              </Activity>
+            );
+          })}
         </MotionSurface>
         <View style={[ui.nav, { paddingBottom: Math.max(10, insets.bottom) }]}>
           {tabs.map((tab) => (

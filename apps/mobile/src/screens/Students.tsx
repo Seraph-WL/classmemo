@@ -43,6 +43,7 @@ import {
   useCloseGuard,
   useDebounced,
   useEntities,
+  useFilteredPage,
   useMobile,
   useOperation,
   useResource,
@@ -55,14 +56,13 @@ export function StudentsScreen() {
   const app = useMobile();
   const [query, setQuery] = useState("");
   const search = useDebounced(query);
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useFilteredPage(JSON.stringify([search, app.classId]));
   const students = useEntities<StudentData>("student", {
     classId: app.classId || undefined,
     query: search || undefined,
     limit: 25,
     offset: page * 25,
   });
-  useEffect(() => setPage(0), [search, app.classId]);
   return (
     <FlatList
       data={students.data?.items || []}

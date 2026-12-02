@@ -52,6 +52,7 @@ export function QuestionStudio({
     section: (typeof sections)[number];
   }>();
   const op = useOperation();
+  const lastPaperRequest = useRef(0);
   const { subject, stage } = selection;
   const range = (s: string, st: string) =>
     all || (subject === s && stage === st);
@@ -153,22 +154,22 @@ export function QuestionStudio({
   async function openOfficial(
     item: (typeof papers)[number],
     section: (typeof sections)[number],
+    stillSelected: () => boolean,
   ) {
-    let local = library.find((r) => r.data.key === item.id);
-    if (!local) {
-      local = await download(item);
-      onSaved();
-    }
-    setPdf({ id: local.data.value.attachmentIds[0], section });
+    const ticket = ++lastPaperRequest.current;
+    const local = await download(item);
+    if (!library.some(row => row.id === local.id && row.revision === local.revision)) onSaved();
+    if (ticket === lastPaperRequest.current && stillSelected())
+      setPdf({ id: local.data.value.attachmentIds[0], section });
   }
   return (
     <>
     {stage !== "小学" && <ExamArchive key={stage + subject} selection={selection}
       hasLocal={paperId => library.some(row => row.data.key === paperId && row.data.value.attachmentIds.length > 0)}
-      onRead={async item => {
+      onRead={async (item, stillSelected) => {
         const section = sections.find(s => s.source === item.id && s.subject === subject);
         if (!section) throw Error("这份试卷暂无本学科的阅读页。");
-        await openOfficial(item, section);
+        await openOfficial(item, section, stillSelected);
       }}
       onDataset={async (item, archiveYear) => {
         await readSet(item);

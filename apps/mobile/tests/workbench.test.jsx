@@ -97,7 +97,7 @@ async function click(name, role = "button") {
   fireEvent.click(node);
 }
 const field = (label, value) =>
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value } });
 const visibleLabel = (text, node) =>
   text === node.textContent &&
   node.tagName === "SPAN" &&
@@ -1310,4 +1310,100 @@ it("reloads a stale template editor only when the teacher asks", async () => {
   await click("保存模板");
   await click("重新载入编辑");
   expect(screen.getByLabelText("整理要求").value).toBe("另一次保存");
+});
+
+
+it("retains the student search, page and scroll host across tabs without rereading unchanged lists", async () => {
+  const group = await put("class", { name: "保留进度班" });
+  for (let n = 1; n <= 30; n++) await put("student", { name: "卢同学" + n, classIds: [group.id] });
+  const requests = vi.spyOn(env.workspace, "request");
+  const listReads = kind => requests.mock.calls.filter(([method, params]) => method === "entity.list" && params?.kind === kind).length;
+  await boot();
+  expect(listReads("student")).toBe(0);
+  expect(listReads("question")).toBe(0);
+  await click("学生", "tab");
+  field("搜索姓名、学号或别名", "卢");
+  await waitFor(() => expect(requests.mock.calls.some(([method, p]) => method === "entity.list" && p?.query === "卢")).toBe(true));
+  await click("下一页");
+  await find("第 2 页，共 2 页");
+  await waitFor(() => expect(requests.mock.calls.some(([method, p]) => method === "entity.list" && p?.query === "卢" && p?.offset === 25)).toBe(true));
+  const input = screen.getByRole("textbox", { name: "搜索姓名、学号或别名" });
+  const list = screen.getByRole("button", { name: "下拉刷新" }).parentElement;
+  list.scrollTop = 187;
+  const before = listReads("student");
+  await click("题库", "tab");
+  await find("把好题留在自己的题库");
+  expect(screen.queryByRole("textbox", { name: "搜索姓名、学号或别名" })).toBeNull();
+  await click("学生", "tab");
+  expect(screen.getByRole("textbox", { name: "搜索姓名、学号或别名" })).toBe(input);
+  expect(input.value).toBe("卢");
+  await find("第 2 页，共 2 页");
+  expect(screen.getByRole("button", { name: "下拉刷新" }).parentElement.scrollTop).toBe(187);
+  expect(listReads("student")).toBe(before);
+  await click("下拉刷新");
+  await waitFor(() => expect(listReads("student")).toBe(before + 1));
+});
+
+
+it("pauses hidden lists, refreshes changes on return and never exposes another class while its query is pending", async () => {
+  const a = await put("class", { name: "春班" });
+  const b = await put("class", { name: "秋班" });
+  await put("student", { name: "春班学生", classIds: [a.id] });
+  await put("student", { name: "秋班学生", classIds: [b.id] });
+  const request = env.workspace.request;
+  const reads = vi.spyOn(env.workspace, "request");
+  const count = kind => reads.mock.calls.filter(([method, params]) => method === "entity.list" && params?.kind === kind).length;
+  await boot();
+  await click("切换班级，当前全部班级");
+  await tapText("春班");
+  await click("学生", "tab");
+  await find("春班学生");
+  await click("题库", "tab");
+  await find("把好题留在自己的题库");
+  const before = count("student");
+  const questions = count("question");
+  await act(async () => { await put("student", { name: "新转入的学生", classIds: [a.id] }); });
+  // Wait for the entity change to reach the active list, not a guessed debounce delay.
+  await waitFor(() => expect(count("question")).toBeGreaterThan(questions));
+  expect(count("student")).toBe(before);
+  await click("学生", "tab");
+  await find("新转入的学生");
+  expect(count("student")).toBe(before + 1);
+  await click("题库", "tab");
+  await click("切换班级，当前春班");
+  await tapText("秋班");
+  let resume;
+  reads.mockImplementation(async (method, params) => {
+    if (method === "entity.list" && params?.kind === "student" && params.classId === b.id)
+      await new Promise(resolve => { resume = resolve; });
+    return request(method, params);
+  });
+  await click("学生", "tab");
+  await waitFor(() => expect(resume).toBeTypeOf("function"));
+  expect(screen.queryByText((_, node) => visibleLabel("春班学生", node))).toBeNull();
+  expect(screen.queryByText((_, node) => visibleLabel("新转入的学生", node))).toBeNull();
+  await act(async () => resume());
+  await find("秋班学生");
+});
+
+
+it("does not issue new list queries when revisiting all four unchanged tabs", async () => {
+  const reads = vi.spyOn(env.workspace, "request");
+  await boot();
+  const cycle = async () => {
+    await click("记录", "tab");
+    await find("先记下来，再慢慢整理。");
+    await click("题库", "tab");
+    await find("把好题留在自己的题库");
+    await click("学生", "tab");
+    await find("从你的第一个班级开始");
+    await click("工作台", "tab");
+    await find("今日工作台");
+  };
+  await cycle();
+  const before = reads.mock.calls.length;
+  await cycle();
+  await cycle();
+  const rereads = reads.mock.calls.slice(before).filter(([method]) => method === "entity.list").map(([, params]) => params.kind);
+  expect(rereads).toEqual([]);
 });

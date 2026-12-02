@@ -54,6 +54,7 @@ import {
   useCloseGuard,
   useDebounced,
   useEntities,
+  useFilteredPage,
   useMobile,
   useOperation,
 } from "../ui/context";
@@ -71,10 +72,10 @@ export function RecordsScreen() {
   const search = useDebounced(query);
   const [tag, setTag] = useState("");
   const observationTag = useDebounced(tag.trim());
-  const [page, setPage] = useState(0);
   const [status, setStatus] = useState<
     "all" | "draft" | "pending" | "confirmed"
   >("all");
+  const [page, setPage] = useFilteredPage(JSON.stringify([search, status, app.classId, observationTag]));
   const records = useEntities<RecordData>("record", {
     classId: app.classId || undefined,
     query: search || undefined,
@@ -82,7 +83,6 @@ export function RecordsScreen() {
     limit: 25,
     offset: page * 25,
   });
-  useEffect(() => setPage(0), [search, status, app.classId, observationTag]);
   useEffect(() => {
     if (!app.route.id) return;
     let alive = true;

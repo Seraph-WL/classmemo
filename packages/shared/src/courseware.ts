@@ -63,6 +63,7 @@ export interface DesktopUpdate {
     | 'current'
     | 'available'
     | 'downloading'
+    | 'verifying'
     | 'ready'
     | 'installing'
     | 'error'

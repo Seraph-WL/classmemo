@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useCapturePermission } from "../ui/capture-permission";
@@ -40,6 +40,7 @@ import {
   useCloseGuard,
   useDebounced,
   useEntities,
+  useFilteredPage,
   useMobile,
   useOperation,
   useResource,
@@ -76,15 +77,14 @@ export function QuestionsScreen() {
   const app = useMobile();
   const [query, setQuery] = useState("");
   const search = useDebounced(query);
-  const [page, setPage] = useState(0);
   const [view, setView] = useState<"all" | "reviewed" | "pending">("all");
+  const [page, setPage] = useFilteredPage(JSON.stringify([search, view]));
   const questions = useEntities<QuestionData>("question", {
     query: search || undefined,
     filters: view === "all" ? undefined : { reviewed: view === "reviewed" },
     limit: 20,
     offset: page * 20,
   });
-  useEffect(() => setPage(0), [search, view]);
   return (
     <FlatList
       data={questions.data?.items || []}

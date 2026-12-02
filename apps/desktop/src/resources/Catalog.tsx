@@ -11,10 +11,8 @@ import {
   Panel,
 } from "../components/ui";
 import { clampPage } from "../components/Pagination";
-import { paperSupplements, type PaperSource } from "./paper-sources";
+import { downloadPaper } from "./official-download";
 import {
-  storeResource,
-  teachingRange,
   type Extension,
   type LibraryResource,
   type ResourceSelection,
@@ -46,41 +44,12 @@ export function ResourceCatalog({
   const change = async (action: () => Promise<unknown>, message = "已加入本地资料库") => {
     if (await op.run(action, message)) onSaved();
   };
-  const download = async (paper: PaperSource) => {
-    const fetch = bridge().downloadOfficialPaper;
-    if (!fetch) throw new Error("当前工作台未连接原件下载服务。");
-    const file = await fetch(paper.id);
-    const supplements = paperSupplements(paper.id);
-    const files = await Promise.all(supplements.map(s => fetch(s.id)));
-    return storeResource(
-      {
-        ...teachingRange(selection),
-        stage: paper.stage,
-        grade: paper.grade,
-        edition: paper.edition,
-        volume: paper.volume,
-        chapter: "",
-        knowledgePoints: [],
-        syllabus: paper.subjects.join("、"),
-        title: paper.title,
-        type: paper.format === "官方解析节选" ? "reference" : "exam",
-        source: paper.publisher,
-        sourceUrl: paper.sourceUrl,
-        year: paper.year,
-        region: paper.region,
-        attachmentIds: [file.id, ...files.map(f => f.id)],
-        answerIds: files.filter((_, i) => supplements[i].kind === "answer").map(f => f.id),
-        questionIds: [],
-      },
-      paper.id,
-    );
-  };
   return (
     <>
       <QuestionStudio
         selection={selection}
         library={library}
-        download={download}
+        download={paper => downloadPaper(paper, selection)}
         onSaved={onSaved}
         onTopic={onTopic}
       />

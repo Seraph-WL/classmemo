@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { DesktopBridge, UpdateAction } from '@classmemo/shared';
 import { DesktopUpdateSettings, TodayUpdateNotice } from './DesktopUpdateSettings';
@@ -51,4 +51,23 @@ it('requires an explicit restart confirmation before invoking the native install
   fireEvent.click(restart);
   await screen.findByText('请先保存草稿。');
   expect(updateDesktop.mock.calls.filter(([action]) => action === 'install')).toHaveLength(1);
+});
+
+it('keeps a late poll from replacing the result of a manual update check', async () => {
+  vi.useFakeTimers();
+  try {
+    const idle = { current: '1.0.0', phase: 'idle' as const };
+    let finishPoll!: (state: typeof idle) => void;
+    const updateDesktop = vi.fn<NonNullable<DesktopBridge['updateDesktop']>>()
+      .mockResolvedValueOnce(idle)
+      .mockImplementationOnce(() => new Promise(resolve => { finishPoll = resolve; }))
+      .mockResolvedValueOnce({ current: '1.0.0', phase: 'ready', version: '1.1.0' });
+    vi.stubGlobal('classmemo', { updateDesktop });
+    await act(async () => { render(<DesktopUpdateSettings />); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(15000); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '检查更新' })); });
+    await act(async () => { finishPoll(idle); });
+    expect(updateDesktop.mock.calls).toEqual([['status'], ['status'], ['check']]);
+    expect(screen.getByRole('button', { name: '重启并安装' })).toBeTruthy();
+  } finally { vi.useRealTimers(); }
 });

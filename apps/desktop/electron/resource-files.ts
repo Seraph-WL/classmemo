@@ -29,7 +29,7 @@ const downloadableFiles = [
 ];
 const pendingFiles = new WeakMap<WorkerClient, Map<string, Promise<Attachment>>>();
 
-export async function downloadOfficialPaper(worker: WorkerClient, id: unknown) {
+export async function downloadOfficialPaper(worker: WorkerClient, id: unknown, progress?: (percent: number) => void) {
   const paper = downloadableFiles.find((entry) => entry.id === id);
   if (!paper) throw new Error("此资料不在官方来源目录中。");
   let pending = pendingFiles.get(worker);
@@ -37,10 +37,10 @@ export async function downloadOfficialPaper(worker: WorkerClient, id: unknown) {
     pending = new Map();
     pendingFiles.set(worker, pending);
   }
-  return sharePending(pending, paper.sha256, () => downloadFile(worker, paper));
+  return sharePending(pending, paper.sha256, () => downloadFile(worker, paper, progress));
 }
 
-async function downloadFile(worker: WorkerClient, paper: (typeof downloadableFiles)[number]) {
+async function downloadFile(worker: WorkerClient, paper: (typeof downloadableFiles)[number], progress?: (percent: number) => void) {
   const attachments = await worker.request<Attachment[]>(
     "attachments.list",
     {},
@@ -70,20 +70,21 @@ async function downloadFile(worker: WorkerClient, paper: (typeof downloadableFil
     const sources = [...new Set(urls)];
     for (const [index, url] of sources.entries()) {
       try {
-        await fetchVerifiedPdf(url, path, paper);
+        await fetchVerifiedPdf(url, path, paper, progress);
         break;
       } catch (error) {
         if (index === sources.length - 1) throw error;
         await rm(path, { force: true });
       }
     }
-    return await worker.request<Attachment>("attachments.import", { path });
+    const imported = await worker.request<Attachment>("attachments.import", { path });
+    return local ?? imported;
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
 }
 
-async function fetchVerifiedPdf(url: string, path: string, paper: { bytes: number; sha256: string }) {
+async function fetchVerifiedPdf(url: string, path: string, paper: { bytes: number; sha256: string }, progress?: (percent: number) => void) {
   const timer = new AbortController();
   let idle = setTimeout(() => timer.abort(), 30_000);
   try {
@@ -98,6 +99,7 @@ async function fetchVerifiedPdf(url: string, path: string, paper: { bytes: numbe
     if (!response.ok || !response.body)
       throw new Error("发布方暂时无法提供文件，可打开来源页查看。");
     let size = 0;
+    let lastUpdate = 0;
     const hash = createHash("sha256");
     const check = new Transform({
       transform(chunk: Buffer, _encoding, done) {
@@ -106,6 +108,10 @@ async function fetchVerifiedPdf(url: string, path: string, paper: { bytes: numbe
         size += chunk.length;
         if (size > paper.bytes)
           return done(new Error("发布文件大小已变化，请前往来源页重新核对。"));
+        if (progress && Date.now() - lastUpdate >= 250) {
+          lastUpdate = Date.now();
+          progress(Math.min(99, Math.floor(size / paper.bytes * 100)));
+        }
         hash.update(chunk);
         done(null, chunk);
       },
@@ -117,6 +123,9 @@ async function fetchVerifiedPdf(url: string, path: string, paper: { bytes: numbe
     );
     if (size !== paper.bytes || hash.digest("hex") !== paper.sha256)
       throw new Error("发布文件校验失败，请前往来源页重新核对。");
+  } catch (error) {
+    if (timer.signal.aborted) throw Error("下载暂时中断，请重试或打开来源页。");
+    throw error;
   } finally {
     clearTimeout(idle);
   }

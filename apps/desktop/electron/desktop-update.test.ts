@@ -4,14 +4,20 @@ import { describe, expect, it, vi } from 'vitest';
 import { DesktopUpdates, restartBlocker } from './desktop-update';
 
 const release = { isUpdateAvailable: true, updateInfo: { version: '1.1.0', files: [{ url: 'ClassMemo-1.1.0-mac-arm64.zip', sha512: 'hash' }] } };
-function setup(guard = vi.fn<() => Promise<string | undefined>>().mockResolvedValue(undefined), preview = false) {
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(done => { resolve = done; });
+  return { promise, resolve };
+}
+function setup(guard = vi.fn<() => Promise<string | undefined>>().mockResolvedValue(undefined), preview = false, native?: EventEmitter) {
   const engine = Object.assign(new EventEmitter(), {
     autoDownload: true, autoInstallOnAppQuit: true, allowPrerelease: true, allowDowngrade: true,
     checkForUpdates: vi.fn(async () => release), downloadUpdate: vi.fn(async () => []), quitAndInstall: vi.fn(),
   });
   const lock = vi.fn();
-  const api = new DesktopUpdates('1.0.0', engine as unknown as AppUpdater, '-arm64.zip', guard, lock, undefined, preview);
-  return { engine, api, lock };
+  const notify = vi.fn();
+  const api = new DesktopUpdates('1.0.0', engine as unknown as AppUpdater, '-arm64.zip', guard, lock, notify, preview, native);
+  return { engine, api, lock, notify };
 }
 describe('desktop updates', () => {
   it('checks and downloads automatically, then waits for restart or normal quit', async () => {
@@ -118,5 +124,73 @@ describe('desktop updates', () => {
     engine.emit('error', Error('code signature invalid'));
     expect(await api.handle('install')).toMatchObject({ phase: 'error', detail: expect.stringContaining('签名') });
     expect(engine.quitAndInstall).not.toHaveBeenCalled();
+  });
+  it('waits for native Mac verification after transfer and can recover from a rejected archive', async () => {
+    const native = new EventEmitter();
+    const { api, engine, notify } = setup(undefined, false, native);
+    await api.handle('check');
+    await vi.waitFor(async () => expect(await api.handle('status')).toMatchObject({ phase: 'verifying' }));
+    expect(await api.handle('install')).toMatchObject({ phase: 'verifying' });
+    expect(notify).not.toHaveBeenCalled();
+    engine.emit('error', Error('code signature invalid'));
+    native.emit('update-downloaded');
+    expect(await api.handle('install')).toMatchObject({ phase: 'error' });
+    expect(engine.quitAndInstall).not.toHaveBeenCalled();
+    await api.handle('check');
+    native.emit('update-downloaded');
+    await vi.waitFor(async () => expect(await api.handle('status')).toMatchObject({ phase: 'ready' }));
+    expect(notify).toHaveBeenCalledExactlyOnceWith(release.updateInfo.version);
+  });
+  it('ignores completion of a failed transfer while retrying the same version', async () => {
+    const { api, engine, notify } = setup();
+    const first = deferred<never[]>(), second = deferred<never[]>();
+    engine.downloadUpdate.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    await api.handle('check');
+    engine.emit('error', Error('transfer failed'));
+    await api.handle('check');
+    first.resolve([]);
+    await first.promise;
+    expect(await api.handle('install')).toMatchObject({ phase: 'downloading' });
+    second.resolve([]);
+    await second.promise;
+    expect(await api.handle('status')).toMatchObject({ phase: 'ready' });
+    expect(notify).toHaveBeenCalledExactlyOnceWith(release.updateInfo.version);
+  });
+  it('does not restart or restore a rejected archive during the pre-restart checks', async () => {
+    for (const blocker of [undefined, '请保存草稿。']) {
+      const preparation = deferred<string | undefined>();
+      const { api, engine, lock } = setup(vi.fn(() => preparation.promise));
+      await api.handle('check');
+      await vi.waitFor(async () => expect(await api.handle('status')).toMatchObject({ phase: 'ready' }));
+      const installing = api.handle('install');
+      expect(lock).toHaveBeenLastCalledWith(true);
+      engine.emit('error', Error('code signature invalid'));
+      preparation.resolve(blocker);
+      expect(await installing).toMatchObject({ phase: 'error' });
+      expect(lock).toHaveBeenLastCalledWith(false);
+      expect(engine.quitAndInstall).not.toHaveBeenCalled();
+    }
+  });
+  it('retains a verified download if the workspace cannot report its restart status', async () => {
+    const guard = vi.fn<() => Promise<string | undefined>>()
+      .mockRejectedValueOnce(Error('worker unavailable')).mockResolvedValueOnce(undefined);
+    const { api, engine, lock } = setup(guard);
+    await api.handle('check');
+    await vi.waitFor(async () => expect(await api.handle('status')).toMatchObject({ phase: 'ready' }));
+    expect(await api.handle('install')).toMatchObject({ phase: 'ready', detail: expect.stringContaining('更新已保留') });
+    expect(lock).toHaveBeenLastCalledWith(false);
+    expect(engine.quitAndInstall).not.toHaveBeenCalled();
+    await api.handle('install');
+    expect(engine.quitAndInstall).toHaveBeenCalledOnce();
+    expect(engine.downloadUpdate).toHaveBeenCalledOnce();
+  });
+  it('removes the preview reminder if a replacement feed lacks a matching archive', async () => {
+    const { api, engine, notify } = setup(undefined, true);
+    await api.handle('check');
+    expect(notify).toHaveBeenLastCalledWith(release.updateInfo.version);
+    engine.checkForUpdates.mockResolvedValueOnce({ ...release, updateInfo: { ...release.updateInfo, files: [] } });
+    await api.handle('check');
+    expect(await api.handle('status')).toMatchObject({ phase: 'error' });
+    expect(notify).toHaveBeenLastCalledWith('');
   });
 });

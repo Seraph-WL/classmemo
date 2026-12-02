@@ -67,6 +67,7 @@ interface MobileApp {
   tasks: Task[];
   sync?: SyncStatus;
   route: Route;
+  visitedTabs: MobileTab[];
   navigate: (route: Route) => void;
   open: (content: ReactNode) => void;
   close: () => void;
@@ -119,7 +120,9 @@ export function MobileProvider({
   const syncScheduler = useRef<ReturnType<typeof createForegroundSync> | null>(
     null,
   );
-  const [route, setRoute] = useState<Route>({ tab: "home" });
+  const [{ route, visitedTabs }, setNavigation] = useState<{ route: Route; visitedTabs: MobileTab[] }>({
+    route: { tab: "home" }, visitedTabs: ["home"],
+  });
   const [sheets, setSheets] = useState<{ id: number; content: ReactNode }[]>(
     [],
   );
@@ -155,7 +158,11 @@ export function MobileProvider({
   );
   const close = useCallback(() => setSheets((all) => all.slice(0, -1)), []);
   const navigate = useCallback((next: Route) => {
-    setRoute(next);
+    Keyboard.dismiss();
+    setNavigation(previous => ({
+      route: next,
+      visitedTabs: previous.visitedTabs.includes(next.tab) ? previous.visitedTabs : [...previous.visitedTabs, next.tab],
+    }));
     setSheets([]);
   }, []);
   const [hasRecording, setHasRecording] = useState(false);
@@ -415,6 +422,7 @@ export function MobileProvider({
         tasks,
         sync,
         route,
+        visitedTabs,
         navigate,
         open,
         close,
@@ -449,7 +457,11 @@ export function useResource<T>(key: string, loader: () => Promise<T>) {
   const [loading, setLoading] = useState(true);
   const [nonce, setNonce] = useState(0);
   const previous = useRef(key);
+  const completed = useRef<{ key: string; revision: number; nonce: number } | null>(null);
   useEffect(() => {
+    const cached = completed.current;
+    if (cached?.key === key && cached.revision === revision && cached.nonce === nonce) return;
+    completed.current = null;
     let alive = true;
     if (previous.current !== key) {
       setData(undefined);
@@ -461,6 +473,7 @@ export function useResource<T>(key: string, loader: () => Promise<T>) {
       .current()
       .then((result) => {
         if (alive) {
+          completed.current = { key, revision, nonce };
           setData(result);
           setLoading(false);
         }
@@ -492,6 +505,16 @@ export function useEntities<T = Record<string, unknown>>(
   return useResource<ListResult<T>>(JSON.stringify(normalized), () =>
     app.request("entity.list", normalized),
   );
+}
+// A changed search or class starts at page one in the same render as the new query.
+export function useFilteredPage(key: string) {
+  const [filter, setFilter] = useState(key);
+  const [page, setPage] = useState(0);
+  if (filter !== key) {
+    setFilter(key);
+    setPage(0);
+  }
+  return [page, setPage] as const;
 }
 export function useDebounced<T>(value: T) {
   const [result, setResult] = useState(value);

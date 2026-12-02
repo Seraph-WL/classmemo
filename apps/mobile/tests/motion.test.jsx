@@ -2,13 +2,14 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { MotionSurface } from '../src/ui/Motion';
 
-const driver = vi.hoisted(() => ({ reset: vi.fn(), timing: vi.fn() }));
+const driver = vi.hoisted(() => ({ reset: vi.fn(), timing: vi.fn(), value: vi.fn(), interpolate: vi.fn() }));
 vi.mock('react-native', () => ({
   Animated: {
     View: ({children}) => <div>{children}</div>,
     Value: class {
+      constructor() { driver.value(); }
       setValue(value) { driver.reset(value); }
-      interpolate() { return 1; }
+      interpolate() { driver.interpolate(); return 1; }
     },
     timing: driver.timing,
   },
@@ -41,4 +42,15 @@ it('continues an interrupted tab change and settles immediately when the system 
   expect(driver.reset).toHaveBeenLastCalledWith(1);
   view.rerender(show('学生', true));
   expect(driver.timing).toHaveBeenCalledTimes(3);
+});
+
+
+it('reuses the native animation graph when data arrives during a transition', () => {
+  driver.timing.mockReturnValue({ start: vi.fn(), stop: vi.fn() });
+  const show = count => <MotionSurface enabled transitionKey="records">{count}</MotionSurface>;
+  const view = render(show(0));
+  for (let count = 1; count <= 5; count++) view.rerender(show(count));
+  expect(driver.value).toHaveBeenCalledTimes(1);
+  expect(driver.interpolate).toHaveBeenCalledTimes(2);
+  expect(driver.timing).toHaveBeenCalledTimes(1);
 });
