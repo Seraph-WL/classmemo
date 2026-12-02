@@ -111,11 +111,11 @@ function englishCorner(u: Upstream) {
       dialogues.map((lesson, i) => '<option value="' + i + '">' + lesson.name + '</option>').join('') +
       '</select></label><p class="cm-english-task"></p><details class="cm-english-words"><summary>主题词卡</summary><p></p></details></div><div class="cm-conversation-card"><article class="cm-ink-card" aria-live="polite">' +
       '<small></small><p lang="en"></p><p class="cm-ink-translation"></p></article>' +
-      '<div class="cm-buttons">' + button('read-aloud', '投屏领读', true) + button('speak', '听发音') + button('flip', '翻到回应') + button('next', '换一组') +
+      '<div class="cm-buttons">' + button('read-aloud', '打开领读窗口', true) + button('speak', '听发音') + button('flip', '翻到回应') + button('next', '换一组') +
       '</div><p class="cm-ink-audio-status" role="status"></p></div></section>' +
       '<details data-custom-reading class="cm-english-words"><summary>用自己的英文领读</summary>' +
       '<label class="cm-field">领读正文<textarea class="ta" rows="3" maxlength="12000" placeholder="粘贴英文短文或每行一句的词句"></textarea></label>' +
-      '<div class="cm-buttons">' + button('custom-reading', '投屏这段英文', true) + '</div><p role="status"></p></details>' +
+      '<div class="cm-buttons">' + button('custom-reading', '打开领读窗口', true) + '</div><p role="status"></p></details>' +
       '<section class="cm-english-pane" data-listening hidden>' + listeningControls + '</section>' + cornerDesk,
     mount(host: HTMLElement) {
       const conversation = host.querySelector<HTMLElement>('[data-conversation]')!;
@@ -149,7 +149,11 @@ function englishCorner(u: Upstream) {
         current.cmEnglishPassage = draft.value;
         u.save();
       };
-      draft.oninput = () => { launch.disabled = !draft.value.trim(); };
+      draft.oninput = () => {
+        launch.disabled = !draft.value.trim();
+        const save = custom.querySelector<HTMLButtonElement>('[data-reading-export]');
+        if (save) save.disabled = launch.disabled;
+      };
       draft.onchange = remember;
       launch.disabled = !draft.value.trim();
       mountReadingLaunch(launch, custom.querySelector('[role="status"]')!, cls.name,

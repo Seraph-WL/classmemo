@@ -726,18 +726,18 @@ export function EntityPicker({
 export function AttachmentBlock({ id }: { id: string }) {
   const { colors, ui } = useTheme();
   const app = useMobile();
-  const file = useResource<{ attachment: Attachment; uri: string }>(
+  const file = useResource<{ attachment: Attachment; uri: string } | null>(
     `attachment:${id}`,
     async () => {
-      const [items, uri] = await Promise.all([
-        app.request<Attachment[]>("attachments.list", { ids: [id] }),
-        app.workspace.attachmentUri(id),
-      ]);
-      if (!items[0]) throw new Error("原始附件尚未同步到本机。");
-      return { attachment: items[0], uri };
+      const [attachment] = await app.request<Attachment[]>("attachments.list", { ids: [id] });
+      if (!attachment) return null;
+      return { attachment, uri: await app.workspace.attachmentUri(id) };
     },
   );
-  if (file.error) return <ErrorNotice error={file.error} />;
+  if (file.error) return <ErrorNotice error={file.error} retry={file.reload} />;
+  if (file.data === null && !file.loading) return <Text style={ui.small}>
+    原始附件尚未到这台手机。请在手机和来源设备开启附件同步，联网后重新同步。
+  </Text>;
   if (!file.data) return <Loading />;
   const { attachment, uri } = file.data;
   return (

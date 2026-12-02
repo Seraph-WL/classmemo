@@ -7,6 +7,7 @@ import {
 } from '@classmemo/shared';
 import { installClassroomHomework } from './classroom-homework';
 import { rosterControls } from './homework-roster';
+import { homeworkSheet } from './homework-sheet';
 import type { Upstream } from './runtime';
 import './homework.css';
 
@@ -72,7 +73,8 @@ export function installHomework(u: Upstream, bridge: DesktopBridge, flush: () =>
           ? status.grants +
             ' 个课代表入口 · ' +
             (status.listening ? '局域网服务已开启' : '局域网服务暂未连接，正在重试')
-          : '尚未授权此项作业。生成入口后，在教室电脑用 ClassMemo 打开。';
+          : '纸质表可直接交给课代表。电子登记需要教室电脑安装 ClassMemo，并能连接教师电脑。';
+        revoke.hidden = status?.grants === 0;
         const s = cloud.status === 'fulfilled' && cloud.value;
         syncInfo.textContent =
           s && s.enabled
@@ -83,13 +85,32 @@ export function installHomework(u: Upstream, bridge: DesktopBridge, flush: () =>
               s.conflicts +
               ' 项冲突' +
               (s.lastSyncedAt ? ' · 上次同步 ' + new Date(s.lastSyncedAt).toLocaleString() : '')
-            : '手机查看需要在教师两端配置设备同步。';
+            : '';
       };
+      const paper = document.createElement('button');
+      paper.type = 'button';
+      paper.textContent = '导出纸质登记表';
+      paper.disabled = !roster().length;
+      paper.onclick = async () => {
+        if (!current()) return;
+        paper.disabled = true;
+        try {
+          const className = u.clsById(cid).name;
+          const title = Array.from(className + ' · ' + assignment.title).slice(0, 48).join('') + ' · 登记表';
+          const result = await bridge.printDocument({ html: homeworkSheet(className, assignment, roster()), title, format: 'pdf' });
+          if (!result.cancelled) u.UI.toast('登记表已导出，可打印交给课代表。');
+        } catch (error) {
+          u.UI.toast(error instanceof Error ? error.message : String(error));
+        } finally { paper.disabled = !roster().length; }
+      };
+      pairing.append(paper);
+      const revoke = document.createElement('button');
+      revoke.hidden = true;
       for (const [mode, label] of [
         ['issue', '生成课代表登记入口'],
         ['revoke', '撤销课代表授权'],
       ] as const) {
-        const b = document.createElement('button');
+        const b = mode === 'revoke' ? revoke : document.createElement('button');
         b.type = 'button';
         b.textContent = label;
         b.onclick = async () => {
@@ -103,7 +124,7 @@ export function installHomework(u: Upstream, bridge: DesktopBridge, flush: () =>
             if (!result.cancelled)
               u.UI.toast(
                 mode === 'issue'
-                  ? '把登记文件交给课代表，在安装 ClassMemo 的教室电脑双击打开。联网后会自动同步。'
+                  ? '在装有 ClassMemo 的教室电脑打开登记文件。教师电脑运行且两台电脑能互访时，会传回登记。'
                   : '本次作业的课代表入口已撤销。',
                 7000,
               );

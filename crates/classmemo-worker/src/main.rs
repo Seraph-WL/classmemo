@@ -11,7 +11,7 @@ const CORE_METHODS: &[&str] = &[
     "system.info", "workspace.summary", "workspace.demo", "workspace.importLegacy", "workspace.backup",
     "entity.list", "entity.get", "entity.put", "entity.delete", "entity.restore", "entity.batch",
     "attachments.import", "attachments.list", "records.confirm", "sync.status", "sync.configure",
-    "sync.run", "sync.conflicts", "sync.resolve", "internal.attachmentPath", "internal.importRecording",
+    "sync.run", "sync.conflicts", "sync.resolve", "internal.attachmentPath", "internal.importRecording", "internal.importPhoto",
 ];
 const AI_METHODS: &[&str] = &[
     "providers.list", "providers.save", "providers.delete", "providers.test", "providers.models",
@@ -77,7 +77,7 @@ fn dispatch_frame(
         };
         let response = match result {
             Ok(result) => {
-                if ["internal.importRecording", "entity.put", "entity.delete", "entity.restore", "entity.batch", "records.confirm", "workspace.demo", "workspace.importLegacy", "sync.run", "sync.resolve"].contains(&method.as_str()) {
+                if ["internal.importRecording", "internal.importPhoto", "entity.put", "entity.delete", "entity.restore", "entity.batch", "records.confirm", "workspace.demo", "workspace.importLegacy", "sync.run", "sync.resolve"].contains(&method.as_str()) {
                     let _ = output.send(json!({"jsonrpc":"2.0","method":"event","params":{"type":"entity.changed"}}));
                 }
                 json!({"jsonrpc":"2.0","id":id,"result":result})

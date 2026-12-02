@@ -1,4 +1,4 @@
-import { errorMessage } from '../api';
+import { bridge, errorMessage } from '../api';
 import { projectSlide } from './slide-projector';
 
 export function englishSentences(paragraphs: string[]) {
@@ -9,14 +9,29 @@ export function englishSentences(paragraphs: string[]) {
 
 export function mountReadingLaunch(button: HTMLButtonElement, status: HTMLElement, className: string,
   material: () => { title: string; sentences: string[] }, before?: () => void) {
+  const save = document.createElement('button');
+  save.type = 'button'; save.dataset.readingExport = ''; save.disabled = button.disabled; save.className = 'btn btn-light btn-sm';
+  save.textContent = '导出离线领读';
+  save.title = '在教室电脑的浏览器中离线打开';
+  button.after(save);
+  save.onclick = async () => {
+    save.disabled = true;
+    try {
+      const { title, sentences } = material();
+      const result = await bridge().exportReading!(title, sentences);
+      if (!result.cancelled) status.textContent = '已保存。把 HTML 文件带到教室，用浏览器打开即可领读。';
+    } catch (error) { status.textContent = errorMessage(error); }
+    finally { save.disabled = button.disabled; }
+  };
   button.onclick = async () => {
     button.disabled = true;
-    status.textContent = '正在打开智慧屏…';
+    status.textContent = '正在打开学生窗口…';
     try {
       const { title, sentences } = material();
       before?.();
-      await projectSlide({ kind: 'read-aloud', view: 'student', className, title, sentences }, 'fullscreen');
-      status.textContent = '已投屏，可在智慧屏上暂停或换句。';
+      await projectSlide({ kind: 'read-aloud', view: 'student', className, title, sentences });
+      const display = await bridge().classroomDisplays?.();
+      status.textContent = display?.viewer === 'extended' ? '学生窗口已在扩展屏打开。' : '学生窗口已在本机打开。无线投屏请只共享这个窗口。';
     } catch (error) { status.textContent = errorMessage(error); }
     finally { button.disabled = false; }
   };

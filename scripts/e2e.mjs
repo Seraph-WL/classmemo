@@ -19,6 +19,7 @@ await import('./e2e-observation-tags.mjs');
 await import('./e2e-parent-evidence.mjs');
 await import('./e2e-quick-note.mjs');
 await import('./e2e-recorder-import.mjs');
+await import('./e2e-record-photos.mjs');
 await import('./e2e-recording-permission.mjs');
 await import('./e2e-hotwords.mjs');
 

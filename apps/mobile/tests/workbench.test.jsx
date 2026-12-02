@@ -302,8 +302,7 @@ it("chooses sync backends, protects dirty edits, edits a template and configures
   field("Access Key ID", "local");
   field("Secret Access Key", "fixture");
   field("同步加密口令", "fixture-for-ui");
-  await click("立即同步");
-  await find("请先保存同步设置。");
+  expect(screen.getByRole("button", { name: "立即同步" }).disabled).toBe(true);
   back();
   await click("取消");
   expect(screen.getByLabelText("Bucket 存储桶").value).toBe("fixtures");
@@ -1281,7 +1280,7 @@ it("dismisses a long status, leaves a slow sync load and retries homework sync o
   await act(() => put("class", { name: "同步测试班" }));
   await click("查看作业登记");
   await click("立即同步");
-  await find("同步失败 · 当前显示本机记录");
+  await find("同步未完成，本机记录已保留");
 });
 
 it("reloads a stale template editor only when the teacher asks", async () => {

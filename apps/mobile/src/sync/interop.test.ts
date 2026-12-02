@@ -16,6 +16,9 @@ import {
 } from "node:crypto";
 import { homeworkOverview, markCounts, WORKBENCH_NAMESPACE, MARK_COLLECTION } from "@classmemo/shared";
 import { Repository } from "../data/repository";
+import { receiveSharedPhotos } from "../ui/sharedPhotos";
+import { createMobileWorkspace } from "../data";
+import { syncStatusLabel } from "@classmemo/shared";
 import { SyncEngine } from "./engine";
 import { EnvelopeCodec } from "./wire";
 import type {
@@ -216,6 +219,34 @@ test("mobile SQLite and actual Rust worker exchange encrypted changes, deletion 
     await repository.setMeta("sync_config", JSON.stringify(legacySettings));
     await sync.configure({enabled:true});
     await rpc("sync.configure", { config });
+    // A teacher captures a roll call offline, then the two devices visit the store at different times.
+    const workspace = await createMobileWorkspace(native);
+    const original = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+kUyQAAAAASUVORK5CYII=", "base64");
+    const photo = {id: randomUUID(), name: "模拟点名册.png", mimeType: "image/png", uri: join(dir, "roll.png")};
+    await writeFile(photo.uri, original);
+    const collected = await receiveSharedPhotos(workspace, {list: async () => [photo], acknowledge: async () => {}});
+    const attachmentId = collected.records[0].data.attachmentId!;
+    assert.equal(collected.failed, 0);
+    const online = native.fetch;
+    native.fetch = async () => { throw Error("校内网络暂不可达"); };
+    assert.equal((await sync.run()).status, "error");
+    assert.deepEqual(await readFile(await workspace.attachmentUri(attachmentId)), original);
+    assert.equal(await rpc("entity.get", {id: photo.id}), null);
+
+    native.fetch = online;
+    await sync.configure({syncAttachments:false});
+    assert.equal(syncStatusLabel(await sync.run()), "已同步记录，附件同步已关闭");
+    assert.equal(await rpc("entity.get", {id: photo.id}), null, "a storage upload does not acknowledge the teacher's computer");
+    assert.equal((await rpc("sync.run")).status, "idle");
+    assert.equal((await rpc("entity.get", {id: photo.id})).data.attachmentKind, "photo");
+    assert.deepEqual(await rpc("attachments.list", {ids:[attachmentId]}), []);
+    await sync.configure({syncAttachments:true});
+    assert.ok((await sync.status()).pending > 0);
+    assert.equal(syncStatusLabel(await sync.run()), "本机已与同步空间同步");
+    assert.equal((await rpc("sync.run")).status, "idle");
+    const downloaded = await rpc("internal.attachmentPath", {id:attachmentId});
+    assert.deepEqual(await readFile(downloaded), original);
+
     const first = await repository.request("entity.put", {
       kind: "class",
       data: { name: "手机创建的班级" },

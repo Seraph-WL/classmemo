@@ -51,6 +51,7 @@ export async function createCourseware(
   deck: CoursewareDocument,
   readFigure: (id: string) => Promise<string>,
   maxSlides = 100,
+  includeTeacherNotes = true,
 ) {
   validateDeck(deck, maxSlides);
   const presentation = new PptxGenJS();
@@ -143,7 +144,7 @@ export async function createCourseware(
       fontSize: 11,
       color: '617068',
     });
-    if (page.notes) slide.addNotes(page.notes);
+    if (includeTeacherNotes && page.notes) slide.addNotes(page.notes);
   }
   const content = (await presentation.write({ outputType: 'nodebuffer', compression: true })) as Buffer;
   if (!formulas.size) return content;
@@ -201,7 +202,7 @@ export async function saveCourseware(
         await writeFile(temporary, await renderCoursewarePdf(html), { flag: 'wx', mode: 0o600 });
       } finally { await rm(dir, { recursive: true, force: true }); }
     } else {
-      await writeFile(temporary, await createCourseware(deck, readFigure, maxSlides), { flag: 'wx', mode: 0o600 });
+      await writeFile(temporary, await createCourseware(deck, readFigure, maxSlides, format === 'pptx'), { flag: 'wx', mode: 0o600 });
     }
     await rename(temporary, path);
   } finally {

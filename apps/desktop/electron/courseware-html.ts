@@ -2,7 +2,7 @@ import { open, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import katex from 'katex';
 import { splitMath, validateDeck, type CoursewareDocument } from '@classmemo/shared';
-import { decodeImageDataUrl } from './workstation-native';
+import { studentFigureDataUrl } from './student-photo';
 
 function escapeText(text: string) {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -78,8 +78,7 @@ export async function writeStudentCourseware(path: string, deck: CoursewareDocum
       if (ids.length) {
         await file.writeFile(`<div class="figures${ids.length > 1 ? ' multiple' : ''}">`);
         for (const [j, id] of ids.entries()) {
-          const source = await readFigure(id);
-          decodeImageDataUrl(source);
+          const source = studentFigureDataUrl(await readFigure(id));
           await file.writeFile(`<img src="${source}" alt="第 ${i + 1} 页题图 ${j + 1}">`);
         }
         await file.writeFile('</div>');

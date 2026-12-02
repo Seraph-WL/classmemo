@@ -773,7 +773,8 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     cleanDrafts();
     const focus = document.activeElement;
     return !disposed && performance.now() >= scrollIdleAt && !queue.status.dirty && !hasWorkspaceDirty(bridge) &&
-      !focus?.matches("input,textarea,select,[contenteditable=true]") &&
+      // In a customizable native select, Chromium gives focus to the open option.
+      !focus?.closest("input,textarea,select,[contenteditable=true]") &&
       !document.querySelector("[data-desktop-settings]")?.shadowRoot?.querySelector('[role="dialog"]') &&
       !document.querySelector('[data-class-picker-open], .cm-search-key[aria-expanded="true"], .cm-date-picker[popover], .cm-role-options[open], #modalHost .modal, #drawerHost .drawer, #welcome, #stage.picking, html[data-cm-resizing-sidebar]') &&
       !document.querySelector("#classmemo-tools[data-open=true]") &&

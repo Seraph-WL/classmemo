@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { launchDesktop, closeDesktop } from './fixtures/desktop-session.mjs';
 import { verifyClassroomHomework } from './fixtures/classroom-homework-checks.mjs';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 const root = resolve(import.meta.dirname, '..'),
   data = await mkdtemp(join(tmpdir(), 'cm-homework-'));
 const grantFile = join(data, '登记.cmhomework');
@@ -59,6 +60,38 @@ try {
   await page.locator('[data-set]').getByRole('button', { name: '优秀', exact: true }).click();
   await page.evaluate(() => window.classmemoWorkbench.flush());
   assert.equal(await page.evaluate((id) => Object.keys(window.hwById(id).st).length, scope.assignmentId), 1);
+  await teacher.evaluate(({ dialog }) => {
+    dialog.showSaveDialog = async () => ({ canceled: true });
+  });
+  const cancelled = await page.evaluate(async ({classId, assignmentId}) => {
+    const target = {classId, assignmentId};
+    const {cancelled} = await window.classmemo.homeworkGrant('issue', target);
+    return {cancelled, ...await window.classmemo.homeworkGrantStatus(target)};
+  }, scope);
+  assert.deepEqual(cancelled, {cancelled: true, grants: 0, listening: false});
+  const sheet = join(data, '登记表.pdf');
+  await teacher.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = async () => ({ filePath, canceled: false });
+  }, sheet);
+  await page.getByRole('button', {name: '导出纸质登记表'}).click();
+  await page.getByText('登记表已导出，可打印交给课代表。', {exact: true}).waitFor();
+  const pdf = await getDocument({data: new Uint8Array(await readFile(sheet))}).promise;
+  try {
+    const roster = await page.evaluate(id => window.clsById(id).students.map(s => s.name.normalize('NFKC')), scope.classId);
+    const lines = [];
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const pg = await pdf.getPage(n);
+      // macOS subset fonts can map the same visible Han glyph to its compatibility radical (文/⽂).
+      const text = (await pg.getTextContent()).items.map(i => i.str).join('').normalize('NFKC').replaceAll(/\s/g, '');
+      assert(text.includes(n + '/' + pdf.numPages));
+      assert(text.includes('只勾未交') && text.includes('只勾已交') && text.includes('未核实'));
+      lines.push(text);
+    }
+    for (const name of new Set(roster)) {
+      assert.equal(lines.join('').split(name).length - 1, roster.filter(entry => entry === name).length, 'printed count for ' + name);
+    }
+    assert(!lines.join('').includes('家长电话'));
+  } finally { await pdf.destroy(); }
   await teacher.evaluate(({ dialog }, filePath) => {
     dialog.showSaveDialog = async () => ({ filePath, canceled: false });
   }, grantFile);

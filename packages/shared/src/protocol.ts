@@ -16,7 +16,7 @@ export type RpcMethod = typeof RPC_METHODS[number];
 export interface RpcRequest { jsonrpc: '2.0'; id: string; method: RpcMethod; params: Record<string, unknown>; }
 export interface RpcError { code: number; message: string; data?: unknown; }
 export type RpcResponse = { jsonrpc: '2.0'; id: string; result: unknown } | { jsonrpc: '2.0'; id: string | null; error: RpcError };
-export type CoursewareFormat = 'pptx' | 'pdf' | 'html';
+export type CoursewareFormat = 'pptx' | 'student-pptx' | 'pdf' | 'html';
 export type PaddleOcrAction = 'status' | 'install' | 'remove';
 export interface PaddleOcrState {
   installed: boolean;
@@ -37,6 +37,7 @@ export interface DesktopBridge {
   teacherCollaboration?(request: import('./teacher-collaboration').TeacherCollaborationRequest): Promise<import('./teacher-collaboration').TeacherCollaborationResult>;
   request<T = unknown>(method: RpcMethod, params?: Record<string, unknown>): Promise<T>;
   subscribe(listener: (event: AppEvent) => void): () => void;
+  importPhotos?(context: RecordingImportContext, retryToken?: string): Promise<RecordingImportResult>;
   importRecordings?(context: RecordingImportContext, retryToken?: string): Promise<RecordingImportResult>;
   pickFiles(kind: 'audio' | 'image' | 'document' | 'question-bank' | 'pdf' | 'legacy'): Promise<Attachment[]>;
   pickCornerFiles?(): Promise<{ files: Attachment[]; issues: string[] }>;
@@ -71,6 +72,9 @@ export interface DesktopBridge {
   attachmentUrl(id: string): string;
   openExternal(url: string): Promise<void>;
   setUnsavedChanges?(dirty: boolean): void;
+  setClassroomShield?(enabled: boolean): Promise<void>;
+  classroomDisplays?(): Promise<{ shielded?: boolean; extended: boolean; viewer: 'closed' | 'local' | 'extended' }>;
+  exportReading?(title: string, sentences: string[]): Promise<{cancelled: boolean}>;
   presentClassroom?(snapshot: ClassroomSnapshot, mode?: 'windowed' | 'fullscreen'): Promise<void>;
   updateClassroom?(snapshot: ClassroomSnapshot): Promise<boolean>;
   closeClassroom?(): Promise<void>;

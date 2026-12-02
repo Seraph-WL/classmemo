@@ -178,11 +178,11 @@ export function RecordsScreen() {
             <Text style={ui.text} numberOfLines={3}>
               {item.data.text ||
                 item.data.transcript ||
-                (item.data.attachmentKind === "photo" ? "原图已保存，可打开补充说明。" : "原始音频已保存，等待转写。")}
+                (item.data.attachmentKind === "photo" ? "打开记录查看原图或补充说明。" : "打开记录查看音频与转写。")}
             </Text>
             <Text style={ui.small}>
               {formatDate(item.updatedAt)} ·{" "}
-              {item.data.attachmentKind === "photo" ? "相册分享" : item.data.source === "text"
+              {item.data.attachmentKind === "photo" ? "照片记录" : item.data.source === "text"
                 ? "文字记录"
                 : item.data.source === "recording"
                   ? "课堂录音"
@@ -379,7 +379,7 @@ export function RecordEditor({ original }: { original?: Entity<RecordData> }) {
   return (
     <Sheet
       title={original ? "记录详情" : "文字记录"}
-      subtitle={entity ? "原始材料已保存在本机" : "可以先保存原文，稍后再整理"}
+      subtitle={entity ? "记录已保存在本机" : "可以先保存原文，稍后再整理"}
       onClose={close}
       busy={op.busy}
       footer={

@@ -30,6 +30,7 @@ import {
   Volume2,
   WandSparkles,
 } from "lucide-react";
+import { syncStatusLabel } from "@classmemo/shared";
 import type {
   Capability,
   Entity,
@@ -1036,7 +1037,7 @@ function SyncSettings() {
         app.toast(
           result.conflicts
             ? `同步已处理，有 ${result.conflicts} 项冲突需要确认`
-            : "同步已完成",
+            : syncStatusLabel(result),
         );
     }
   };
@@ -1045,9 +1046,9 @@ function SyncSettings() {
       <Panel padded>
         <div className="row between">
           <div>
-            <h2>自己的存储，自己的数据</h2>
+            <h2>连接自己的手机与教师电脑</h2>
             <p className="subtle mt-sm">
-              先在本地保存，再同步业务变更与附件。不同设备同时修改时，会保留两个版本供你选择。
+              两端填写同一份 WebDAV 或 S3 存储地址和目录。手机在前台时收发，老师电脑打开 ClassMemo 后收发。两台设备可以分开联网。
             </p>
           </div>
           <Cloud size={29} color="var(--muted)" />
@@ -1056,18 +1057,12 @@ function SyncSettings() {
           <div className="metadata-item">
             <span>同步状态</span>
             <strong style={{ fontSize: 15 }}>
-              {status.data?.status === "syncing"
-                ? "同步中"
-                : status.data?.status === "error"
-                  ? "需要处理"
-                  : status.data?.enabled
-                    ? "已启用"
-                    : "仅本地使用"}
+              {syncStatusLabel(status.data)}
             </strong>
           </div>
           <div className="metadata-item">
             <span>等待同步</span>
-            <strong>{status.data?.pending ?? "—"}</strong>
+            <strong>{status.data?.enabled ? status.data.pending : "—"}</strong>
           </div>
           <div className="metadata-item">
             <span>上次同步</span>
@@ -1078,9 +1073,11 @@ function SyncSettings() {
             </strong>
           </div>
         </div>
-        <p className="field-hint mt-sm">
-          设备标识：{status.data?.deviceId || "读取中"}
-        </p>
+        {status.data?.enabled && <p className="field-hint mt-sm">
+          {status.data.config?.syncAttachments === false
+            ? "此电脑只同步记录。要查看手机原图，请在两端开启附件同步。"
+            : "上次同步是这台电脑与存储空间交换数据的时间。"}
+        </p>}
         <InlineError
           error={status.error || status.data?.error}
           retry={status.reload}
@@ -1207,7 +1204,7 @@ function SyncSettings() {
             <Field
               label="同步加密口令"
               className="full"
-              hint="同一工作空间的各设备填写相同口令。请自行妥善保留，留空不会清除已有口令。"
+              hint="各设备填写相同口令。首次连接时留空，远端记录与附件将不加密。已有口令可留空保留。"
             >
               <input
                 type="password"
@@ -1280,6 +1277,7 @@ function SyncSettings() {
               <Button
                 icon={RefreshCw}
                 busy={op.busy}
+                disabled={!status.data?.enabled || dirty || status.data.status === "syncing"}
                 onClick={() => void sync()}
               >
                 立即同步

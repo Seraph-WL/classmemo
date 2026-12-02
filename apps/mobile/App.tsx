@@ -1,3 +1,4 @@
+import { syncStatusLabel } from "@classmemo/shared";
 import { Activity, useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -44,7 +45,7 @@ import {
 } from "./src/screens/Records";
 import { QuestionsScreen } from "./src/screens/Questions";
 import { ClassesSheet, StudentsScreen } from "./src/screens/Students";
-import { SettingsSheet } from "./src/screens/Settings";
+import { SettingsSheet, SyncSheet } from "./src/screens/Settings";
 
 const tabs = [
   { id: "home" as const, label: "工作台", screen: HomeScreen, icon: LayoutDashboard },
@@ -147,7 +148,8 @@ function Workbench() {
             </Text>
             <ChevronDown size={12} color={colors.muted} />
           </Pressable>
-          <View style={[ui.row, { gap: 5 }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`查看同步状态，${syncStatusLabel(app.sync)}`}
+            hitSlop={6} onPress={() => app.open(<SyncSheet />)} style={[ui.row, { gap: 5, flexShrink: 1 }]}>
             <View
               style={{
                 width: 5,
@@ -157,16 +159,10 @@ function Workbench() {
                   app.sync?.status === "error" ? colors.orange : "#80a38e",
               }}
             />
-            <Text style={[ui.small, { fontSize: 10 }]}>
-              {app.sync?.status === "syncing"
-                ? "同步中"
-                : app.sync?.status === "error"
-                  ? "同步待重试"
-                  : app.sync?.conflicts
-                    ? `${app.sync.conflicts} 项冲突`
-                    : "本机已就绪"}
+            <Text numberOfLines={1} style={[ui.small, { fontSize: 11, flexShrink: 1 }]}>
+              {syncStatusLabel(app.sync, true)}
             </Text>
-          </View>
+          </Pressable>
         </View>
         {(app.hasRecording || app.pendingAudio || app.recordingError) && (
           <View style={ui.recording}>

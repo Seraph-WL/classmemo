@@ -28,7 +28,7 @@ class TestWindow extends EventEmitter {
   removeMenu = vi.fn();
 }
 const windows: TestWindow[] = [];
-const displays = [0, 1, 2].map(i => ({ id: i, internal: i === 0, workArea: { x: i * 1600, y: 0, width: 1600, height: 900 } }));
+const displays = [0, 1, 2].map(i => ({ id: i, internal: i === 0, bounds: { x: i * 1600, y: 0, width: 1600, height: 900 }, workArea: { x: i * 1600, y: 0, width: 1600, height: 900 } }));
 vi.mock('electron', () => ({
   BrowserWindow: class { constructor(options: Electron.BrowserWindowConstructorOptions) { const win = new TestWindow(); Object.assign(win.bounds, options); windows.push(win); return win; } },
   screen: {
@@ -177,4 +177,25 @@ it('protects the current display during a native fullscreen transition started b
   expect(viewer.coversDisplay(displays[1].workArea)).toBe(false);
   win.isVisible.mockReturnValue(false);
   expect(viewer.coversDisplay(displays[0].workArea)).toBe(false);
+});
+
+it('reports a local preview for mirrored desktops and ends a public window when its assigned screen disconnects', async () => {
+  const teacher = displays[0].workArea;
+  const open = viewer.present(base, undefined, teacher);
+  windows[0].finish(); await open;
+  expect(viewer.displays(teacher)).toEqual({extended:true,viewer:'extended'});
+  viewer.displayRemoved(2);
+  expect(viewer.isPresenting).toBe(true);
+  viewer.displayRemoved(1);
+  expect(viewer.isPresenting).toBe(false);
+  const offsets = displays.map(d => d.bounds.x);
+  try {
+    for (const d of displays) d.bounds.x = 0;
+    const preview = viewer.present(base, undefined, teacher);
+    windows[1].finish(); await preview;
+    expect(viewer.displays(teacher)).toEqual({extended:false,viewer:'local'});
+    expect(windows[1].setFullScreen).not.toHaveBeenCalled();
+  } finally {
+    displays.forEach((d,i) => { d.bounds.x = offsets[i]; });
+  }
 });

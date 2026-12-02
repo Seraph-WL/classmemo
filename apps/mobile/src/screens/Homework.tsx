@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
-import { homeworkOverview, homeworkLabels, markCounts, type Entity } from '@classmemo/shared';
+import { homeworkOverview, homeworkLabels, markCounts, syncStatusLabel, type Entity } from '@classmemo/shared';
 import { Sheet, Select, Button, Card, ErrorNotice, Loading } from '../components/common';
 import { useMobile, useResource, useOperation } from '../ui/context';
 import { useTheme } from '../ui/theme';
@@ -34,15 +34,7 @@ export function HomeworkSheet() {
       <Card>
         <Text style={ui.heading}>同步状态</Text>
         <Text style={ui.small}>
-          {!sync
-            ? '正在读取同步状态'
-            : !sync.enabled
-              ? '本机离线查看 · 尚未配置设备同步'
-              : sync.status === 'error'
-                ? '同步失败 · 当前显示本机记录'
-                : sync.status === 'syncing'
-                  ? '正在同步'
-                  : '已启用设备同步'}
+          {syncStatusLabel(sync)}
           {sync?.lastSyncedAt ? ' · 上次同步 ' + new Date(sync.lastSyncedAt).toLocaleString() : ''}
         </Text>
         {sync?.enabled && (

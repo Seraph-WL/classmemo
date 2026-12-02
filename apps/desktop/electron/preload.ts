@@ -9,6 +9,7 @@ const bridge: DesktopBridge = {
     ipcRenderer.on('classmemo:event', callback);
     return () => { ipcRenderer.removeListener('classmemo:event', callback); };
   },
+  importPhotos: (context, retryToken) => ipcRenderer.invoke('classmemo:import-photos', context, retryToken),
   importRecordings: (context, retryToken) => ipcRenderer.invoke('classmemo:import-recordings', context, retryToken),
   pickFiles: kind => ipcRenderer.invoke('classmemo:pick-files', kind),
   pickCornerFiles: () => ipcRenderer.invoke('classmemo:pick-files', 'corner'),
@@ -44,6 +45,9 @@ const bridge: DesktopBridge = {
   attachmentUrl: id => `classmemo://attachment/${encodeURIComponent(id)}`,
   openExternal: url => ipcRenderer.invoke('classmemo:open-external', url),
   setUnsavedChanges: dirty => ipcRenderer.send('classmemo:dirty', dirty === true),
+  setClassroomShield: enabled => ipcRenderer.invoke('classmemo:classroom-shield', enabled),
+  classroomDisplays: () => ipcRenderer.invoke('classmemo:classroom-displays'),
+  exportReading: (title, sentences) => ipcRenderer.invoke('classmemo:export-reading', title, sentences),
   presentClassroom: (snapshot, mode) => ipcRenderer.invoke('classmemo:present-classroom', snapshot, mode),
   updateClassroom: snapshot => ipcRenderer.invoke('classmemo:update-classroom', snapshot),
   closeClassroom: () => ipcRenderer.invoke('classmemo:close-classroom'),

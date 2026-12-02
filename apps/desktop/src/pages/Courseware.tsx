@@ -57,7 +57,8 @@ function Editor({ initial }: { initial: Initial }) {
   const [live, setLive] = useState(false);
   const [suggestion, setSuggestion] = useState('');
   const [exportOpen, setExportOpen] = useState(false);
-  const [format, setFormat] = useState<CoursewareFormat>('pptx');
+  const [format, setFormat] = useState<Exclude<CoursewareFormat, 'student-pptx'>>('pptx');
+  const [includeNotes, setIncludeNotes] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const mounted = useRef(true);
   const ownsScreen = useRef(false);
@@ -184,7 +185,7 @@ function Editor({ initial }: { initial: Initial }) {
         description={[lesson.subject, lesson.chapter, lesson.date].filter(Boolean).join(' · ')}
         actions={
           <>
-            <Button icon={FileDown} disabled={op.busy} onClick={() => { op.clearError(); setExportOpen(true); }}>导出课件</Button>
+            <Button icon={FileDown} disabled={op.busy} onClick={() => { op.clearError(); setIncludeNotes(false); setExportOpen(true); }}>导出课件</Button>
             <Button tone="primary" icon={Save} busy={op.busy} onClick={() => void save()}>
               保存课件
             </Button>
@@ -196,20 +197,23 @@ function Editor({ initial }: { initial: Initial }) {
           const exportFile = bridge().exportCourseware;
           if (!exportFile) throw Error('当前版本无法导出课件。');
           validateDeck(lesson);
-          const result = await exportFile({ title: lesson.title, slides: lesson.slides }, format);
+          const studentPowerPoint = format === 'pptx' && !includeNotes;
+          const result = await exportFile({ title: lesson.title, slides: lesson.slides }, studentPowerPoint ? 'student-pptx' : format);
           if (!result.cancelled) {
             setExportOpen(false);
-            app.toast(format === 'pptx' ? '可编辑课件已导出' : format.toUpperCase() + ' 学生课件已导出');
+            app.toast(format === 'pptx' && includeNotes ? '教师版课件已导出' : format.toUpperCase() + ' 学生课件已导出');
           }
         })}>导出 {format.toUpperCase()}</Button>}>
-        <Field label="文件格式" hint={format === 'pptx' ? '可在 PowerPoint 中编辑，演示者备注包含教师讲解与答案。'
+        <Field label="文件格式" hint={format === 'pptx' ? '带到教室后，用 WPS 或 PowerPoint 打开。'
           : format === 'html' ? '供学生离线浏览，公式和题图保存在同一个网页文件中。' : '供学生阅读或打印，仅含课堂展示内容。'}>
-          <select value={format} disabled={op.busy} onChange={e => setFormat(e.target.value as CoursewareFormat)}>
-            <option value="pptx">PowerPoint · 教师版</option>
+          <select value={format} disabled={op.busy} onChange={e => setFormat(e.target.value as typeof format)}>
+            <option value="pptx">PowerPoint · 可编辑</option>
             <option value="pdf">PDF · 学生版</option>
             <option value="html">单文件 HTML · 学生版</option>
           </select>
         </Field>
+        {format === 'pptx' && <label className="checkbox-label"><input type="checkbox" checked={includeNotes} disabled={op.busy}
+          onChange={event => setIncludeNotes(event.target.checked)} />附上教师备注和参考答案</label>}
         <InlineError error={op.error} />
       </Dialog>}
       {!exportOpen && <InlineError error={op.error} />}

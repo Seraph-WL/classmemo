@@ -67,7 +67,7 @@ import {
   Tabs,
 } from "../components/ui";
 
-import { RecorderImport } from "../components/RecorderImport";
+import { RecordFileImport } from "../components/RecorderImport";
 import { ObservationTagFilter, ObservationTagPicker } from "../components/ObservationTags";
 
 export function RecordsPage() {
@@ -124,6 +124,11 @@ export function RecordsPage() {
     )
       app.refresh();
   };
+  const getImportContext = async () => {
+    const classId = app.selectedClassId || undefined;
+    const [studentId] = app.route.studentId ? await studentsInClass([app.route.studentId], classId) : [];
+    return { classId, studentId };
+  };
   const visible = records.data?.items || [];
   const activeTasks = app.tasks
     .filter(
@@ -139,11 +144,8 @@ export function RecordsPage() {
         description={app.classes.find(item => item.id === app.selectedClassId)?.data.name || "全部班级"}
         actions={
           <>
-            <RecorderImport onOpen={setEditor} getContext={async () => {
-              const classId = app.selectedClassId || undefined;
-              const [studentId] = app.route.studentId ? await studentsInClass([app.route.studentId], classId) : [];
-              return { classId, studentId };
-            }} />
+            <RecordFileImport kind="photo" onOpen={setEditor} getContext={getImportContext} />
+            <RecordFileImport kind="audio" onOpen={setEditor} getContext={getImportContext} />
             <Button icon={Mic} onClick={() => setRecordingSetup(true)}>
               开始录音
             </Button>
@@ -209,7 +211,7 @@ export function RecordsPage() {
                 <p className="record-preview">
                   {item.data.text ||
                     item.data.transcript ||
-                    (item.data.attachmentKind === "photo" ? "原图已保存，可打开补充说明。" : "原始录音已保存，可直接回听。")}
+                    (item.data.attachmentKind === "photo" ? "打开记录查看原图或补充说明。" : "打开记录查看音频与转写。")}
                 </p>
                 <div className="row between mt-sm">
                   <div className="row-subtitle">
@@ -217,7 +219,7 @@ export function RecordsPage() {
                     <span>
                       {" "}
                       ·{" "}
-                      {item.data.attachmentKind === "photo" ? "相册分享" : item.data.source === "text"
+                      {item.data.attachmentKind === "photo" ? "照片记录" : item.data.source === "text"
                         ? "文字记录"
                         : item.data.source === "recording"
                           ? "课堂录音"
@@ -253,7 +255,7 @@ export function RecordsPage() {
             description={
               query || observationTag
                 ? "可以清除观察标签、减少关键词或切换关联班级。"
-                : filter === "pending" ? "保存了观察草稿的记录会出现在这里。" : "文字和录音可以先保存，课后再整理。"
+                : filter === "pending" ? "保存了观察草稿的记录会出现在这里。" : "文字、录音和照片都可以先存到本机，课后再整理。"
             }
             action={
               filter === "all" && !query && !observationTag && <Button
@@ -509,7 +511,7 @@ export function RecordEditor({
         <>
           <span className="footer-note">
             {data.status === "confirmed"
-              ? "已归档 · 原始材料持续保留"
+              ? "已归档"
               : "AI 整理结果需要教师确认"}
           </span>
           <Button onClick={() => void close()}>关闭</Button>

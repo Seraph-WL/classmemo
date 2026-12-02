@@ -1,6 +1,7 @@
 export * from './courseware';
 export * from './corner-files';
 export * from './domain';
+export * from './sync-status';
 export * from './protocol';
 export * from './workstation';
 export * from './character-catalog';

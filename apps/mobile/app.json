@@ -2,21 +2,21 @@
   "expo": {
     "name": "ClassMemo",
     "slug": "classmemo",
-    "version": "0.2.2",
+    "version": "0.2.3",
     "scheme": "classmemo",
     "icon": "./assets/icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "buildNumber": "3",
+      "buildNumber": "4",
       "bundleIdentifier": "site.classmemo.mobile",
       "infoPlist": {
         "NSLocalNetworkUsageDescription": "连接您在局域网中配置的本地模型服务，处理课堂记录和题目。",
         "NSAppTransportSecurity": { "NSAllowsLocalNetworking": true }
       }
     },
-    "android": { "package": "site.classmemo.mobile", "versionCode": 3 },
+    "android": { "package": "site.classmemo.mobile", "versionCode": 4 },
     "plugins": [
       "./plugins/with-photo-extension.cjs",
       ["expo-sharing", {"ios": {"enabled": true, "appGroupId": "group.site.classmemo.mobile", "activationRule": {"supportsImageWithMaxCount": 50}}}],

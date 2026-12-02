@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
 import { MARK_COLLECTION, workstationId, WORKBENCH_NAMESPACE, type Entity } from '@classmemo/shared';
-import { serveHomework } from './homework-service';
+import { enrollmentFilename, serveHomework } from './homework-service';
 import { seal, unseal } from './homework-wire';
 
 async function fixture() {
@@ -77,6 +77,22 @@ it('projects only authorized assignment and roster, merges disjoint offline edit
   const revisions = [...rows.values()].map((e) => e.revision);
   expect((await serveHomework(mock, scope, [change])).conflicts).toEqual([]);
   expect([...rows.values()].map((e) => e.revision)).toEqual(revisions);
+});
+it('names registration files by the stored class, assignment and date using a portable single path component', async () => {
+  const { scope, mock, rows } = await fixture();
+  expect(await enrollmentFilename(mock, scope)).toBe('作业登记-一班-练习册-2026-11-29.cmhomework');
+  const previous = [...rows.values()].find(row => row.data.collection === 'hw')!;
+  const old = previous.data.value as { id: string; cid: string; date: string; st: object };
+  const next = { ...old, id: 'another', cid: 'two', title: '练习册' };
+  const key = 'id:another:0', id = await workstationId('extension', 'hw', key);
+  rows.set(id, { ...previous, id, data: { ...previous.data, key, classId:'two', value: next } });
+  const second = { classId:'two', assignmentId:'another' };
+  expect(await enrollmentFilename(mock, second)).toBe('作业登记-二班-练习册-2026-11-29.cmhomework');
+  next.title = '../秘密\\A:*?<>|' + '练'.repeat(300);
+  const filename = await enrollmentFilename(mock, second);
+  expect(filename).not.toMatch(/[<>:"/\\|?*]/);
+  expect(Buffer.byteLength(filename)).toBeLessThan(255);
+  await expect(enrollmentFilename(mock, { ...second, classId:'one' })).rejects.toThrow();
 });
 it('guards student membership inside the same transaction as a status write', async () => {
   const { scope, mock, moveDuringWrite, rows } = await fixture();

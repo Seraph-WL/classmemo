@@ -6,7 +6,7 @@ const developmentNonce = randomBytes(24).toString('base64');
 export default defineConfig({
   main: {
     plugins: [externalizeDepsPlugin({ exclude: ['@classmemo/shared'] })],
-    build: { outDir: 'dist/main', rollupOptions: { input: { index: resolve('electron/main.ts'), 'document-worker': resolve('electron/document-worker.ts') }, output: { format: 'cjs', entryFileNames: '[name].cjs' } } },
+    build: { outDir: 'dist/main', rollupOptions: { input: { index: resolve('electron/main.ts'), 'document-worker': resolve('electron/document-worker.ts'), 'offline-reading': resolve('src/workstation/offline-reading.ts') }, output: { format: 'cjs', entryFileNames: '[name].cjs' } } },
   },
   preload: {
     plugins: [externalizeDepsPlugin({ exclude: ['@classmemo/shared'] })],

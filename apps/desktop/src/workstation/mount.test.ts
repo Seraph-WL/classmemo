@@ -120,6 +120,28 @@ it("keeps the class picker open while syncing and reloads after dismissal", asyn
   expect(f.upstream.S.classes[0].name).toBe("新的班名");
 });
 
+it("preserves a focused select option during refresh and applies new data on dismissal", async () => {
+  const f = setup();
+  mounted = await mountWorkstation(f.bridge, () => {}, f.upstream);
+  const select = document.createElement("select");
+  const option = new Option("本学期考试");
+  option.tabIndex = -1;
+  select.append(option);
+  document.getElementById("main")!.append(select);
+  option.focus();
+  expect(document.activeElement).toBe(option);
+  const original = f.rows.get("c1")!;
+  f.rows.set("c1", { ...original, revision: 2, data: { name: "新班名" } });
+  f.emit({ type: "entity.changed" });
+  await mounted.refresh();
+  expect(option.isConnected).toBe(true);
+  expect(f.upstream.S.classes[0].name).toBe("一班");
+  const rendered = f.nextRender();
+  option.blur();
+  await rendered;
+  expect(f.upstream.S.classes[0].name).toBe("新班名");
+});
+
 it("applies incoming data even when a live indicator keeps changing inside the workspace", async () => {
   const f = setup();
   mounted = await mountWorkstation(f.bridge, () => {}, f.upstream);

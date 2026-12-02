@@ -24,7 +24,10 @@ async function verifyDockPicker(page, application, chooser, title) {
       assert(box.text.includes(title) && box.clipped && box.ellipsis === 'ellipsis', JSON.stringify({ width, ...box }));
       assert(box.readable >= 80 && box.gap >= 4, 'room for a readable label and a separate arrow at ' + width + 'px');
       await page.mouse.click(box.x, box.y);
-      await page.waitForFunction(() => !!document.querySelector('#dock select:open'));
+      await chooser.locator('option:checked').waitFor({state: 'visible'});
+      // A background refresh must leave the teacher's open list and its focused option in place.
+      await page.evaluate(() => window.classmemoWorkbench.refresh());
+      assert(await chooser.evaluate(select => select.matches(':open')), 'sync preserves the open picker');
       const option = await chooser.locator('option:checked').boundingBox();
       assert(option && option.x >= 0 && option.x + option.width <= width + 1);
       assert((await chooser.locator('option:checked').textContent()).includes(title));

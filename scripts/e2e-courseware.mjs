@@ -69,21 +69,31 @@ try {
   await page.getByRole('button', { name: '展示下一页' }).click();
   await viewer.getByRole('heading', { name: '课堂练习 2' }).waitFor();
   await page.getByRole('button', { name: '结束展示' }).click();
-  const exportLesson = async (format, toast) => {
-    const path = join(workspace, 'lesson.' + format);
+  const exportLesson = async (format, toast, withNotes = false) => {
+    const path = join(workspace, (withNotes ? 'teacher' : 'student') + '.' + format);
     await application.evaluate(({dialog}, filePath) => {
       dialog.showSaveDialog = async () => ({filePath, canceled:false});
     }, path);
     await page.getByRole('button', {name:'导出课件', exact:true}).click();
     await page.getByLabel('文件格式').selectOption(format);
+    if (format === 'pptx') {
+      const notes = page.getByRole('checkbox', {name: '附上教师备注和参考答案'});
+      assert.equal(await notes.isChecked(), false);
+      if (withNotes) await notes.check();
+    }
     await page.getByRole('button', {name:'导出 ' + format.toUpperCase(), exact:true}).click();
     await page.getByText(toast, {exact:true}).waitFor();
     return path;
   };
-  const zip = await JSZip.loadAsync(await readFile(await exportLesson('pptx', '可编辑课件已导出')));
+  const zip = await JSZip.loadAsync(await readFile(await exportLesson('pptx', '教师版课件已导出', true)));
   assert((await zip.file('ppt/slides/slide2.xml').async('string')).includes('<m:f>'));
   assert((await zip.file('ppt/notesSlides/notesSlide2.xml').async('string')).includes('52 张'));
   assert(Object.keys(zip.files).some(path => path.startsWith('ppt/media/') && !zip.files[path].dir));
+  const classroomZip = await JSZip.loadAsync(await readFile(await exportLesson('pptx', 'PPTX 学生课件已导出')));
+  const classroomXml = await Promise.all(classroomZip.file(/\.xml$/i).map(part => part.async('string')));
+  assert(!/52 张|参考答案/.test(classroomXml.join('')), 'a shared classroom PC receives no teacher notes');
+  assert((await classroomZip.file('ppt/slides/slide2.xml').async('string')).includes('<m:f>'));
+  assert(Object.keys(classroomZip.files).some(path => path.startsWith('ppt/media/') && !classroomZip.files[path].dir));
   const html = await readFile(await exportLesson('html', 'HTML 学生课件已导出'), 'utf8');
   assert(html.includes('data:font/woff2;base64,') && html.includes('data:image/png;base64,') && html.includes('<mfrac>'));
   assert(!/52 张|参考答案/.test(html));

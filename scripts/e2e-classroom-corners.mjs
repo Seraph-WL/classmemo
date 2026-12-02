@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { basename, join, resolve } from 'node:path';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { pathToFileURL } from 'node:url';
+import { chromium } from 'playwright';
 import { closeDesktop, launchDesktop } from './fixtures/desktop-session.mjs';
 import { switchClass } from './fixtures/class-switcher.mjs';
 
@@ -115,7 +117,7 @@ try {
   await dialog.locator('article').getByText(/On Monday, Mei counted/).waitFor();
   await screenshot('英语角');
   const opening = application.waitForEvent('window');
-  await dialog.locator('article').getByRole('button', {name:'投屏领读'}).click();
+  await dialog.locator('article').getByRole('button', {name:'打开领读窗口'}).click();
   const screen = await opening;
   const prompt = screen.locator('[data-line]');
   await prompt.getByText(/^On Monday, Mei counted/).waitFor();
@@ -134,9 +136,33 @@ try {
   await page.evaluate(() => window.classmemo.closeClassroom());
   await dialog.getByRole('button', {name:'情景对话',exact:true}).click();
   await dialog.getByText('用自己的英文领读').click();
+  const customPane = dialog.locator('[data-custom-reading]');
   await dialog.getByLabel('领读正文').fill('Good morning!\nRead together.');
+  const portable = join(temp, '英语早读.html');
+  await application.evaluate(({ dialog }, path) => { dialog.showSaveDialog = async () => ({canceled:false, filePath:path}); }, portable);
+  await customPane.getByRole('button', {name:'导出离线领读'}).click();
+  await customPane.getByText(/已保存。把 HTML 文件带到教室/).waitFor();
+  const html = await readFile(portable, 'utf8');
+  assert(!html.includes('蔡欣然') && !html.includes('初二（3）班'));
+  const browser = await chromium.launch({channel:process.env.CLASSMEMO_TEST_BROWSER_CHANNEL});
+  try {
+    const context = await browser.newContext({offline:true});
+    const board = await context.newPage();
+    const network = [];
+    board.on('request', request => { if (/^https?:/.test(request.url())) network.push(request.url()); });
+    await board.goto(pathToFileURL(portable).href);
+    assert.deepEqual(await board.locator('li').allTextContents(), ['Good morning!', 'Read together.']);
+    await board.getByRole('button', {name:'开始领读'}).click();
+    await board.getByRole('button', {name:'下一句'}).click();
+    await board.locator('[data-line]').getByText('Read together.').waitFor();
+    await board.getByRole('button', {name:'结束领读'}).click();
+    await board.getByText('已结束领读').waitFor();
+    assert.deepEqual(network, []);
+    assert.equal(await board.evaluate(() => typeof window.classmemo), 'undefined');
+    console.log('Exported English reading opened offline in a standalone browser, with no bridge or network requests.');
+  } finally { await browser.close(); }
   const nextOpening = application.waitForEvent('window');
-  await dialog.getByRole('button', {name:'投屏这段英文'}).click();
+  await customPane.getByRole('button', {name:'打开领读窗口'}).click();
   const custom = await nextOpening;
   await custom.locator('[data-line]').getByText('Good morning!').waitFor();
   await page.evaluate(() => window.classmemo.closeClassroom());
@@ -180,6 +206,47 @@ try {
   await openCorner('英语角');
   await dialog.getByRole('button', { name: '我的资料', exact: true }).click();
   await dialog.locator('[data-file-detail] img').waitFor();
+  await closeCorner();
+  const device = await page.evaluate(() => window.classmemo.classroomDisplays());
+  if (!device.extended) {
+    await page.locator('[data-act="cm-classroom"]').click();
+    const tools = page.getByRole('dialog', {name:'课堂工具'});
+    await tools.getByText('教室设备怎么连接？').click();
+    await tools.getByRole('checkbox', {name:'镜像授课时遮住教师工作台'}).check();
+    assert.equal((await page.evaluate(() => window.classmemo.classroomDisplays())).shielded, false, 'enabling the option only arms protection for the next presentation');
+    const opening = application.waitForEvent('window');
+    await tools.getByRole('button', {name:'全屏展示座位表'}).click();
+    const viewer = await opening;
+    await viewer.getByRole('button', {name:'退出全屏'}).waitFor();
+    await viewer.close();
+    const shield = page.getByRole('dialog', {name:'教师工作台已遮住'});
+    await shield.waitFor();
+    await assert.rejects(page.evaluate(() => window.classmemo.openQuickNote()), /教师工作台正在遮挡/);
+    await page.keyboard.press('Escape');
+    await shield.waitFor();
+    await shield.getByRole('button', {name:'已停止镜像，返回工作台'}).press('Enter');
+    await shield.waitFor({state:'detached'});
+    // Fail the actual publication IPC before a public window exists. This reproduces
+    // a rejected open even when the window manager sends no close notification.
+    await application.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('classmemo:present-classroom');
+      ipcMain.handleOnce('classmemo:present-classroom', () => { throw Error('simulated desktop display failure'); });
+    });
+    await page.locator('[data-act="cm-classroom"]').click();
+    await tools.getByRole('button', {name:'全屏展示座位表'}).click();
+    await shield.getByRole('status').filter({hasText:'学生展示未能打开。教师工作台仍已遮住。'}).waitFor();
+    const afterFailure = await page.evaluate(() => window.classmemo.classroomDisplays());
+    assert.equal(afterFailure.shielded, true);
+    assert.equal(afterFailure.viewer, 'closed');
+    await assert.rejects(page.evaluate(() => window.classmemo.openQuickNote()), /教师工作台正在遮挡/);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Enter');
+    await shield.waitFor();
+    await shield.getByRole('button', {name:'已停止镜像，返回工作台'}).press('Enter');
+    await shield.waitFor({state:'detached'});
+    assert.equal((await page.evaluate(() => window.classmemo.classroomDisplays())).shielded, false);
+    console.log('Mirror shield stayed in place after the viewing window closed; private quick note blocked until explicit return.');
+  }
   assert.deepEqual(errors, []);
   console.log('Reading corners passed desktop/mobile layout, native import, PDF rendering, class isolation and offline backup restore.');
 } finally {

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, Notification, protocol, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, Notification, protocol, screen, shell, Tray } from 'electron';
 import { existsSync, readFileSync } from 'node:fs';
 import { writeFile, mkdir, mkdtemp, rm, readFile, stat } from 'node:fs/promises';
 import { join, resolve, dirname, basename } from 'node:path';
@@ -6,11 +6,12 @@ import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import type { AppEvent, Attachment, Entity, PaperData, QuestionData } from '@classmemo/shared';
 import { HomeworkHost } from './homework-host';
+import { enrollmentFilename } from './homework-service';
 import { DesktopTeacherCollaboration } from './teacher-collaboration';
 import { enrollmentPath, openHomeworkTerminal, terminalIPC } from './homework-terminal';
 import { ClassroomWindow } from './classroom-window';
 import { WorkerClient } from './worker-client';
-import { createRecorderImporter, recordingExtensions } from './recorder-import';
+import { createRecordFileImporter, photoExtensions, recordingExtensions } from './recorder-import';
 import { autoUpdater } from 'electron-updater';
 import { createQuickNote } from './quick-note';
 import { registerShortcuts } from './shortcuts';
@@ -35,6 +36,7 @@ app.setName('ClassMemo');
 if (process.platform === 'win32') app.setAppUserModelId('app.classmemo.desktop');
 let window: BrowserWindow | null = null;
 let classroom: ClassroomWindow | undefined;
+let teacherShielded = false;
 let tray: Tray | undefined;
 let homeworkHost: HomeworkHost | undefined;
 let teacherCollaboration: DesktopTeacherCollaboration | undefined;
@@ -352,11 +354,11 @@ async function ready() {
     trusted(event);
     if (!scope || typeof scope.classId !== 'string' || typeof scope.assignmentId !== 'string' || !['issue','revoke'].includes(action)) throw Error('作业授权无效。');
     if (action === 'revoke') {
-      const answer = await dialog.showMessageBox(window!, {type:'question', message:'撤销此项作业的全部课代表授权？', detail:'已登记的数据保留。教室电脑上尚未上传的登记将无法同步。', buttons:['取消','撤销授权'], defaultId:0, cancelId:0});
+      const answer = await dialog.showMessageBox(window!, {type:'question', message:'撤销此项作业的全部课代表授权？', detail:'教室电脑尚未传回的登记将无法同步。已发出的文件和名单副本仍在原处。', buttons:['取消','撤销授权'], defaultId:0, cancelId:0});
       if (answer.response !== 1) return {cancelled:true};
       await homeworkHost!.revoke(scope);
     } else {
-      const target = await dialog.showSaveDialog(window!, {title:'保存课代表登记入口', defaultPath:'课代表作业登记.cmhomework', filters:[{name:'ClassMemo 作业登记',extensions:['cmhomework']}]});
+      const target = await dialog.showSaveDialog(window!, {title:'保存课代表登记入口', defaultPath:await enrollmentFilename(worker, scope), filters:[{name:'ClassMemo 作业登记',extensions:['cmhomework']}]});
       if (target.canceled || !target.filePath) return {cancelled:true};
       await homeworkHost!.issue(scope, target.filePath);
     }
@@ -400,9 +402,21 @@ async function ready() {
     if (action !== 'status' && action !== 'install' && action !== 'remove') throw Error('未知的识别包操作。');
     return managePaddleOcr(action);
   });
-  const importRecordings = createRecorderImporter(worker, async () => {
+  const importRecordings = createRecordFileImporter(worker, async () => {
     const result = await dialog.showOpenDialog(window!, { title: '导入录音', properties: ['openFile', 'multiSelections'], filters: [{ name: '录音文件', extensions: recordingExtensions }] });
     return result.canceled ? [] : result.filePaths;
+  }, 'audio');
+  const importPhotos = createRecordFileImporter(worker, async () => {
+    const result = await dialog.showOpenDialog(window!, {
+      title: '导入照片', properties: ['openFile', 'multiSelections'],
+      message: '可多选已复制到电脑的照片。HEIC 可先用「预览」打开，从「文件 → 导出」选 JPEG。',
+      filters: [{ name: '照片（HEIC 请先导出为 JPEG）', extensions: photoExtensions }],
+    });
+    return result.canceled ? [] : result.filePaths;
+  }, 'photo');
+  ipcMain.handle('classmemo:import-photos', (event, context, retryToken) => {
+    trusted(event);
+    return importPhotos(context, retryToken);
   });
   ipcMain.handle('classmemo:import-recordings', (event, context, retryToken) => {
     trusted(event);
@@ -448,9 +462,14 @@ async function ready() {
   ipcMain.handle('classmemo:save-attachment-copy', (event, id) => { trusted(event); return exportResourceFile(worker, window!, id); });
   ipcMain.handle('classmemo:export-courseware', async (event, data, format: unknown = 'pptx') => {
     trusted(event); validateDeck(data);
-    if (format !== 'pptx' && format !== 'pdf' && format !== 'html') throw Error('课件导出格式无效。');
-    const name = { pptx: 'PowerPoint 教师课件', pdf: 'PDF 学生课件', html: 'HTML 离线课件' }[format];
-    const selected = await dialog.showSaveDialog(window!, { title: '导出' + name, defaultPath: (data.title.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_') || '课件') + '.' + format, filters: [{ name, extensions: [format] }] });
+    if (format !== 'pptx' && format !== 'student-pptx' && format !== 'pdf' && format !== 'html') throw Error('课件导出格式无效。');
+    const extension = format === 'student-pptx' ? 'pptx' : format;
+    const edition = format === 'pptx' ? '教师备注版' : '课堂版';
+    const title = Array.from(data.title.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')).slice(0, 52).join('') || '课件';
+    const selected = await dialog.showSaveDialog(window!, {
+      title: '导出' + edition + '课件', defaultPath: title + '-' + edition + '.' + extension,
+      filters: [{ name: extension.toUpperCase() + ' 课件', extensions: [extension] }],
+    });
     if (selected.canceled || !selected.filePath) return { cancelled: true };
     const { saveCourseware } = await import('./courseware');
     await saveCourseware(selected.filePath, data, readAttachmentDataUrl, format);
@@ -476,6 +495,23 @@ async function ready() {
       window.webContents.send('classmemo:classroom-open', open);
     }
   });
+  screen.on('display-metrics-changed', () => classroom?.displayLayoutChanged(window?.getBounds()));
+  screen.on('display-removed', (_event, removed) => classroom?.displayRemoved(removed.id));
+  ipcMain.handle('classmemo:classroom-displays', event => { trusted(event); return {...classroom!.displays(window!.getBounds()), shielded:teacherShielded}; });
+  ipcMain.handle('classmemo:classroom-shield', (event, enabled) => {
+    trusted(event);
+    if (typeof enabled !== 'boolean') throw Error('遮挡选项无效。');
+    teacherShielded = enabled;
+    if (enabled) {
+      const quickUrl = new URL('quick-note.html', appUrl).href;
+      for (const win of BrowserWindow.getAllWindows()) if (win.webContents.getURL() === quickUrl) win.hide();
+    }
+  });
+  ipcMain.handle('classmemo:export-reading', async (event, title, sentences) => {
+    trusted(event);
+    const { exportReading } = await import('./offline-reading-file');
+    return exportReading(window!, title, sentences, join(__dirname, 'offline-reading.cjs'));
+  });
   ipcMain.handle('classmemo:present-classroom', (event, snapshot, mode) => {
     trusted(event);
     if (quitting) throw new Error('ClassMemo 正在退出。');
@@ -489,6 +525,7 @@ async function ready() {
   });
   bootWindow();
   const quickNote = createQuickNote(worker, new URL('quick-note.html', appUrl).href, () => !quitting && !updates?.installing, target => {
+    if (teacherShielded) throw Error('教师工作台正在遮挡。先停止镜像并返回工作台，再打开随手记。');
     if (classroom?.coversDisplay(target.getBounds())) throw Error('当前屏幕正在全屏向学生展示。结束全屏后即可随手记。');
   });
   async function openQuickNote() {

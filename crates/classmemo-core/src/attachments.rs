@@ -185,19 +185,34 @@ pub fn import(c: &Connection, root: &Path, path: &Path) -> Result<Value> {
     }
     result
 }
-/// Save one external recording and its inbox record together, without starting ASR.
-pub fn import_recording(c: &mut Connection, root: &Path, device: &str, p: &Value) -> Result<Value> {
+/// Save a chosen original and its draft in one transaction with no automatic processing.
+pub fn import_record_file(c: &mut Connection, root: &Path, device: &str, p: &Value, photo: bool) -> Result<Value> {
     let path = Path::new(validation::required_str(p, "path")?);
     if fs::metadata(path)
         .context("Cannot read selected attachment")?
         .len()
         == 0
     {
+        if photo { bail!("照片文件为空，请重新从手机复制原图。"); }
         bail!("录音文件为空，请先在录音笔上完成保存。");
+    }
+    if photo {
+        let mut header = Vec::with_capacity(14);
+        File::open(path)?.take(14).read_to_end(&mut header)?;
+        let valid = match mime_guess::from_path(path).first_raw() {
+            Some("image/png") => header.starts_with(b"\x89PNG\r\n\x1a\n"),
+            Some("image/jpeg") => header.starts_with(&[0xff, 0xd8, 0xff]),
+            Some("image/webp") => header.starts_with(b"RIFF") && header.get(8..12) == Some(b"WEBP"),
+            Some("image/bmp") => header.len() >= 14 && header.starts_with(b"BM"),
+            Some("image/gif") => header.starts_with(b"GIF87a") || header.starts_with(b"GIF89a"),
+            _ => false,
+        };
+        if !valid { bail!("无法识别这张照片。请打开原图检查，或导出为 JPG、PNG 后再试。"); }
     }
     let tx = c.transaction()?;
     let file: Attachment = serde_json::from_value(import(&tx, root, path)?)?;
-    let id = format!("rec_{}", file.sha256);
+    let prefix = if photo { "photo" } else { "rec" };
+    let id = format!("{prefix}_{}", file.sha256);
     // Match older imports too, even if the teacher renamed the record or filed it in another class.
     let prior = tx.query_row(
         "SELECT e.id, e.deleted_at FROM entities e WHERE e.kind='record' AND
@@ -212,6 +227,9 @@ pub fn import_recording(c: &mut Connection, root: &Path, device: &str, p: &Value
         );
     }
     let mut data = json!({"title":file.name,"text":"","source":"import","status":"draft","attachmentId":file.id});
+    if photo {
+        data["attachmentKind"] = json!("photo");
+    }
     if let Ok(modified) = path.metadata().and_then(|m| m.modified()) {
         data["fileModifiedAt"] = json!(chrono::DateTime::<chrono::Utc>::from(modified)
             .to_rfc3339_opts(chrono::SecondsFormat::Millis, true));

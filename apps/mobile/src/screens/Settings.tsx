@@ -23,6 +23,7 @@ import {
   Trash2,
   Volume2,
 } from "lucide-react-native";
+import { syncStatusLabel } from "@classmemo/shared";
 import type {
   Capability,
   Entity,
@@ -112,9 +113,7 @@ export function SettingsSheet() {
             <View style={ui.grow}>
               <Text style={ui.heading}>多设备同步</Text>
               <Text style={[ui.small, { marginTop: 5 }]}>
-                {app.sync?.enabled
-                  ? `${app.sync.pending} 项待同步 · ${app.sync.conflicts} 项冲突`
-                  : "连接自己的 WebDAV 或 S3 存储"}
+                {syncStatusLabel(app.sync)}
               </Text>
             </View>
             <ChevronRight size={17} color={colors.muted} />
@@ -617,7 +616,7 @@ function ProviderEditor({ original }: { original?: ProviderProfile }) {
   );
 }
 
-function SyncSheet() {
+export function SyncSheet() {
   const { colors, ui } = useTheme();
   const app = useMobile();
   const status = useResource<SyncStatus>("sync-screen", () =>
@@ -723,7 +722,7 @@ function SyncSheet() {
           ? result.error || "同步未完成"
           : result.conflicts
             ? `同步已处理，有 ${result.conflicts} 项冲突需要确认`
-            : "同步已完成",
+            : syncStatusLabel(result),
       );
     }
   };
@@ -735,7 +734,7 @@ function SyncSheet() {
   return (
     <Sheet
       title="多设备同步"
-      subtitle="先在本机保存，再同步变更与附件。"
+      subtitle="手机和自己的教师电脑连接同一存储空间，可分开联网同步。"
       onClose={close}
       busy={op.busy}
       footer={
@@ -744,6 +743,7 @@ function SyncSheet() {
             style={ui.grow}
             icon={RefreshCw}
             busy={op.busy}
+            disabled={!status.data?.enabled || dirty || status.data.status === "syncing"}
             onPress={sync}
           >
             立即同步
@@ -763,13 +763,10 @@ function SyncSheet() {
       <Card>
         <View style={[ui.row, ui.between]}>
           <Text style={ui.heading}>
-            {status.data?.enabled ? "同步已启用" : "仅在本机使用"}
+            {syncStatusLabel(status.data)}
           </Text>
-          <Badge tone={status.data?.status === "error" ? "orange" : "green"}>
-            {status.data?.status === "syncing"
-              ? "同步中"
-              : `${status.data?.pending || 0} 项待同步`}
-          </Badge>
+          {status.data?.enabled && status.data.config?.syncAttachments === false &&
+            <Badge tone="orange">仅同步记录</Badge>}
         </View>
         <Text style={ui.small}>
           最近同步：
@@ -777,9 +774,9 @@ function SyncSheet() {
             ? formatDate(status.data.lastSyncedAt)
             : "尚未同步"}
         </Text>
-        <Text selectable style={ui.small}>
-          设备：{status.data?.deviceId || "读取中"}
-        </Text>
+        <Text style={ui.small}>{status.data?.enabled
+          ? "手机在前台时自动收发。电脑需打开 ClassMemo 并同步，才能看到手机新增的记录。"
+          : "手机可单独记课。需要在自己的电脑查看时，在两端填写相同的存储地址与目录。"}</Text>
         <ErrorNotice error={status.error || status.data?.error} />
       </Card>
       <Toggle
@@ -873,7 +870,7 @@ function SyncSheet() {
         onChangeText={(passphrase) => setSecrets({ ...secrets, passphrase })}
         autoCapitalize="none"
         placeholder="留空保留已有口令"
-        hint="各设备使用相同口令，并自行妥善保留。"
+        hint="各设备使用相同口令。首次连接时留空，存储空间中的记录与附件将不加密。"
       />
       <Toggle
         label="同步原始录音、图片和文档附件"

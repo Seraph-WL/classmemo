@@ -250,7 +250,7 @@ export function AttachmentView({ id }: { id: string }) {
     return (
       <div className="info-box warning">
         <Info />
-        原始附件不在此设备，请同步附件后重试。
+        原始附件尚未到这台电脑。请在电脑和来源设备开启附件同步，联网后重新同步。
       </div>
     );
   const isAudio =

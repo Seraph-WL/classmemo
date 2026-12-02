@@ -1,3 +1,4 @@
+import { syncStatusLabel } from "@classmemo/shared";
 import { Component, useEffect, useState, type ReactNode } from "react";
 import {
   BookMarked,
@@ -279,13 +280,7 @@ function Workspace() {
                 className={`status-dot ${app.sync?.status === "error" || app.sync?.conflicts ? "warning" : ""}`}
               />
               <span>
-                {app.sync?.status === "syncing"
-                  ? "同步中"
-                  : app.sync?.conflicts
-                    ? `${app.sync.conflicts} 项冲突`
-                    : app.sync?.enabled
-                      ? "同步已启用"
-                      : "本地优先"}
+                {syncStatusLabel(app.sync, true)}
               </span>
             </button>
           </div>

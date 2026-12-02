@@ -18,20 +18,7 @@ import {
 import type { WorkerClient } from './worker-client';
 
 export class GrantUnavailable extends Error {}
-export async function serveHomework(
-  worker: Pick<WorkerClient, 'request'>,
-  scope: HomeworkScope,
-  edits: unknown,
-): Promise<HomeworkReply> {
-  if (
-    !Array.isArray(edits) ||
-    edits.length > 1000 ||
-    edits.some(
-      (e) => !e || typeof e.id !== 'string' || typeof e.version !== 'string' || !isMark(e.before) || !isMark(e.after),
-    ) ||
-    new Set(edits.map((e) => e.id)).size !== edits.length
-  )
-    throw new Error('登记清单无效。');
+async function readAssignment(worker: Pick<WorkerClient, 'request'>, scope: HomeworkScope) {
   const metadataId = await homeworkEntityId(scope.assignmentId);
   const metadata = await worker.request<Entity | null>('entity.get', { id: metadataId });
   const assignment = metadata && homeworkData(metadata);
@@ -47,6 +34,34 @@ export async function serveHomework(
     cls = await worker.request<Entity | null>('entity.get', { id: cid });
   if (!cls || cls.kind !== 'class' || cls.deletedAt || workbenchRawId(cls) !== scope.classId)
     throw new GrantUnavailable();
+  return { metadata, assignment, cid, cls };
+}
+
+export async function enrollmentFilename(worker: Pick<WorkerClient, 'request'>, scope: HomeworkScope) {
+  const { assignment, cls } = await readAssignment(worker, scope);
+  const part = (text: string) => {
+    const chars = Array.from(text.replace(/[<>:"/\\|?*\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g, '_').trim());
+    return chars.length <= 24 ? chars.join('') : chars.slice(0, 12).join('') + '…' + chars.slice(-11).join('');
+  };
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(assignment.date) ? assignment.date : '';
+  return ['作业登记', part(String(cls.data.name)), part(assignment.title), date].filter(Boolean).join('-') + '.cmhomework';
+}
+
+export async function serveHomework(
+  worker: Pick<WorkerClient, 'request'>,
+  scope: HomeworkScope,
+  edits: unknown,
+): Promise<HomeworkReply> {
+  if (
+    !Array.isArray(edits) ||
+    edits.length > 1000 ||
+    edits.some(
+      (e) => !e || typeof e.id !== 'string' || typeof e.version !== 'string' || !isMark(e.before) || !isMark(e.after),
+    ) ||
+    new Set(edits.map((e) => e.id)).size !== edits.length
+  )
+    throw new Error('登记清单无效。');
+  const { metadata, assignment, cid, cls } = await readAssignment(worker, scope);
   const read = worker.request.bind(worker);
   const [students, marks] = await Promise.all([
     allHomeworkRows(read, { kind: 'student', classId: cid }),

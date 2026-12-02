@@ -39,7 +39,7 @@ function showReading(page: HTMLElement, entry: Reading, shelf: string, className
   }
   if (entry.lang === 'en') {
     const button = document.createElement('button');
-    button.type = 'button'; button.className = 'btn btn-dark btn-sm'; button.textContent = '投屏领读';
+    button.type = 'button'; button.className = 'btn btn-dark btn-sm'; button.textContent = '打开领读窗口';
     page.append(button);
     const status = text(page, 'p', '', 'cm-hint');
     status.setAttribute('role', 'status');
