@@ -87,6 +87,14 @@ function layoutColumns(layout: JsonObject | undefined, count: number, fallback: 
   return numberOr(layout?.groups, 0) * numberOr(layout?.per, 0) || fallback;
 }
 const dateOf = (value: unknown, fallback = '1970-01-01') => /^\d{4}-\d{2}-\d{2}$/.test(String(value || '')) ? String(value) : fallback;
+function observationDay(timestamp: string) {
+  // Native records are saved in UTC. Dates written by teachers and explicit offsets already carry their calendar day.
+  if (!timestamp.endsWith('Z')) return timestamp.slice(0, 10);
+  const instant = new Date(timestamp);
+  if (!Number.isFinite(instant.getTime())) return '';
+  const month = String(instant.getMonth() + 1).padStart(2, '0');
+  return `${instant.getFullYear()}-${month}-${String(instant.getDate()).padStart(2, '0')}`;
+}
 const total = (row: unknown) => Object.values(object(row)).filter((value): value is number => typeof value === 'number' && Number.isFinite(value)).reduce((sum, value) => sum + value, 0);
 const scorePresent = (row: unknown) => Object.values(object(row)).some(value => typeof value === 'number' && Number.isFinite(value));
 const examFull = (exam: JsonObject) => array(exam.parts).reduce((sum, part) => sum + Math.max(0, numberOr(part.full, 0)), 0) || 100;
@@ -235,8 +243,9 @@ export function entitiesToWorkbench(defaultState: WorkbenchState, all: Entity[])
     }
     if (e.kind === 'event' && d.studentId) {
       Object.assign(value, { id: rawId(e), sid: upstreamId('student', d.studentId), text: d.summary });
-      if (!m) { value.type = '其他'; value.date = text(d.occurredAt, e.updatedAt).slice(0, 10); }
-      else if (d.occurredAt) value.date = String(d.occurredAt).slice(0, 10);
+      if (d.recordId && !value.source) value.source = 'classmemo-observation';
+      if (!m) value.type = '其他';
+      if (d.occurredAt || !m) value.date = observationDay(text(d.occurredAt, e.updatedAt));
       if (d.classId && (has(raw, 'cid') || !m)) value.cid = upstreamId('class', d.classId);
       if (!d.classId) delete value.cid;
       push('records', value, index);

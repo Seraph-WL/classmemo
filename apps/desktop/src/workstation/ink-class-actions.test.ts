@@ -126,6 +126,9 @@ it('filters classroom selections across poetry and prose and keeps the current s
   const filter = document.querySelector<HTMLButtonElement>('[data-curriculum-filter]')!;
   const titles = () => [...document.querySelectorAll('.cm-reading-list b')].map(node => node.textContent);
   const tab = (name: string) => document.querySelector<HTMLButtonElement>('[data-corner-tab="' + name + '"]')!.click();
+  expect(titles()).toHaveLength(5);
+  expect(document.querySelector('[data-corner-tab="书架精选"]')?.getAttribute('aria-pressed')).toBe('true');
+  tab('古诗词');
   const all = titles();
   expect(filter.hidden).toBe(false);
   filter.click();

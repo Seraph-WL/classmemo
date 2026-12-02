@@ -1,0 +1,10 @@
+.cm-parent-evidence { margin-block: 14px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.cm-evidence-head, .cm-evidence-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.cm-evidence-head { justify-content: space-between; }
+.cm-evidence-head select.sel { width: auto; }
+.cm-evidence-list { max-height: min(30vh, 250px); overflow-y: auto; overscroll-behavior: contain; margin-block: 6px; }
+.cm-evidence-list label { display: flex; align-items: flex-start; gap: 9px; padding: 7px 2px; cursor: pointer; }
+.cm-evidence-list input { flex: none; margin-top: 3px; }
+.cm-evidence-list label span { display: block; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.cm-evidence-list small, .cm-evidence-foot span, .cm-evidence-list p { color: var(--muted); }
+.cm-evidence-foot button[hidden] { display: none; }

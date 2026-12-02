@@ -165,7 +165,13 @@ async function verifyDailyRail() {
 try {
   await open(); await viewport(1200);
   await page.locator('[data-m="demo"]').click(); await page.locator('[data-act="w-go"]').click();
-  await page.locator('#stage .scene-svg').waitFor(); await page.evaluate(()=>window.classmemoWorkbench.flush());
+  await page.locator('#stage .scene-svg').waitFor();
+  // Drain the demo import before measuring the profile or focusing the divider.
+  // Its SQLite change notification can otherwise replace the entire sidebar.
+  await page.evaluate(async () => {
+    await window.classmemoWorkbench.flush();
+    await window.classmemoWorkbench.refresh();
+  });
   await widthIs(200,'wide default'); await labelsVisible(true);
   const classSwitch = page.getByRole('button',{name:/^切换班级/});
   assert.equal(await page.locator('#clsBar button:visible').count(),1);

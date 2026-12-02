@@ -6,7 +6,8 @@ await import('./e2e-classroom.mjs');
 await import('./e2e-english-listening.mjs');
 await import('./e2e-character-library.mjs');
 await import('./e2e-courseware.mjs');
-await import('./e2e-zhiti.mjs');
+await import('./e2e-bank-import.mjs');
+await import('./e2e-product-navigation.mjs');
 await import('./e2e-paper-crop.mjs');
 
 await import('./e2e-homework.mjs');
@@ -15,6 +16,7 @@ await import('./e2e-roster-import.mjs');
 
 await import('./e2e-selects.mjs');
 await import('./e2e-observation-tags.mjs');
+await import('./e2e-parent-evidence.mjs');
 await import('./e2e-quick-note.mjs');
 await import('./e2e-recorder-import.mjs');
 await import('./e2e-recording-permission.mjs');

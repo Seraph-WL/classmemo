@@ -9,6 +9,7 @@ import { useCapturePermission } from "../ui/capture-permission";
 import {
   Check,
   FileAudio,
+  Image as PhotoIcon,
   FilePenLine,
   Info,
   Mic,
@@ -156,7 +157,7 @@ export function RecordsScreen() {
           <Card>
             <View style={[ui.row, ui.between]}>
               <View style={ui.row}>
-                {item.data.source === "text" ? (
+                {item.data.attachmentKind === "photo" ? <PhotoIcon size={17} color={colors.blue} /> : item.data.source === "text" ? (
                   <FilePenLine size={17} color={colors.blue} />
                 ) : (
                   <FileAudio size={17} color={colors.blue} />
@@ -177,11 +178,11 @@ export function RecordsScreen() {
             <Text style={ui.text} numberOfLines={3}>
               {item.data.text ||
                 item.data.transcript ||
-                "原始音频已保存，等待转写。"}
+                (item.data.attachmentKind === "photo" ? "原图已保存，可打开补充说明。" : "原始音频已保存，等待转写。")}
             </Text>
             <Text style={ui.small}>
               {formatDate(item.updatedAt)} ·{" "}
-              {item.data.source === "text"
+              {item.data.attachmentKind === "photo" ? "相册分享" : item.data.source === "text"
                 ? "文字记录"
                 : item.data.source === "recording"
                   ? "课堂录音"
@@ -418,7 +419,8 @@ export function RecordEditor({ original }: { original?: Entity<RecordData> }) {
         onChangeText={(text) => setData({ ...data, text })}
         placeholder="学生的提问、互动，一个值得留意的进步…"
       />
-      {data.attachmentId && (
+      {data.attachmentId && data.attachmentKind === "photo" && <AttachmentBlock id={data.attachmentId} />}
+      {data.attachmentId && data.attachmentKind !== "photo" && (
         <>
           <AttachmentBlock id={data.attachmentId} />
           <Button small icon={RefreshCw} busy={op.busy} onPress={reload}>

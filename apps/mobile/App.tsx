@@ -35,6 +35,7 @@ import {
 } from "./src/ui/context";
 import { MotionSurface, useMotionEnabled } from "./src/ui/Motion";
 import { useTheme } from "./src/ui/theme";
+import { IncomingPhotos } from "./src/screens/IncomingPhotos";
 import { HomeScreen } from "./src/screens/Home";
 import {
   RecordsScreen,
@@ -214,6 +215,7 @@ function Workbench() {
             ) : null}
           </View>
         )}
+        <IncomingPhotos />
         <MotionSurface enabled={motion} transitionKey={app.route.tab}
           style={{ flex: 1 }}
           importantForAccessibility={

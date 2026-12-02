@@ -1,11 +1,13 @@
 import { bridge, errorMessage } from '../api';
 import type { Upstream } from './runtime';
+import { englishSentences, mountReadingLaunch } from './read-aloud-material';
 import { shelves, type Reading } from './readings/shelf';
 import { cornerFiles, importCornerFiles, removeCornerFile, restoreCornerFile, type CornerFile, type CornerKind } from './corner-files';
 import { mountCornerFile } from './corner-file-pane';
 import { escapeMarkup } from './classroom-model';
 
 const filesTab = '我的资料';
+const featured = '书架精选';
 export function cornerTabs(labels: string[], group: string) {
   const tabs = [...labels, filesTab].map(label => '<button type="button" class="btn btn-sm btn-light" data-corner-tab="' +
     escapeMarkup(label) + '"' + (label === filesTab ? ' data-corner-files' : '') + ' aria-pressed="false">' + escapeMarkup(label) + '</button>');
@@ -27,13 +29,21 @@ function text(parent: HTMLElement, tag: string, value: string, style?: string) {
   return el;
 }
 
-function showReading(page: HTMLElement, entry: Reading, shelf: string) {
+function showReading(page: HTMLElement, entry: Reading, shelf: string, className: string) {
   text(page, 'h3', entry.title);
   text(page, 'small', [entry.author, entry.stage, entry.curriculum].filter(Boolean).join(' · '));
   if (shelf === '名著导读') text(page, 'h4', '从这里读起');
   for (const paragraph of entry.paragraphs) {
     const p = text(page, 'p', paragraph, shelf === '古诗词' ? 'cm-verse' : '');
     if (entry.lang) p.lang = entry.lang;
+  }
+  if (entry.lang === 'en') {
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'btn btn-dark btn-sm'; button.textContent = '投屏领读';
+    page.append(button);
+    const status = text(page, 'p', '', 'cm-hint');
+    status.setAttribute('role', 'status');
+    mountReadingLaunch(button, status, className, () => ({ title: entry.title, sentences: englishSentences(entry.paragraphs) }));
   }
   if (entry.question) {
     text(page, 'h4', '读后聊一聊');
@@ -65,7 +75,7 @@ function showReading(page: HTMLElement, entry: Reading, shelf: string) {
   }
 }
 
-type Item = { title: string; subtitle: string; entry?: Reading; file?: CornerFile };
+type Item = { shelf?: string; title: string; subtitle: string; entry?: Reading; file?: CornerFile };
 export function mountCornerReader(host: HTMLElement, u: Upstream, cls: {id: string; name: string}, kind: CornerKind,
   collection: Record<string, Reading[]>, onTab?: (name: string) => void) {
   const desk = host.querySelector<HTMLElement>('.cm-reading-desk')!;
@@ -110,13 +120,14 @@ export function mountCornerReader(host: HTMLElement, u: Upstream, cls: {id: stri
     shelf = name;
     for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.cornerTab === shelf));
     keepTabVisible();
-    desk.hidden = name !== filesTab && !Object.hasOwn(collection, name);
+    desk.hidden = name !== featured && name !== filesTab && !Object.hasOwn(collection, name);
     desk.removeAttribute('data-detail');
     search.value = '';
     message.replaceChildren();
     curriculumFilter.hidden = !((name === '古诗词' || name === '文言文') && collection[name]?.some(entry => entry.curriculum));
     if (!desk.hidden) {
-      search.placeholder = name === filesTab ? '搜索文件名' : '搜篇名、作者或正文';
+      search.placeholder = name === filesTab ? '搜索文件名' : name === featured ? '搜索全部书架' : '搜篇名、作者或正文';
+      search.setAttribute('aria-label', search.placeholder);
       renderList(fileId);
     }
     onTab?.(name);
@@ -128,11 +139,16 @@ export function mountCornerReader(host: HTMLElement, u: Upstream, cls: {id: stri
     const items: Item[] = shelf === filesTab
       ? cornerFiles(u, cls.id, kind).filter(file => file.name.toLowerCase().includes(query))
         .map(file => ({file, title:file.name, subtitle:file.name.split('.').pop()?.toUpperCase() || '文件'}))
-      : (collection[shelf] ?? []).filter(entry => curriculumFilter.hidden || !curriculumOnly || !!entry.curriculum)
-        .filter(entry => !query ||
-        [entry.title, entry.author, entry.curriculum || '', ...entry.paragraphs].some(value => value.toLowerCase().includes(query)))
-        .sort((a, b) => Number(!!b.stage && b.stage === u.S.settings.stage) - Number(!!a.stage && a.stage === u.S.settings.stage))
-        .map(entry => ({entry, title:entry.title, subtitle:shelf === '古诗词' ? entry.author + ' · ' + entry.paragraphs[0] : entry.author}));
+      : (shelf === featured ? Object.keys(collection) : [shelf]).flatMap(category => {
+        const entries = (collection[category] ?? [])
+          .filter(entry => curriculumFilter.hidden || !curriculumOnly || !!entry.curriculum)
+          .filter(entry => !query || [entry.title, entry.author, category, entry.curriculum || '', ...entry.paragraphs]
+            .some(value => value.toLowerCase().includes(query)))
+          .sort((a, b) => Number(!!b.stage && b.stage === u.S.settings.stage) - Number(!!a.stage && a.stage === u.S.settings.stage));
+        const choices = shelf === featured && !query ? entries.slice(0, 1) : entries;
+        return choices.map(entry => ({entry, shelf:category, title:entry.title, subtitle:shelf === featured ? category + ' · ' + entry.author
+          : category === '古诗词' ? entry.author + ' · ' + entry.paragraphs[0] : entry.author}));
+      });
     selected = undefined;
     list.replaceChildren();
     list.scrollTop = 0;
@@ -149,7 +165,7 @@ export function mountCornerReader(host: HTMLElement, u: Upstream, cls: {id: stri
       if (selected) selected.tabIndex = -1;
       selected = row; row.tabIndex = 0; row.setAttribute('aria-pressed', 'true');
       page.replaceChildren();
-      if (item.entry) showReading(page, item.entry, shelf);
+      if (item.entry) showReading(page, item.entry, item.shelf || shelf, cls.name);
       if (item.file) {
         const file = item.file;
         disposeFile = mountCornerFile(page, file, async () => {
@@ -233,7 +249,7 @@ export function readingCorner(u: Upstream) {
   let close: (() => void) | undefined;
   const opener = document.activeElement;
   u.UI.modal({title:'图书角', cls:'cm-modal cm-ink-dialog cm-library cm-corner-reader', noFocus:true, wide:true, foot:false,
-    body:cornerTabs(Object.keys(shelves),'书架') + cornerDesk,
+    body:cornerTabs([featured, ...Object.keys(shelves)],'书架') + cornerDesk,
     mount(host: HTMLElement) {
       close = mountCornerReader(host, u, cls, 'reading', shelves);
       host.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({preventScroll:true});

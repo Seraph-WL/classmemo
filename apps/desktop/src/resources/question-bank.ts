@@ -103,9 +103,6 @@ export function parseBank(
     } catch {
       throw new Error("JSON 格式无效，请核对双引号、逗号和公式中的反斜线。");
     }
-    const first = Array.isArray(json) ? json[0] : json;
-    if (first && typeof first === "object" && "question_type" in first && "image" in first && !("stem" in first))
-      throw new Error("这是知题记录。请返回并选择「知题数据目录」，一起读取题目、配图和所属试卷。");
     rows = Array.isArray(json) ? json : json?.questions;
   }
   if (!Array.isArray(rows) || !rows.length || rows.length > 500)

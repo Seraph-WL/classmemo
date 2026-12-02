@@ -111,8 +111,19 @@ try {
   assert.doesNotMatch(await page.locator('#stage .scene-svg.flip').textContent(), oldByline);
   await page.waitForFunction(() => !document.querySelector('body > .toast'));
   await screenshot('workstation-teacher-view.png');
-  await page.locator(`[data-sid="${fixtureStudentId}"].seat`).hover();
-  await page.locator('#hcard.on').filter({ hasText: fixtureStudentName }).waitFor();
+  const profileSeat = page.locator(`[data-sid="${fixtureStudentId}"].seat`);
+  await profileSeat.hover();
+  // macOS may send a native mouseout when a different Electron window gains
+  // focus. Repeat the hover inside this test window if that cancels the card.
+  const hoverCard = page.locator('#hcard.on').filter({ hasText: fixtureStudentName });
+  try {
+    await hoverCard.waitFor({ timeout: 1000 });
+  } catch (error) {
+    if (error.name !== 'TimeoutError') throw error;
+    await profileSeat.dispatchEvent('mouseout');
+    await profileSeat.dispatchEvent('mouseover');
+    await hoverCard.waitFor();
+  }
   await page.locator('#hcard [data-act="open-stu"]').click();
   await page.locator('#drawerHost .drawer').waitFor();
   await screenshot('workstation-student-profile.png');
@@ -348,7 +359,7 @@ try {
   await about.getByRole('heading', {name:'ClassMemo', exact:true}).waitFor();
   await about.getByText('桌面版 ' + desktopVersion, {exact:true}).waitFor();
   assert.doesNotMatch(await about.textContent(), /Developed\s*by|赛博老爸|商用及合作开发|作者、修改说明与许可|非官方增强版/i);
-  await about.getByRole('button', {name:'桌面更新', exact:true}).click();
+  await about.getByRole('button', {name:'软件更新', exact:true}).click();
   await page.getByRole('heading', {name:'桌面更新', exact:true}).waitFor();
 
   const draft = await api('entity.put', {kind:'question', data:{stem:'待校对算术题', type:'short', answer:'5', reviewed:false}});

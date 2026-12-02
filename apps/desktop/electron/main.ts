@@ -6,7 +6,6 @@ import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import type { AppEvent, Attachment, Entity, PaperData, QuestionData } from '@classmemo/shared';
 import { HomeworkHost } from './homework-host';
-import { openZhitiLibrary } from './zhiti-library';
 import { DesktopTeacherCollaboration } from './teacher-collaboration';
 import { enrollmentPath, openHomeworkTerminal, terminalIPC } from './homework-terminal';
 import { ClassroomWindow } from './classroom-window';
@@ -22,10 +21,7 @@ import { DesktopUpdates, restartBlocker } from './desktop-update';
 import { DesktopReminders, openReminderSettings } from './desktop-reminders';
 import type { SyncStatus, Task } from '@classmemo/shared';
 import { assertExternalUrl, assertRendererRequest, isAttachmentId, isTrustedSender } from './security';
-import { saveCourseware } from './courseware';
 import { cornerExtensions, cornerFileFormat, validateDeck } from '@classmemo/shared';
-import { createPaperHtml } from './paper';
-import { createPaperDeck, MAX_PAPER_SLIDES } from './paper-deck';
 import { manageTaxonomy } from './taxonomy-store';
 import { readExamDataset, openPublisherBook } from './resource-reading';
 import { downloadOfficialPaper, exportResourceFile } from './resource-files';
@@ -197,6 +193,7 @@ async function exportPaper(paperId: string, format: 'pdf' | 'print' | 'pptx', an
     if (entity) questions.push(entity);
   }
   if (format === 'pptx') {
+    const { createPaperDeck, MAX_PAPER_SLIDES } = await import('./paper-deck');
     const deck = createPaperDeck(paper, questions, answers);
     const safeTitle = Array.from(deck.title.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')).slice(0, 56).join('');
     const target = await dialog.showSaveDialog(window!, {
@@ -204,6 +201,7 @@ async function exportPaper(paperId: string, format: 'pdf' | 'print' | 'pptx', an
       filters: [{ name: 'PowerPoint 课件', extensions: ['pptx'] }],
     });
     if (target.canceled || !target.filePath) return { cancelled: true };
+    const { saveCourseware } = await import('./courseware');
     await saveCourseware(target.filePath, deck, readAttachmentDataUrl, 'pptx', MAX_PAPER_SLIDES);
     return { cancelled: false, path: target.filePath };
   }
@@ -218,6 +216,7 @@ async function exportPaper(paperId: string, format: 'pdf' | 'print' | 'pptx', an
       return `url(data:${mime};base64,${font.toString('base64')})`;
     });
   } catch { /* system math fallback remains legible if a distribution omits fonts */ }
+  const { createPaperHtml } = await import('./paper');
   const html = createPaperHtml(paper, questions, answers, mathCss);
   const printWindow = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
   printWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -433,19 +432,6 @@ async function ready() {
     return kind === 'corner' ? { files: attachments, issues } : attachments;
   });
   ipcMain.handle('classmemo:read-corner-text', (event, id) => { trusted(event); return readCornerDocument(worker, id); });
-  let zhitiLibrary: Awaited<ReturnType<typeof openZhitiLibrary>> | undefined;
-  ipcMain.handle('classmemo:pick-zhiti-library', async event => {
-    trusted(event);
-    const picked = await dialog.showOpenDialog(window!, { title: '选择知题数据目录（StudySI数据）', properties: ['openDirectory'] });
-    if (picked.canceled || !picked.filePaths.length) return null;
-    zhitiLibrary = await openZhitiLibrary(picked.filePaths[0]);
-    return zhitiLibrary.catalog;
-  });
-  ipcMain.handle('classmemo:read-zhiti-question', async (event, token, key) => {
-    trusted(event);
-    if (!zhitiLibrary || token !== zhitiLibrary.catalog.token || typeof key !== 'string') throw Error('请重新选择知题数据目录。');
-    return zhitiLibrary.read(key, importImage);
-  });
   ipcMain.handle('classmemo:read-question-bank', async (event, id) => {
     trusted(event);
     if (typeof id !== 'string' || !isAttachmentId(id)) throw new Error('题库文件标识无效。');
@@ -466,6 +452,7 @@ async function ready() {
     const name = { pptx: 'PowerPoint 教师课件', pdf: 'PDF 学生课件', html: 'HTML 离线课件' }[format];
     const selected = await dialog.showSaveDialog(window!, { title: '导出' + name, defaultPath: (data.title.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_') || '课件') + '.' + format, filters: [{ name, extensions: [format] }] });
     if (selected.canceled || !selected.filePath) return { cancelled: true };
+    const { saveCourseware } = await import('./courseware');
     await saveCourseware(selected.filePath, data, readAttachmentDataUrl, format);
     return { cancelled: false, path: selected.filePath };
   });

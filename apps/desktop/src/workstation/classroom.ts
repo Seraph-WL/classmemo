@@ -11,7 +11,7 @@ import type { Upstream } from './runtime';
 import { action, birthdayDialog, button, feedbackDialog, history, historyRow, refreshPrivate, shareObservationButton } from './classroom-dialogs';
 import { classroomView, escapeMarkup as esc, preferences, roomSnapshot, studentClass, subjectPraiseContext, undoPraise, type Praise } from './classroom-model';
 
-const labels = { slide: '教学课件', classroom: '班级座位', birthday: '生日祝福', praise: '课堂表扬', timer: '课堂计时', blank: '空白屏' };
+const labels = { 'read-aloud': '英语领读', slide: '教学课件', classroom: '班级座位', birthday: '生日祝福', praise: '课堂表扬', timer: '课堂计时', blank: '空白屏' };
 const toolsIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 8h9m4 0h3M4 16h3m4 0h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg>';
 const displayIcon = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>';
 
@@ -168,7 +168,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     const snapshot = sanitizeClassroomSnapshot(input), previous = selected, previousTimer = publishedTimer;
     const ticket = ++revision, attempt = Symbol();
     if (!open) pendingOpen = attempt;
-    if (snapshot.kind === 'classroom') publicClassId = u.curCls()?.id;
+    if (snapshot.kind === 'classroom' || snapshot.kind === 'read-aloud') publicClassId = u.curCls()?.id;
     selected = snapshot;
     publishedTimer = snapshot.kind === 'timer' ? timers.current() : undefined;
     try { await bridge.presentClassroom(snapshot, mode); }
@@ -387,6 +387,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
   });
   function refreshDisplayedRoom() {
     if (dutyClassId && (dutyClassId !== u.curCls()?.id || !u.isHr(dutyClassId))) dutyClassId = undefined;
+    if ((open || pendingOpen) && selected?.kind === 'read-aloud' && publicClassId !== u.curCls()?.id) { blank(); return; }
     // Native update also replaces a pending viewer's first snapshot before it is shown.
     if ((open || pendingOpen) && selected?.kind === 'classroom' && ui.page === 'class') {
       try {

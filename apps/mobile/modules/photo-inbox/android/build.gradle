@@ -1,0 +1,7 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+group = 'site.classmemo'
+version = '1.0.0'
+android { namespace 'site.classmemo.inbox' }

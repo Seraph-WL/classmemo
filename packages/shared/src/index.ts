@@ -2,7 +2,6 @@ export * from './courseware';
 export * from './corner-files';
 export * from './domain';
 export * from './protocol';
-export * from './zhiti';
 export * from './workstation';
 export * from './character-catalog';
 export * from './characters';

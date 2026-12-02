@@ -3,7 +3,6 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { AppEvent, DesktopBridge, Entity } from "@classmemo/shared";
 import { mountWorkstation, type Upstream, type WorkstationRuntime } from "./runtime";
 
-const delay = (ms = 0) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 let mounted: WorkstationRuntime | undefined;
 afterEach(() => { mounted?.dispose(); mounted = undefined; document.body.replaceChildren(); });
 
@@ -11,8 +10,9 @@ function setup() {
   document.body.innerHTML = '<div id="app"></div><div id="modalHost"></div><div id="drawerHost"></div>';
   const rows = new Map<string, Entity>([["c1", { id: "c1", kind: "class", revision: 1, updatedAt: "2026-11-29", data: { name: "一班" } }]]);
   const listeners = new Set<(event: AppEvent) => void>();
+  const renderPage = vi.fn();
   let fail = false;
-  let nextRead: Promise<void> | undefined;
+  let nextRead: { resume: Promise<void>; started: () => void } | undefined;
   const bridge = {
     platform: "test", attachmentUrl: (id: string) => `classmemo://attachment/${id}`,
     setUnsavedChanges: vi.fn(),
@@ -22,7 +22,7 @@ function setup() {
       if (method === "entity.list") {
         const snapshot = JSON.parse(JSON.stringify({ items: [...rows.values()], total: rows.size }));
         const pause = nextRead; nextRead = undefined;
-        if (pause) await pause;
+        if (pause) { pause.started(); await pause.resume; }
         return snapshot;
       }
       if (method === "entity.batch") {
@@ -39,11 +39,12 @@ function setup() {
     },
   } as unknown as DesktopBridge;
   const upstream: Upstream = {
+    tplById: (id: string) => ({ id }),
     STORE_KEY: "bzr-workbench-v2", Welcome: { mode: "demo" }, AIC: {},
     IMG: { cache: {}, used: () => ({}), pack: () => ({}) },
     UI: { act: {}, inp: {}, chg: {}, pages: { class: {} }, page: "class", toast: vi.fn(), confirm: vi.fn(),
       shell() { document.getElementById("app")!.innerHTML = '<aside class="side"><nav class="nav"></nav><div class="side-foot"></div></aside><main id="main"></main>'; },
-      go: vi.fn(),
+      go: renderPage,
     },
     defaultState: () => ({ settings: { teacher: { name: "老师" }, ai: { key: "should-not-persist", mask: true }, onboarded: false }, classes: [], qb: [], papers: [], marks: [], qimg: {}, tt: {}, hw: [], exams: [], points: [], todos: [], records: [], chats: [], attendance: {}, changes: [], units: [], prog: {}, ctt: {}, duty: {} }),
     reindex: vi.fn(), downloadFile: vi.fn(),
@@ -54,7 +55,10 @@ function setup() {
     normPaper: (raw: Record<string, any>) => ({ id: raw.id, items: raw.items.map((q: Record<string, unknown>) => upstream.normQ(q)) }),
     normMark: (raw: Record<string, any>) => ({ id: raw.id, rows: { s1: { a: raw.rows.s1.a, g: raw.rows.s1.g } } }),
   };
-  return { bridge, upstream, rows, pauseNextRead(promise: Promise<void>) { nextRead = promise; }, setFailure(value: boolean) { fail = value; }, emit(event: AppEvent) { listeners.forEach((listener) => listener(event)); } };
+  return { bridge, upstream, rows,
+    pauseNextRead(resume: Promise<void>) { return new Promise<void>(started => { nextRead = { resume, started }; }); },
+    nextRender() { return new Promise<void>(resolve => renderPage.mockImplementationOnce(() => resolve())); },
+    setFailure(value: boolean) { fail = value; }, emit(event: AppEvent) { listeners.forEach((listener) => listener(event)); } };
 }
 
 it("boots from SQLite with blank onboarding and keeps failed writes visible for retry", async () => {
@@ -87,13 +91,14 @@ it("defers an external refresh until unsubmitted input has been removed", async 
   const f = setup();
   mounted = await mountWorkstation(f.bridge, () => {}, f.upstream);
   const input = document.createElement("input"); document.getElementById("main")!.append(input);
-  input.value = "尚未提交的文本"; input.dispatchEvent(new Event("input", { bubbles: true })); await delay();
+  input.value = "尚未提交的文本"; input.dispatchEvent(new Event("input", { bubbles: true })); await Promise.resolve();
   const previous = f.rows.get("c1")!;
   f.rows.set("c1", { ...previous, revision: 2, data: { name: "来自手机的班级名" } });
-  f.emit({ type: "entity.changed" }); await delay(430);
+  f.emit({ type: "entity.changed" }); await mounted.refresh();
   expect(f.upstream.S.classes[0].name).toBe("一班");
   expect(input.value).toBe("尚未提交的文本");
-  input.remove(); await delay(430);
+  const rendered = f.nextRender();
+  input.remove(); await rendered;
   expect(f.upstream.S.classes[0].name).toBe("来自手机的班级名");
   expect(mounted.status().dirty).toBe(false);
 });
@@ -107,12 +112,34 @@ it("keeps the class picker open while syncing and reloads after dismissal", asyn
   const previous = f.rows.get("c1")!;
   f.rows.set("c1", { ...previous, revision: 2, data: { name: "新的班名" } });
   f.emit({ type: "entity.changed" });
-  await delay(430);
+  await mounted.refresh();
   expect(menu.isConnected).toBe(true);
   expect(f.upstream.S.classes[0].name).toBe("一班");
-  menu.removeAttribute("data-class-picker-open");
-  await delay(430);
+  const rendered = f.nextRender();
+  menu.removeAttribute("data-class-picker-open"); await rendered;
   expect(f.upstream.S.classes[0].name).toBe("新的班名");
+});
+
+it("applies incoming data even when a live indicator keeps changing inside the workspace", async () => {
+  const f = setup();
+  mounted = await mountWorkstation(f.bridge, () => {}, f.upstream);
+  const indicator = document.createElement("span");
+  document.getElementById("main")!.append(indicator);
+  const request = vi.spyOn(f.bridge, "request");
+  const rendered = f.nextRender();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const original = f.rows.get("c1")!;
+    f.rows.set("c1", { ...original, revision: 2, data: { name: "来自手机的班级名" } });
+    f.emit({ type: "entity.changed" });
+    for (let tick = 0; tick < 20; tick++) {
+      indicator.textContent = String(tick);
+      await vi.advanceTimersByTimeAsync(75);
+    }
+    expect(request.mock.calls.some(([method]) => method === "entity.list")).toBe(true);
+  } finally { vi.useRealTimers(); }
+  await rendered;
+  expect(f.upstream.S.classes[0].name).toBe("来自手机的班级名");
 });
 
 it("keeps question extensions and review flags through upstream backup normalization", async () => {
@@ -128,11 +155,12 @@ it("does not lose a second external change while a refresh is still loading", as
   const f = setup();
   mounted = await mountWorkstation(f.bridge, () => {}, f.upstream);
   let release!: () => void;
-  f.pauseNextRead(new Promise<void>((resolve) => { release = resolve; }));
+  const readStarted = f.pauseNextRead(new Promise<void>((resolve) => { release = resolve; }));
   const original = f.rows.get("c1")!;
   f.rows.set("c1", { ...original, revision: 2, data: { name: "第一次同步" } });
-  f.emit({ type: "entity.changed" }); await delay(390);
+  f.emit({ type: "entity.changed" }); await readStarted;
   f.rows.set("c1", { ...original, revision: 3, data: { name: "第二次同步" } });
-  f.emit({ type: "entity.changed" }); release(); await delay(780);
+  const rendered = f.nextRender();
+  f.emit({ type: "entity.changed" }); release(); await rendered;
   expect(f.upstream.S.classes[0].name).toBe("第二次同步");
 });

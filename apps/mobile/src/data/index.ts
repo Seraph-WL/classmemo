@@ -31,11 +31,7 @@ export async function createMobileWorkspace(
   const sync = new SyncEngine(repo, native, emit),
     models = new ModelService(repo, native, emit);
   await models.initialize();
-  const importAttachment = async (
-    uri: string,
-    name: string,
-    mimeType: string,
-  ): Promise<Attachment> => {
+  const storeBytes = async (uri: string) => {
     const bytes = await native.files.readUri(uri);
     if (bytes.length > 256 * 1024 * 1024) throw new Error("附件不能超过256MiB");
     const sha256 = digest(bytes);
@@ -46,13 +42,24 @@ export async function createMobileWorkspace(
       } catch {}
     }
     if (!exists) await native.files.writeBlob(sha256, bytes);
+    return {sha256, size: bytes.length};
+  };
+  const importAttachment = async (
+    uri: string,
+    name: string,
+    mimeType: string,
+    deliveryId?: string,
+  ): Promise<Attachment> => {
+    if (deliveryId && !/^[a-zA-Z0-9_-]{1,80}$/.test(deliveryId)) throw Error("无效的分享编号");
+    const {sha256, size} = await (deliveryId && native.files.storeSharedOriginal
+      ? native.files.storeSharedOriginal(uri) : storeBytes(uri));
     const attachment: Attachment = {
-      id: native.crypto.uuid(),
+      id: deliveryId ? "shared-photo-" + deliveryId : native.crypto.uuid(),
       name: name.split(/[\\/]/).pop()?.slice(0, 1024) || "attachment",
       mimeType: /^[\w.+-]+\/[\w.+-]+$/.test(mimeType)
         ? mimeType
         : "application/octet-stream",
-      size: bytes.length,
+      size,
       sha256,
       createdAt: new Date().toISOString(),
     };
@@ -63,10 +70,11 @@ export async function createMobileWorkspace(
   const attachmentUri = async (id: string) => {
     const attachment = await repo.attachment(id);
     if (!attachment) throw new Error("附件不存在");
-    verifyAttachment(
-      attachment,
-      await native.files.readBlob(attachment.sha256),
-    );
+    if (native.files.verifyBlob) {
+      if (!await native.files.verifyBlob(attachment.sha256, attachment.size)) throw Error("附件完整性校验失败");
+    } else {
+      verifyAttachment(attachment, await native.files.readBlob(attachment.sha256));
+    }
     return native.files.blobUri(attachment.sha256);
   };
   const request = async <T>(

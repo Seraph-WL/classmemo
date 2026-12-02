@@ -1,3 +1,5 @@
+import { localEnglishVoice } from './read-aloud-player';
+import { englishSentences, mountReadingLaunch } from './read-aloud-material';
 import { cornerDesk, cornerTabs, mountCornerReader, readingCorner } from './reading-corner';
 import { englishReadings } from './readings/shelf';
 import { listeningControls, mountListening } from './listening-corner';
@@ -109,14 +111,17 @@ function englishCorner(u: Upstream) {
       dialogues.map((lesson, i) => '<option value="' + i + '">' + lesson.name + '</option>').join('') +
       '</select></label><p class="cm-english-task"></p><details class="cm-english-words"><summary>主题词卡</summary><p></p></details></div><div class="cm-conversation-card"><article class="cm-ink-card" aria-live="polite">' +
       '<small></small><p lang="en"></p><p class="cm-ink-translation"></p></article>' +
-      '<div class="cm-buttons">' + button('speak', '听发音', true) + button('flip', '翻到回应') + button('next', '换一组') +
+      '<div class="cm-buttons">' + button('read-aloud', '投屏领读', true) + button('speak', '听发音') + button('flip', '翻到回应') + button('next', '换一组') +
       '</div><p class="cm-ink-audio-status" role="status"></p></div></section>' +
+      '<details data-custom-reading class="cm-english-words"><summary>用自己的英文领读</summary>' +
+      '<label class="cm-field">领读正文<textarea class="ta" rows="3" maxlength="12000" placeholder="粘贴英文短文或每行一句的词句"></textarea></label>' +
+      '<div class="cm-buttons">' + button('custom-reading', '投屏这段英文', true) + '</div><p role="status"></p></details>' +
       '<section class="cm-english-pane" data-listening hidden>' + listeningControls + '</section>' + cornerDesk,
     mount(host: HTMLElement) {
       const conversation = host.querySelector<HTMLElement>('[data-conversation]')!;
       const listeningPane = host.querySelector<HTMLElement>('[data-listening]')!;
       host.querySelector('.cm-ink-class')!.textContent = cls.name + ' · ClassMemo 原创情景对话';
-      const card = conversation.querySelector('article')!, status = conversation.querySelector('[role="status"]')!;
+      const card = conversation.querySelector('article')!, status = conversation.querySelector<HTMLElement>('[role="status"]')!;
       const play = action(host, 'speak'), flip = action(host, 'flip');
       const picker = host.querySelector<HTMLSelectElement>('[data-dialogue]')!;
       let index = 0, side = 0;
@@ -134,6 +139,24 @@ function englishCorner(u: Upstream) {
         card.querySelector('.cm-ink-translation')!.textContent = translation;
         flip.textContent = side ? '翻回提问' : '翻到回应';
       }
+      const custom = host.querySelector<HTMLDetailsElement>('[data-custom-reading]')!;
+      const draft = custom.querySelector('textarea')!;
+      draft.value = typeof cls.cmEnglishPassage === 'string' ? cls.cmEnglishPassage : '';
+      const launch = action(host, 'custom-reading');
+      const remember = () => {
+        const current = u.curCls();
+        if (current?.id !== cls.id || current.cmEnglishPassage === draft.value) return;
+        current.cmEnglishPassage = draft.value;
+        u.save();
+      };
+      draft.oninput = () => { launch.disabled = !draft.value.trim(); };
+      draft.onchange = remember;
+      launch.disabled = !draft.value.trim();
+      mountReadingLaunch(launch, custom.querySelector('[role="status"]')!, cls.name,
+        () => ({ title:'自选英文领读', sentences: englishSentences([draft.value]) }), () => { stop(); remember(); });
+      mountReadingLaunch(action(host, 'read-aloud'), status, cls.name, () => ({
+        title: dialogues[index].name, sentences: dialogues[index].lines.map(pair => pair[0]),
+      }), stop);
       picker.onchange = () => { index = picker.selectedIndex; side = 0; render(); };
       flip.onclick = () => { side = 1 - side; render(); };
       action(host, 'next').onclick = () => { index = (index + 1) % dialogues.length; side = 0; render(); };
@@ -143,7 +166,7 @@ function englishCorner(u: Upstream) {
         if (!synth || typeof window.SpeechSynthesisUtterance !== 'function') {
           status.textContent = '当前设备未提供语音朗读。'; return;
         }
-        const voices = synth.getVoices(), voice = voices.find(v => /^en(?:[-_]|$)/i.test(v.lang));
+        const voices = synth.getVoices(), voice = localEnglishVoice(voices);
         if (voices.length && !voice) { status.textContent = '请在系统语音设置中添加英语语音。'; return; }
         const phrase = new SpeechSynthesisUtterance(dialogues[index].lines[side][0]);
         if (voice) phrase.voice = voice;
@@ -163,7 +186,7 @@ function englishCorner(u: Upstream) {
         try { synth.speak(phrase); } catch { finish(true); }
       };
       closeReader = mountCornerReader(host, u, cls, 'english', { '英语阅读':englishReadings }, name => {
-        conversation.hidden = name !== '情景对话';
+        conversation.hidden = custom.hidden = name !== '情景对话';
         listeningPane.hidden = name !== '课文听读';
         render();
         if (!listeningPane.hidden) listening ??= mountListening(listeningPane);

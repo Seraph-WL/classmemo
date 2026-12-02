@@ -148,3 +148,8 @@
 .cm-reading-tools { display: flex; align-items: center; min-width: 0; justify-content: space-between; gap: 8px; padding-block: 3px; }
 .cm-reading-tools [data-curriculum-filter] { color: var(--ink2); }
 .cm-reading-tools [aria-pressed="true"] { color: var(--ink); background: var(--fill2); box-shadow: inset 0 0 0 1px var(--ink2); }
+
+.cm-library .cm-corner-bar .cm-shelves { flex-wrap: wrap; }
+.cm-corner-reader [data-custom-reading] { flex-shrink: 0; }
+.cm-corner-reader [data-custom-reading] textarea { width: 100%; resize: vertical; }
+.cm-corner-reader [data-custom-reading] .cm-field { margin-block: 8px; }

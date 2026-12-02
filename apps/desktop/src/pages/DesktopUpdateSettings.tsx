@@ -4,7 +4,7 @@ import { Download, ExternalLink, RefreshCw, RotateCw } from 'lucide-react';
 import type { DesktopUpdate, UpdateAction } from '@classmemo/shared';
 import { bridge, errorMessage } from '../api';
 import { useApp } from '../app-context';
-import { Button, InlineError, Panel, TextLink } from '../components/ui';
+import { Button, InlineError, Panel } from '../components/ui';
 
 const releases = 'https://github.com/Seraph-WL/classmemo/releases/latest';
 const labels: Record<DesktopUpdate['phase'], string> = {
@@ -14,40 +14,6 @@ const labels: Record<DesktopUpdate['phase'], string> = {
   unpublished: '此平台暂未发布更新包，工作台会继续自动检查。',
   installing: '正在准备重启安装…', error: '更新未完成。', unsupported: '当前运行方式支持手动更新。',
 };
-
-const laterKey = 'classmemo.desktop-update.dismissed-on';
-
-export function TodayUpdateNotice({ day }: { day: string }) {
-  const { navigate, subscribeEvent } = useApp();
-  const [version, setVersion] = useState('');
-  const [dismissed, setDismissed] = useState(() => {
-    try { return localStorage.getItem(laterKey); } catch { return null; }
-  });
-  useEffect(() => {
-    let receivedEvent = false;
-    let live = true;
-    const unsubscribe = subscribeEvent(event => {
-      if (event.type === 'desktop.update-version' && typeof event.version === 'string') {
-        receivedEvent = true;
-        setVersion(event.version);
-      }
-    });
-    void bridge().updateDesktop?.('status').then(state => {
-      if (live && !receivedEvent && (state.phase === 'ready' || (state.preview && state.phase === 'available'))) {
-        setVersion(state.version || '');
-      }
-    }).catch(() => {});
-    return () => { live = false; unsubscribe(); };
-  }, [subscribeEvent]);
-  const reminder = day + '/' + version;
-  if (!version || dismissed === reminder) return null;
-  return <Panel title={'ClassMemo ' + version + ' 可更新'} action={<TextLink onClick={() => {
-    setDismissed(reminder);
-    try { localStorage.setItem(laterKey, reminder); } catch { /* Still hidden for this visit. */ }
-  }}>明天再说</TextLink>}>
-    <div className="panel-body"><Button small onClick={() => void navigate({page:'settings', action:'update'})}>查看更新</Button></div>
-  </Panel>;
-}
 
 export function DesktopUpdateSettings() {
   const app = useApp();

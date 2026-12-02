@@ -216,7 +216,7 @@ export function HomeScreen() {
               <View style={ui.grow}>
                 <Text style={ui.text}>{record.data.title || "课堂记录"}</Text>
                 <Text style={ui.small} numberOfLines={1}>
-                  {record.data.text || "原始录音已保存"}
+                  {record.data.text || (record.data.attachmentKind === "photo" ? "原图已保存" : "原始录音已保存")}
                 </Text>
               </View>
               <Text style={ui.small}>{formatDate(record.updatedAt)}</Text>

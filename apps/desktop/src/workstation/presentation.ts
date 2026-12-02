@@ -1,4 +1,5 @@
 import katex from 'katex';
+import { readAloudPlayer } from './read-aloud-player';
 import { publicDutyNames, publicRoomScene } from './public-room';
 import swallowUrl from '../../../../assets/brand/tray.svg';
 import { formatTimer, timerCaption, timerSeconds, splitMath, characterSvg, samePresentationContent, type ClassroomSnapshot } from '@classmemo/shared';
@@ -10,7 +11,7 @@ function element(tag: string, className: string, label?: string) {
   return node;
 }
 
-const modeLabels = { slide: '教学课件', classroom: '课堂座位', praise: '课堂表扬', birthday: '生日祝福', timer: '课堂计时', blank: '' };
+const modeLabels = { 'read-aloud': '英语领读', slide: '教学课件', classroom: '课堂座位', praise: '课堂表扬', birthday: '生日祝福', timer: '课堂计时', blank: '' };
 
 function header(snapshot: ClassroomSnapshot) {
   const top = element('header', 'scene-header');
@@ -199,6 +200,7 @@ export function tickPresentationTimer(root: HTMLElement) {
   for (const node of root.querySelectorAll('[data-timer-caption]')) if (node.textContent !== caption) node.textContent = caption;
 }
 
+const activeReading = new WeakMap<HTMLElement, () => void>();
 export function renderPresentation(root: HTMLElement, snapshot: ClassroomSnapshot) {
   const previous = lastPresentation.get(root);
   lastPresentation.set(root, snapshot);
@@ -211,7 +213,15 @@ export function renderPresentation(root: HTMLElement, snapshot: ClassroomSnapsho
   }
   const restore = previous?.kind === 'classroom' && snapshot.kind === 'classroom' &&
     previous.className === snapshot.className && previous.view === snapshot.view ? roomReadingPosition(root) : undefined;
+  activeReading.get(root)?.();
+  activeReading.delete(root);
   root.dataset.mode = snapshot.kind;
+  if (snapshot.kind === 'read-aloud' && snapshot.sentences?.length) {
+    const { panel, dispose } = readAloudPlayer(snapshot.title, snapshot.sentences);
+    activeReading.set(root, dispose);
+    root.replaceChildren(header(snapshot), panel);
+    return;
+  }
   if (snapshot.kind === 'blank') { root.replaceChildren(); return; }
   const content = snapshot.kind === 'slide' ? slidePage(snapshot) : snapshot.kind === 'classroom' ? room(snapshot) : snapshot.kind === 'timer' ? timer(snapshot) : card(snapshot);
   if (previous && previous.kind !== snapshot.kind && snapshot.kind !== 'classroom') content.classList.add('mode-changed');

@@ -6,7 +6,7 @@ export const maxClassroomSideSpace = 32768;
 export const chalkboardTextLimits = { left: 80, right: 80, screen: 160 } as const;
 
 export interface ClassroomSnapshot {
-  kind: 'classroom' | 'praise' | 'birthday' | 'timer' | 'slide' | 'blank';
+  kind: 'classroom' | 'praise' | 'birthday' | 'timer' | 'slide' | 'read-aloud' | 'blank';
   className: string;
   view: 'teacher' | 'student';
   title: string;
@@ -15,6 +15,7 @@ export interface ClassroomSnapshot {
   studentSeed?: string;
   studentLook?: CharacterLook;
   figures?: string[];
+  sentences?: string[];
   students?: Array<{ id: string; name: string; seat: string; lookIndex?: number }>;
   looks?: CharacterLook[];
   teacherLookIndex?: number;
@@ -51,6 +52,8 @@ export function samePresentationContent(a: ClassroomSnapshot, b: ClassroomSnapsh
       const next = b.students![i];
       return student.id === next.id && student.name === next.name && student.seat === next.seat && student.lookIndex === next.lookIndex;
     });
+  if (a.kind === 'read-aloud') return a.sentences?.length === b.sentences?.length &&
+    (a.sentences ?? []).every((sentence, i) => sentence === b.sentences?.[i]);
   if (a.kind === 'slide') return a.figures?.length === b.figures?.length && (a.figures ?? []).every((figure, i) => figure === b.figures![i]);
   return a.studentName === b.studentName && a.studentSeed === b.studentSeed && a.celebrating === b.celebrating &&
     sameCharacterLook(a.studentLook, b.studentLook);
@@ -74,11 +77,21 @@ function boardText(value: unknown, limit: number) {
 export function sanitizeClassroomSnapshot(input: unknown): ClassroomSnapshot {
   const source = record(input);
   const { kind, view } = source;
-  if (kind !== 'classroom' && kind !== 'praise' && kind !== 'birthday' && kind !== 'timer' && kind !== 'slide' && kind !== 'blank') throw new Error('未知的课堂展示类型。');
+  if (kind !== 'classroom' && kind !== 'praise' && kind !== 'birthday' && kind !== 'timer' && kind !== 'slide' && kind !== 'read-aloud' && kind !== 'blank') throw new Error('未知的课堂展示类型。');
   if (view !== 'teacher' && view !== 'student') throw new Error('课堂视角无效。');
   if (kind === 'blank') return { kind, view, title: '', className: '' };
 
   const result: ClassroomSnapshot = { kind, view, className: text(source.className, 80), title: text(source.title, 120) };
+  if (kind === 'read-aloud') {
+    if (!Array.isArray(source.sentences) || !source.sentences.length || source.sentences.length > 200)
+      throw Error('每次领读可选 1 至 200 句。');
+    result.sentences = source.sentences.map(line => {
+      if (typeof line !== 'string' || line.length > 600 || !/[a-z]/i.test(line))
+        throw Error('请将材料分成含英文字母的短句，每句最多 600 个字符。');
+      return text(line, 600).trim();
+    });
+    return result;
+  }
   if (source.message !== undefined) result.message = text(source.message, kind === 'slide' ? 12000 : 1200);
   if (kind === 'slide' && source.figures !== undefined) {
     if (!Array.isArray(source.figures) || source.figures.length > 4 || !source.figures.every(value =>

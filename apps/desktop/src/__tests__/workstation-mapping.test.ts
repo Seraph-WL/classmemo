@@ -507,6 +507,15 @@ describe('workbench entity mapping', () => {
     expect(db.rows.get('observed')?.data).toMatchObject({ summary: '教师编辑观察', occurredAt: '2026-11-29T08:12:30+08:00', tags: ['课堂发言'] });
   });
 
+  it('cites an archived UTC observation on the local school day', async () => {
+    const db = new Database();
+    const morning = new Date(2026, 10, 29, 1, 15);
+    db.add(entity('student', 'student', { name: '小林' }),
+      entity('observed', 'event', { summary: '朗读', studentId: 'student', recordId: 'record', occurredAt: morning.toISOString() }));
+    const state = await (await repository(db)).load(defaults());
+    expect(state.records[0]).toMatchObject({ date: '2026-11-29', source: 'classmemo-observation' });
+  });
+
   it.skipIf(!process.env.CLASSMEMO_TEST_WORKER)('saves the full mapped state through the real SQLite worker and reloads it', async () => {
     const dataDir = await mkdtemp(join(tmpdir(), 'classmemo-workstation-mapping-'));
     const worker = new WorkerClient({ command: process.env.CLASSMEMO_TEST_WORKER!, dataDir, timeoutMs: 8_000 });

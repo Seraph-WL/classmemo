@@ -1,4 +1,5 @@
 import "./sherpa";
+import {copyFile, hash as hashFile} from "@dr.pogodin/react-native-fs";
 import * as SQLite from "expo-sqlite";
 import * as Crypto from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
@@ -57,6 +58,11 @@ export async function openNativeServices(): Promise<NativeServices> {
     if (!/^[a-f0-9]{64}$/.test(hash)) throw new Error("附件hash无效");
     return new File(directory, hash);
   };
+  const pathOf = (uri: string) => decodeURIComponent(new URL(uri).pathname);
+  const verifyBlob = async (hash: string, size: number) => {
+    const file = blob(hash);
+    return file.exists && file.size === size && await hashFile(pathOf(file.uri), "sha256") === hash;
+  };
   const checkSize = (bytes: Uint8Array) => {
     if (bytes.length > 256 * 1024 * 1024) throw new Error("附件不能超过256MiB");
     return bytes;
@@ -87,6 +93,23 @@ export async function openNativeServices(): Promise<NativeServices> {
   return {
     database,
     files: {
+      verifyBlob,
+      // Keep camera-resolution originals off the JS heap during copy and integrity checks.
+      storeSharedOriginal: async uri => {
+        const temporary = new File(directory, ".share-" + Crypto.randomUUID());
+        const originalUri = temporary.uri;
+        try {
+          await copyFile(pathOf(uri), pathOf(originalUri));
+          const size = temporary.size;
+          if (!size || size > 64 * 1024 * 1024) throw Error("单张分享照片须为 1 字节至 64 MiB");
+          const sha256 = await hashFile(pathOf(originalUri), "sha256");
+          if (!await verifyBlob(sha256, size)) await temporary.move(blob(sha256), { overwrite: true });
+          return {sha256, size};
+        } finally {
+          const unfinished = new File(originalUri);
+          if (unfinished.exists) unfinished.delete();
+        }
+      },
       readUri: async (uri) => {
         const file = new File(uri);
         if (file.size > 256 * 1024 * 1024)

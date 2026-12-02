@@ -29,6 +29,10 @@ export async function verifyClassroomGrades(page, application, chooser) {
   const ranks = dock.getByRole('button', { name: '班内名次', exact: true });
   const seat = i => page.locator('#stage .seat[data-sid="' + ids[i] + '"]');
   const label = i => seat(i).locator('.cm-grade-value').textContent();
+  const observations = dock.getByRole('button', { name: '近期表现', exact: true });
+  assert.equal(await observations.getAttribute('aria-pressed'), 'true');
+  assert.doesNotMatch(await page.locator('#stage').textContent(), /115\.5分|第1名/);
+  await scores.click();
   await chooser.selectOption(current);
   assert.equal(await scores.getAttribute('aria-pressed'), 'true');
   assert.match(await dock.innerText(), /满分\s*120/);

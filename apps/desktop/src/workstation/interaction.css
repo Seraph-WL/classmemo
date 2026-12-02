@@ -105,8 +105,11 @@ body > .toast {
 }
 .toast:has(details) { display: flex; align-items: start; gap: 12px; }
 .toast:has(details) button { flex: none; padding-inline: 5px; text-decoration: underline; color: inherit; }
-.side-foot [data-update-ready] .ico { position: relative; }
-.side-foot [data-update-ready] .ico::after { content: ''; position: absolute; top: -1px; right: -1px; width: 6px; height: 6px; border-radius: 50%; background: var(--green); outline: 2px solid var(--side); }
+.cm-sidebar-update { display:flex; align-items:center; gap:9px; max-width:100%; padding:6px 10px; margin:0 0 4px; border:0; border-radius:8px; font:inherit; font-size:13px; color:var(--ink2); background:transparent; cursor:pointer; }
+.cm-sidebar-update:is(:hover,:focus-visible) { background:var(--fill2); color:var(--ink); }
+.cm-sidebar-update svg { flex:none; color:var(--green); }
+#cm-workstation-sidebar[data-compact="true"] .cm-sidebar-update { margin-inline:auto; padding:8px; }
+#cm-workstation-sidebar[data-compact="true"] .cm-sidebar-update span { display:none; }
 
 /* Both the homeroom and subject-teacher profiles use this header. */
 .drawer .dr-hero {

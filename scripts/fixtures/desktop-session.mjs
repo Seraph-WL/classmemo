@@ -26,7 +26,8 @@ export async function launchDesktop(root, data, additionalArgs = []) {
     const application = await electron.launch({
       executablePath,
       args: [...(executablePath ? [] : [entry]), ...additionalArgs, `--user-data-dir=${join(data, 'electron-profile')}`, ...(process.env.CLASSMEMO_TEST_NO_SANDBOX === '1' ? ['--no-sandbox'] : [])],
-      env: { ...process.env, ...(displayAddress ? { DISPLAY: displayAddress } : {}), CLASSMEMO_DATA_DIR: data, CLASSMEMO_WORKER_BINARY: join(root, 'target/debug', process.platform === 'win32' ? 'classmemo-worker.exe' : 'classmemo-worker') },
+      env: { ...process.env, ...(displayAddress ? { DISPLAY: displayAddress } : {}), CLASSMEMO_DATA_DIR: data,
+        CLASSMEMO_WORKER_BINARY: executablePath ? undefined : join(root, 'target/debug', process.platform === 'win32' ? 'classmemo-worker.exe' : 'classmemo-worker') },
       timeout: 30_000,
     });
     return { application, displayServer };

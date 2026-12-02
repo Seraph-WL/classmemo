@@ -16,6 +16,11 @@ files:
   # The renderer already bundles these UI libraries. Their notices ship in resources/licenses.
   - "!**/node_modules/{lucide-react,react,react-dom,scheduler}/**/*"
   - "!**/node_modules/@mantine/hooks/**/*"
+  - "!**/node_modules/pinyin-pro/**/*"
+  # PDFs render in the Node document worker through pdfjs-dist/legacy/build.
+  - "!**/node_modules/pdfjs-dist/{build,web,legacy/web}/**/*"
+  - "!**/node_modules/katex/{src,contrib,dist/contrib}/**/*"
+  - "!**/node_modules/mammoth/mammoth.browser*.js"
   - "!**/node_modules/**/*.{map,d.ts,d.mts,d.cts}"
 fileAssociations:
   - ext: cmhomework

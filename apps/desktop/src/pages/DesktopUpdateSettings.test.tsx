@@ -1,30 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { DesktopBridge, UpdateAction } from '@classmemo/shared';
-import { DesktopUpdateSettings, TodayUpdateNotice } from './DesktopUpdateSettings';
+import { DesktopUpdateSettings } from './DesktopUpdateSettings';
 
 const {confirm, navigate, subscribeEvent} = vi.hoisted(() => ({
   confirm:vi.fn(), navigate:vi.fn(), subscribeEvent:vi.fn(() => () => {}),
 }));
 vi.mock('../app-context', () => ({ useApp: () => ({ confirm, navigate, subscribeEvent }) }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
-
-it('defers a ready version for the day across visits and opens settings without installing', async () => {
-  const updateDesktop = vi.fn(async () => ({current:'1.0.0', phase:'ready', version:'1.1.0'}));
-  vi.stubGlobal('classmemo', {updateDesktop});
-  localStorage.clear();
-  const notice = render(<TodayUpdateNotice day="2026-12-02" />);
-  fireEvent.click(await screen.findByRole('button', {name:'明天再说'}));
-  notice.unmount();
-  const next = render(<TodayUpdateNotice day="2026-12-02" />);
-  await waitFor(() => expect(updateDesktop).toHaveBeenCalledTimes(2));
-  expect(screen.queryByRole('button', {name:'查看更新'})).toBeNull();
-  next.rerender(<TodayUpdateNotice day="2026-12-03" />);
-  fireEvent.click(await screen.findByRole('button', {name:'查看更新'}));
-  expect(navigate).toHaveBeenCalledWith({page:'settings', action:'update'});
-  expect(updateDesktop.mock.calls).toEqual([['status'], ['status']]);
-  localStorage.clear();
-});
 
 it('loads the installed version without initiating a network check', async () => {
   const updateDesktop = vi.fn(async () => ({current: '1.0.0', phase: 'idle'}));

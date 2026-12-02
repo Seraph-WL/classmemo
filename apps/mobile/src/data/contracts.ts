@@ -12,6 +12,7 @@ export interface MobileWorkspace {
     uri: string,
     name: string,
     mimeType: string,
+    deliveryId?: string,
   ): Promise<Attachment>;
   attachmentUri(id: string): Promise<string>;
 }
@@ -26,6 +27,8 @@ export interface SqlDatabase extends SqlConnection {
   transaction<T>(run: (connection: SqlConnection) => Promise<T>): Promise<T>;
 }
 export interface FileAccess {
+  storeSharedOriginal?(uri: string): Promise<{sha256: string; size: number}>;
+  verifyBlob?(hash: string, size: number): Promise<boolean>;
   readUri(uri: string): Promise<Uint8Array>;
   readBlob(hash: string): Promise<Uint8Array>;
   writeBlob(hash: string, bytes: Uint8Array): Promise<void>;

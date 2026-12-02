@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <activity android:name="site.classmemo.inbox.ReceivePhotosActivity" android:exported="true"
+      android:excludeFromRecents="true" android:taskAffinity="" android:configChanges="orientation|screenSize|keyboardHidden"
+      android:theme="@android:style/Theme.Material.Light.Dialog.NoActionBar">
+      <intent-filter android:label="ClassMemo"><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="image/*"/></intent-filter>
+      <intent-filter android:label="ClassMemo"><action android:name="android.intent.action.SEND_MULTIPLE"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="image/*"/></intent-filter>
+    </activity>
+  </application>
+</manifest>

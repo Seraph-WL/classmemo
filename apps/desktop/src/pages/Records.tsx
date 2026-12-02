@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import {
   Check,
   FileAudio,
+  FileImage,
   FilePenLine,
   FileText,
   Info,
@@ -188,7 +189,7 @@ export function RecordsPage() {
           visible.map((item) => (
             <div className="record-card" key={item.id}>
               <div className="list-icon">
-                {item.data.source === "text" ? <FileText /> : <FileAudio />}
+                {item.data.attachmentKind === "photo" ? <FileImage /> : item.data.source === "text" ? <FileText /> : <FileAudio />}
               </div>
               <div className="grow">
                 <div className="row between">
@@ -208,7 +209,7 @@ export function RecordsPage() {
                 <p className="record-preview">
                   {item.data.text ||
                     item.data.transcript ||
-                    "原始录音已保存，可直接回听。"}
+                    (item.data.attachmentKind === "photo" ? "原图已保存，可打开补充说明。" : "原始录音已保存，可直接回听。")}
                 </p>
                 <div className="row between mt-sm">
                   <div className="row-subtitle">
@@ -216,7 +217,7 @@ export function RecordsPage() {
                     <span>
                       {" "}
                       ·{" "}
-                      {item.data.source === "text"
+                      {item.data.attachmentKind === "photo" ? "相册分享" : item.data.source === "text"
                         ? "文字记录"
                         : item.data.source === "recording"
                           ? "课堂录音"
@@ -563,7 +564,8 @@ export function RecordEditor({
           />
         </Field>
       </div>
-      {data.attachmentId && (
+      {data.attachmentId && data.attachmentKind === "photo" && <AttachmentView id={data.attachmentId} />}
+      {data.attachmentId && data.attachmentKind !== "photo" && (
         <>
           <AttachmentView id={data.attachmentId} />
           {data.fileModifiedAt && <p className="field-hint">原文件修改时间 · {displayDate(data.fileModifiedAt, true)}</p>}

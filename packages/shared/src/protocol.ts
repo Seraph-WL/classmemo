@@ -42,8 +42,6 @@ export interface DesktopBridge {
   pickCornerFiles?(): Promise<{ files: Attachment[]; issues: string[] }>;
   readCornerText?(id: string): Promise<string>;
   readQuestionBank?(id: string): Promise<string>;
-  pickZhitiLibrary?(): Promise<import('./zhiti').ZhitiCatalog | null>;
-  readZhitiQuestion?(token: string, key: string): Promise<import('./domain').QuestionData>;
   previewResourcePage?(id: string, page: number): Promise<{ page: number; total: number; image: string }>;
   readExamDataset?(id: string): Promise<string>;
   taxonomy?(subject: import('./taxonomy').TaxonomySubject, action: import('./taxonomy').TaxonomyAction, expectedVersion?: string): Promise<import('./taxonomy').TaxonomyResult>;

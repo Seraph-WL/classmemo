@@ -21,6 +21,7 @@ import {
   ChevronLeft,
   ChevronRight,
   FileAudio,
+  Image as PhotoIcon,
   FileText,
   Pause,
   Play,
@@ -742,7 +743,7 @@ export function AttachmentBlock({ id }: { id: string }) {
   return (
     <Card>
       <View style={ui.row}>
-        <FileAudio size={16} color={colors.muted} />
+        {attachment.mimeType.startsWith("image/") ? <PhotoIcon size={16} color={colors.muted} /> : <FileAudio size={16} color={colors.muted} />}
         <Text style={[ui.small, ui.grow]}>{attachment.name}</Text>
       </View>
       {attachment.mimeType.startsWith("image/") ? (

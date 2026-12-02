@@ -4,6 +4,7 @@ import './dialog-boundary.css';
 import { classroomAgenda } from './class-agenda';
 import { teacherAgenda, teacherPeriods, type DayPeriod, type TeacherAgenda } from './teacher-agenda';
 import { installAttendance } from './attendance';
+import { installParentEvidence } from './parent-evidence';
 import { installClassroomGrades } from './classroom-grades';
 import { installDatePicker } from '../components/date-picker';
 import { nativeReadingPanes } from './pane-scroll';
@@ -444,23 +445,29 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     return result;
   };
   let updateVersion = '';
+  let receivedUpdateEvent = false;
   function showUpdateVersion() {
-    const link = document.querySelector<HTMLElement>('#app .side-foot [data-page="settings"]');
-    if (!link) return;
-    if (!updateVersion) {
-      if (link.hasAttribute('data-update-ready')) {
-        delete link.dataset.updateReady;
-        link.removeAttribute('aria-label');
-        link.title = '设置';
-      }
-      return;
+    const foot = document.querySelector<HTMLElement>('#app .side-foot');
+    if (!foot) return;
+    let button = foot.querySelector<HTMLButtonElement>('.cm-sidebar-update');
+    if (!updateVersion) { button?.remove(); return; }
+    if (!button) {
+      button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'cm-sidebar-update';
+      button.dataset.act = 'go'; button.dataset.page = 'settings'; button.dataset.sec = 'update';
+      button.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><span>有新版本</span>';
+      const nav = foot.querySelector(':scope > .nav');
+      if (nav) nav.before(button); else foot.prepend(button);
     }
-    link.dataset.updateReady = 'true';
-    link.title = '设置 · 有新版本 ' + updateVersion;
-    link.setAttribute('aria-label', '设置，有新版本 ' + updateVersion);
+    button.title = '查看 ClassMemo ' + updateVersion + ' 更新';
+    button.setAttribute('aria-label', button.title);
   }
   void bridge.updateDesktop?.('status').then(status => {
-    if ((status.phase === 'ready' || (status.preview && status.phase === 'available')) && status.version) { updateVersion = status.version; showUpdateVersion(); }
+    if (receivedUpdateEvent || disposed) return;
+    if ((status.phase === 'ready' || (status.preview && status.phase === 'available')) && status.version) {
+      updateVersion = status.version; showUpdateVersion();
+    }
   }).catch(() => {});
   const shell = upstream.UI.shell;
   const sidebar = workstationSidebar(dragging => {
@@ -693,6 +700,10 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     settingsMenu.splice(settingsMenu.findIndex(([id]) => id === "data"), 0, ["sync", "多设备同步"], ["shortcuts", "快捷键"], ["reminders", "系统提醒"]);
     settingsMenu.splice(settingsMenu.findIndex(([id]) => id === "about"), 0, ["update", "桌面更新"]);
   }
+  upstream.UI.act["cm-product-feedback"] = async () => {
+    try { await bridge.openExternal("https://github.com/Seraph-WL/classmemo/issues"); }
+    catch (error) { upstream.UI.toast(errorMessage(error)); }
+  };
   const renderSettings = upstream.renderSetBody;
   upstream.renderSetBody = () => {
     renderSettings();
@@ -737,7 +748,9 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       panel.setAttribute("aria-labelledby", "classmemo-about-name");
       panel.innerHTML = upstream.brandMark() +
         '<div><h2 id="classmemo-about-name">ClassMemo</h2><p>桌面版 ' + desktopVersion + '</p></div>' +
-        '<button type="button" class="btn btn-light btn-sm" data-act="go" data-page="settings" data-sec="update">桌面更新</button>';
+        '<p class="cm-about-purpose">记录课堂观察，整理教学资料，跟进每个学生。</p><div class="cm-about-links">' +
+        '<button type="button" class="btn btn-light btn-sm" data-act="go" data-page="settings" data-sec="update">软件更新</button>' +
+        '<button type="button" class="btn btn-light btn-sm" data-act="cm-product-feedback">反馈问题</button></div>';
       target.replaceChildren(panel);
     }
   };
@@ -768,7 +781,12 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   };
   async function refreshExternal() {
     if (activeRefresh) return activeRefresh;
-    if (!externalPending || !safeToRefresh()) { renderStatus(); return; }
+    if (!externalPending || disposed) return;
+    if (!safeToRefresh()) {
+      if (statusNode.dataset.external !== "true") renderStatus();
+      scheduleRefresh();
+      return;
+    }
     activeRefresh = reloadClassroom();
     try { await activeRefresh; }
     finally { activeRefresh = undefined; }
@@ -794,8 +812,11 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     }
   }
   function scheduleRefresh() {
-    clearTimeout(externalTimer);
+    // A ticking classroom timer may mutate the DOM continuously. Keep the first
+    // scheduled check so those updates cannot postpone incoming data forever.
+    if (disposed || !externalPending || externalTimer !== undefined) return;
     externalTimer = setTimeout(() => {
+      externalTimer = undefined;
       void refreshExternal().catch(error => upstream.UI.toast(`新数据暂时未载入：${errorMessage(error)}`, 6000));
     }, 350);
   }
@@ -835,7 +856,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   };
   window.addEventListener("beforeunload", beforeUnload);
   const unsubscribe = bridge.subscribe((event) => {
-    if (event.type === "desktop.update-version" && typeof event.version === "string") { updateVersion = event.version; showUpdateVersion(); }
+    if (event.type === "desktop.update-version" && typeof event.version === "string") { receivedUpdateEvent = true; updateVersion = event.version; showUpdateVersion(); }
     if (event.type === "entity.changed" || event.type === "legacy.imported" || event.type === "sync.completed") {
       externalGeneration++; externalPending = true; scheduleRefresh(); renderStatus();
     }
@@ -880,6 +901,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   const restoreClassroom = installClassroom(upstream, bridge);
   const restoreAttendance = installAttendance(upstream);
   const restoreGrades = installClassroomGrades(upstream);
+  const restoreParentEvidence = installParentEvidence(upstream);
   const disposeCalendar = installDatePicker(document);
   const restoreWelcome = installWelcome(upstream);
   const restoreSeating = installSeating(upstream);
@@ -944,7 +966,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       disposeCalendar();
       restoreRosterImport();
       restoreProgressEditor();
-      disposed = true; cancelRestore(); panes.dispose(); sidebar.dispose(); restoreCharacterControls(); restoreNotices(); restoreSeating(); restoreGrades(); restoreAttendance(); restoreWelcome(); restorePagination(); restoreAssessment(); restoreHomework(); restoreClassroom(); restoreDialogBoundary(); upstream.UI.go = navigate; restoreBrand(); clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
+      disposed = true; cancelRestore(); panes.dispose(); sidebar.dispose(); restoreCharacterControls(); restoreNotices(); restoreSeating(); restoreParentEvidence(); restoreGrades(); restoreAttendance(); restoreWelcome(); restorePagination(); restoreAssessment(); restoreHomework(); restoreClassroom(); restoreDialogBoundary(); upstream.UI.go = navigate; restoreBrand(); clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
       window.open = oldOpen; window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("input", changedInput, true); document.removeEventListener("change", changedInput, true); document.removeEventListener("focusout", scheduleRefresh);
       document.removeEventListener("scroll", scrolling, true);

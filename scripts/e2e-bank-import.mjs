@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createCanvas } from '@napi-rs/canvas';
 import { launchDesktop, closeDesktop } from './fixtures/desktop-session.mjs';
 
 const root = resolve(import.meta.dirname, '..');
-const workspace = await mkdtemp(join(tmpdir(), 'classmemo-zhiti-'));
-const folder = join(workspace, 'StudySI数据');
-for (const name of ['questions', 'papers']) await mkdir(join(folder, name), { recursive:true });
+const workspace = await mkdtemp(join(tmpdir(), 'classmemo-question-bank-'));
+const input = join(workspace, '备课组题库.json');
 function figure(color) {
   const canvas = createCanvas(140, 60);
   const pen = canvas.getContext('2d');
@@ -16,31 +15,20 @@ function figure(color) {
   pen.fillRect(0, 0, 140, 60);
   return canvas.toDataURL('image/png');
 }
-const title = '方程图像随堂练习';
-const question = {
-  id: 15, paper_id: 7, order: 1, created_at: '2024-03-11T02:02:00Z', text: '结合两幅图求解',
-  image: figure('#eee5de'), answer: 'B', answerImage: figure('#372b44'),
-  content: { type:'doc', content:[
-    { type:'paragraph', content:[{type:'text', text:'结合两幅图求解 '}, {type:'mathInline', attrs:{latex:'x^2=4'}}] },
-    { type:'figure', attrs:{src:figure('#2f6040') } }, {type:'figure',attrs:{src:figure('#ab8b60')}},
-  ] }, analysis:'教师专用讲解', question_type:'单选题', difficulty:3, knowledge:['二次方程'],
-};
-await writeFile(join(folder, 'papers', '7.json'), JSON.stringify({ id:7,title,subject:'数学',grade:'八年级',year:2024,created_at:'2024-03-11T02:00:00Z' }));
-await writeFile(join(folder, 'questions', '15.json'), JSON.stringify(question));
+const question = {stem:'结合两幅图求解 $x^2=4$。', type:'single', options:['0','2','4','8'], answer:'B', grade:'八年级', subject:'数学', explanation:'教师专用讲解'};
+await writeFile(input, JSON.stringify([question]));
 let application, displayServer, page;
 async function open() {
   ({ application, displayServer } = await launchDesktop(root, workspace));
   page = await application.firstWindow();
   page.setDefaultTimeout(15_000);
-  await application.evaluate(({dialog}, path) => { dialog.showOpenDialog = async () => ({ filePaths:[path], canceled:false }); }, folder);
+  await application.evaluate(({dialog}, path) => { dialog.showOpenDialog = async () => ({ filePaths:[path], canceled:false }); }, input);
 }
 async function bankImport() {
   await page.evaluate(() => window.UI.go('qbank'));
   await page.locator('#main .page-head [data-act="qb-import"]').click();
   await page.getByRole('button', {name:'导入已有题库'}).click();
-  await page.getByRole('button', {name:'选择知题数据目录'}).click();
-  await page.getByRole('combobox', {name:'知题试卷'}).waitFor();
-  await page.getByRole('button', {name:'校对题目', exact:true}).click();
+  await page.getByRole('button', {name:'选择题库文件'}).click();
 }
 try {
   await open();
@@ -53,14 +41,21 @@ try {
   await page.locator('#classmemo-tools[data-open=false]').waitFor({state:'attached'});
   const stored = await page.evaluate(async () => (await window.classmemo.request('entity.list', {kind:'question',query:'结合两幅图求解'})).items);
   assert.equal(stored.length, 1);
-  const { id, data } = stored[0];
+  // Also exercise a saved question with separate teaching and answer illustrations.
+  const { id, data } = await page.evaluate(async ({question, pictures}) => {
+    const [first, second, answer] = await Promise.all(pictures.map((src,i) => window.classmemo.importImage(src, '图' + i + '.png')));
+    const data = {...question.data, figureAttachmentIds:[first.id, second.id], answerFigureAttachmentIds:[answer.id],
+      attachmentIds:[...question.data.attachmentIds ?? [], first.id, second.id, answer.id]};
+    return window.classmemo.request('entity.put',{kind:'question',id:question.id,expectedRevision:question.revision,data});
+  }, {question:stored[0], pictures:[figure('#738ab0'),figure('#6bafa2'),figure('#c18474')]});
+
   assert.equal(data.figureAttachmentIds.length, 2);
   assert.equal(data.answerFigureAttachmentIds.length, 1);
   const attachment = key => 'classmemo://attachment/' + key;
   const questionImages = data.figureAttachmentIds.map(attachment);
   const answerImage = attachment(data.answerFigureAttachmentIds[0]);
   const card = page.locator(`.q-list .q-card:has([data-act="qb-edit"][data-id="${id}"])`);
-  await card.waitFor();
+  await card.getByAltText('题图').first().waitFor();
   assert.deepEqual(await card.locator('img[alt="题图"]').evaluateAll(imgs => imgs.map(img => img.src)), questionImages);
   await card.locator('summary').filter({hasText:'答案与解析'}).click();
   assert.equal(await card.getByAltText('参考答案图').getAttribute('src'), answerImage);
@@ -90,7 +85,7 @@ try {
   await page.evaluate(() => window.UI.go('qbank'));
   await page.locator(`[data-act="qb-edit"][data-id="${id}"]`).click();
   await page.getByRole('button', {name:'移除题图 1', exact:true}).click();
-  await page.getByLabel('正确选项', {exact:true}).fill('C');
+  await page.locator('[data-act="qe-ans-l"][data-l="C"]').click();
   await page.locator('[data-act="qe-save"]').click();
   await page.evaluate(() => window.classmemoWorkbench.flush());
   const edited = await page.evaluate(key => window.classmemo.request('entity.get', {id:key}), id);
@@ -106,10 +101,7 @@ try {
   assert.deepEqual(snapshot.answerFigureAttachmentIds, data.answerFigureAttachmentIds);
   assert.equal(snapshot.answer, 'B');
   assert.equal(snapshot.grade, '八年级');
-  await bankImport();
-  await page.getByText(/1 道题已在题库中/).waitFor();
-  assert.equal(await page.evaluate(async () => (await window.classmemo.request('entity.list', {kind:'question',query:'结合两幅图求解'})).total), 1);
-  console.log('Verified native ZhiTi import, formula, ordered figures, private answer, paper snapshots, cold restart and duplicate import.');
+  console.log('Verified general JSON bank import, formula, ordered figures, private answer, paper snapshots and cold restart.');
 } finally {
   await closeDesktop(application, displayServer);
   await rm(workspace, {recursive:true,force:true});

@@ -107,10 +107,13 @@ export async function verifyClassroomHomework(page, application, scope) {
   assert.deepEqual(await readMarks(longId), ['redo', 'good', 'good']);
   await page.locator('#modalHost [data-act="modal-close"]').first().click();
   // The grade mode uses another title picker in the same left-hand dock slot.
-  await dock.getByRole('button', { name: '成绩', exact: true }).click();
+  await dock.getByRole('button', { name: '学情', exact: true }).click();
+  assert.equal(await dock.getByRole('button', {name:'近期表现', exact:true}).getAttribute('aria-pressed'), 'true');
+  await dock.getByRole('button', {name:'分数', exact:true}).click();
   const examChooser = dock.getByRole('combobox', { name: '选择考试' });
   await examChooser.selectOption(examId);
   await verifyDockPicker(page, application, examChooser, title);
+  await dock.getByRole('button', {name:'近期表现', exact:true}).click();
   await verifyClassroomGrades(page, application, examChooser);
   await page.evaluate(() => window.classmemoWorkbench.flush());
   await page.locator('.side [data-page="homework"]').click();

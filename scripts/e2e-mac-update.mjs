@@ -116,18 +116,26 @@ try {
     assert.equal(await teacher.getByRole('button', {name:'明天再说'}).count(), 0);
     const today = teacher.getByRole('link', {name:'今日工作台', exact:true});
     await today.click();
-    await teacher.getByRole('button', {name:'查看更新', exact:true}).click();
+    const sidebarNotice = teacher.locator('.side-foot .cm-sidebar-update');
+    const usesSidebar = await sidebarNotice.isVisible();
+    if (usesSidebar) await sidebarNotice.click();
+    else await teacher.getByRole('button', {name:'查看更新', exact:true}).click();
     await teacher.locator('#setBody [data-desktop-settings="update"]').getByText('新版本 ' + feed.version, {exact:true}).waitFor();
     if (status.preview) {
       await teacher.getByRole('button', {name:'检查更新',exact:true}).click();
       await teacher.getByRole('button', {name:'下载正式版',exact:true}).waitFor();
     }
     await today.click();
-    await teacher.getByRole('button', {name:'明天再说'}).click();
-    await teacher.locator('#app .side [data-page="class"]').click();
-    await today.click();
-    await teacher.getByRole('heading', {name:'今日工作台',exact:true}).waitFor();
-    assert.equal(await teacher.getByRole('button', {name:'查看更新',exact:true}).count(), 0);
+    if (usesSidebar) {
+      await sidebarNotice.waitFor();
+      assert.equal(await teacher.getByRole('button', {name:'明天再说'}).count(), 0);
+    } else {
+      await teacher.getByRole('button', {name:'明天再说'}).click();
+      await teacher.locator('#app .side [data-page="class"]').click();
+      await today.click();
+      await teacher.getByRole('heading', {name:'今日工作台',exact:true}).waitFor();
+      assert.equal(await teacher.getByRole('button', {name:'查看更新',exact:true}).count(), 0);
+    }
   }
   let transport;
   if (verifyArchive) {

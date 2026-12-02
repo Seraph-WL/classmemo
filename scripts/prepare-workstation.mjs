@@ -100,6 +100,15 @@ script = replaceUnique(script, 'data-act="cls-mode" data-mode="hw">去检查',
 // profile hover card uses the latest exam, which may be a different result.
 script = replaceUnique(script, "    if (el.classList.contains('teacher')) UI.showCard(teacherCardHTML(), el);",
   "    if (Cls.mode === 'grade' && el.matches('.seat[data-sid]')) return;\n    if (el.classList.contains('teacher')) UI.showCard(teacherCardHTML(), el);");
+script = replaceUnique(script, "  openStudent(sid, Cls.mode === 'grade' ? 'scores' : 'overview');",
+  "  if (Cls.mode === 'grade' && UI.cmShowsObservations()) { UI.act['cm-praise'](seatEl); return; }\n  openStudent(sid, Cls.mode === 'grade' ? 'scores' : 'overview');");
+script = replaceUnique(script, "  if (mode === 'hw') h = curHw(c);",
+  "  var noted = mode === 'points' && !UI.cmUsingPointTools() ? UI.cmRecordedToday(c) : null;\n  if (mode === 'hw') h = curHw(c);");
+script = replaceUnique(script, "if (mode === 'points') { var p = pointsOf(st.id);",
+  "if (noted) { if (noted.has(st.id)) { o.badge = '今天已记'; o.badgeTone = 'light'; } } else if (mode === 'points') { var p = pointsOf(st.id);");
+script = replaceUnique(script, "if (Cls.mode === 'points') { if (PB.on) { pbToggle(st.id); return; } openPointPop(st, ev.clientX, ev.clientY); return; }",
+  "if (Cls.mode === 'points') { if (!UI.cmUsingPointTools()) UI.act['cm-praise'](seatEl); else if (PB.on) pbToggle(st.id); else openPointPop(st, ev.clientX, ev.clientY); return; }");
+script = replaceUnique(script, "    sub = ptSubbar(c);", "    sub = UI.cmFeedbackDock(c);");
 // The teacher-only grade view reuses upstream ranking and exam selection.
 script = replaceUnique(script, "mode = Cls.mode, ri = null, pri = null, h = null, cn = 0, rk = 'crank', hr =", "mode = Cls.mode, h = null, hr =");
 script = replaceUnique(script, "  if (mode === 'grade') { var ex = curGradeExam(c); if (ex) { var gr = gradeRank(c, ex); ri = gr; cn = gr.n; rk = gr.key; pri = gr.prev; } }",
@@ -218,7 +227,7 @@ const collectAllImages = 'cmImageKeys(q, false).concat(cmImageKeys(q, true)).for
 script = replaceUnique(script, `S.qb.forEach(function (q) { ${usePrimaryImage} }); S.papers.forEach(function (p) { p.items.forEach(function (q) { ${usePrimaryImage} }); });`,
   `S.qb.forEach(function (q) { ${collectAllImages} }); S.papers.forEach(function (p) { p.items.forEach(function (q) { ${collectAllImages} }); });`);
 script = replaceUnique(script, '文件只在这台电脑的浏览器里读取，不会上传。Word 里的自动编号、上下标和公式（MathType、Word 自带公式）会转成文字，题目里的配图会挂到对应的题上；有文字的 PDF 直接读；扫描件和照片要用能看图的 AI 识别。Excel 第一行写表头：题型、题干、选项A…选项D、答案、解析、知识点、难度、分值。',
-  '扫描卷、照片或跨页题可在「识题与校对」中截题。已有知题资料、JSON 或 CSV 题库请选择「导入已有题库」。Excel 用第一行标明题干、选项、答案等列名。');
+  '扫描卷、照片或跨页题可在「识题与校对」中截题。已有 JSON 或 CSV 题库请选择「导入已有题库」。Excel 用第一行标明题干、选项、答案等列名。');
 // Keep the import table compact while allowing the teacher to read a complete question before importing.
 script = replaceUnique(script,
   `<div class="qi-stem' + (MX.has(q.stem) ? ' qi-stem-mx' : '') + '">' + (MX.has(q.stem) ? mathHTML(q.stem) : esc(qShort(q, 70))) + '</div>`,

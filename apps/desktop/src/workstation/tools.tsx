@@ -1,5 +1,5 @@
 import { restoreReadingPosition } from "./interaction";
-import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Component, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { ArrowLeft } from "lucide-react";
@@ -18,7 +18,6 @@ import { QuestionsPage } from "../pages/Questions";
 import { PaperPreview } from "../pages/Papers";
 import { BankImport } from "../resources/BankImport";
 import { loadResourceSelection } from "../resources/model";
-import { ResourcesPage } from "../pages/Resources";
 import { CoursewarePage } from "../pages/Courseware";
 import { LessonsPage } from "../pages/Lessons";
 import { AssessmentDetail } from "../pages/Assessments";
@@ -33,6 +32,8 @@ import datePickerStyles from "../date-picker.css?inline";
 import { installDatePicker } from "../components/date-picker";
 import mathStyles from "katex/dist/katex.min.css?inline";
 import type { MainPage, ToolRequest, WorkstationRuntime } from "./runtime";
+
+const ResourcesPage = lazy(() => import("../pages/Resources").then(module => ({ default: module.ResourcesPage })));
 
 export interface ToolsController {
   open(request: ToolRequest): void;
@@ -272,7 +273,7 @@ function Tools({ controller, host, onClose, gradedQuestions, todayAgenda }: { to
     : app.route.page === "questions" ? <QuestionsPage reviewOnly />
     : (app.route.page === "papers" || app.route.page === "assessments") && app.route.id
       ? <SelectedDocument gradedQuestions={gradedQuestions} page={app.route.page} id={app.route.id} onClose={() => void back()} />
-    : app.route.page === "resources" ? <ResourcesPage onCourseware={material => void app.navigate({page:"courseware",material})}/>
+    : app.route.page === "resources" ? <Suspense fallback={<Loading label="正在打开科目资源…" />}><ResourcesPage onCourseware={material => void app.navigate({page:"courseware",material})}/></Suspense>
     : app.route.page === "courseware" ? <CoursewarePage/>
     : app.route.page === "lessons" ? <LessonsPage />
     : app.route.page === "todos" ? <TodosPage />
