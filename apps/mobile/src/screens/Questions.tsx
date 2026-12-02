@@ -6,9 +6,10 @@ import {
   BookOpen,
   Camera,
   Check,
+  ChevronDown,
+  ChevronUp,
   ImagePlus,
   Pencil,
-  Plus,
   Save,
   ScanText,
   Sparkles,
@@ -89,34 +90,15 @@ export function QuestionsScreen() {
     <FlatList
       data={questions.data?.items || []}
       keyExtractor={(item) => item.id}
-      contentContainerStyle={ui.content}
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={[ui.content, { gap: 0 }]}
       refreshing={questions.loading && !!questions.data}
       onRefresh={questions.reload}
-      ItemSeparatorComponent={() => <View style={{ height: 13 }} />}
+      ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
       ListHeaderComponent={
         <View style={[ui.stack, { marginBottom: 17 }]}>
-          <Header
-            eyebrow="QUESTION LIBRARY"
-            title="随手题库"
-            subtitle="遇见一道好题，拍下来，校对后留下。"
-          />
-          <View style={ui.row}>
-            <Button
-              style={ui.grow}
-              tone="primary"
-              icon={Camera}
-              onPress={() => app.open(<RecognizeSheet />)}
-            >
-              拍题 / 导入
-            </Button>
-            <Button
-              style={ui.grow}
-              icon={Plus}
-              onPress={() => app.open(<QuestionEditor />)}
-            >
-              手动录题
-            </Button>
-          </View>
+          <Header title="题库" action={<Button small onPress={() => app.open(<QuestionEditor />)}>手动录题</Button>} />
+          <Button tone="primary" icon={Camera} onPress={() => app.open(<RecognizeSheet />)}>拍题 / 导入</Button>
           <SearchInput
             value={query}
             onChange={setQuery}
@@ -127,8 +109,8 @@ export function QuestionsScreen() {
             onChange={setView}
             options={[
               { id: "all", label: "全部" },
+              { id: "pending", label: "待处理" },
               { id: "reviewed", label: "已校对" },
-              { id: "pending", label: "待识别 / 校对" },
             ]}
           />
           <ErrorNotice error={questions.error} retry={questions.reload} />
@@ -139,13 +121,9 @@ export function QuestionsScreen() {
         questions.error ? undefined : questions.loading ? (
           <Loading />
         ) : (
-          <Card>
-            <Empty
-              icon={BookOpen}
-              title={query ? "没有找到相关习题" : "把好题留在自己的题库"}
-              description="拍照识别后逐题校对，或直接手动录入。题目同步后可以在桌面端组卷。"
-            />
-          </Card>
+          <Empty icon={BookOpen}
+            title={query ? "没找到相关题目" : view === "pending" ? "没有待处理的题目" : view === "reviewed" ? "还没有已校对的题目" : "题库还是空的"}
+            description={query ? "换个关键词，或清除搜索再看。" : view === "reviewed" ? "在「待处理」核对并保存后，题目会出现在这里。" : view === "pending" ? "新拍的题图会先出现在这里。" : "题目校对后，可同步到电脑组卷。"} />
         )
       }
       ListFooterComponent={
@@ -168,7 +146,7 @@ function QuestionCard({ item }: { item: Entity<QuestionData> }) {
   if (isPhotoInbox(item.data))
     return (
       <Card>
-        <View style={[ui.row, ui.between]}>
+        <View style={[ui.row, ui.wrap, ui.between]}>
           <View style={ui.row}>
             <Camera size={18} color={colors.orange} />
             <Badge tone="orange">待识别照片</Badge>
@@ -176,9 +154,6 @@ function QuestionCard({ item }: { item: Entity<QuestionData> }) {
           <Text style={ui.small}>{formatDate(item.updatedAt)}</Text>
         </View>
         <Text style={ui.heading}>{item.data.title || "已保存的题目照片"}</Text>
-        <Text style={ui.small}>
-          原图已保存在本机，尚未作为校对完成的题目入库。可以联网后继续识别，也可以手工录题。
-        </Text>
         <View style={ui.row}>
           <Button
             style={ui.grow}
@@ -220,11 +195,11 @@ function QuestionCard({ item }: { item: Entity<QuestionData> }) {
     );
   return (
     <Card>
-      <View style={[ui.row, ui.between]}>
-        <View style={ui.row}>
+      <View style={[ui.row, ui.wrap, ui.between]}>
+        <View style={[ui.row, ui.grow, ui.wrap]}>
           <Badge tone="blue">{types[item.data.type]}</Badge>
           {item.data.subject && (
-            <Text style={ui.small}>{item.data.subject}</Text>
+            <Text style={[ui.small, { flexShrink: 1 }]}>{item.data.subject}</Text>
           )}
         </View>
         <Text style={ui.small}>{formatDate(item.updatedAt)}</Text>
@@ -238,11 +213,11 @@ function QuestionCard({ item }: { item: Entity<QuestionData> }) {
           {String.fromCharCode(65 + index)}. {option}
         </Text>
       ))}
-      <View style={[ui.row, ui.wrap]}>
-        {item.data.knowledgePoints?.map((point) => (
+      {!!item.data.knowledgePoints?.length && <View style={[ui.row, ui.wrap]}>
+        {item.data.knowledgePoints.map((point) => (
           <Badge key={point}>{point}</Badge>
         ))}
-      </View>
+      </View>}
       {answer && (
         <View style={ui.info}>
           <Text style={[ui.text, { color: colors.green }]}>
@@ -278,6 +253,7 @@ function QuestionFields({
 }) {
   const { ui } = useTheme();
   const [points, setPoints] = useState(data.knowledgePoints?.join("、") || "");
+  const [details, setDetails] = useState(false);
   return (
     <View style={ui.stack}>
       <Select
@@ -319,6 +295,10 @@ function QuestionFields({
         value={data.explanation || ""}
         onChangeText={(explanation) => onChange({ ...data, explanation })}
       />
+      <Button onPress={() => setDetails(!details)} icon={details ? ChevronUp : ChevronDown}>
+        {details ? "收起学科与来源" : "学科、知识点与来源"}
+      </Button>
+      {details && <>
       <Input
         label="学科"
         value={data.subject || ""}
@@ -363,6 +343,7 @@ function QuestionFields({
         value={data.source || ""}
         onChangeText={(source) => onChange({ ...data, source })}
       />
+      </>}
     </View>
   );
 }
@@ -573,7 +554,6 @@ export function RecognizeSheet({
   return (
     <Sheet
       title={drafts.length ? "校对识别结果" : "拍题 / 导入"}
-      subtitle="原图可保存待识别，确认后才成为校对完成的题目。"
       onClose={close}
       busy={op.busy}
       footer={
@@ -594,7 +574,7 @@ export function RecognizeSheet({
                 if (
                   await op.run(
                     ensureInbox,
-                    "照片已保存在待识别列表，下次可以继续",
+                    "已留在「待处理」",
                   )
                 )
                   app.close();
@@ -672,7 +652,7 @@ export function RecognizeSheet({
             <>
               <AttachmentBlock id={attachment.id} />
               {currentPhotoSaved && (
-                <Info>照片已保存到待识别列表，离线关闭或重启后仍可继续。</Info>
+                <Info>原图已存到本机，离线也能查看。</Info>
               )}
               <Button
                 small
@@ -712,7 +692,7 @@ export function RecognizeSheet({
             onChange={setProviderId}
           />
           <Info>
-            识别可能遗漏公式、条件或选项。请逐题核对后保存；拍照原图不会自动作为学生试卷附图。
+            保存前请核对公式、条件和选项。用于学生试卷的附图需单独选定。
           </Info>
         </>
       )}

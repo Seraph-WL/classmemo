@@ -52,6 +52,7 @@ export function Button({
   onPress,
   icon: Icon,
   tone = "default",
+  label,
   busy = false,
   disabled = false,
   small = false,
@@ -60,7 +61,8 @@ export function Button({
   children: string;
   onPress?: () => void | Promise<void>;
   icon?: LucideIcon;
-  tone?: "default" | "primary" | "soft" | "danger";
+  tone?: "default" | "primary" | "soft" | "danger" | "amber" | "onPanel";
+  label?: string;
   busy?: boolean;
   disabled?: boolean;
   small?: boolean;
@@ -68,21 +70,23 @@ export function Button({
 }) {
   const { colors, ui } = useTheme();
   const tint =
-    tone === "primary" ? colors.onAccent : tone === "danger" ? colors.red : colors.text;
+    tone === "amber" ? "#291F15" : tone === "onPanel" ? colors.panelText : tone === "primary" ? colors.onAccent : tone === "danger" ? colors.red : colors.text;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={children}
+      accessibilityLabel={label || children}
       accessibilityState={{ disabled: disabled || busy, busy }}
       disabled={disabled || busy}
       onPress={() => void onPress?.()}
       style={({ pressed }) => [
         ui.button,
         tone === "primary" && ui.primary,
+        tone === "amber" && { backgroundColor: colors.amber, borderColor: colors.amber },
+        tone === "onPanel" && { backgroundColor: "transparent", borderColor: "transparent", paddingHorizontal: 6 },
         tone === "soft" && ui.soft,
         tone === "danger" && ui.danger,
-        small && { minHeight: 33, paddingVertical: 7, paddingHorizontal: 11 },
-        (disabled || busy) && { opacity: 0.5 },
+        small && { minHeight: 44, paddingVertical: 8, paddingHorizontal: 11 },
+        (disabled || busy) && (tone === "amber" ? { backgroundColor: colors.panelButton, borderColor: colors.panelLine } : { opacity: 0.5 }),
         pressed && { opacity: 0.72 },
         style,
       ]}
@@ -90,9 +94,9 @@ export function Button({
       {busy ? (
         <ActivityIndicator size="small" color={tint} />
       ) : Icon ? (
-        <Icon size={15} color={tint} strokeWidth={1.7} />
+        <Icon size={15} color={disabled && tone === "amber" ? colors.panelMuted : tint} strokeWidth={1.7} />
       ) : null}
-      <Text style={[ui.buttonText, { color: tint }, small && { fontSize: 11 }]}>
+      <Text style={[ui.buttonText, { color: disabled && tone === "amber" ? colors.panelMuted : tint }, small && { fontSize: 13 }]}>
         {children}
       </Text>
     </Pressable>
@@ -116,7 +120,6 @@ export function IconButton({
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
       disabled={disabled}
-      hitSlop={8}
       onPress={onPress}
       style={({ pressed }) => [ui.iconButton, { opacity: disabled ? 0.35 : pressed ? 0.72 : 1 }]}
     >
@@ -164,14 +167,14 @@ export function Input({
   style,
   ...props
 }: TextInputProps & { label?: string; hint?: string }) {
-  const { ui } = useTheme();
+  const { ui, colors } = useTheme();
   return (
     <View style={ui.field}>
       {label && <Text style={ui.label}>{label}</Text>}
       <TextInput
         {...props}
         accessibilityLabel={props.accessibilityLabel || label}
-        placeholderTextColor="#acb8c2"
+        placeholderTextColor={props.placeholderTextColor ?? colors.placeholder}
         autoCorrect={props.autoCorrect ?? false}
         multiline={multiline}
         textAlignVertical={multiline ? "top" : "center"}
@@ -192,29 +195,17 @@ export function SearchInput({
 }) {
   const { colors, ui } = useTheme();
   return (
-    <View
-      style={[
-        ui.row,
-        {
-          backgroundColor: colors.card,
-          borderRadius: 9,
-          borderWidth: 1,
-          borderColor: colors.line,
-          paddingLeft: 12,
-        },
-      ]}
-    >
-      <Search size={16} color={colors.muted} />
+    <View style={[ui.row, { backgroundColor: colors.inputFill, borderRadius: 12, paddingLeft: 14, gap: 7 }]}>
+      <Search size={18} color={colors.muted} />
       <TextInput
-        accessibilityLabel={placeholder}
-        value={value}
-        onChangeText={onChange}
-        placeholder={placeholder}
-        placeholderTextColor="#9cabb7"
-        style={[ui.input, { borderWidth: 0, flex: 1, minHeight: 41 }]}
+        accessibilityLabel={placeholder} value={value} onChangeText={onChange}
+        placeholder={placeholder} placeholderTextColor={colors.placeholder} returnKeyType="search"
+        style={[ui.input, { backgroundColor: "transparent", borderWidth: 0, flex: 1, paddingHorizontal: 2 }]}
       />
+      {!!value && <IconButton icon={X} label="清除搜索" onPress={() => onChange("")} />}
     </View>
   );
+
 }
 export function ErrorNotice({
   error,
@@ -296,11 +287,11 @@ export function Empty({
   description: string;
   action?: ReactNode;
 }) {
-  const { ui } = useTheme();
+  const { ui, colors } = useTheme();
   return (
     <View style={ui.empty}>
       <View style={ui.emptyIcon}>
-        <Icon size={24} color="#9db2c3" strokeWidth={1.5} />
+        <Icon size={24} color={colors.blue} strokeWidth={1.5} />
       </View>
       <Text style={[ui.heading, { fontSize: 14, textAlign: "center" }]}>
         {title}
@@ -423,20 +414,21 @@ export function Sheet({
       accessibilityViewIsModal
     >
       <View style={ui.sheetHeader}>
-        <View style={ui.grow}>
-          <Text style={ui.sheetTitle}>{title}</Text>
-          {subtitle && (
-            <Text style={[ui.small, { marginTop: 4 }]}>{subtitle}</Text>
-          )}
-        </View>
         <IconButton
-          icon={X}
+          icon={ChevronLeft}
           label="关闭页面"
           disabled={busy}
           onPress={() => {
             if (!busy) void onClose();
           }}
         />
+        <View style={ui.grow}>
+          <Text style={ui.sheetTitle}>{title}</Text>
+          {subtitle && (
+            <Text style={[ui.small, { marginTop: 4 }]}>{subtitle}</Text>
+          )}
+        </View>
+
       </View>
       {scroll ? (
         <ScrollView
@@ -535,7 +527,7 @@ function ChoiceSheet({
         ListEmptyComponent={
           <Empty title={query ? "没有匹配的选项" : "暂无可选项"}
             description={query ? "试试其他关键词。" : "返回查看可用设置。"}
-            action={query ? <Button small onPress={() => setQuery("")}>清除搜索</Button> : undefined} />
+            />
         }
         renderItem={({ item }) => (
           <Pressable accessibilityRole="button" accessibilityState={{selected:item.id === selected}} onPress={() => onSelect(item.id)} style={ui.item}>
@@ -812,7 +804,7 @@ export function Toggle({
           height: 18,
           borderRadius: 5,
           borderWidth: 1,
-          borderColor: value ? colors.blue : "#cad7e1",
+          borderColor: value ? colors.blue : colors.muted,
           backgroundColor: value ? colors.blue : colors.card,
           alignItems: "center",
           justifyContent: "center",

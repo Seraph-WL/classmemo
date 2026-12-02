@@ -32,6 +32,7 @@ vi.mock("react-native-safe-area-context", async () => {
   };
 });
 vi.mock("expo-status-bar", () => ({ StatusBar: () => null }));
+vi.mock("expo-navigation-bar", () => ({ NavigationBar: () => null }));
 vi.mock("react-native-svg", () => ({ SvgXml: () => null }));
 vi.mock("expo-application", () => ({
   applicationId: "site.classmemo.mobile",
@@ -232,6 +233,7 @@ it("reviews all question filters, reveals answers, edits and confirms deletion o
   field("选项", "3\n4");
   field("参考答案", "B");
   field("解析", "相加");
+  await click("学科、知识点与来源");
   field("学科", "数学");
   field("年级", "一年级");
   field("知识点", "加法、计算");
@@ -243,7 +245,7 @@ it("reviews all question filters, reveals answers, edits and confirms deletion o
   await click("查看答案");
   await find("答案：B");
   await click("收起答案");
-  await click("待识别 / 校对", "tab");
+  await click("待处理", "tab");
   await waitFor(() => expect(screen.queryByText("2+2 等于？")).toBeNull());
   await click("已校对", "tab");
   await click("编辑题目");
@@ -280,10 +282,34 @@ it("opens microphone settings, cancels file picker, imports audio, and reaches t
   await find("记录详情");
   await close();
   await close();
+  await click("筛选记录");
   await click("草稿", "tab");
   await click("待确认", "tab");
   await click("已归档", "tab");
   await click("全部", "tab");
+});
+
+it("groups records by local update day, shows measured audio duration, and keeps active filters visible after collapse", async () => {
+  const audio = await put("record", { source: "recording", title: "课堂原音", text: "", duration: 222.7, status: "draft" });
+  const note = await put("record", { source: "text", title: "课间便签", text: "纸质作业已收", status: "draft" });
+  const changeDate = env.raw.prepare("UPDATE entities SET updated_at=? WHERE id=?");
+  changeDate.run(new Date(2022, 10, 7, 14, 3).toISOString(), audio.id);
+  changeDate.run(new Date(2022, 10, 6, 8, 5).toISOString(), note.id);
+  await boot();
+  await click("记录", "tab");
+  await find("2022年11月7日 星期一");
+  await find("2022年11月6日 星期日");
+  await find("14:03");
+  await screen.findByText(/课堂录音 · 03:42/);
+  expect(screen.queryByText("00:00")).toBeNull();
+  expect(screen.queryByLabelText("观察标签")).toBeNull();
+  await click("筛选记录");
+  field("观察标签", "不存在的标签");
+  await click("筛选记录");
+  await find("筛选 · 不存在的标签");
+  await find("没有找到相关记录");
+  await click("清除筛选");
+  await find("课间便签");
 });
 
 it("chooses sync backends, protects dirty edits, edits a template and configures a model", async () => {
@@ -291,6 +317,7 @@ it("chooses sync backends, protects dirty edits, edits a template and configures
   await click("设置");
   await tapText("多设备同步");
   await find("仅在本机使用");
+  await click("设置连接");
   field("用户名", "teacher");
   field("访问密码", "temporary");
   await click("存储方式：WebDAV");
@@ -388,10 +415,10 @@ it("keeps a camera image offline across a close, recovers a removed draft and fi
   await click("题库", "tab");
   await click("拍题 / 导入");
   await click("拍摄题目");
-  await find("照片已保存到待识别列表，离线关闭或重启后仍可继续。");
+  await find("原图已存到本机，离线也能查看。");
   field("或粘贴题目文字", "照片提示");
   await click("保存待识别，稍后继续");
-  await click("待识别 / 校对", "tab");
+  await click("待处理", "tab");
   await click("继续识别 / 手工录题");
   await click("对照照片手工录题");
   field("题干", "已校对的拍题");
@@ -514,6 +541,7 @@ it("displays an explicit empty choice and saves enabled WebDAV configuration loc
   await click("设置");
   await tapText("多设备同步");
   await find("仅在本机使用");
+  await click("设置连接");
   await click("管理已保存凭据");
   await click("收起凭据管理");
   await click("同步原始录音、图片和文档附件", "checkbox");
@@ -644,6 +672,7 @@ it("sees all homework assignments and switches classes or assignments using loca
   const first = await put("class", { name: "早班" }),
     second = await put("class", { name: "午班" });
   await put("student", { name: "刘同学", classIds: [first.id], number: "1" });
+  const missing = await put("student", { name: "王同学", classIds: [first.id], number: "10" });
   for (const [i, title] of ["课后练习", "阅读作业"].entries()) {
     const id = "hw-" + i;
     await put("workstation", {
@@ -651,7 +680,7 @@ it("sees all homework assignments and switches classes or assignments using loca
       collection: "hw",
       key: id,
       classId: first.id,
-      value: { id, cid: first.id, title, date: "2026-09-10" },
+      value: { id, cid: first.id, title, date: "2026-09-10", st: { [missing.id]: "miss" } },
     });
   }
   await boot();
@@ -661,6 +690,15 @@ it("sees all homework assignments and switches classes or assignments using loca
   await click(/作业：/);
   await click("2026-09-10 · 阅读作业");
   await find("1 刘同学");
+  await click("未交 1 人");
+  await find("10 王同学");
+  expect(screen.queryByText("1 刘同学")).toBeNull();
+  field("搜索姓名或学号", "刘");
+  await find("没有符合条件的学生");
+  await click("查看全部学生");
+  await find("1 刘同学");
+  await click("未登记 1 人");
+  expect(screen.queryByText("10 王同学")).toBeNull();
   await click("班级：早班");
   await click("午班");
   await find("该班暂无已同步的作业。");
@@ -891,6 +929,7 @@ it("uses paging on every teaching list, carries edit forms back to their origina
   await click("上一页");
   await click("下拉刷新");
   field("搜索记录标题或内容", "全天观察");
+  await click("筛选记录");
   field("观察标签", "");
   await tapText("分页原始材料");
   await click("下一页");
@@ -905,7 +944,7 @@ it("uses paging on every teaching list, carries edit forms back to their origina
   await click("上一页");
   await click("新建班级");
   await close();
-  await click("查看全部班级的学生");
+  await click("全部班级");
   field("搜索姓名、学号或别名", "分页学生");
   await tapText("分页学生");
   await click("下一页");
@@ -1005,6 +1044,7 @@ it("recovers when a long sync error is shown, and reopens the device store when 
   vi.stubGlobal("__DEV__", false);
   await boot();
   await click("设置");
+  await click("数据与版本");
   await click("在应用商店查看更新");
   await find("无法打开商店");
   expect(Linking.openURL).toHaveBeenCalledOnce();
@@ -1082,6 +1122,7 @@ it("guides a new class and permissions from the screen where the teacher needs t
   await click("新生班", "checkbox");
   await click("保存学生");
   await click("记录", "tab");
+  await click("筛选记录");
   field("观察标签", "英语");
   await click("录音");
   await click("开始录音");
@@ -1137,7 +1178,7 @@ it("removes a saved pending photo only after confirmation and explicitly selects
   await click("从相册选择");
   await click("换为纯文字输入（已存照片仍保留）");
   await close();
-  await click("待识别 / 校对", "tab");
+  await click("待处理", "tab");
   await click("删除待识别照片");
   await click("取消");
   await click("删除待识别照片");
@@ -1331,7 +1372,7 @@ it("retains the student search, page and scroll host across tabs without rereadi
   list.scrollTop = 187;
   const before = listReads("student");
   await click("题库", "tab");
-  await find("把好题留在自己的题库");
+  await find("题库还是空的");
   expect(screen.queryByRole("textbox", { name: "搜索姓名、学号或别名" })).toBeNull();
   await click("学生", "tab");
   expect(screen.getByRole("textbox", { name: "搜索姓名、学号或别名" })).toBe(input);
@@ -1358,7 +1399,7 @@ it("pauses hidden lists, refreshes changes on return and never exposes another c
   await click("学生", "tab");
   await find("春班学生");
   await click("题库", "tab");
-  await find("把好题留在自己的题库");
+  await find("题库还是空的");
   const before = count("student");
   const questions = count("question");
   await act(async () => { await put("student", { name: "新转入的学生", classIds: [a.id] }); });
@@ -1368,7 +1409,7 @@ it("pauses hidden lists, refreshes changes on return and never exposes another c
   await click("学生", "tab");
   await find("新转入的学生");
   expect(count("student")).toBe(before + 1);
-  await click("题库", "tab");
+  await click("工作台", "tab");
   await click("切换班级，当前春班");
   await tapText("秋班");
   let resume;
@@ -1391,9 +1432,9 @@ it("does not issue new list queries when revisiting all four unchanged tabs", as
   await boot();
   const cycle = async () => {
     await click("记录", "tab");
-    await find("先记下来，再慢慢整理。");
+    await find("课堂记录");
     await click("题库", "tab");
-    await find("把好题留在自己的题库");
+    await find("题库还是空的");
     await click("学生", "tab");
     await find("从你的第一个班级开始");
     await click("工作台", "tab");
@@ -1405,4 +1446,43 @@ it("does not issue new list queries when revisiting all four unchanged tabs", as
   await cycle();
   const rereads = reads.mock.calls.slice(before).filter(([method]) => method === "entity.list").map(([, params]) => params.kind);
   expect(rereads).toEqual([]);
+});
+
+it("saves an album image as a classroom record for the selected class and leaves the question bank alone", async () => {
+  const group = await put("class", {name: "七年级二班"});
+  const uri = join(env.dir, "assignment-list.png");
+  await writeFile(uri, Buffer.from("classroom-photo-fixture"));
+  await boot();
+  await click("切换班级，当前全部班级");
+  await tapText("七年级二班");
+  await click("照片记录");
+  await click("从相册选一张");
+  expect(await all("record")).toHaveLength(0);
+  picker.photo.mockResolvedValueOnce({canceled: false, assets: [{uri, fileName: "作业登记表.png", mimeType: "image/png"}]});
+  await click("从相册选一张");
+  await waitFor(async () => expect(await all("record")).toHaveLength(1));
+  const [photo] = await all("record");
+  expect(photo.data).toMatchObject({classId: group.id, attachmentKind: "photo", status: "draft", title: "作业登记表.png"});
+  expect(photo.data.attachmentId).toBeTruthy();
+  expect(await all("question")).toHaveLength(0);
+  await find("作业登记表.png");
+});
+
+it("lets the teacher retry the same photo after a failed save without asking for it again", async () => {
+  const uri = join(env.dir, "25.png");
+  await writeFile(uri, Buffer.from("board-photo-fixture"));
+  const imports = vi.spyOn(env.workspace, "importAttachment").mockRejectedValueOnce(new Error("保存失败"));
+  picker.photo.mockResolvedValueOnce({canceled: false, assets: [{uri, fileName: "25.png", mimeType: "image/png"}]});
+  await boot();
+  await click("照片记录");
+  await click("从相册选一张");
+  await find("保存失败");
+  await click("取消");
+  await click("继续保存");
+  await click("重试保存照片");
+  await waitFor(async () => expect(await all("record")).toHaveLength(1));
+  const [saved] = await all("record");
+  expect(saved.data.title).toBe("课堂照片");
+  expect(imports.mock.calls[0][3]).toBe(imports.mock.calls[1][3]);
+  expect(imports.mock.calls[1][1]).toBe("25.png");
 });

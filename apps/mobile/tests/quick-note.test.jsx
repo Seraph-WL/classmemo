@@ -5,18 +5,18 @@ import { QuickNoteComposer, QuickNoteSheet } from "../src/screens/QuickNote";
 
 const app = vi.hoisted(() => ({ notify: vi.fn(), close: vi.fn() }));
 vi.mock("../src/ui/context", () => ({ useMobile: () => app }));
-vi.mock("../src/ui/theme", () => ({ useTheme: () => ({ ui: {} }) }));
+vi.mock("../src/ui/theme", () => ({ useTheme: () => ({ ui: {}, colors: {} }) }));
 vi.mock("react-native", () => ({
   View: ({ children }) => <div>{children}</div>,
   Text: ({ children }) => <span>{children}</span>,
   Keyboard: { dismiss: vi.fn() },
 }));
-vi.mock("lucide-react-native", () => ({ Check: () => null, Mic: () => null }));
+vi.mock("lucide-react-native", () => ({ Camera: () => null, NotebookPen: () => null, Check: () => null, Mic: () => null }));
 vi.mock("../src/components/common", () => ({
   Input: ({ accessibilityLabel, value, onChangeText }) => (
     <textarea aria-label={accessibilityLabel} value={value} onChange={event => onChangeText(event.target.value)} />
   ),
-  Button: ({ children, onPress, busy }) => <button onClick={onPress} disabled={busy}>{children}</button>,
+  Button: ({ children, onPress, busy, disabled, label }) => <button onClick={onPress} disabled={busy || disabled} aria-label={label}>{children}</button>,
   ErrorNotice: ({ error }) => error || null,
   Sheet: ({ children }) => <main>{children}</main>,
 }));
@@ -31,8 +31,8 @@ it("keeps the same note and original class when resumed from another entry point
   app.classId = undefined;
   const recordAudio = vi.fn();
   const home = render(<QuickNoteComposer onRecordAudio={recordAudio} />);
-  expect(screen.queryByText("记下")).toBeNull();
-  fireEvent.click(screen.getByText("课堂录音"));
+  expect(screen.getByRole("button", {name: "记下"}).disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", {name: "课堂录音"}));
   expect(recordAudio).toHaveBeenCalledOnce();
   fireEvent.change(screen.getByLabelText("随手记正文"), { target: { value: "下次带上教具" } });
   await waitFor(() => expect(persist).toHaveBeenCalledOnce());

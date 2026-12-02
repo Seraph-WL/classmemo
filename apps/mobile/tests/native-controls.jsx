@@ -15,6 +15,7 @@ export const View = ({
     {children}
   </div>
 );
+export const Modal = ({visible, children}) => visible ? <div role="dialog">{children}</div> : null;
 export const Text = ({ children }) => <span>{children}</span>;
 export const ScrollView = View,
   KeyboardAvoidingView = View,

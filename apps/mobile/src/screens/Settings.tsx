@@ -10,15 +10,15 @@ import {
   ChevronRight,
   Cloud,
   CloudCog,
-  Database,
+  ClipboardList,
   HardDrive,
-  Info as InfoIcon,
+  type LucideIcon,
   Laptop,
   Pencil,
   Plus,
   RefreshCw,
   Save,
-  ShieldCheck,
+  ListChecks,
   Square,
   Trash2,
   Volume2,
@@ -72,65 +72,50 @@ const protocols: Record<ProviderProtocol, string> = {
   "system-tts": "系统语音朗读",
 };
 
-export function SettingsSheet() {
+function SettingsRow({ icon: Icon, title, detail, onPress }: { icon: LucideIcon; title: string; detail?: string; onPress: () => void }) {
   const { colors, ui } = useTheme();
+  return <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress}
+    style={({ pressed }) => [ui.item, { minHeight: 56, paddingVertical: 10, opacity: pressed ? 0.72 : 1 }]}>
+    <Icon size={20} color={colors.blue} />
+    <View style={ui.grow}><Text style={ui.text}>{title}</Text>
+      {!!detail && <Text style={ui.small}>{detail}</Text>}
+    </View>
+    <ChevronRight size={17} color={colors.muted} />
+  </Pressable>;
+}
+
+export function SettingsSheet() {
+  const { ui } = useTheme();
   const app = useMobile();
   return (
-    <Sheet
-      title="我的设置"
-      subtitle="模型、同步和本机工作空间"
-      onClose={app.close}
-    >
-      <Card>
-        <View style={ui.row}>
-          <ShieldCheck size={25} color={colors.blue} />
-          <View style={ui.grow}>
-            <Text style={ui.heading}>本地优先，按需连接</Text>
-            <Text style={[ui.small, { marginTop: 6 }]}>
-              文字、课堂记录与习题先保存在手机。模型只在你主动调用时处理材料。
-            </Text>
-          </View>
-        </View>
-      </Card>
-      <Pressable accessibilityRole="button" onPress={() => app.open(<ProvidersSheet />)}>
-        <Card>
-          <View style={ui.row}>
-            <CloudCog size={24} color={colors.blue} />
-            <View style={ui.grow}>
-              <Text style={ui.heading}>模型与语音</Text>
-              <Text style={[ui.small, { marginTop: 5 }]}>
-                独立配置语音、文本和视觉能力
-              </Text>
-            </View>
-            <ChevronRight size={17} color={colors.muted} />
-          </View>
-        </Card>
-      </Pressable>
-      <Pressable accessibilityRole="button" onPress={() => app.open(<SyncSheet />)}>
-        <Card>
-          <View style={ui.row}>
-            <Cloud size={24} color={colors.blue} />
-            <View style={ui.grow}>
-              <Text style={ui.heading}>多设备同步</Text>
-              <Text style={[ui.small, { marginTop: 5 }]}>
-                {syncStatusLabel(app.sync)}
-              </Text>
-            </View>
-            <ChevronRight size={17} color={colors.muted} />
-          </View>
-        </Card>
-      </Pressable>
-      <Button onPress={() => app.open(<TasksSheet />)}>查看后台处理任务</Button>
-      <Card>
-        <Text style={ui.heading}>数据与备份</Text>
-        <Text style={ui.text}>
-          完整备份、旧版数据库导入和回收站管理在桌面工作台进行。手机通过同一同步空间接收课程、学生与教学资料。
-        </Text>
-        <Text style={ui.small}>模型密钥和本机路径不会进入业务同步。</Text>
-      </Card>
-      <MobileRelease />
+    <Sheet title="设置" onClose={app.close}>
+      <View>
+        <Text style={ui.label}>设备与数据</Text>
+        <SettingsRow icon={Cloud} title="多设备同步" detail={syncStatusLabel(app.sync)} onPress={() => app.open(<SyncSheet />)} />
+        <SettingsRow icon={ListChecks} title="查看后台处理任务" onPress={() => app.open(<TasksSheet />)} />
+        <SettingsRow icon={HardDrive} title="数据与版本" onPress={() => app.open(<DeviceInfoSheet />)} />
+      </View>
+      <View>
+        <Text style={ui.label}>语音与整理</Text>
+        <SettingsRow icon={CloudCog} title="模型与语音" detail={app.providers.some(p => p.enabled) ? undefined : "可选 · 文字记录和拍照可以离线使用"}
+          onPress={() => app.open(<ProvidersSheet />)} />
+        <SettingsRow icon={ClipboardList} title="AI 整理模板" onPress={() => app.open(<OrganizeTemplatesSheet />)} />
+      </View>
     </Sheet>
   );
+}
+
+function DeviceInfoSheet() {
+  const { ui } = useTheme();
+  const app = useMobile();
+  return <Sheet title="数据与版本" onClose={app.close}>
+    <MobileRelease />
+    <Card>
+      <Text style={ui.heading}>数据与备份</Text>
+      <Text style={ui.text}>记录先保存在本机。开启同步后，手机和教师电脑可以从同一存储空间读取数据。</Text>
+      <Text style={ui.small}>完整备份、旧版导入和回收站在桌面工作台。模型密钥和本机路径仅保存在本设备。</Text>
+    </Card>
+  </Sheet>;
 }
 
 function MobileRelease() {
@@ -179,7 +164,6 @@ function ProvidersSheet() {
   return (
     <Sheet
       title="模型与语音"
-      subtitle="本地与云端服务可以同时配置。"
       onClose={app.close}
       footer={
         <Button
@@ -191,9 +175,6 @@ function ProvidersSheet() {
         </Button>
       }
     >
-      <Info>
-        语音转写、文本理解、视觉识别和语音朗读各自使用对应的默认服务。云端调用使用你的服务账户。
-      </Info>
       <ErrorNotice error={op.error} />
       <Button onPress={() => app.open(<OrganizeTemplatesSheet />)}>AI 整理模板</Button>
       {app.providers.length ? (
@@ -641,6 +622,7 @@ export function SyncSheet() {
   });
   const [cleared, setCleared] = useState<string[]>([]);
   const [advanced, setAdvanced] = useState(false);
+  const [editingConnection, setEditingConnection] = useState(false);
   const op = useOperation();
   useEffect(() => {
     if (status.data && !loaded) {
@@ -734,7 +716,6 @@ export function SyncSheet() {
   return (
     <Sheet
       title="多设备同步"
-      subtitle="手机和自己的教师电脑连接同一存储空间，可分开联网同步。"
       onClose={close}
       busy={op.busy}
       footer={
@@ -748,15 +729,16 @@ export function SyncSheet() {
           >
             立即同步
           </Button>
-          <Button
+          {(editingConnection || dirty) && <Button
             style={ui.grow}
             tone="primary"
             icon={Save}
+            disabled={!dirty}
             busy={op.busy}
             onPress={save}
           >
             保存设置
-          </Button>
+          </Button>}
         </View>
       }
     >
@@ -779,11 +761,16 @@ export function SyncSheet() {
           : "手机可单独记课。需要在自己的电脑查看时，在两端填写相同的存储地址与目录。"}</Text>
         <ErrorNotice error={status.error || status.data?.error} />
       </Card>
+      <Text style={ui.small}>手机和教师电脑连接同一存储空间。两台设备可以在不同时间联网。</Text>
       <Toggle
         label="启用多设备同步"
         value={config.enabled}
-        onChange={(enabled) => setConfig({ ...config, enabled })}
+        onChange={(enabled) => { setConfig({ ...config, enabled }); if (enabled && !config.endpoint.trim()) setEditingConnection(true); }}
       />
+      <Button onPress={() => setEditingConnection(!editingConnection)}>
+        {editingConnection ? "收起连接设置" : "设置连接"}
+      </Button>
+      {editingConnection && <>
       <Select
         label="存储方式"
         value={config.backend}
@@ -897,8 +884,9 @@ export function SyncSheet() {
             }
           />
         ))}
+      </>}
       <ErrorNotice error={op.error} />
-      <Card>
+      {(!!conflicts.data?.length || !!conflicts.error) && <Card>
         <Text style={ui.heading}>
           待处理的冲突 · {conflicts.data?.length || 0}
         </Text>
@@ -925,15 +913,9 @@ export function SyncSheet() {
               <ChevronRight size={16} color={colors.muted} />
             </Pressable>
           ))
-        ) : (
-          <Text style={ui.small}>
-            没有待处理冲突。多个设备同时修改时，会保留双方版本。
-          </Text>
-        )}
-      </Card>
-      <Text style={ui.small}>
-        {dirty ? "有未保存的设置修改" : "同步密码留空不会覆盖原凭据。"}
-      </Text>
+        ) : null}
+      </Card>}
+      {dirty && <Text style={ui.small}>有未保存的设置修改</Text>}
     </Sheet>
   );
 }

@@ -1,4 +1,7 @@
 import { useRef, useState } from "react";
+import { Text, View } from "react-native";
+import { FilePlus2, Import, Pencil } from "lucide-react-native";
+import { useTheme } from "../ui/theme";
 import * as Crypto from "expo-crypto";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
@@ -19,6 +22,7 @@ import {
   Card,
   ErrorNotice,
   Input,
+  Loading,
   Select,
   Sheet,
 } from "../components/common";
@@ -32,6 +36,7 @@ import {
 type TemplateSource = { row: Entity | null; config: OrganizeTemplates };
 
 export function OrganizeTemplatesSheet() {
+  const { ui } = useTheme();
   const app = useMobile();
   const data = useResource(
     "record-organize-templates",
@@ -110,13 +115,31 @@ export function OrganizeTemplatesSheet() {
     draft && (draft.source.row?.revision ?? 0) !== (source?.row?.revision ?? 0);
   return (
     <Sheet
-      title="AI 整理模板"
+      title={draft ? draft.original ? "编辑模板" : "新建模板" : "AI 整理模板"}
+      subtitle={draft ? undefined : "整理课堂记录时，会使用这里选定的要求。"}
+      footer={draft ? <Button
+              tone="primary"
+              busy={op.busy}
+              onPress={() =>
+                save(draft.source.row, () => ({
+                  ...draft.source.config,
+                  templates: draft.original
+                    ? draft.source.config.templates.map((t) =>
+                        t.id === draft.value.id ? draft.value : t,
+                      )
+                    : [...draft.source.config.templates, draft.value],
+                }))
+              }
+            >
+              保存模板
+            </Button> : undefined}
       busy={op.busy}
       onClose={() => {
         if (!working.current) return close();
       }}
     >
       <ErrorNotice error={op.error || data.error} retry={data.reload} />
+      {data.loading && !source && <Loading />}
       {config &&
         source &&
         (draft ? (
@@ -132,28 +155,14 @@ export function OrganizeTemplatesSheet() {
             <Input
               label="整理要求"
               multiline
+              style={{ minHeight: 144 }}
+              placeholder="例如：按学生归纳课堂表现，保留发言和日期。"
               editable={!op.busy}
               value={draft.value.body}
               onChangeText={(body) =>
                 updateDraft({ ...draft, value: { ...draft.value, body } })
               }
             />
-            <Button
-              tone="primary"
-              busy={op.busy}
-              onPress={() =>
-                save(draft.source.row, () => ({
-                  ...draft.source.config,
-                  templates: draft.original
-                    ? draft.source.config.templates.map((t) =>
-                        t.id === draft.value.id ? draft.value : t,
-                      )
-                    : [...draft.source.config.templates, draft.value],
-                }))
-              }
-            >
-              保存模板
-            </Button>
             <Button disabled={op.busy} onPress={returnToList}>
               返回模板列表
             </Button>
@@ -213,7 +222,8 @@ export function OrganizeTemplatesSheet() {
             )}
           </Card>
         ) : (
-          <Card>
+          <View style={ui.stack}>
+            <Card>
             {op.busy ? (
               <Button disabled>正在保存模板…</Button>
             ) : (
@@ -230,13 +240,16 @@ export function OrganizeTemplatesSheet() {
                 }}
               />
             )}
-            <Button disabled={op.busy} onPress={() => edit(active)}>
+            {active && <Text numberOfLines={4} style={ui.text}>{active.body}</Text>}
+            <Button icon={Pencil} disabled={op.busy} onPress={() => edit(active)}>
               编辑启用模板
             </Button>
-            <Button disabled={op.busy} onPress={() => edit()}>
+            </Card>
+            <Button icon={FilePlus2} disabled={op.busy} onPress={() => edit()}>
               新建模板
             </Button>
             <Button
+              icon={Import}
               disabled={op.busy}
               onPress={() =>
                 save(source.row, async () => {
@@ -257,7 +270,7 @@ export function OrganizeTemplatesSheet() {
             >
               导入旧版整理模板
             </Button>
-          </Card>
+          </View>
         ))}
     </Sheet>
   );

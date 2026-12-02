@@ -1,3 +1,4 @@
+import { SvgXml } from "react-native-svg";
 import { syncStatusLabel } from "@classmemo/shared";
 import { Activity, useEffect, useState } from "react";
 import {
@@ -14,14 +15,15 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
+import { NavigationBar } from "expo-navigation-bar";
 import {
-  BookMarked,
   BookOpen,
-  Check,
   ChevronDown,
   ClipboardCheck,
   FilePenLine,
-  LayoutDashboard,
+  CalendarDays,
+  Cloud,
+  CloudAlert,
   Mic,
   Settings2,
   Square,
@@ -48,11 +50,15 @@ import { ClassesSheet, StudentsScreen } from "./src/screens/Students";
 import { SettingsSheet, SyncSheet } from "./src/screens/Settings";
 
 const tabs = [
-  { id: "home" as const, label: "工作台", screen: HomeScreen, icon: LayoutDashboard },
+  { id: "home" as const, label: "工作台", screen: HomeScreen, icon: CalendarDays },
   { id: "records" as const, label: "记录", screen: RecordsScreen, icon: FilePenLine },
   { id: "questions" as const, label: "题库", screen: QuestionsScreen, icon: BookOpen },
   { id: "students" as const, label: "学生", screen: StudentsScreen, icon: Users },
 ];
+
+function BrandMark({ color, size = 30 }: { color: string; size?: number }) {
+  return <SvgXml width={size} height={size} xml={`<svg viewBox="0 0 40 40"><g fill="${color}"><path d="M4 5L20 9L26 15Q30 12 33 14L38 16L31 19L26 25L15 30L28 19L18 21Z"/><path d="M1 25L17 22L14 28L2 35L10 27Z"/></g></svg>`} />;
+}
 
 function Workbench() {
   const motion = useMotionEnabled();
@@ -62,6 +68,7 @@ function Workbench() {
   const activeTasks = app.tasks.filter(
     (task) => task.status === "running" || task.status === "queued",
   ).length;
+  const syncIssue = app.sync?.status === "error" || !!app.sync?.conflicts;
   const selectedClass = app.classes.find((item) => item.id === app.classId);
   useEffect(() => {
     if (app.sheets.length || (!app.hasRecording && !app.pendingAudio)) return;
@@ -75,94 +82,41 @@ function Workbench() {
   return (
     <SafeAreaView style={ui.root} edges={["top", "left", "right"]}>
       <StatusBar style="auto" />
+      <NavigationBar style="auto" />
       <View
         style={{ flex: 1, width: "100%", maxWidth: 860, alignSelf: "center" }}
       >
-        <View style={{flex:1}}
+        <View collapsable={false} pointerEvents={app.sheets.length || app.confirmation ? "none" : "auto"}
+          style={{ flex: 1, display: app.sheets.length ? "none" : "flex" }}
           accessibilityElementsHidden={!!(app.sheets.length || app.confirmation)}
           importantForAccessibility={app.sheets.length || app.confirmation ? "no-hide-descendants" : "auto"}>
         <View style={ui.header}>
-          <View style={ui.row}>
-            <View style={ui.brandMark}>
-              <BookMarked size={19} strokeWidth={1.6} color={colors.onAccent} />
-            </View>
-            <Text style={ui.brand}>ClassMemo</Text>
+          <View style={[ui.row, ui.grow, { gap: 8 }]}>
+            <BrandMark color={colors.blue} />
+            {app.route.tab === "questions" ? <Text style={[ui.heading, {fontSize: 16}]}>我的题库</Text> :
+              <Pressable accessibilityRole="button"
+                accessibilityLabel={`切换班级，当前${selectedClass?.data.name || "全部班级"}`}
+                onPress={() => app.open(<ClassesSheet />)}
+                style={({pressed}) => [ui.row, { flexShrink: 1, gap: 4, minHeight: 46, opacity: pressed ? .65 : 1 }]}>
+                <Text numberOfLines={1} style={[ui.heading, {flexShrink: 1, fontSize: 16}]}>{selectedClass?.data.name || (app.classId ? "已选择班级" : "全部班级")}</Text>
+                <ChevronDown size={15} color={colors.muted}/>
+              </Pressable>}
           </View>
-          <View style={[ui.row, { gap: 2 }]}>
-            <View>
-              <IconButton
-                icon={ClipboardCheck}
-                label="处理任务"
-                onPress={() => app.open(<TasksSheet />)}
-              />
-              {activeTasks > 0 && (
-                <View pointerEvents="none"
-                  style={{
-                    position: "absolute",
-                    right: 2,
-                    top: 1,
-                    minWidth: 13, paddingHorizontal: 2,
-                    height: 13,
-                    borderRadius: 7,
-                    backgroundColor: colors.blue,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Text style={{ fontSize: 8, color: colors.onAccent }}>
-                    {activeTasks > 99 ? "99+" : activeTasks}
-                  </Text>
-                </View>
-              )}
-            </View>
-            <IconButton
-              icon={Settings2}
-              label="设置"
-              onPress={() => app.open(<SettingsSheet />)}
-            />
+          <View style={[ui.row, { gap: 0 }]}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`查看同步状态，${syncStatusLabel(app.sync)}`}
+              onPress={() => app.open(<SyncSheet />)} style={({pressed}) => [ui.row, {minHeight: 44, paddingHorizontal: 6, gap: 4, opacity: pressed ? .6 : 1}]}>
+              {syncIssue ? <CloudAlert size={17} color={colors.red}/> : <Cloud size={17} color={colors.muted}/>}
+              <Text style={[ui.small, syncIssue && {color: colors.red}]}>同步</Text>
+            </Pressable>
+            {app.tasks.length > 0 && <View>
+              <IconButton icon={ClipboardCheck} label="处理任务" onPress={() => app.open(<TasksSheet />)} />
+              {activeTasks > 0 && <View pointerEvents="none" style={{position: "absolute", top: 5, right: 5, minWidth: 14,
+                borderRadius: 8, alignItems: "center", backgroundColor: colors.amber}}>
+                <Text style={{color: "#251C13", fontSize: 10, paddingHorizontal: 3}}>{activeTasks > 99 ? "99+" : activeTasks}</Text>
+              </View>}
+            </View>}
+            <IconButton icon={Settings2} label="设置" onPress={() => app.open(<SettingsSheet />)} />
           </View>
-        </View>
-        <View
-          style={[
-            ui.row,
-            ui.between,
-            {
-              paddingHorizontal: 21,
-              paddingVertical: 10,
-              backgroundColor: colors.card,
-            },
-          ]}
-        >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`切换班级，当前${selectedClass?.data.name || "全部班级"}`}
-            onPress={() => app.open(<ClassesSheet />)}
-            style={[ui.row, { maxWidth: "70%" }]}
-          >
-            <Text
-              numberOfLines={1}
-              style={[ui.small, { color: colors.text, flexShrink: 1 }]}
-            >
-              {selectedClass?.data.name ||
-                (app.classId ? "已选择班级" : "全部班级")}
-            </Text>
-            <ChevronDown size={12} color={colors.muted} />
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={`查看同步状态，${syncStatusLabel(app.sync)}`}
-            hitSlop={6} onPress={() => app.open(<SyncSheet />)} style={[ui.row, { gap: 5, flexShrink: 1 }]}>
-            <View
-              style={{
-                width: 5,
-                height: 5,
-                borderRadius: 3,
-                backgroundColor:
-                  app.sync?.status === "error" ? colors.orange : "#80a38e",
-              }}
-            />
-            <Text numberOfLines={1} style={[ui.small, { fontSize: 11, flexShrink: 1 }]}>
-              {syncStatusLabel(app.sync, true)}
-            </Text>
-          </Pressable>
         </View>
         {(app.hasRecording || app.pendingAudio || app.recordingError) && (
           <View style={ui.recording}>
@@ -230,21 +184,18 @@ function Workbench() {
             );
           })}
         </MotionSurface>
-        <View style={[ui.nav, { paddingBottom: Math.max(10, insets.bottom) }]}>
+        <View style={[ui.nav, { paddingBottom: Math.max(3, insets.bottom) }]}>
           {tabs.map((tab) => (
             <Pressable
               accessibilityRole="tab"
               accessibilityState={{ selected: app.route.tab === tab.id }}
               onPress={() => app.navigate({ tab: tab.id })}
               key={tab.id}
-              style={[
-                ui.navItem,
-                app.route.tab === tab.id && { backgroundColor: colors.blueSoft },
-              ]}
+              style={({pressed}) => [ui.navItem, {opacity: pressed ? .65 : 1}]}
             >
               <tab.icon
-                size={21}
-                strokeWidth={1.65}
+                size={22}
+                strokeWidth={app.route.tab === tab.id ? 2.5 : 1.65}
                 color={app.route.tab === tab.id ? colors.blue : colors.muted}
               />
               <Text
@@ -265,7 +216,8 @@ function Workbench() {
         {app.sheets.map((sheet, index) => (
           <MotionSurface enabled={motion} transitionKey={String(sheet.id)}
             key={sheet.id}
-            style={[ui.overlay, { zIndex: 10 + index }]}
+            collapsable={false}
+            style={[ui.overlay, { zIndex: 10 + index, display: index === app.sheets.length - 1 ? "flex" : "none" }]}
             pointerEvents={!app.confirmation && index === app.sheets.length - 1 ? "auto" : "none"}
             accessibilityElementsHidden={!!app.confirmation || index !== app.sheets.length - 1}
             importantForAccessibility={
@@ -339,7 +291,7 @@ function Startup() {
           <View
             style={[ui.brandMark, { width: 47, height: 49, borderRadius: 14 }]}
           >
-            <BookMarked size={27} color={colors.onAccent} strokeWidth={1.5} />
+            <BrandMark size={33} color={colors.onAccent} />
           </View>
           <Text style={[ui.brand, { fontSize: 24 }]}>ClassMemo</Text>
           <Text style={ui.small}>{error ? "工作空间未能打开" : "正在打开本地工作空间"}</Text>

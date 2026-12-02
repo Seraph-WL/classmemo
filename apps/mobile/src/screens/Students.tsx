@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import {
   BookOpen,
   Check,
+  ChevronRight,
   GraduationCap,
   Pencil,
   Plus,
@@ -66,82 +67,51 @@ export function StudentsScreen() {
   return (
     <FlatList
       data={students.data?.items || []}
-      contentContainerStyle={ui.content}
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={[ui.content, { gap: 0 }]}
       keyExtractor={(item) => item.id}
       refreshing={students.loading && !!students.data}
       onRefresh={students.reload}
-      ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
       ListHeaderComponent={
-        <View style={[ui.stack, { marginBottom: 17 }]}>
-          <Header
-            title="班级与学生"
-            eyebrow="CLASS & STUDENTS"
-            subtitle="每一个学生，都有自己的成长轨迹。"
-          />
+        <View style={[ui.stack, { marginBottom: 10 }]}>
+          <Header title="学生名单" subtitle={students.data ? (search ? "找到 " : "") + students.data.total + " 位学生" : undefined}
+            action={<IconButton icon={Plus} label="添加学生" onPress={() => app.open(<StudentEditor />)} />} />
+          <SearchInput value={query} onChange={setQuery} placeholder="搜索姓名、学号或别名" />
           <View style={ui.row}>
-            <Button
-              style={ui.grow}
-              icon={GraduationCap}
-              onPress={() => app.open(<ClassesSheet />)}
-            >
-              班级管理
-            </Button>
-            <Button
-              style={ui.grow}
-              tone="primary"
-              icon={Plus}
-              onPress={() => app.open(<StudentEditor />)}
-            >
-              添加学生
-            </Button>
+            <Button small icon={GraduationCap} onPress={() => app.open(<ClassesSheet />)}>班级管理</Button>
           </View>
-          <SearchInput
-            value={query}
-            onChange={setQuery}
-            placeholder="搜索姓名、学号或别名"
-          />
           <ErrorNotice error={students.error} retry={students.reload} />
         </View>
       }
-      renderItem={({ item }) => (
-        <Pressable accessibilityRole="button" onPress={() => app.open(<StudentProfile id={item.id} />)}>
-          <Card>
-            <View style={ui.row}>
-              <View style={ui.avatar}>
-                <Text style={ui.avatarText}>{item.data.name.slice(-2)}</Text>
-              </View>
-              <View style={ui.grow}>
-                <Text style={[ui.heading, { fontSize: 15 }]}>
-                  {item.data.name}
-                </Text>
-                <Text style={[ui.small, { marginTop: 4 }]}>
-                  学号 {item.data.number || "未设置"} ·{" "}
-                  {item.data.classIds
-                    .map(
-                      (id) =>
-                        app.classes.find((c) => c.id === id)?.data.name ||
-                        "其他班级",
-                    )
-                    .join("、")}
-                </Text>
-              </View>
-              {item.data.focused && <Star size={16} color={colors.orange} />}
-            </View>
-          </Card>
-        </Pressable>
-      )}
+      renderItem={({ item }) => {
+        const details = [
+          item.data.number ? "学号 " + item.data.number : "",
+          !app.classId ? item.data.classIds.map(id => app.classes.find(cls => cls.id === id)?.data.name).filter(Boolean).join("、") : "",
+        ].filter(Boolean).join(" · ");
+        return <Pressable accessibilityRole="button"
+          accessibilityLabel={[item.data.name, details, item.data.focused && "重点关注"].filter(Boolean).join("，")}
+          onPress={() => app.open(<StudentProfile id={item.id} />)}
+          style={({ pressed }) => [ui.item, { minHeight: 62, opacity: pressed ? 0.72 : 1 }]}>
+          <View style={ui.avatar}><Text style={ui.avatarText}>{Array.from(item.data.name).slice(-2).join("")}</Text></View>
+          <View style={ui.grow}>
+            <Text style={ui.heading} numberOfLines={2}>{item.data.name}</Text>
+            {!!details && <Text style={ui.small} numberOfLines={2}>{details}</Text>}
+          </View>
+          {item.data.focused && <Star size={16} color={colors.orange} />}
+          <ChevronRight size={16} color={colors.muted} />
+        </Pressable>;
+      }}
       ListEmptyComponent={
         students.error ? undefined : students.loading ? (
           <Loading />
         ) : (
-          <Card>
-            <Empty
+          <Empty
               icon={Users}
               title={query ? "没有找到这位学生" : app.classes.length ? "还没有学生" : "从你的第一个班级开始"}
               description={
                 query
                   ? "试试姓名、学号或别名。"
-                  : app.classes.length ? "点上方「添加学生」建立学生档案。" : "先创建班级，然后添加学生。"
+                  : app.classes.length ? "点右上角加号添加学生。" : "先创建班级，然后添加学生。"
               }
               action={
                 !query && !app.classes.length ? (
@@ -151,7 +121,6 @@ export function StudentsScreen() {
                 ) : undefined
               }
             />
-          </Card>
         )
       }
       ListFooterComponent={
@@ -171,13 +140,12 @@ export function ClassesSheet() {
   const app = useMobile();
   const [query, setQuery] = useState("");
   const search = useDebounced(query);
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useFilteredPage(search);
   const classes = useEntities<ClassData>("class", {
     query: search || undefined,
     limit: 25,
     offset: page * 25,
   });
-  useEffect(() => setPage(0), [search]);
   return (
     <Sheet
       title="我的班级"
@@ -211,7 +179,7 @@ export function ClassesSheet() {
                 app.close();
               }}
             >
-              查看全部班级的学生
+              全部班级
             </Button>
             <ErrorNotice error={classes.error} retry={classes.reload} />
           </View>
@@ -447,9 +415,9 @@ export function StudentProfile({ id }: { id: string }) {
     app.request("entity.get", { id }),
   );
   const [tab, setTab] = useState<"event" | "todo" | "score">("event");
-  const [page, setPage] = useState(0);
   const [tag, setTag] = useState("");
   const observationTag = useDebounced(tag.trim());
+  const [page, setPage] = useFilteredPage(JSON.stringify([tab, observationTag]));
   const items = useEntities<Record<string, unknown>>(tab, {
     studentId: id,
     filters: tab === "event" && observationTag ? { observationTag } : undefined,
@@ -457,7 +425,6 @@ export function StudentProfile({ id }: { id: string }) {
     offset: page * 20,
   });
   const op = useOperation();
-  useEffect(() => setPage(0), [tab, observationTag]);
   const viewSource = async (sourceId: string) => {
     const source = await op.run(() =>
       app.request<Entity>("entity.get", { id: sourceId }),
@@ -494,8 +461,7 @@ export function StudentProfile({ id }: { id: string }) {
   };
   return (
     <Sheet
-      title={student.data?.data.name || "学生档案"}
-      subtitle="观察、证据与后续跟进"
+      title="学生档案"
       onClose={app.close}
       scroll={false}
     >
@@ -511,14 +477,12 @@ export function StudentProfile({ id }: { id: string }) {
                   <View style={ui.row}>
                     <View style={[ui.avatar, { width: 53, height: 53 }]}>
                       <Text style={[ui.avatarText, { fontSize: 19 }]}>
-                        {student.data.data.name.slice(-2)}
+                        {Array.from(student.data.data.name).slice(-2).join("")}
                       </Text>
                     </View>
                     <View style={ui.grow}>
                       <Text style={ui.heading}>{student.data.data.name}</Text>
-                      <Text style={ui.small}>
-                        学号 {student.data.data.number || "未设置"}
-                      </Text>
+                      {!!student.data.data.number && <Text style={ui.small}>学号 {student.data.data.number}</Text>}
                     </View>
                     <IconButton
                       icon={Pencil}
@@ -547,7 +511,7 @@ export function StudentProfile({ id }: { id: string }) {
                   </View>
                   <Text style={ui.text}>
                     {student.data.data.summary ||
-                      "积累观察后，可以生成带来源的小结，由你校对确认。"}
+                      "可以用已有的课堂观察生成草稿，再核对原始记录。"}
                   </Text>
                   {student.data.data.summaryAt && (
                     <Text style={ui.small}>
@@ -602,12 +566,12 @@ export function StudentProfile({ id }: { id: string }) {
               </Card>
             </View>
           ) : tab === "todo" ? (
-            <View style={ui.item}>
-              <Pressable
+            <Pressable
+                style={({ pressed }) => [ui.item, { minHeight: 48, opacity: pressed ? 0.72 : 1 }]}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: !!item.data.done }}
                 accessibilityLabel={String(item.data.content)}
-                hitSlop={8}
+                disabled={op.busy}
                 onPress={() =>
                   void op
                     .run(
@@ -622,7 +586,8 @@ export function StudentProfile({ id }: { id: string }) {
                     )
                     .then(app.refresh)
                 }
-                style={{
+              >
+                <View style={{
                   width: 24,
                   height: 24,
                   borderRadius: 6,
@@ -634,7 +599,7 @@ export function StudentProfile({ id }: { id: string }) {
                 }}
               >
                 {!!item.data.done && <Check size={16} color={colors.onAccent} />}
-              </Pressable>
+              </View>
               <Text
                 style={[
                   ui.text,
@@ -649,19 +614,14 @@ export function StudentProfile({ id }: { id: string }) {
               >
                 {String(item.data.content)}
               </Text>
-            </View>
+            </Pressable>
           ) : (
             <View style={{ paddingTop: 14 }}>
               <Card>
-                <Text
-                  style={[ui.heading, { color: colors.blue, fontSize: 22 }]}
-                >
-                  {String(item.data.score)} /{" "}
-                  {String(item.data.maxScore || "—")}
-                </Text>
-                <Text style={ui.text}>
-                  {String(item.data.comment || "暂无教师评语")}
-                </Text>
+                {!!item.data.comment && <Text style={ui.text}>{String(item.data.comment)}</Text>}
+                {typeof item.data.score === "number" && <Text style={ui.heading}>
+                  {item.data.score} 分{typeof item.data.maxScore === "number" ? " / 满分 " + item.data.maxScore : ""}
+                </Text>}
                 <Text style={ui.small}>{formatDate(item.updatedAt)}</Text>
                 {Array.isArray(item.data.wrongQuestionIds) &&
                   item.data.wrongQuestionIds.map((questionId, index) => (
@@ -681,8 +641,9 @@ export function StudentProfile({ id }: { id: string }) {
           ) : (
             <Empty
               icon={BookOpen}
-              title="还没有这类记录"
-              description="课堂观察和测评会持续汇入这里。"
+              title={tab === "event" ? (observationTag ? "没有这个标签的观察" : "还没有课堂观察") : tab === "todo" ? "没有跟进事项" : "还没有测评记录"}
+              description={tab === "event" ? (observationTag ? "换个标签，或清除筛选查看全部观察。" : "在课堂记录中关联这位学生即可查看。") :
+                tab === "todo" ? "与这位学生关联的待办会显示在这里。" : "可以先记录课堂表现。已有的成绩与错题同步后会出现在这里。"}
             />
           )
         }

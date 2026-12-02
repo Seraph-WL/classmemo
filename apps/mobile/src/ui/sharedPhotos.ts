@@ -2,8 +2,22 @@ import type { Entity, RecordData } from "@classmemo/shared";
 import type { MobileWorkspace } from "../data/contracts";
 
 export interface SharedPhotoQueue {
-  list(): Promise<{id: string; uri: string; name: string; mimeType: string}[]>;
+  list(): Promise<RecordPhoto[]>;
   acknowledge(id: string): Promise<void>;
+}
+
+export interface RecordPhoto {
+  id: string; uri: string; name: string; mimeType: string;
+}
+
+export async function saveRecordPhoto(workspace: MobileWorkspace, photo: RecordPhoto, classId?: string) {
+  const file = await workspace.importAttachment(photo.uri, photo.name, photo.mimeType, photo.id);
+  const title = /^\d+(?:\.\w+)?$/.test(photo.name) ? "课堂照片" : photo.name;
+  return workspace.request<Entity<RecordData>>("entity.put", {
+    id: photo.id, expectedRevision: 0, kind: "record",
+    data: {title, text: "", source: "import", status: "draft",
+      attachmentKind: "photo", attachmentId: file.id, ...(classId && {classId})},
+  });
 }
 
 // Native staging holds the original until its durable record exists. A stable delivery
@@ -15,13 +29,7 @@ export async function receiveSharedPhotos(workspace: MobileWorkspace, queue: Sha
     try {
       const prior = await workspace.request<Entity<RecordData> | null>("entity.get", {id: photo.id});
       if (!prior) {
-        const file = await workspace.importAttachment(photo.uri, photo.name, photo.mimeType, photo.id);
-        const saved = await workspace.request<Entity<RecordData>>("entity.put", {
-          id: photo.id, expectedRevision: 0, kind: "record",
-          data: {title: photo.name, text: "", source: "import", status: "draft",
-            attachmentKind: "photo", attachmentId: file.id},
-        });
-        records.push(saved);
+        records.push(await saveRecordPhoto(workspace, photo));
       }
     } catch {
       failed++;

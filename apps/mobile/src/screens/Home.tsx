@@ -1,10 +1,15 @@
 import { useEffect, useState } from "react";
-import { FlatList, Pressable, ScrollView, Text, View } from "react-native";
+import { FlatList, Keyboard, Pressable, ScrollView, Text, View } from "react-native";
 import {
   CalendarDays,
   Check,
   ClipboardCheck,
   FilePenLine,
+  ChevronRight,
+  ListTodo,
+  Mic,
+  Image as PhotoIcon,
+  type LucideIcon,
   GraduationCap,
   Plus,
   Save,
@@ -23,8 +28,6 @@ import {
   Empty,
   ErrorNotice,
   SearchInput,
-  Header,
-  IconButton,
   Input,
   Loading,
   Pagination,
@@ -44,11 +47,13 @@ import {
 } from "../ui/context";
 import { useTheme } from "../ui/theme";
 import { RecordEditor, RecordingSetup } from "./Records";
+import { RecordPhotoSheet } from "./RecordPhoto";
 import { QuickNoteComposer } from "./QuickNote";
 import { HomeworkSheet } from './Homework';
 import { ClassesSheet } from "./Students";
 
 export function HomeScreen() {
+  const [photoOpen, setPhotoOpen] = useState(false);
   const { colors, ui } = useTheme();
   const app = useMobile();
   const today = dateString();
@@ -67,179 +72,92 @@ export function HomeScreen() {
     limit: 3,
   });
   const op = useOperation();
+  const agenda = !!(lessons.data?.items.length || todos.data?.items.length);
   return (
-    <ScrollView
-      contentContainerStyle={ui.content}
-      keyboardShouldPersistTaps="handled"
-    >
-      <Header
-        title="今日工作台"
-        eyebrow={formatDate(new Date(), { weekday: true })}
-      />
-      <Card>
-        <Text style={ui.heading}>随手记</Text>
-        <QuickNoteComposer onRecordAudio={() => app.open(<RecordingSetup />)} />
-      </Card>
-      <Button icon={ClipboardCheck} onPress={() => app.open(<HomeworkSheet />)}>查看作业登记</Button>
-      <View style={ui.stats}>
-        {[
-          { label: "教学班级", value: app.summary?.counts.class },
-          { label: "陪伴的学生", value: app.summary?.counts.student },
-          { label: "待跟进", value: app.summary?.openTodos },
-        ].map((item) => (
-          <View style={ui.stat} key={item.label}>
-            <Text style={ui.small}>{item.label}</Text>
-            <Text style={ui.statValue}>{item.value ?? "—"}</Text>
-          </View>
-        ))}
+    <>
+    <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
+      <View style={[ui.row, ui.between, ui.wrap, {paddingVertical: 5}]}>
+        <Text accessibilityRole="header" style={ui.title}>今日工作台</Text>
+        <Text style={ui.small}>{formatDate(new Date(), {weekday: true})}</Text>
       </View>
-      {app.summary?.counts.class === 0 && (
-        <Card>
-          <Empty
-            icon={GraduationCap}
-            title="建立你的第一个班级"
-            description="添加班级与学生后，每条观察都可以找到它的归属。"
-            action={
-              <Button icon={Plus} onPress={() => app.open(<ClassesSheet />)}>
-                管理班级
-              </Button>
-            }
-          />
-        </Card>
-      )}
-      <Card>
+      <QuickNoteComposer onRecordAudio={() => app.open(<RecordingSetup />)}
+        onPhoto={() => { Keyboard.dismiss(); setPhotoOpen(true); }} />
+      <View style={[ui.card, {flexDirection: "row", padding: 6, gap: 1}]}>
+        <HomeShortcut icon={ClipboardCheck} label="查看作业登记" title="查作业" onPress={() => app.open(<HomeworkSheet />)} />
+        <HomeShortcut icon={CalendarDays} label="全部课程" title="课程安排" onPress={() => app.open(<LessonsSheet />)} />
+        <HomeShortcut icon={ListTodo} label="全部待办" title="待办跟进" onPress={() => app.open(<TodosSheet />)} />
+      </View>
+      <View style={{gap: 2}}>
         <View style={[ui.row, ui.between]}>
-          <Text style={[ui.heading, ui.grow]}>今日课程</Text>
-          <Button small onPress={() => app.open(<LessonsSheet />)}>全部课程</Button>
-          <IconButton
-            icon={Plus}
-            label="安排课程"
-            onPress={() => app.open(<LessonEditor />)}
-          />
-        </View>
-        <ErrorNotice error={lessons.error} retry={lessons.reload} />
-        {lessons.data?.items.length ? (
-          lessons.data.items.map((lesson) => (
-            <LessonRow key={lesson.id} lesson={lesson} />
-          ))
-        ) : lessons.error ? null : lessons.loading ? <Loading /> : (
-          <Empty
-            icon={CalendarDays}
-            title="今天还没有课程安排"
-            description="把课程目标、教学内容与进度一起保存。"
-          />
-        )}
-      </Card>
-      <Card>
-        <View style={[ui.row, ui.between]}>
-          <Text style={ui.heading}>待跟进</Text>
-          <Button small onPress={() => app.open(<TodosSheet />)}>
-            全部待办
-          </Button>
-        </View>
-        <ErrorNotice error={todos.error || op.error} retry={todos.error ? todos.reload : undefined} />
-        {todos.data?.items.length ? (
-          todos.data.items.map((todo) => (
-            <View style={ui.item} key={todo.id}>
-              <Pressable
-                accessibilityRole="checkbox" accessibilityState={{checked:todo.data.done}}
-                accessibilityLabel={`完成 ${todo.data.content}`}
-                hitSlop={8}
-                style={{
-                  width: 20,
-                  height: 20,
-                  borderRadius: 5,
-                  borderWidth: 1,
-                  borderColor: "#c9d7e2",
-                }}
-                onPress={() =>
-                  void op
-                    .run(
-                      () =>
-                        app.request("entity.put", {
-                          kind: "todo",
-                          id: todo.id,
-                          expectedRevision: todo.revision,
-                          data: { ...todo.data, done: true },
-                        }),
-                      "已完成一项跟进",
-                    )
-                    .then(app.refresh)
-                }
-              />
-              <Pressable accessibilityRole="button"
-                style={ui.grow}
-                onPress={() => app.open(<TodoEditor original={todo} />)}
-              >
-                <Text style={ui.text}>{todo.data.content}</Text>
-                <Text style={ui.small}>
-                  {todo.data.dueAt
-                    ? `计划 ${formatDate(todo.data.dueAt)}`
-                    : "还没有设置日期"}
-                </Text>
-              </Pressable>
-            </View>
-          ))
-        ) : todos.error ? null : todos.loading ? <Loading /> : (
-          <Empty
-            icon={ClipboardCheck}
-            title="把牵挂变成后续行动"
-            description="给重要的小事留一个位置，下一次见面时继续跟进。"
-            action={
-              <Button
-                small
-                icon={Plus}
-                onPress={() => app.open(<TodoEditor />)}
-              >
-                添加待办
-              </Button>
-            }
-          />
-        )}
-      </Card>
-      <Card>
-        <View style={[ui.row, ui.between]}>
-          <Text style={ui.heading}>最近记录</Text>
-          <Button small onPress={() => app.navigate({ tab: "records" })}>
-            全部记录
-          </Button>
+          <Text accessibilityRole="header" style={ui.heading}>最近记录</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="全部记录" onPress={() => app.navigate({tab: "records"})}
+            style={({pressed}) => [ui.row, {minHeight: 44, gap: 2, opacity: pressed ? .55 : 1}]}>
+            <Text style={ui.small}>全部记录</Text><ChevronRight size={15} color={colors.muted}/>
+          </Pressable>
         </View>
         <ErrorNotice error={records.error} retry={records.reload} />
-        {records.data?.items.length ? (
-          records.data.items.map((record) => (
-            <Pressable accessibilityRole="button"
-              style={ui.item}
-              key={record.id}
+        {records.data?.items.length ? <Card style={{gap: 0, paddingVertical: 0}}>
+          {records.data.items.slice(0, 2).map((record, i) => {
+            const Icon = record.data.attachmentKind === "photo" ? PhotoIcon : record.data.source === "recording" ? Mic : FilePenLine;
+            const name = app.classes.find(group => group.id === record.data.classId)?.data.name;
+            return <Pressable key={record.id} accessibilityRole="button"
               onPress={() => app.open(<RecordEditor original={record} />)}
-            >
-              <FilePenLine size={19} color={colors.blue} />
+              style={({pressed}) => [ui.item, {borderBottomWidth: 0, borderTopWidth: i ? 1 : 0,
+                borderColor: colors.line, opacity: pressed ? .65 : 1}]}>
+              <View style={[ui.avatar, {width: 36, height: 36, borderRadius: 10}]}><Icon size={17} color={colors.blue}/></View>
               <View style={ui.grow}>
-                <Text style={ui.text}>{record.data.title || "课堂记录"}</Text>
-                <Text style={ui.small} numberOfLines={1}>
-                  {record.data.text || (record.data.attachmentKind === "photo" ? "原图已保存" : "原始录音已保存")}
-                </Text>
+                <Text style={[ui.text, {fontWeight: "600"}]} numberOfLines={2}>{record.data.title || record.data.text || "课堂记录"}</Text>
+                <Text style={ui.small} numberOfLines={1}>{[formatDate(record.updatedAt), name].filter(Boolean).join(" · ")}</Text>
               </View>
-              <Text style={ui.small}>{formatDate(record.updatedAt)}</Text>
+              <ChevronRight size={15} color={colors.muted}/>
+            </Pressable>;
+          })}
+        </Card> : records.loading ? <Loading/> : !records.error &&
+          <Text style={[ui.small, {paddingBottom: 8}]}>记下的文字、录音和照片会出现在这里。</Text>}
+      </View>
+      <View style={{gap: 5}}>
+        <Text accessibilityRole="header" style={ui.heading}>今日安排</Text>
+        <ErrorNotice error={lessons.error} retry={lessons.reload}/>
+        <ErrorNotice error={todos.error || op.error} retry={todos.error ? todos.reload : undefined}/>
+        {lessons.loading || todos.loading ? <Loading/> : null}
+        {agenda && <Card style={{gap: 0, paddingVertical: 0}}>
+          {lessons.data?.items.slice(0, 2).map(lesson => <LessonRow key={lesson.id} lesson={lesson}/>)}
+          {todos.data?.items.slice(0, 2).map(todo => <View key={todo.id} style={ui.item}>
+            <Pressable accessibilityRole="checkbox" accessibilityState={{checked: todo.data.done, disabled: op.busy}}
+              accessibilityLabel={`完成 ${todo.data.content}`} disabled={op.busy}
+              style={{minHeight: 44, width: 44, justifyContent: "center", alignItems: "center"}}
+              onPress={() => void op.run(() => app.request("entity.put", {kind: "todo", id: todo.id,
+                expectedRevision: todo.revision, data: {...todo.data, done: true}}), "已完成，可在已完成中恢复").then(app.refresh)}>
+              <View style={{width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: colors.muted}}/>
             </Pressable>
-          ))
-        ) : records.error ? null : records.loading ? <Loading /> : (
-          <Empty
-            icon={FilePenLine}
-            title="留下一个课堂瞬间"
-            description="文字记录不依赖模型或网络，随时都可以保存。"
-          />
-        )}
-      </Card>
-      <Text
-        style={[
-          ui.small,
-          { textAlign: "center", fontSize: 10, paddingVertical: 9 },
-        ]}
-      >
-        ClassMemo · 本地优先，让教学记录自然发生
-      </Text>
+            <Pressable accessibilityRole="button" style={ui.grow} onPress={() => app.open(<TodoEditor original={todo}/>)}>
+              <Text style={ui.text} numberOfLines={2}>{todo.data.content}</Text>
+              {todo.data.dueAt && <Text style={ui.small}>{formatDate(todo.data.dueAt)}跟进</Text>}
+            </Pressable>
+          </View>)}
+        </Card>}
+        {!agenda && !lessons.loading && !todos.loading && !lessons.error && !todos.error &&
+          <Text style={ui.small}>今天没有排课，也没有待跟进的事。</Text>}
+        <View style={[ui.row, ui.wrap]}>
+          <Button small icon={Plus} onPress={() => app.open(<TodoEditor />)}>添加待办</Button>
+          <Button small icon={CalendarDays} onPress={() => app.open(<LessonEditor />)}>安排课程</Button>
+        </View>
+      </View>
+      {app.summary?.counts.class === 0 && <Button small icon={GraduationCap} onPress={() => app.open(<ClassesSheet />)}>管理班级</Button>}
     </ScrollView>
+    {photoOpen && <RecordPhotoSheet onClose={() => setPhotoOpen(false)} />}
+    </>
   );
+}
+
+function HomeShortcut({icon: Icon, label, title, onPress}: {icon: LucideIcon; label: string; title: string; onPress: () => void}) {
+  const {ui, colors} = useTheme();
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+    style={({pressed}) => ({flex: 1, alignItems: "center", justifyContent: "center", minHeight: 61, paddingVertical: 7,
+      gap: 4, backgroundColor: pressed ? colors.blueSoft : "transparent", borderRadius: 10})}>
+    <Icon size={21} strokeWidth={1.65} color={colors.blue}/>
+    <Text style={[ui.small, {color: colors.text, textAlign: "center"}]}>{title}</Text>
+  </Pressable>;
 }
 
 function LessonRow({ lesson, showDate = false }: { lesson: Entity<LessonData>; showDate?: boolean }) {
@@ -282,7 +200,7 @@ function LessonsSheet() {
   });
   useEffect(() => setPage(0), [search, app.classId]);
   return (
-    <Sheet title="全部课程" onClose={app.close} scroll={false}>
+    <Sheet title="全部课程" onClose={app.close} scroll={false} footer={<Button icon={Plus} tone="primary" onPress={() => app.open(<LessonEditor/>)}>安排课程</Button>}>
       <FlatList data={lessons.data?.items || []} keyExtractor={item => item.id}
         contentContainerStyle={ui.content}
         ListHeaderComponent={<View style={ui.stack}>
@@ -292,7 +210,7 @@ function LessonsSheet() {
         renderItem={({ item }) => <LessonRow lesson={item} showDate/>}
         ListEmptyComponent={lessons.loading ? <Loading/> : !lessons.error ?
           <Empty icon={CalendarDays} title={search ? "没有找到课程" : "还没有课程安排"}
-            description={search ? "试试其他课程名称或关键词。" : "回到工作台即可安排课程。"}/> : undefined}
+            description={search ? "试试其他课程名称或关键词。" : "安排后可在工作台查看当天的课程。"}/> : undefined}
         ListFooterComponent={<Pagination page={page} total={lessons.data?.total} unit="节" onChange={setPage}/>}
       />
     </Sheet>

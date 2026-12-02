@@ -1,8 +1,7 @@
 import { QuickNoteSheet } from "./QuickNote";
-import { assistantSvg, emptyRecordListTitle, observationTopics, recordStatusLabel, toggleObservationTag } from "@classmemo/shared";
+import { emptyRecordListTitle, observationTopics, recordStatusLabel, toggleObservationTag } from "@classmemo/shared";
 import { useEffect, useRef, useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
-import { SvgXml } from "react-native-svg";
 import * as DocumentPicker from "expo-document-picker";
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from "expo-audio";
 import { useCapturePermission } from "../ui/capture-permission";
@@ -11,7 +10,7 @@ import {
   FileAudio,
   Image as PhotoIcon,
   FilePenLine,
-  Info,
+  SlidersHorizontal,
   Mic,
   Plus,
   RefreshCw,
@@ -66,12 +65,40 @@ import {
 } from "../ui/workflows";
 import { useTheme } from "../ui/theme";
 
+const recordStates = [
+  { id: "all", label: "全部" },
+  { id: "draft", label: "草稿" },
+  { id: "pending", label: "待确认" },
+  { id: "confirmed", label: "已归档" },
+] as const;
+
+function sourceName(record: RecordData) {
+  if (record.attachmentKind === "photo") return "照片";
+  if (record.source === "text") return "文字";
+  return record.source === "recording" ? "课堂录音" : "导入录音";
+}
+
+function durationText(seconds: number) {
+  const whole = Math.max(0, Math.floor(seconds));
+  return String(Math.floor(whole / 60)).padStart(2, "0") + ":" + String(whole % 60).padStart(2, "0");
+}
+
+function recordDate(value: string) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return { group: "日期未知", time: "" };
+  return {
+    group: (date.getFullYear() === new Date().getFullYear() ? "" : date.getFullYear() + "年") + formatDate(date, { weekday: true }),
+    time: String(date.getHours()).padStart(2, "0") + ":" + String(date.getMinutes()).padStart(2, "0"),
+  };
+}
+
 export function RecordsScreen() {
   const { colors, ui } = useTheme();
   const app = useMobile();
   const [query, setQuery] = useState("");
   const search = useDebounced(query);
   const [tag, setTag] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const observationTag = useDebounced(tag.trim());
   const [status, setStatus] = useState<
     "all" | "draft" | "pending" | "confirmed"
@@ -84,6 +111,9 @@ export function RecordsScreen() {
     limit: 25,
     offset: page * 25,
   });
+  const rows = records.data?.items || [];
+  const selectedFilters = [status !== "all" && recordStates.find(option => option.id === status)?.label, tag.trim()].filter(Boolean);
+  const clearFilters = () => { setTag(""); setStatus("all"); };
   useEffect(() => {
     if (!app.route.id) return;
     let alive = true;
@@ -102,106 +132,79 @@ export function RecordsScreen() {
   return (
     <FlatList
       style={ui.page}
+      keyboardShouldPersistTaps="handled"
       contentContainerStyle={ui.content}
-      data={records.data?.items || []}
+      data={rows}
       keyExtractor={(item) => item.id}
-      ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
       refreshing={records.loading && !!records.data}
       onRefresh={records.reload}
       ListHeaderComponent={
         <View style={[ui.stack, { marginBottom: 17 }]}>
-          <Header
-            eyebrow="CLASSROOM NOTES"
-            title="课堂记录"
-            subtitle="先记下来，再慢慢整理。"
-          />
+          <Header title="课堂记录" />
           <View style={[ui.row, ui.wrap]}>
-            <Button
-              tone="primary"
-              icon={Plus}
-              onPress={() => app.open(<QuickNoteSheet />)}
-            >
-              随手记
-            </Button>
-            <Button icon={Mic} onPress={() => app.open(<RecordingSetup />)}>
-              录音
-            </Button>
-            <Button
-              icon={Upload}
-              onPress={() => app.open(<AudioImportSheet />)}
-            >
-              导入
-            </Button>
+            <Button icon={Plus} tone="primary" onPress={() => app.open(<QuickNoteSheet />)}>随手记</Button>
+            <Button icon={Mic} onPress={() => app.open(<RecordingSetup />)}>录音</Button>
+            <Button icon={Upload} onPress={() => app.open(<AudioImportSheet />)}>导入</Button>
           </View>
-          <SearchInput
-            value={query}
-            onChange={setQuery}
-            placeholder="搜索记录标题或内容"
-          />
-          <Input label="观察标签" placeholder="全部标签" value={tag} onChangeText={setTag} />
-          <Tabs
-            value={status}
-            onChange={setStatus}
-            options={[
-              { id: "all", label: "全部" },
-              { id: "draft", label: "草稿" },
-              { id: "pending", label: "待确认" },
-              { id: "confirmed", label: "已归档" },
-            ]}
-          />
+          <View style={[ui.row, ui.wrap]}>
+            <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 170, minWidth: 140 }}>
+              <SearchInput value={query} onChange={setQuery} placeholder="搜索记录标题或内容" />
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="筛选记录" accessibilityState={{ expanded: filtersOpen }}
+              accessibilityValue={selectedFilters.length ? { text: selectedFilters.join("、") } : undefined}
+              onPress={() => setFiltersOpen(open => !open)}
+              style={({pressed}) => [ui.row, { minHeight: 44, paddingHorizontal: 8, opacity: pressed ? 0.65 : 1 }]}>
+              <SlidersHorizontal size={16} color={colors.blue} />
+              <Text style={[ui.text, { color: colors.blue }]}>筛选{selectedFilters.length ? " (" + selectedFilters.length + ")" : ""}</Text>
+            </Pressable>
+          </View>
+          {filtersOpen && <View style={[ui.stack, { padding: 12, backgroundColor: colors.card, borderRadius: 12 }]}>
+            <Tabs value={status} onChange={setStatus} options={[...recordStates]} />
+            <Input label="观察标签" placeholder="全部标签" value={tag} onChangeText={setTag} />
+          </View>}
+          {selectedFilters.length > 0 && <View style={[ui.row, ui.wrap, ui.between]}>
+            <Text numberOfLines={2} style={[ui.text, ui.grow]}>{"筛选 · " + selectedFilters.join("、")}</Text>
+            <Button small onPress={clearFilters}>清除筛选</Button>
+          </View>}
           <ErrorNotice error={records.error} retry={records.reload} />
         </View>
       }
-      renderItem={({ item }) => (
-        <Pressable accessibilityRole="button" onPress={() => app.open(<RecordEditor original={item} />)}>
-          <Card>
-            <View style={[ui.row, ui.between]}>
-              <View style={ui.row}>
-                {item.data.attachmentKind === "photo" ? <PhotoIcon size={17} color={colors.blue} /> : item.data.source === "text" ? (
-                  <FilePenLine size={17} color={colors.blue} />
-                ) : (
-                  <FileAudio size={17} color={colors.blue} />
-                )}
-                <Text
-                  numberOfLines={1}
-                  style={[ui.heading, { fontSize: 14, flexShrink: 1 }]}
-                >
-                  {item.data.title || "课堂记录"}
-                </Text>
+      renderItem={({ item, index }) => {
+        const when = recordDate(item.updatedAt);
+        const firstOfDay = !index || recordDate(rows[index - 1].updatedAt).group !== when.group;
+        const type = sourceName(item.data);
+        const Icon = item.data.attachmentKind === "photo" ? PhotoIcon : item.data.source === "text" ? FilePenLine : FileAudio;
+        const seconds = item.data.duration;
+        const length = item.data.source !== "text" && item.data.attachmentKind !== "photo" &&
+          typeof seconds === "number" && Number.isFinite(seconds) && seconds > 0 ? durationText(seconds) : "";
+        const cls = app.classes.find(entry => entry.id === item.data.classId);
+        const description = item.data.text.trim() || item.data.transcript?.trim();
+        return <View>
+          {firstOfDay && <View style={[ui.row, ui.wrap, ui.between, { marginTop: index ? 17 : 0, marginBottom: 5 }]}>
+            <Text accessibilityRole="header" style={ui.label}>{when.group}</Text>
+            {!index && !page && <Text style={ui.small}>最近更新</Text>}
+          </View>}
+          <Pressable accessibilityRole="button" onPress={() => app.open(<RecordEditor original={item} />)}
+            style={({pressed}) => ({ minHeight: 60, paddingVertical: 13, paddingHorizontal: 8, borderBottomWidth: 1,
+              borderColor: colors.line, backgroundColor: pressed ? colors.blueSoft : "transparent" })}>
+            <View style={[ui.row, { alignItems: "flex-start" }]}>
+              <View style={{ width: 42, paddingTop: 1, gap: 6 }}>
+                {!!when.time && <Text style={[ui.small, {fontVariant:["tabular-nums"]}]}>{when.time}</Text>}
+                <Icon size={16} color={colors.blue} />
               </View>
-              <Badge
-                tone={item.data.status === "confirmed" ? "green" : "orange"}
-              >
-                {recordStatusLabel(item.data)}
-              </Badge>
+              <View style={[ui.grow, {gap: 4}]}>
+                <Text numberOfLines={2} style={ui.heading}>{item.data.title || description || type + "记录"}</Text>
+                {description && description !== item.data.title && item.data.title ? <Text numberOfLines={2} style={ui.text}>{description}</Text> : null}
+                <Text numberOfLines={2} style={ui.small}>{[type, length, cls?.data.name, recordStatusLabel(item.data)].filter(Boolean).join(" · ")}</Text>
+              </View>
             </View>
-            <Text style={ui.text} numberOfLines={3}>
-              {item.data.text ||
-                item.data.transcript ||
-                (item.data.attachmentKind === "photo" ? "打开记录查看原图或补充说明。" : "打开记录查看音频与转写。")}
-            </Text>
-            <Text style={ui.small}>
-              {formatDate(item.updatedAt)} ·{" "}
-              {item.data.attachmentKind === "photo" ? "照片记录" : item.data.source === "text"
-                ? "文字记录"
-                : item.data.source === "recording"
-                  ? "课堂录音"
-                  : "导入音频"}
-            </Text>
-          </Card>
-        </Pressable>
-      )}
+          </Pressable>
+        </View>;
+      }}
       ListEmptyComponent={
-        records.error ? undefined : records.loading ? (
-          <Loading />
-        ) : (
-          <Card>
-            <Empty
-              icon={FilePenLine}
-              title={query || observationTag ? "没有找到相关记录" : emptyRecordListTitle[status]}
-              description={query || observationTag ? "可以清除观察标签、减少关键词或切换关联班级。" : "一段文字或录音，都可以成为了解学生的起点。没有配置模型，也能先保存原文。"}
-            />
-          </Card>
+        records.error ? undefined : records.loading ? <Loading /> : (
+          <Empty icon={FilePenLine} title={query || observationTag ? "没有找到相关记录" : emptyRecordListTitle[status]}
+            description={query || observationTag ? "试试其他关键词或调整筛选条件。" : status === "all" ? "记下的文字、照片和录音会按日期出现在这里。" : "可切换到全部记录。"} />
         )
       }
       ListFooterComponent={
@@ -379,7 +382,7 @@ export function RecordEditor({ original }: { original?: Entity<RecordData> }) {
   return (
     <Sheet
       title={original ? "记录详情" : "文字记录"}
-      subtitle={entity ? "记录已保存在本机" : "可以先保存原文，稍后再整理"}
+      subtitle={entity ? [sourceName(entity.data), recordDate(entity.updatedAt).group, recordDate(entity.updatedAt).time + " 更新"].join(" · ") : undefined}
       onClose={close}
       busy={op.busy}
       footer={
@@ -399,27 +402,11 @@ export function RecordEditor({ original }: { original?: Entity<RecordData> }) {
         </View>
       }
     >
-      <Input
-        label="记录标题"
-        value={data.title || ""}
-        onChangeText={(title) => setData({ ...data, title })}
-        placeholder="课堂记录"
-      />
-      <ClassSelect
-        value={data.classId || ""}
-        onChange={(classId) =>
-          setData({ ...data, classId: classId || undefined })
-        }
-      />
-      <Input
-        label="记录内容"
-        multiline
-        style={{ minHeight: 230 }}
-        value={data.text}
-        onChangeText={(text) => setData({ ...data, text })}
-        placeholder="学生的提问、互动，一个值得留意的进步…"
-      />
       {data.attachmentId && data.attachmentKind === "photo" && <AttachmentBlock id={data.attachmentId} />}
+      <Input label="记录内容" multiline style={{ minHeight: 144 }} value={data.text}
+        onChangeText={text => setData({ ...data, text })} placeholder="记下课堂观察…" />
+      <Input label="记录标题" value={data.title || ""} onChangeText={title => setData({ ...data, title })} placeholder="课堂记录" />
+      <ClassSelect value={data.classId || ""} onChange={classId => setData({ ...data, classId: classId || undefined })} />
       {data.attachmentId && data.attachmentKind !== "photo" && (
         <>
           <AttachmentBlock id={data.attachmentId} />
@@ -673,7 +660,6 @@ export function RecordingSetup() {
   return (
     <Sheet
       title="课堂录音"
-      subtitle="原始录音会先保存，再提交转写。"
       onClose={app.close}
       footer={
         <Button
@@ -697,41 +683,22 @@ export function RecordingSetup() {
         </Button>
       }
     >
-      <ClassSelect value={app.classId} onChange={app.setClassId} />
-      <ProviderSelect
-        capability="asr"
-        value={providerId}
-        onChange={setProviderId}
-      />
-      <Card>
-        <View style={{ alignItems: "center", paddingTop: 12 }}>
-          <SvgXml xml={assistantSvg(48, app.recordingBusy ? "working" : app.recording ? "listening" : "idle")} width={48} height={48} />
+      <View style={{ backgroundColor: colors.inkPanel, borderRadius: 14, padding: 20, gap: 14 }}>
+        <View style={[ui.row, {flexWrap: "wrap"}]}>
+          <Mic size={20} color={colors.amber} />
+          <Text style={[ui.heading, { color: colors.panelText }]}>{app.recording ? "正在录音" :
+            app.hasRecording ? "录音已中断" : app.pendingAudio ? "等待保存" : "准备录音"}</Text>
         </View>
-        <Text
-          style={[
-            ui.title,
-            { textAlign: "center", color: colors.blue, padding: 12 },
-          ]}
-        >
-          {String(Math.floor(app.recordingDuration / 60000)).padStart(2, "0")}:
-          {String(Math.floor(app.recordingDuration / 1000) % 60).padStart(
-            2,
-            "0",
-          )}
-        </Text>
-        <Text style={[ui.small, { textAlign: "center" }]}>
-          {app.recording
-            ? "正在记录课堂声音"
-            : app.hasRecording
-              ? "录音已中断，可保存已有音频"
-              : app.pendingAudio
-                ? "音频等待保存，可重试"
-                : "准备开始一段课堂记录"}
-        </Text>
-      </Card>
-      <InfoBox>
-        关闭这个页面不会停止录音。你可以回到工作台，通过顶部录音提示结束并保存。
-      </InfoBox>
+        {app.hasRecording && Number.isFinite(app.recordingDuration) && <Text style={{
+          color: colors.panelText, fontSize: 42, fontWeight: "600", fontVariant: ["tabular-nums"],
+        }}>{durationText(app.recordingDuration / 1000)}</Text>}
+        <Text style={[ui.text, { color: colors.panelMuted }]}>{app.recording ? "可继续使用工作台，录音状态会显示在顶部。" :
+          app.hasRecording ? "可结束并保存已经录到的声音。" : app.pendingAudio ? "重试即可保存这段音频。" : "点下方「开始录音」后才会收音。"}</Text>
+      </View>
+      {!app.hasRecording && !app.pendingAudio && <>
+        <ClassSelect value={app.classId} onChange={app.setClassId} />
+        <ProviderSelect capability="asr" value={providerId} onChange={setProviderId} />
+      </>}
       <ErrorNotice error={mic.hint || app.recordingError} />
       {mic.denied && !mic.blocked && <Button onPress={mic.openSettings}>打开系统设置</Button>}
     </Sheet>
@@ -739,6 +706,7 @@ export function RecordingSetup() {
 }
 
 export function AudioImportSheet() {
+  const { colors, ui } = useTheme();
   const app = useMobile();
   const [classId, setClassId] = useState(app.classId);
   const [providerId, setProviderId] = useState("");
@@ -796,16 +764,18 @@ export function AudioImportSheet() {
         </Button>
       }
     >
-      <ClassSelect value={classId} onChange={setClassId} />
-      <ProviderSelect
-        capability="asr"
-        value={providerId}
-        onChange={setProviderId}
-      />
-      <InfoBox>
-        原始音频先复制到本机工作空间。即使没有配置语音服务，也可以保留原始材料，稍后重新转写。
-      </InfoBox>
+      <View style={[ui.row, { alignItems: "flex-start", paddingVertical: 12 }]}>
+        <View style={{ backgroundColor: colors.blueSoft, borderRadius: 12, padding: 12 }}>
+          <FileAudio size={25} color={colors.blue} />
+        </View>
+        <View style={[ui.grow, {gap: 4}]}>
+          <Text style={ui.heading}>{pending ? "原音已保留" : "从文件选取录音"}</Text>
+          <Text style={ui.text}>{pending ? "可直接重试提交，无需再次选文件。" : "支持从手机文件或录音笔导出文件中选取，原音会保存在本机。"}</Text>
+        </View>
+      </View>
       {pending && <AttachmentBlock id={pending.id} />}
+      <ClassSelect value={classId} onChange={setClassId} />
+      <ProviderSelect capability="asr" value={providerId} onChange={setProviderId} />
       <ErrorNotice error={op.error} />
     </Sheet>
   );
@@ -935,7 +905,7 @@ export function TasksSheet() {
                       style={{
                         height: 4,
                         width: `${Math.min(100, Math.max(0, item.progress <= 1 ? item.progress * 100 : item.progress))}%`,
-                        backgroundColor: "#8daec7",
+                        backgroundColor: colors.blue,
                         borderRadius: 4,
                       }}
                     />
