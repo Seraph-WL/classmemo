@@ -45,5 +45,6 @@ await import('./e2e-original-practice.mjs');
 
 await import('./e2e-editor-interactions.mjs');
 await import('./e2e-workstation-editing.mjs');
+await import('./e2e-observation-save.mjs');
 await import('./e2e-sync-settings.mjs');
 await import('./e2e-sync-conflict-editor.mjs');

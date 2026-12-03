@@ -1,6 +1,7 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Attachment, DesktopBridge, Entity, WorkbenchState } from '@classmemo/shared';
+import { workbenchToEntities } from '@classmemo/shared';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -104,6 +105,21 @@ async function repository(db: Database) {
 }
 
 describe('workbench entity mapping', () => {
+  it('preserves imported array order and uses the first prior match when IDs repeat', async () => {
+    const extra = [{id: 'one'}, {id: 'one'}, null, {id: 'one'}, {id: ''}, {id: 7}];
+    const todo = {id: 't', text: '家访', done: false};
+    const old = entity('t', 'todo', {content: '家访', done: false, dueAt: '2026-12-03'});
+    const state = {todos: [todo], extra};
+    for (const firstHadDue of [true, false]) {
+      const dated = {...todo, due: '2026-12-03'};
+      const previous = {todos: firstHadDue ? [dated, todo] : [todo, dated]};
+      const mapped = await workbenchToEntities(state, previous, [old]);
+      expect(mapped.get('t')?.data.dueAt).toBe(firstHadDue ? undefined : '2026-12-03');
+      const order = [...mapped.values()].find(row => row.data.collection === '__order' && row.data.key === 'extra');
+      expect(order?.data.value).toEqual(['id:one:0', 'id:one:1', 'index:2', 'id:one:2', 'id::0', 'index:5']);
+    }
+  });
+
   it('round trips upstream records without a whole-state entity and maps shared teaching data', async () => {
     const db = new Database(), repo = await repository(db);
     await repo.load(defaults());
@@ -290,6 +306,43 @@ describe('workbench entity mapping', () => {
     const portable = await repo.exportState(loaded);
     expect(portable.qimg).toEqual({ original: dataUrl, duplicate: dataUrl });
     expect(state.qimg.original).toBe(dataUrl);
+  });
+
+  it('keeps active images deduplicated above the recent-image limit and reuses imports after a failed save', async () => {
+    const db = new Database(), repo = await repository(db), state = await repo.load(defaults());
+    const data = Array.from({ length: 80 }, (_, i) => 'data:image/png;base64,' + btoa('picture-' + i));
+    state.qimg = Object.fromEntries(data.map((url, i) => [String(i), url]));
+    db.failNext = true;
+    await expect(repo.save(state)).rejects.toThrow();
+    await repo.save(state);
+    await repo.save(state);
+    expect(db.imported).toBe(80);
+
+    state.qimg = {};
+    await repo.save(state);
+    state.qimg.restored = data[79];
+    await repo.save(state);
+    expect(db.imported).toBe(80);
+    const restored = await repo.load(defaults());
+    expect((await repo.exportState(restored)).qimg).toEqual({ restored: data[79] });
+  });
+
+  it('retries failed attachment imports and shares the same picture between questions and character views', async () => {
+    const db = new Database(), repo = await repository(db), state = await repo.load(defaults());
+    const art = 'data:image/webp;base64,UklGRhwAAABXRUJQVlA4TA8AAAAvD8ADAAcQ/Y/+ByKi/wEA';
+    state.qimg = { lesson: art };
+    state.settings.characterLibrary = [
+      { id: 'role-a', frontImage: art },
+      { id: 'role-b', frontImage: art, backImage: art },
+    ];
+    vi.spyOn(db.bridge, 'importImage').mockRejectedValueOnce(new Error('导入失败'));
+    await expect(repo.save(state)).rejects.toThrow('导入失败');
+    await repo.save(state);
+    expect(db.imported).toBe(1);
+    const display = await repo.load(defaults());
+    const exported = await repo.exportState(display);
+    expect(exported.settings.characterLibrary).toEqual(state.settings.characterLibrary);
+    expect(exported.qimg).toEqual(state.qimg);
   });
 
   it('deletes only editable baseline records and can restore a removed deterministic dictionary entry', async () => {

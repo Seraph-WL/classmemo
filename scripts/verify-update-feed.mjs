@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { copyFile, mkdir, readFile, readdir, stat } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { gunzipSync } from 'node:zlib';
+import { buildBlockMap } from 'app-builder-lib/out/targets/blockmap/blockmap.js';
 import { constants } from 'node:fs';
 import { basename, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,9 +34,23 @@ async function verifyFiles(dir, target) {
     assert.ok(required.delete(ext), 'Unexpected or duplicate format in ' + file.url);
     assert.ok(file.url.startsWith('ClassMemo-' + version + '-') && file.url.endsWith('-' + target.arch + '.' + ext), 'Wrong version or architecture in ' + file.url);
     const path = join(dir, file.url);
-    const hash = createHash('sha512');
-    for await (const chunk of createReadStream(path)) hash.update(chunk);
-    assert.equal(hash.digest('base64'), file.sha512, 'Incorrect SHA-512 for ' + file.url);
+    if (ext === 'zip') {
+      // A stale but nonempty blockmap publishes successfully and forces every Mac back to a full download.
+      const scratch = await mkdtemp(join(tmpdir(), 'classmemo-verify-map-'));
+      try {
+        const regenerated = join(scratch, 'verified.blockmap');
+        const info = await buildBlockMap(path, 'gzip', regenerated);
+        assert.equal(info.sha512, file.sha512, 'Incorrect SHA-512 for ' + file.url);
+        const readMap = async name => JSON.parse(gunzipSync(await readFile(name)).toString('utf8'));
+        assert.deepEqual(await readMap(path + '.blockmap'), await readMap(regenerated), 'Blockmap does not describe ' + file.url);
+      } finally {
+        await rm(scratch, { recursive: true, force: true });
+      }
+    } else {
+      const hash = createHash('sha512');
+      for await (const chunk of createReadStream(path)) hash.update(chunk);
+      assert.equal(hash.digest('base64'), file.sha512, 'Incorrect SHA-512 for ' + file.url);
+    }
     if (file.size != null) assert.equal((await stat(path)).size, file.size, 'Incorrect size for ' + file.url);
     assets.push(file.url);
     if (['zip', 'exe', 'dmg'].includes(ext)) {

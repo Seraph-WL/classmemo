@@ -8,14 +8,14 @@ import { installInkClassActions, readInkBoard } from './ink-class-actions';
 import { maxClassroomSideSpace, samePresentationContent, sanitizeClassroomSnapshot, type ClassroomSnapshot, type DesktopBridge } from '@classmemo/shared';
 import { errorMessage } from '../api';
 import type { Upstream } from './runtime';
-import { action, birthdayDialog, button, feedbackDialog, history, historyRow, refreshPrivate, shareObservationButton } from './classroom-dialogs';
+import { action, birthdayDialog, button, feedbackDialog, history, historyRow, refreshPrivate, shareObservationButton, editObservation, type SaveObservationText } from './classroom-dialogs';
 import { classroomView, escapeMarkup as esc, preferences, roomSnapshot, studentClass, subjectPraiseContext, undoPraise, type Praise } from './classroom-model';
 
 const labels = { 'read-aloud': '英语领读', slide: '教学课件', classroom: '班级座位', birthday: '生日祝福', praise: '课堂表扬', timer: '课堂计时', blank: '空白屏' };
 const toolsIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 8h9m4 0h3M4 16h3m4 0h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg>';
 const displayIcon = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>';
 
-export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void {
+export function installClassroom(u: Upstream, bridge: DesktopBridge, saveObservation?: SaveObservationText): () => void {
   const ui = u.UI, restore: (() => void)[] = [];
   let protectMirroredDesktop = false;
   let curtain: HTMLDialogElement | undefined;
@@ -346,6 +346,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     if (el.dataset.tpl === 'birthday') guarded(() => birthdayDialog(u, bridge, publish, el.dataset.sid));
     else old(el, ...args);
   });
+  if (saveObservation) addAction('cm-edit-observation', el => editObservation(u, el.dataset.id || '', el.dataset.sid || '', saveObservation));
   hook(ui.act, 'rec-del', old => (el: HTMLElement) => {
     if (!undoPraise(u, el.dataset.id ?? '')) return old(el);
     u.openStudent(el.dataset.sid, 'records');
@@ -365,10 +366,14 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     if (actions && !actions.querySelector('[data-act="cm-praise"]')) {
       const b = document.createElement('button'); b.className = 'btn btn-sm btn-light'; b.dataset.act = 'cm-praise'; b.dataset.sid = sid; b.textContent = '记录表现'; actions.prepend(b);
     }
+    const editButton = (id: string, praise: boolean) => saveObservation
+      ? '<button type="button" class="btn btn-sm btn-ghost" data-act="cm-edit-observation" data-id="' + esc(id) +
+        '" data-sid="' + esc(sid) + '">' + (praise ? '编辑补充观察' : '编辑观察') + '</button>' : '';
     if (u.Stu?.tab === 'records') {
       const records = new Map((u.S.records as Praise[]).filter(r => r.source === 'classmemo-praise' && r.sid === sid).map(r => [r.id, r]));
       for (const link of document.querySelectorAll<HTMLElement>('#drBody [data-act="rec-del"]')) {
-        const record = records.get(link.dataset.id || '');
+        const id = link.dataset.id || '', record = records.get(id);
+        link.insertAdjacentHTML('beforebegin', editButton(id, !!record));
         if (record) link.insertAdjacentHTML('beforebegin', shareObservationButton(record));
       }
     }
@@ -376,7 +381,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
       // The vendor drawer identifies its class with clsOfStu, including multiple memberships.
       const rows = history(u, sid, u.clsOfStu(sid)?.id);
       if (rows.length) document.querySelector('#drBody')?.insertAdjacentHTML('afterbegin', '<section class="panel cm-profile-history"><h3>最近的表现记录</h3>' +
-        rows.map(r => '<div class="cm-history-row">' + historyRow(r) + shareObservationButton(r) + '</div>').join('') + '</section>');
+        rows.map(r => '<div class="cm-history-row">' + historyRow(r) + editButton(r.id, true) + shareObservationButton(r) + '</div>').join('') + '</section>');
     }
   });
   const dailyRail = classroomDailyRail(u, () => { if (ui.page === 'class') ui.pages.class.resize?.(); });

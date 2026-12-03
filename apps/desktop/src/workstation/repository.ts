@@ -14,9 +14,11 @@ export class WorkstationRepository {
   private entities = new Map<string, Entity>();
   private projection = new Map<string, WorkbenchEntity>();
   private snapshot?: WorkbenchState;
-  private importedImages = new Map<string, Promise<string>>();
+  // Digest → attachment URL. A removed image must not be kept alive by this cache.
+  private importedImages = new Map<string, string>();
 
-  constructor(private readonly bridge: DesktopBridge) {}
+  constructor(private readonly bridge: DesktopBridge,
+    private readonly onQuestionImageStored?: (key: string, original: string, url: string) => void) {}
 
   entityId(kind: EntityKind, rawId?: string): string | undefined {
     if (!rawId) return undefined;
@@ -81,6 +83,7 @@ export class WorkstationRepository {
         if (id) display.qimg[key] = this.bridge.attachmentUrl(id);
       }
       await this.readCharacterImages(display, true);
+      this.trimImageCache(state);
       // The caller may have started typing while the refresh was in flight.
       if (!shouldApply || shouldApply()) {
         this.entities = new Map(rows.map(row => [row.id, row]));
@@ -88,6 +91,50 @@ export class WorkstationRepository {
         this.snapshot = state;
       }
       return display;
+    });
+  }
+
+  /** An in-place timeline text edit keeps the observation's identity, associations
+   * and position. Capture the exact persisted version the teacher saw. */
+  observationTextUpdate(index: number, before: WorkbenchState, after: WorkbenchState): (() => Promise<void>) | undefined {
+    const original = this.entities.get(this.entityId('event', before.id) || '');
+    const projected = original && this.projection.get(original.id);
+    const prior = this.snapshot?.records?.[index];
+    const metadata = projected?.data.upstream;
+    if (!original || original.deletedAt || !projected || !prior || !metadata || metadata.collection !== 'records' ||
+        metadata.index !== index || stableJson(prior) !== stableJson(before)) return undefined;
+    // Only these two fields may use the shortcut; edits to dates, sharing scope,
+    // ordering or linked awards still require the ordinary mapping transaction.
+    const updated = clone(before);
+    updated.text = after.text;
+    if (before.source === 'classmemo-praise') {
+      if (after.detail) updated.detail = after.detail;
+      else delete updated.detail;
+    }
+    if (typeof updated.text !== 'string' || !updated.text.trim() || stableJson(updated) !== stableJson(after)) return undefined;
+    const data = { ...projected.data, summary: updated.text, upstream: { ...metadata, value: updated } };
+    return () => this.serial(async () => {
+      if (this.entities.get(original.id) !== original || this.snapshot?.records?.[index] !== prior) {
+        throw new Error('这条观察已改变，请载入最新记录。');
+      }
+      let saved: Entity;
+      try {
+        const { results } = await this.bridge.request<{ results: Entity[] }>('entity.batch', {
+          operations: [{ method: 'entity.put', params: { id: original.id, kind: 'event', data, expectedRevision: original.revision } }],
+          preconditions: [{ id: original.id, changeId: original.changeId }],
+        });
+        saved = results[0];
+      } catch (error) {
+        // The write can commit before its reply reaches the renderer. Accept only
+        // the exact next revision and full contents; a concurrent edit is a conflict.
+        const latest = await this.bridge.request<Entity | null>('entity.get', { id: original.id }).catch(() => null);
+        if (!latest || latest.deletedAt || latest.kind !== 'event' || latest.revision !== original.revision + 1 ||
+            stableJson(latest.data) !== stableJson(data)) throw error;
+        saved = latest;
+      }
+      this.entities.set(original.id, saved);
+      this.projection.set(original.id, { id: original.id, kind: 'event', data });
+      this.snapshot!.records[index] = updated;
     });
   }
 
@@ -140,11 +187,21 @@ export class WorkstationRepository {
   }
 
   private async prepareImages(state: WorkbenchState): Promise<WorkbenchState> {
+    try {
+      await this.importImages(state);
+      return state;
+    } finally {
+      this.trimImageCache(state);
+    }
+  }
+
+  private async importImages(state: WorkbenchState) {
     for (const [key, value] of Object.entries(state.qimg || {})) {
       if (typeof value !== 'string') throw new Error('图片数据格式不正确。');
       if (attachmentIdFromUrl(value)) continue;
       if (!/^data:image\//i.test(value)) throw new Error('工作台图片必须是受管理附件或图片数据。');
       state.qimg[key] = await this.storeImage(value, `workbench-${key}`);
+      this.onQuestionImageStored?.(key, value, state.qimg[key]);
     }
     for (const character of characterRows(state)) {
       for (const side of characterImageFields) {
@@ -154,20 +211,34 @@ export class WorkstationRepository {
         character[side] = await this.storeImage(value, 'classmemo-character-' + side);
       }
     }
-    return state;
   }
 
-  private storeImage(value: string, label: string) {
-    let pending = this.importedImages.get(value);
-    if (!pending) {
-      pending = this.bridge.importImage(value, label).then(attachment => {
-        if (!/^[A-Za-z0-9_-]{1,128}$/.test(attachment.id)) throw new Error('导入的图片标识无效。');
-        return `classmemo://attachment/${attachment.id}`;
-      });
-      this.importedImages.set(value, pending);
-      pending.catch(() => { if (this.importedImages.get(value) === pending) this.importedImages.delete(value); });
+  private async storeImage(value: string, label: string) {
+    const digest = await imageDigest(value);
+    let url = this.importedImages.get(digest);
+    if (url) {
+      this.importedImages.delete(digest);
+    } else {
+      const { id } = await this.bridge.importImage(value, label);
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw new Error('导入的图片标识无效。');
+      url = `classmemo://attachment/${id}`;
     }
-    return pending;
+    this.importedImages.set(digest, url);
+    return url;
+  }
+
+  private trimImageCache(state: WorkbenchState) {
+    const undoHistory = 64;
+    if (this.importedImages.size <= undoHistory) return;
+    const active = new Set(Object.values(state.qimg || {}));
+    for (const role of characterRows(state)) {
+      for (const side of characterImageFields) active.add(role[side]);
+    }
+    const inactive: string[] = [];
+    for (const [digest, url] of this.importedImages) {
+      if (!active.has(url)) inactive.push(digest);
+    }
+    for (const key of inactive.slice(0, Math.max(0, inactive.length - undoHistory))) this.importedImages.delete(key);
   }
 
   private async readCharacterImages(state: WorkbenchState, allowMissing: boolean) {
@@ -178,9 +249,9 @@ export class WorkstationRepository {
         if (!id) continue;
         let read = pictures.get(id);
         if (!read) {
-          read = this.bridge.readAttachmentDataUrl(id).then(url => {
+          read = this.bridge.readAttachmentDataUrl(id).then(async url => {
             if (!safeCharacterImage(url)) throw Error('角色图片无效，请重新导入。');
-            this.importedImages.set(url, Promise.resolve(`classmemo://attachment/${id}`));
+            if (allowMissing) this.importedImages.set(await imageDigest(url), `classmemo://attachment/${id}`);
             return url;
           });
           pictures.set(id, read);
@@ -210,6 +281,10 @@ export class WorkstationRepository {
 }
 
 const characterImageFields = ['frontImage', 'backImage'] as const;
+async function imageDigest(dataUrl: string) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(dataUrl));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
 function characterRows(state: WorkbenchState): Record<string, string>[] {
   const library = state.settings?.characterLibrary;
   return Array.isArray(library) ? library.filter(row => row && typeof row === 'object') : [];

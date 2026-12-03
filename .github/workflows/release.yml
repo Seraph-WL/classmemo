@@ -143,6 +143,34 @@ jobs:
       - name: Verify update metadata and installer checksums
         run: node scripts/verify-update-feed.mjs
 
+      - name: Exercise Mac updates from the previous public Electron release
+        if: inputs.publish && runner.os == 'macOS'
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAC_ARCH: ${{ matrix.architecture }}
+        run: |
+          previous=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // empty')
+          feed="latest-$MAC_ARCH-mac.yml"
+          if [[ -z "$previous" ]]; then echo "First release, no previous installer."; exit 0; fi
+          assets=$(gh release view "$previous" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          if ! grep -Fxq "$feed" <<< "$assets"; then
+            echo "No previous $MAC_ARCH Electron feed on $previous. First Electron installation uses the full package."
+            exit 0
+          fi
+          dir=$(mktemp -d)
+          oldZip="ClassMemo-${previous#v}-mac-$MAC_ARCH.zip"
+          gh release download "$previous" --repo "$GITHUB_REPOSITORY" --dir "$dir" -p "$oldZip" -p "$oldZip.blockmap"
+          ditto -x -k "$dir/$oldZip" "$dir/previous"
+          oldApps=("$dir"/previous/*.app)
+          codesign --verify --deep --strict -R='anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists' "${oldApps[0]}"
+          candidate=(release/mac*/[Cc]lass[Mm]emo.app)
+          team() { codesign --display --verbose=4 "$1" 2>&1 | awk -F= '$1=="TeamIdentifier" {print $2}'; }
+          oldTeam=$(team "${oldApps[0]}")
+          [[ -n "$oldTeam" && "$oldTeam" == "$(team "${candidate[0]}")" ]]
+          cp release/"$feed" release/*.zip release/*.zip.blockmap "$dir/"
+          node scripts/e2e-mac-update.mjs "${oldApps[0]}" "$dir" --verify-delta
+
       - name: Exercise quick notes, reminders and microphone settings in the packaged Windows app
         if: runner.os == 'Windows'
         timeout-minutes: 12
@@ -209,7 +237,7 @@ jobs:
           fi
           # Resume an interrupted upload to this tag. Public artifacts are never replaced.
           gh release upload "$tag" "$stage/"* --repo "$repo" --clobber
-          gh release view "$tag" --repo "$repo" --json assets --jq '.assets[].name' | LC_ALL=C sort > "$RUNNER_TEMP/remote-assets"
-          find "$stage" -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort > "$RUNNER_TEMP/local-assets"
+          gh release view "$tag" --repo "$repo" --json assets --jq '.assets[] | [.digest, .name] | @tsv' | LC_ALL=C sort > "$RUNNER_TEMP/remote-assets"
+          (cd "$stage" && sha256sum -- * | sed -E 's/^([[:xdigit:]]{64})  /sha256:\1\t/') | LC_ALL=C sort > "$RUNNER_TEMP/local-assets"
           diff -u "$RUNNER_TEMP/local-assets" "$RUNNER_TEMP/remote-assets"
           gh release edit "$tag" --repo "$repo" --draft=false

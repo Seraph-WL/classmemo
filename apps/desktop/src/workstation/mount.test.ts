@@ -61,6 +61,33 @@ function setup() {
     setFailure(value: boolean) { fail = value; }, emit(event: AppEvent) { listeners.forEach((listener) => listener(event)); } };
 }
 
+it("replaces saved image data with attachment URLs without resurrecting a removed picture", async () => {
+  const f = setup();
+  let complete!: () => void;
+  const delayed = new Promise<void>(resolve => { complete = resolve; });
+  let started!: () => void;
+  const importing = new Promise<void>(resolve => { started = resolve; });
+  let count = 0;
+  f.bridge.importImage = async () => {
+    count++;
+    if (count === 1) { started(); await delayed; }
+    return {id: 'picture-' + count, mimeType: 'image/png', size: 3, name: '题图', sha256: 'fixture', createdAt: '2026-12-03'};
+  };
+  mounted = await mountWorkstation(f.bridge, () => {}, f.upstream);
+  const image = 'data:image/png;base64,YWJj';
+  f.upstream.IMG.put('question', image);
+  const pending = mounted.flush();
+  await importing;
+  f.upstream.IMG.del('question');
+  complete();
+  await pending;
+  expect(f.upstream.IMG.cache.question).toBeUndefined();
+  f.upstream.IMG.put('question', image);
+  await mounted.flush();
+  expect(f.upstream.IMG.cache.question).toBe('classmemo://attachment/picture-1');
+  expect(count).toBe(1);
+});
+
 it("boots from SQLite with blank onboarding and keeps failed writes visible for retry", async () => {
   const f = setup();
   localStorage.setItem("bzr-workbench-v2", "unrelated-old-browser-data");

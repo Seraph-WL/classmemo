@@ -445,11 +445,15 @@ export async function workbenchToEntities(state: WorkbenchState, previous: Workb
     mark('papers', index);
   }
   for (const collection of ['records', 'todos', 'lessons', 'changes']) {
+    const previousById = new Map<unknown, JsonObject>();
+    for (const item of array(previous[collection])) {
+      if (item?.id && !previousById.has(item.id)) previousById.set(item.id, item);
+    }
     for (const [index, value] of array(state[collection]).entries()) {
       const raw = object(value), kind = collection === 'records' ? 'event' : collection === 'todos' ? 'todo' : 'lesson';
       if (!raw.id || (collection === 'records' && (!raw.text || !studentLink(raw))) || (collection === 'todos' && !raw.text) || (collection === 'changes' && (raw.act !== 'set' || !raw.pid || !raw.date))) continue;
       const id = await resolve(kind, raw.id), base = object(existing.get(id)?.data), data: JsonObject = { ...base, ...relationLinks(raw), upstream: metadata(collection, String(raw.id), raw, index) };
-      const previousRaw = object(array(previous[collection]).find(item => item.id === raw.id));
+      const previousRaw = object(previousById.get(raw.id));
       for (const [source, target] of [['cid', 'classId'], ['sid', 'studentId'], ['due', 'dueAt'], ['start', 'startTime'], ['end', 'endTime'], ['content', 'content'], ['subject', 'subject']]) {
         if (has(previousRaw, source) && !raw[source]) delete data[target];
       }
@@ -534,7 +538,13 @@ export async function workbenchToEntities(state: WorkbenchState, previous: Workb
     if (Array.isArray(value) || (value && typeof value === 'object')) {
       const collection = await encodeCollection(name), isArray = Array.isArray(value), kind = isArray ? 'array' : 'object';
       await extension('__shape', collection, { name, kind });
-      const entries: [string, any][] = isArray ? value.map((v, i) => [typeof v?.id === 'string' ? `id:${v.id}:${value.slice(0, i).filter((p: any) => p?.id === v.id).length}` : `index:${i}`, v]) : Object.entries(value);
+      const occurrences = new Map<string, number>();
+      const entries: [string, any][] = isArray ? value.map((entry, index) => {
+        if (typeof entry?.id !== 'string') return [`index:${index}`, entry];
+        const count = occurrences.get(entry.id) ?? 0;
+        occurrences.set(entry.id, count + 1);
+        return [`id:${entry.id}:${count}`, entry];
+      }) : Object.entries(value);
       const keys: string[] = [];
       for (const [index, [originalKey, entry]] of entries.entries()) {
         const key = await workstationKey(collection, originalKey);

@@ -40,7 +40,7 @@ const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 
 export class SaveQueue {
   status: SaveStatus = { phase: "idle", dirty: false, revision: 0 };
-  private pending?: { revision: number; state: WorkbenchState };
+  private pending?: { revision: number; write: () => Promise<void>; rollback?: () => void };
   private running?: Promise<void>;
   private timer?: ReturnType<typeof setTimeout>;
   constructor(
@@ -49,7 +49,18 @@ export class SaveQueue {
     private readonly delay = 180,
   ) {}
   enqueue(state: WorkbenchState, immediately = false) {
-    this.pending = { revision: this.status.revision + 1, state: clone(state) };
+    const captured = clone(state);
+    this.schedule(() => this.persist(captured), immediately);
+  }
+  saveSingle(state: WorkbenchState, write: () => Promise<void>, rollback: () => void) {
+    // A newer full snapshot can include prior unsaved edits. Never replace those
+    // with a single-entity operation when two changes overlap or a save failed.
+    if (this.status.dirty) this.enqueue(state, true);
+    else this.schedule(write, true, rollback);
+    return this.flush();
+  }
+  private schedule(write: () => Promise<void>, immediately: boolean, rollback?: () => void) {
+    this.pending = { revision: this.status.revision + 1, write, rollback };
     this.update({ phase: this.running ? "saving" : "pending", dirty: true, revision: this.pending.revision, error: undefined });
     clearTimeout(this.timer);
     if (immediately) void this.flush().catch(() => {});
@@ -67,8 +78,15 @@ export class SaveQueue {
         const item = this.pending;
         this.pending = undefined;
         this.update({ ...this.status, phase: "saving", error: undefined });
-        try { await this.persist(item.state); }
+        try { await item.write(); }
         catch (error) {
+          if (!this.pending && item.rollback) {
+            // The editor holds the draft. Restore the timeline so cancelling a
+            // failed edit cannot cause a later, unrelated save to persist it.
+            item.rollback();
+            this.update({ ...this.status, phase: "idle", dirty: false, error: undefined });
+            throw error;
+          }
           if (!this.pending) this.pending = item;
           this.update({ ...this.status, phase: "error", dirty: true, error: errorMessage(error) });
           throw error;
@@ -274,7 +292,10 @@ export interface WorkstationRuntime {
 
 export async function mountWorkstation(bridge: DesktopBridge, showTools: (request: ToolRequest) => void, upstream: Upstream = window as unknown as Upstream): Promise<WorkstationRuntime> {
   const { WorkstationRepository } = await import("./repository");
-  const repository = new WorkstationRepository(bridge);
+  const repository = new WorkstationRepository(bridge, (key, original, url) => {
+    // The teacher may have replaced or removed this image while it was importing.
+    if (upstream.S?.qimg?.[key] === original) upstream.S.qimg[key] = url;
+  });
   let initial = await repository.load(upstream.defaultState());
   let disposed = false;
   let externalPending = false;
@@ -923,7 +944,19 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   const restoreAssessment = installAssessmentTools(upstream);
   const restoreHomework = installHomework(upstream, bridge, () => queue.flush());
   const restoreRosterImport = installRosterImport(upstream);
-  const restoreClassroom = installClassroom(upstream, bridge);
+  const restoreClassroom = installClassroom(upstream, bridge, async (index, before, after) => {
+    // Finish preceding roster edits before establishing this observation's version.
+    await queue.flush();
+    const state = upstream.S as WorkbenchState;
+    if (state.records[index] !== before) throw new Error("这条观察已改变，请重新打开后再编辑。");
+    const write = repository.observationTextUpdate(index, before, after);
+    state.records[index] = after;
+    if (write) return queue.saveSingle(state, write, () => {
+      if (state.records[index] === after) state.records[index] = before;
+    });
+    queue.enqueue(state, true);
+    return queue.flush();
+  });
   const restoreAttendance = installAttendance(upstream);
   const restoreGrades = installClassroomGrades(upstream);
   const restoreParentEvidence = installParentEvidence(upstream);

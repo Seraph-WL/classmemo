@@ -101,6 +101,30 @@ try {
   assert.deepEqual(snapshot.answerFigureAttachmentIds, data.answerFigureAttachmentIds);
   assert.equal(snapshot.answer, 'B');
   assert.equal(snapshot.grade, '八年级');
+  // Paste through the real question editor without touching the system clipboard.
+  await page.evaluate(() => window.UI.go('qbank'));
+  await page.locator(`[data-act="qb-edit"][data-id="${id}"]`).click();
+  const priorImage = await page.evaluate(() => window.QE.q.img);
+  await page.locator('#qeBody').evaluate((editor, png) => {
+    const clipboard = new DataTransfer();
+    const bytes = Uint8Array.from(atob(png.split(',')[1]), ch => ch.charCodeAt(0));
+    clipboard.items.add(new File([bytes], '课堂截图.png', {type:'image/png'}));
+    editor.dispatchEvent(new ClipboardEvent('paste', {clipboardData:clipboard, bubbles:true, cancelable:true}));
+  }, figure('#227766'));
+  await page.waitForFunction(before => window.QE?.q.img && window.QE.q.img !== before, priorImage);
+  await page.locator('[data-act="qe-save"]').click();
+  await page.evaluate(() => window.classmemoWorkbench.flush());
+  const pasted = await page.evaluate(key => {
+    const q = window.S.qb.find(item => item.id === key);
+    return window.IMG.url(q.img);
+  }, id);
+  assert.match(pasted, /^classmemo:\/\/attachment\//);
+  await page.locator(`[data-act="qb-edit"][data-id="${id}"]`).click();
+  const preview = page.locator('#qeBody img[alt="题图"]').first();
+  await preview.waitFor();
+  assert.equal(await preview.getAttribute('src'), pasted);
+  await page.waitForFunction(url => Array.from(document.querySelectorAll('#qeBody img')).some(img => img.src === url && img.naturalWidth > 0), pasted);
+  console.log('Verified pasted question image is reusable as a rendered local attachment without a workspace reload.');
   console.log('Verified general JSON bank import, formula, ordered figures, private answer, paper snapshots and cold restart.');
 } finally {
   await closeDesktop(application, displayServer);

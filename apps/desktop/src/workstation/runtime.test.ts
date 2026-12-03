@@ -125,3 +125,31 @@ describe("workstation native adapters", () => {
     expect(result.html).toContain("试题");
   });
 });
+
+describe('单条观察与工作台保存次序', () => {
+  it('restores a failed edit to the open editor without leaving a later write pending', async () => {
+    const state = {text:'新草稿'};
+    const full = vi.fn(async () => {});
+    const queue = new SaveQueue(full, () => {});
+    await expect(queue.saveSingle(state,async () => {throw Error('写入失败');},() => {state.text='已保存正文';})).rejects.toThrow('写入失败');
+    expect(state.text).toBe('已保存正文');
+    expect(queue.status.dirty).toBe(false);
+    await queue.flush();
+    expect(full).not.toHaveBeenCalled();
+  });
+
+  it('persists a second overlapping change in the ordinary transaction', async () => {
+    const first = pending<void>();
+    const saved: unknown[] = [];
+    const queue = new SaveQueue(async state => { saved.push(state); }, () => {});
+    const state = {text:'已修改的观察', student:'旧名字'};
+    const noRollback = () => { throw Error('应成功保存'); };
+    const single = queue.saveSingle(state,() => first.promise,noRollback);
+    state.student='新名字';
+    queue.enqueue(state,true);
+    first.resolve();
+    await single;
+    expect(saved).toEqual([{text:'已修改的观察',student:'新名字'}]);
+    expect(queue.status.dirty).toBe(false);
+  });
+});

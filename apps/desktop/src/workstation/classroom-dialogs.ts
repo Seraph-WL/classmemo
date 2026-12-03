@@ -1,4 +1,4 @@
-import { assistantSvg, characterSvg, type ClassroomSnapshot, type DesktopBridge } from '@classmemo/shared';
+import { assistantSvg, characterSvg, type ClassroomSnapshot, type DesktopBridge, type WorkbenchState } from '@classmemo/shared';
 import { errorMessage } from '../api';
 import type { Upstream } from './runtime';
 import { birthdayDocument, birthdayPrompt, cardSnapshot, DraftRefinement, escapeMarkup as esc, praiseSnapshot, preferences, savePraise, studentCharacterLook, studentClass, undoPraise, type Praise } from './classroom-model';
@@ -31,6 +31,53 @@ export function historyRow(r: Praise) {
   return '<div class="cm-row-text"><b>' + esc(r.reason) + '</b>' + (r.detail ? '<p>' + esc(r.detail) + '</p>' : '') +
     '<small>' + esc(r.date) + (r.pointId ? ' · +1 分' : ' · 仅记录') + '</small></div>';
 }
+
+export type SaveObservationText = (index: number, before: WorkbenchState, after: WorkbenchState) => Promise<void>;
+
+export function editObservation(u: Upstream, id: string, sid: string, saveText: SaveObservationText) {
+  const index = u.S.records.findIndex((r: WorkbenchState) => r.id === id && r.sid === sid);
+  if (index < 0) return;
+  const tab = u.Stu.tab;
+  let before = u.S.records[index] as WorkbenchState;
+  const praise = before.source === 'classmemo-praise';
+  const initial = String((praise ? before.detail : before.text) || '');
+  let hasDraft = () => false;
+  u.UI.modal({ title: praise ? '编辑补充观察' : '编辑观察', cls: 'cm-modal', hasUnsavedChanges: () => hasDraft(),
+    body: (praise ? '<p>' + esc(before.reason) + '</p>' : '') +
+      '<label class="cm-field">' + (praise ? '补充观察 · 仅老师可见' : '观察内容') +
+      '<textarea class="ta" name="observation" rows="4"></textarea></label><p role="alert" hidden></p>',
+    foot: '<button class="btn btn-light" data-act="modal-close">取消</button>' + button('save-observation', '保存', true),
+    mount(host: HTMLElement) {
+      const input = host.querySelector<HTMLTextAreaElement>('[name="observation"]')!;
+      input.value = initial;
+      hasDraft = () => input.value !== initial;
+      if (praise) input.maxLength = 2400;
+      const submit = action(host, 'save-observation'), notice = host.querySelector<HTMLElement>('[role="alert"]')!;
+      const update = () => { submit.disabled = (!praise && !input.value.trim()) || (input.value.trim() === initial && notice.hidden); };
+      input.oninput = update;
+      update();
+      submit.onclick = async () => {
+        if (submit.disabled) return;
+        const value = input.value.trim();
+        const after: WorkbenchState = { ...before, text: praise ? before.reason + (value ? '：' + value : '') : value };
+        if (praise) {
+          if (value) after.detail = value;
+          else delete after.detail;
+        }
+        input.readOnly = true; submit.disabled = true; submit.textContent = '保存中…';
+        try {
+          await saveText(index, before, after);
+          if (input.isConnected) { u.UI.closeModal(); u.openStudent(sid, tab); u.UI.toast('观察已保存'); }
+        } catch (error) {
+          if (u.S.records[index] === after) before = after;
+          notice.textContent = errorMessage(error); notice.hidden = false;
+          input.readOnly = false; submit.textContent = '重试保存'; update();
+        }
+      };
+    },
+  });
+}
+
 export function refreshPrivate(u: Upstream) {
   if (u.UI.page === 'class') { u.drawScene(); u.renderDock(); u.Cls.renderRail(); }
   if (u.UI.drawerSid) u.openStudent(u.UI.drawerSid, u.Stu.tab);
