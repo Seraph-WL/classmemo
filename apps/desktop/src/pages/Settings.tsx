@@ -29,7 +29,7 @@ import {
   Volume2,
   WandSparkles,
 } from "lucide-react";
-import { syncStatusLabel } from "@classmemo/shared";
+import { createWebDavHandoff, syncStatusLabel } from "@classmemo/shared";
 import type {
   Capability,
   Entity,
@@ -920,6 +920,51 @@ function ProviderEditor({
   );
 }
 
+function copyFromClick(text: string) {
+  let written = false;
+  function write(event: ClipboardEvent) {
+    if (!event.clipboardData) return;
+    event.preventDefault();
+    event.clipboardData.setData("text/plain", text);
+    written = true;
+  }
+  document.addEventListener("copy", write, { once: true });
+  try {
+    // Electron permits a user-initiated copy even with async clipboard access restricted.
+    return document.execCommand?.("copy") && written;
+  } finally {
+    document.removeEventListener("copy", write);
+  }
+}
+
+function CopyPhoneConnection({ endpoint, prefix }: { endpoint: string; prefix?: string }) {
+  const { toast } = useApp();
+  const [manualCopy, setManualCopy] = useState("");
+  async function copy() {
+    let text: string;
+    try {
+      text = createWebDavHandoff({ endpoint, prefix });
+    } catch {
+      toast("无法生成手机连接信息，请检查 WebDAV 地址和同步目录。", "error");
+      return;
+    }
+    try {
+      if (!copyFromClick(text)) await navigator.clipboard.writeText(text);
+      setManualCopy("");
+      toast("手机连接信息已复制");
+    } catch {
+      setManualCopy(text);
+    }
+  }
+  return <div className="mt">
+    <Button small tone="ghost" onClick={copy}>复制手机连接信息</Button>
+    <p className="field-hint">将连接信息传到自己的手机，长按 WebDAV 地址栏粘贴。连接信息只含地址和同步目录，用户名、密码和加密口令请另行填写。</p>
+    {manualCopy && <Field label="手动复制手机连接信息" hint="系统剪贴板不可用，请选中下方完整内容并复制。">
+      <textarea readOnly rows={3} value={manualCopy} onFocus={e => e.currentTarget.select()} />
+    </Field>}
+  </div>;
+}
+
 function SyncSettings() {
   const app = useApp();
   type ConfigStatus = SyncStatus & {
@@ -1080,6 +1125,9 @@ function SyncSettings() {
             ? "此电脑只同步记录。要查看手机原图，请在两端开启附件同步。"
             : "上次同步指这台电脑与存储空间交换数据。手机收到记录的时间取决于它何时联网同步。"}
         </p>}
+        {!dirty && config.enabled && config.backend === "webdav" && config.endpoint && (
+          <CopyPhoneConnection endpoint={config.endpoint} prefix={config.prefix} />
+        )}
         <InlineError error={status.error} retry={status.reload} />
         <InlineError error={!status.error && status.data?.enabled ? status.data.error : undefined} />
       </Panel>

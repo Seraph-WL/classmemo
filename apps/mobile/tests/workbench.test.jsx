@@ -559,6 +559,61 @@ it("displays an explicit empty choice and saves enabled WebDAV configuration loc
   );
 });
 
+it("previews a desktop WebDAV connection only on first setup, and saves it on confirmation", async () => {
+  env.native.fetch = vi.fn(() => { throw new Error("Unexpected network request"); });
+  await boot();
+  await click("设置");
+  await tapText("多设备同步");
+  await click("设置连接");
+  const endpoint = "https://dav.example.edu/teachers";
+  const handoff = "ClassMemo-WebDAV/1 " + JSON.stringify({ endpoint, prefix: "高一/备课" });
+  await find("可输入 WebDAV 地址，或在这里粘贴从电脑复制的连接信息。");
+  field("远端存储地址", "https://another.example.edu");
+  field("用户名", "旧账号");
+  field("访问密码", "old-password");
+  field("同步加密口令", "old-passphrase");
+  field("远端存储地址", "ClassMemo-WebDAV/1 {");
+  await screen.findByRole("alert");
+  expect(screen.getByLabelText("远端存储地址").value).toBe("https://another.example.edu");
+  expect(screen.getByLabelText("用户名").value).toBe("旧账号");
+  expect(screen.getByRole("button", { name: "保存设置" }).disabled).toBe(true);
+  field("远端存储地址", handoff);
+  expect(screen.getByLabelText("远端存储地址").value).toBe(endpoint);
+  expect(screen.getByLabelText("同步目录前缀").value).toBe("高一/备课");
+  expect(screen.getByLabelText("用户名").value).toBe("");
+  expect(screen.getByLabelText("访问密码").value).toBe("");
+  expect(screen.getByLabelText("同步加密口令").value).toBe("");
+  field("用户名", "教师");
+  field("远端存储地址", handoff);
+  expect(screen.getByLabelText("用户名").value).toBe("教师");
+  field("远端存储地址", "ClassMemo-WebDAV/1 " + JSON.stringify({ endpoint, prefix: "" }));
+  expect(screen.getByLabelText("同步目录前缀").value).toBe("");
+  expect(screen.getByPlaceholderText("留空使用远端地址的根目录")).toBeTruthy();
+  expect((await env.workspace.request("sync.status")).config.endpoint).toBe("");
+  expect(env.native.fetch).not.toHaveBeenCalled();
+  await click("保存设置");
+  await find("同步设置已保存");
+  expect((await env.workspace.request("sync.status")).config).toMatchObject({ endpoint, prefix: "" });
+  field("远端存储地址", handoff);
+  expect(screen.getByLabelText("远端存储地址").value).toBe(handoff);
+  expect(screen.getByLabelText("同步目录前缀").value).toBe("");
+  expect(env.native.fetch).not.toHaveBeenCalled();
+});
+
+it("keeps desktop handoff recognition out of the S3 form", async () => {
+  await boot();
+  await click("设置");
+  await tapText("多设备同步");
+  await click("设置连接");
+  await click("存储方式：WebDAV");
+  await click("S3 兼容存储");
+  field("同步目录前缀", "s3-folder");
+  const handoff = 'ClassMemo-WebDAV/1 {"endpoint":"https://dav.example.edu","prefix":"other"}';
+  field("远端存储地址", handoff);
+  expect(screen.getByLabelText("远端存储地址").value).toBe(handoff);
+  expect(screen.getByLabelText("同步目录前缀").value).toBe("s3-folder");
+});
+
 it("resolves divergent device snapshots by choosing a version or editing a merge", async () => {
   for (const name of ["甲班", "乙班", "丙班"]) {
     const local = await put("class", { name });

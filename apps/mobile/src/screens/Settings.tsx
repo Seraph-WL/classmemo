@@ -1,6 +1,6 @@
 import { OrganizeTemplatesSheet } from "./OrganizeTemplates";
 import { useEffect, useState } from "react";
-import { Linking, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Keyboard, Linking, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import Constants from "expo-constants";
 import { applicationId, nativeApplicationVersion, nativeBuildVersion } from "expo-application";
 import { mobileStoreUrl } from "../ui/mobile-release";
@@ -23,7 +23,7 @@ import {
   Trash2,
   Volume2,
 } from "lucide-react-native";
-import { syncStatusLabel } from "@classmemo/shared";
+import { parseWebDavHandoff, syncStatusLabel } from "@classmemo/shared";
 import type {
   Capability,
   Entity,
@@ -612,8 +612,7 @@ export function SyncSheet() {
     endpoint: "",
     syncAttachments: true,
   });
-  const [baseline, setBaseline] = useState("");
-  const [loaded, setLoaded] = useState(false);
+  const [baseline, setBaseline] = useState<SyncConfig | null>(null);
   const [secrets, setSecrets] = useState({
     password: "",
     secretAccessKey: "",
@@ -623,9 +622,10 @@ export function SyncSheet() {
   const [cleared, setCleared] = useState<string[]>([]);
   const [advanced, setAdvanced] = useState(false);
   const [editingConnection, setEditingConnection] = useState(false);
+  const [handoffNotice, setHandoffNotice] = useState<{ error?: string; imported?: boolean }>({});
   const op = useOperation();
   useEffect(() => {
-    if (status.data && !loaded) {
+    if (status.data && !baseline) {
       const {
         password: _password,
         secretAccessKey: _key,
@@ -641,13 +641,36 @@ export function SyncSheet() {
         ...safe,
       };
       setConfig(value);
-      setBaseline(JSON.stringify(value));
-      setLoaded(true);
+      setBaseline(value);
     }
-  }, [status.data, loaded]);
+  }, [status.data, baseline]);
+  const canImport = !!baseline && !baseline.endpoint.trim() && config.backend === "webdav";
+  const changeEndpoint = (text: string) => {
+    if (canImport) {
+      try {
+        const connection = parseWebDavHandoff(text);
+        if (connection) {
+          const changed = connection.endpoint !== config.endpoint || connection.prefix !== (config.prefix ?? "");
+          setConfig({ ...config, ...connection, ...(changed && { username: "" }) });
+          if (changed) {
+            setSecrets({ password: "", accessKeyId: "", secretAccessKey: "", passphrase: "" });
+            setCleared([]);
+          }
+          setHandoffNotice({ imported: true });
+          Keyboard.dismiss();
+          return;
+        }
+      } catch (error) {
+        setHandoffNotice({ error: error instanceof Error ? error.message : "无法读取连接信息，请从电脑重新复制。" });
+        return;
+      }
+    }
+    setConfig({ ...config, endpoint: text });
+    setHandoffNotice({});
+  };
   const dirty =
-    loaded &&
-    (JSON.stringify(config) !== baseline ||
+    !!baseline &&
+    (JSON.stringify(config) !== JSON.stringify(baseline) ||
       Object.values(secrets).some(Boolean) ||
       !!cleared.length);
   const close = useCloseGuard(dirty);
@@ -681,7 +704,8 @@ export function SyncSheet() {
       return app.request<SyncStatus>("sync.configure", { config: payload });
     }, "同步设置已保存");
     if (result) {
-      setBaseline(JSON.stringify(config));
+      setBaseline(config);
+      setHandoffNotice({});
       setSecrets({
         password: "",
         secretAccessKey: "",
@@ -708,7 +732,7 @@ export function SyncSheet() {
       );
     }
   };
-  if (!loaded) return (
+  if (!baseline) return (
     <Sheet title="多设备同步" onClose={app.close}>
       {status.error ? <ErrorNotice error={status.error} retry={status.reload} /> : <Loading />}
     </Sheet>
@@ -733,7 +757,7 @@ export function SyncSheet() {
             style={ui.grow}
             tone="primary"
             icon={Save}
-            disabled={!dirty}
+            disabled={!dirty || !!handoffNotice.error}
             busy={op.busy}
             onPress={save}
           >
@@ -778,25 +802,32 @@ export function SyncSheet() {
           { id: "webdav", label: "WebDAV" },
           { id: "s3", label: "S3 兼容存储" },
         ]}
-        onChange={(backend) =>
-          setConfig({ ...config, backend: backend as SyncConfig["backend"] })
-        }
+        onChange={(backend) => {
+          setConfig({ ...config, backend: backend as SyncConfig["backend"] });
+          setHandoffNotice({});
+        }}
       />
       <Input
         label="远端存储地址"
         value={config.endpoint}
-        onChangeText={(endpoint) => setConfig({ ...config, endpoint })}
+        onChangeText={changeEndpoint}
         autoCapitalize="none"
         keyboardType="url"
         placeholder="https://storage.example/dav/"
+        hint={canImport && !handoffNotice.imported ? "可输入 WebDAV 地址，或在这里粘贴从电脑复制的连接信息。" : undefined}
       />
+      <ErrorNotice error={handoffNotice.error} />
       <Input
         label="同步目录前缀"
         value={config.prefix || ""}
-        onChangeText={(prefix) => setConfig({ ...config, prefix })}
+        onChangeText={(prefix) => {
+          setConfig({ ...config, prefix });
+          setHandoffNotice({});
+        }}
         autoCapitalize="none"
-        placeholder="classmemo"
+        placeholder="留空使用远端地址的根目录"
       />
+      {handoffNotice.imported && <Info>已填入电脑的地址和目录。请核对后按需填写用户名、访问密码和同步加密口令，再点「保存设置」。</Info>}
       {config.backend === "webdav" ? (
         <>
           <Input

@@ -1,4 +1,5 @@
 import { Notebook, DavSettings } from '../data/Notebook';
+import { parseWebDavHandoff } from '../data/WebDavHandoff';
 
 @Component
 export struct TransferPane {
@@ -15,6 +16,8 @@ export struct TransferPane {
   @State private editing: boolean = false;
   @State private busy: boolean = true;
   @State private failure: string = '';
+  @State private importError: string = '';
+  @State private imported: boolean = false;
   @State private result: string = '';
   private saved?: DavSettings;
 
@@ -34,6 +37,23 @@ export struct TransferPane {
       this.username !== saved.username || this.password !== saved.password || this.passphrase !== saved.passphrase));
   }
 
+  private importConnection(text: string): boolean {
+    if (this.configured) return false;
+    try {
+      const connection = parseWebDavHandoff(text);
+      if (!connection) return false;
+      this.endpoint = connection.endpoint;
+      this.prefix = connection.prefix;
+      this.username = ''; this.password = ''; this.passphrase = '';
+      this.importError = ''; this.imported = true; this.failure = '';
+      this.checkDirty();
+    } catch (e) {
+      this.imported = false;
+      this.importError = (e as Error).message;
+    }
+    return true;
+  }
+
   private async readSettings(): Promise<void> {
     if (!this.notebook) return;
     this.busy = true;
@@ -50,7 +70,7 @@ export struct TransferPane {
   }
 
   private async saveSettings(): Promise<void> {
-    if (!this.notebook || this.busy) return;
+    if (!this.notebook || this.busy || this.importError) return;
     this.busy = true;
     this.failure = '';
     this.result = '';
@@ -63,6 +83,7 @@ export struct TransferPane {
       this.saved = config;
       this.assign(config);
       this.configured = true;
+      this.imported = false;
       this.editing = false;
       this.onDirty(false);
       this.result = '连接设置已保存。';
@@ -88,13 +109,16 @@ export struct TransferPane {
   }
 
   @Builder
-  private field(id: string, label: string, hint: string, value: string, secret: boolean, apply: (text: string) => void) {
+  private field(id: string, label: string, hint: string, read: () => string, secret: boolean, apply: (text: string) => void) {
     Column({ space: 6 }) {
       Text(label).fontSize(14).fontWeight(FontWeight.Medium).fontColor($r('app.color.cm_text'))
-      TextInput({ text: value, placeholder: hint })
+      TextInput({ text: read(), placeholder: hint })
         .type(secret ? InputType.Password : InputType.Normal)
         .fontSize(16).fontColor($r('app.color.cm_ink')).placeholderColor($r('app.color.cm_muted'))
         .backgroundColor($r('app.color.cm_page')).borderRadius(9).height(46)
+        .onPaste((text: string, event: PasteEvent) => {
+          if (id === 'dav-endpoint' && this.importConnection(text)) event.preventDefault?.();
+        })
         .id(id).accessibilityText(label).enabled(!this.busy).onChange((text: string) => { apply(text); this.checkDirty(); })
     }.width('100%').alignItems(HorizontalAlign.Start)
   }
@@ -104,17 +128,28 @@ export struct TransferPane {
       if (this.editing) {
         Column({ space: 15 }) {
           Text('连接电脑的同步空间').fontSize(20).fontColor($r('app.color.cm_ink')).fontWeight(FontWeight.Bold)
-          Text('请先在桌面端设置 WebDAV 同步，再填写同一空间的信息。')
+          Text(this.configured ? '请填写与电脑相同的同步空间信息。' : '可在地址框粘贴电脑同步设置里复制的连接信息，也可手动填写。')
             .fontSize(14).lineHeight(21).fontColor($r('app.color.cm_muted'))
-          this.field('dav-endpoint', 'WebDAV 地址', 'https://…', this.endpoint, false, (v: string) => { this.endpoint = v; })
-          this.field('dav-prefix', '同步目录', 'classmemo', this.prefix, false, (v: string) => { this.prefix = v; })
-          this.field('dav-username', 'WebDAV 用户名', '如服务商要求', this.username, false, (v: string) => { this.username = v; })
-          this.field('dav-password', 'WebDAV 密码', '如服务商要求', this.password, true, (v: string) => { this.password = v; })
-          this.field('dav-passphrase', '同步加密口令', '电脑端已启用加密时填写', this.passphrase, true, (v: string) => { this.passphrase = v; })
+          this.field('dav-endpoint', 'WebDAV 地址', 'https://…', () => this.endpoint, false, (v: string) => {
+            if (v !== this.endpoint && !this.importConnection(v)) {
+              this.endpoint = v; this.imported = false; this.importError = '';
+            }
+          })
+          if (this.importError) {
+            Text(this.importError).fontSize(14).lineHeight(21).fontColor($r('app.color.cm_error'))
+          }
+          this.field('dav-prefix', '同步目录', '留空使用远端地址的根目录', () => this.prefix, false, (v: string) => { this.prefix = v; })
+          if (this.imported) {
+            Text('已填入地址和目录。请核对后按需填写账号、密码和同步加密口令，再点「保存连接设置」。')
+              .fontSize(14).lineHeight(21).fontColor($r('app.color.cm_accent'))
+          }
+          this.field('dav-username', 'WebDAV 用户名', '如服务商要求', () => this.username, false, (v: string) => { this.username = v; })
+          this.field('dav-password', 'WebDAV 密码', '如服务商要求', () => this.password, true, (v: string) => { this.password = v; })
+          this.field('dav-passphrase', '同步加密口令', '电脑端已启用加密时填写', () => this.passphrase, true, (v: string) => { this.passphrase = v; })
           Button(this.busy ? '正在保存…' : '保存连接设置').id('dav-save')
             .width('100%').height(46).borderRadius(10).fontSize(16)
             .fontColor($r('app.color.cm_onaccent')).backgroundColor($r('app.color.cm_accent'))
-            .enabled(!this.busy && !!this.endpoint.trim())
+            .enabled(!this.busy && !this.importError && !!this.endpoint.trim())
             .onClick(() => { this.saveSettings(); })
           if (this.configured) {
             Button('取消', { type: ButtonType.Normal }).width('100%').height(44)

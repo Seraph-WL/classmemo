@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { SyncConfig, SyncStatus } from "@classmemo/shared";
+import { createWebDavHandoff } from "@classmemo/shared";
 import { SettingsSection } from "./Settings";
 
 const app = vi.hoisted(() => ({ revision: 0, refresh: vi.fn(), setDirty: vi.fn(), toast: vi.fn() }));
@@ -51,4 +52,71 @@ it("edits a previously saved connection while offline without enabling or runnin
   fireEvent.click(screen.getByRole("button", {name:"保存同步设置"}));
   await waitFor(() => expect(rpc.mock.calls.find(([m]) => m === "sync.configure")?.[1]?.config.enabled).toBe(false));
   expect(rpc.mock.calls.some(([m]) => m === "sync.run")).toBe(false);
+});
+
+const handoffButton = { name: "复制手机连接信息" };
+const destination = { endpoint: "https://school.example/dav", prefix: "classmemo" };
+
+it("copies only the saved WebDAV destination and hides the action while edits are pending", async () => {
+  const writeText = vi.fn(async (_text: string) => {});
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  setup();
+  fireEvent.click(await screen.findByRole("checkbox", { name: "启用多设备同步" }));
+  fireEvent.change(screen.getByLabelText("远端地址"), { target: { value: destination.endpoint } });
+  fireEvent.change(screen.getByLabelText("用户名"), { target: { value: "private-account" } });
+  fireEvent.change(screen.getByLabelText("访问密码"), { target: { value: "private-password" } });
+  fireEvent.change(screen.getByLabelText("同步加密口令"), { target: { value: "private-passphrase" } });
+  expect(screen.queryByRole("button", handoffButton)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "保存并同步" }));
+  fireEvent.click(await screen.findByRole("button", handoffButton));
+  expect(writeText).toHaveBeenCalledWith(createWebDavHandoff(destination));
+  await waitFor(() => expect(app.toast).toHaveBeenCalledWith("手机连接信息已复制"));
+  fireEvent.change(screen.getByLabelText("访问密码"), { target: { value: "updated-password" } });
+  expect(screen.queryByRole("button", handoffButton)).toBeNull();
+});
+
+it.each([
+  { backend: "s3", enabled: true },
+  { backend: "webdav", enabled: false },
+] as const)("keeps the phone handoff out of $backend settings with enabled=$enabled", async config => {
+  setup({ enabled: config.enabled, config: { ...destination, ...config } });
+  await screen.findByRole("checkbox", { name: "启用多设备同步" });
+  expect(screen.queryByRole("button", handoffButton)).toBeNull();
+});
+
+it("writes plain text through the desktop copy event when async clipboard access is restricted", async () => {
+  const setData = vi.fn();
+  document.execCommand = vi.fn(() => {
+    const event = Object.assign(new Event("copy", { cancelable: true }), { clipboardData: { setData } });
+    document.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  try {
+    setup({ enabled: true, config: { ...destination, enabled: true, backend: "webdav" } });
+    fireEvent.click(await screen.findByRole("button", handoffButton));
+    expect(setData).toHaveBeenCalledWith("text/plain", createWebDavHandoff(destination));
+    expect(app.toast).toHaveBeenCalledWith("手机连接信息已复制");
+  } finally {
+    Reflect.deleteProperty(document, "execCommand");
+  }
+});
+
+it("offers selectable connection text if the system clipboard is unavailable", async () => {
+  vi.stubGlobal("navigator", { clipboard: { writeText: vi.fn().mockRejectedValue(new Error("denied")) } });
+  setup({ enabled: true, config: { ...destination, enabled: true, backend: "webdav" } });
+  fireEvent.click(await screen.findByRole("button", handoffButton));
+  const manual = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "手动复制手机连接信息" });
+  expect(manual.readOnly).toBe(true);
+  expect(manual.value).toBe(createWebDavHandoff(destination));
+  fireEvent.change(screen.getByLabelText("远端地址"), { target: { value: "https://other.example/dav" } });
+  expect(screen.queryByRole("textbox", { name: "手动复制手机连接信息" })).toBeNull();
+});
+
+it("keeps unsupported saved URLs out of the clipboard and error message", async () => {
+  const writeText = vi.fn();
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  setup({ enabled: true, config: { backend: "webdav", endpoint: "https://school.example/dav?token=private" } });
+  fireEvent.click(await screen.findByRole("button", handoffButton));
+  expect(writeText).not.toHaveBeenCalled();
+  expect(app.toast).toHaveBeenCalledWith("无法生成手机连接信息，请检查 WebDAV 地址和同步目录。", "error");
 });

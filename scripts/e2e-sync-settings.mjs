@@ -61,6 +61,23 @@ try {
   assert.equal(status.pending, 0);
   assert(status.lastSyncedAt && attempts > failedAttempts && objects.has('/classmemo/manifest.json'));
   assert([...objects.keys()].some(path => path.includes('/changes/')));
+  // Exercise the clipboard-denied path without replacing the user's OS clipboard.
+  await page.evaluate(() => {
+    document.execCommand = () => false;
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      writeText: () => Promise.reject(new Error('Clipboard unavailable for this test')),
+    } });
+  });
+  const copy = page.getByRole('button', {name:'复制手机连接信息'});
+  await page.getByLabel('远端地址').fill('https://classmemo.invalid/dav');
+  assert.equal(await copy.count(), 0);
+  await page.locator('summary').filter({hasText:'同步目录'}).click();
+  await page.getByLabel('同步目录', {exact:true}).fill('教师/历史组');
+  await page.getByRole('button', {name:'保存并同步'}).click();
+  await copy.click();
+  const manual = page.getByRole('textbox', {name:'手动复制手机连接信息'});
+  assert.equal(await manual.inputValue(), 'ClassMemo-WebDAV/1 {"endpoint":"https://classmemo.invalid/dav","prefix":"教师/历史组"}');
+  console.log('PASS saved WebDAV location is available to the phone even when automatic copying is unavailable.');
   console.log('PASS empty local settings, save starts native sync, offline records remain, manual retry reaches WebDAV, checkpoints reflect this computer only.');
 } finally {
   await closeDesktop(app, display);
