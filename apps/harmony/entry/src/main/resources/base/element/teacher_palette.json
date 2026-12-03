@@ -1,0 +1,72 @@
+{
+  "color": [
+    {
+      "name": "cm_page",
+      "value": "#F5F1EA"
+    },
+    {
+      "name": "cm_card",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "cm_ink",
+      "value": "#182D2B"
+    },
+    {
+      "name": "cm_text",
+      "value": "#354945"
+    },
+    {
+      "name": "cm_muted",
+      "value": "#62716A"
+    },
+    {
+      "name": "cm_accent",
+      "value": "#1E6256"
+    },
+    {
+      "name": "cm_onaccent",
+      "value": "#FFFFFF"
+    },
+    {
+      "name": "cm_soft",
+      "value": "#E6F0E9"
+    },
+    {
+      "name": "cm_line",
+      "value": "#DCE2DA"
+    },
+    {
+      "name": "cm_panel",
+      "value": "#1C3D3A"
+    },
+    {
+      "name": "cm_panel_text",
+      "value": "#FFFDF5"
+    },
+    {
+      "name": "cm_panel_muted",
+      "value": "#C1D3C9"
+    },
+    {
+      "name": "cm_paper",
+      "value": "#FFFDF5"
+    },
+    {
+      "name": "cm_pen",
+      "value": "#273B35"
+    },
+    {
+      "name": "cm_hint",
+      "value": "#68776B"
+    },
+    {
+      "name": "cm_amber",
+      "value": "#F8E8C7"
+    },
+    {
+      "name": "cm_error",
+      "value": "#9C372F"
+    }
+  ]
+}

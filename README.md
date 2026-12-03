@@ -4,7 +4,7 @@
 
 桌面整合了[赛博老爸的教师班主任工作台](https://github.com/cyberdaddyleo/workstation-teacher)。ClassMemo 绘制的教室、师生和助手接入原工作台的教学操作，并与本地数据、语音、多模型和加密同步共用。当前版本为 **ClassMemo 独立维护的非官方、非商业衍生版本**，原作者未参与、认可或赞助本版本。
 
-**桌面：Electron + React + TypeScript + Rust。手机：React Native + Expo 原生开发构建。** 完整工作台和班级档案放在老师自己的电脑。老师可以用手机离线拍、写、录，按需连接同一存储空间同步。教室智慧屏可以只打开教师导出的课堂文件，无需安装 ClassMemo 或登录教师账号。[设备用法与 20 项中国课堂需求](docs/reviews/2026-12-03-中国课堂需求.md)
+**桌面：Electron + React + TypeScript + Rust。Android 和 iOS 使用 React Native + Expo 原生开发构建，HarmonyOS NEXT 使用 ArkTS 和 ArkUI。** 完整工作台和班级档案放在老师自己的电脑。老师可以用手机离线拍、写、录，按需连接同一存储空间同步。教室智慧屏可以只打开教师导出的课堂文件，无需安装 ClassMemo 或登录教师账号。[设备用法与 20 项中国课堂需求](docs/reviews/2026-12-03-中国课堂需求.md)
 
 > 此分支是 0.2 工作台重写。已有 GitHub Releases 中的旧版 Tauri 安装包不会随源码变更自动升级为新版。原应用源码归档在 `legacy/tauri/`，便于迁移回查。
 
@@ -106,7 +106,13 @@ macOS 使用 Xcode Command Line Tools，Windows 使用 MSVC Rust 工具链与 Vi
 - `scripts/prepare-resources.mjs` 在打包时收集实际依赖的许可和版本。Actions 的 Desktop packages 默认只生成供体验的构建产物。在与桌面版本一致的正式标签上运行并勾选发布后，四个平台产物均通过校验且两种 macOS 构建具备 Developer ID 签名时，流程将安装包、差分文件和更新清单一起发布到 GitHub Releases。Quality 检查桌面、Rust、手机和真实 Electron 端到端流程。
 - `scripts/prepare-workstation.mjs` 从校验过的上游原件生成本地 CSS、脚本和 HTML 容器，开发和构建前自动执行；不需要联网加载界面资源。固定源文件、版本校验和修改记录位于 `third_party/workstation-teacher/`。
 
-## 手机开发
+## 鸿蒙手机开发
+
+使用 DevEco Studio 打开 `apps/harmony`，或在仓库根目录运行 `npm run harmony`。随后双击 `release/harmony/打开模拟器预览.command`，即可在本机已配置的 Mate 90 Pro 模拟器上安装并打开 ClassMemo。个人真机调试需在 DevEco Studio 中为对应设备签名。[鸿蒙原生验收](docs/reviews/2026-12-04-鸿蒙原生验收.md)
+
+鸿蒙版支持离线随手记、草稿恢复、记录检索与编辑，以及照片和录音原件。首次连接老师电脑时，先在桌面端设置 WebDAV 并同步一次，再在鸿蒙端「电脑互通」填写相同的地址、目录和口令。手机发送后，从桌面端同步，在「课堂记录」里查看原文和附件。同一位老师可以先在课间记录，回到办公室再发送。当前鸿蒙互通方向为手机向电脑发送记录。
+
+## Android 和 iOS 开发
 
 手机依赖独立于桌面，避免两端 React 与原生依赖互相影响：
 
@@ -171,7 +177,8 @@ Expo Go 不包含 Sherpa 原生模块。本机模型需要应用可读的完整�
 ## 目录
 
 - `apps/desktop/`：Electron 主进程、preload、文档解析线程和完整 React 工作台。
-- `apps/mobile/`：React Native 手机界面、原生适配、SQLite 与同协议同步。
+- `apps/mobile/`：Android 和 iOS 界面、原生适配、SQLite 与同协议同步。
+- `apps/harmony/`：鸿蒙 ArkUI 手机界面、离线采集和 WebDAV 传输。
 - `packages/shared/`：两端领域类型与 RPC 契约。
 - `crates/classmemo-core/`：本地数据、迁移、附件和同步。
 - `crates/classmemo-ai/`：录音、多模型、ASR / TTS 和 AI 草稿任务。

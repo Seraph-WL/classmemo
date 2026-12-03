@@ -23,7 +23,8 @@
     "test:e2e:teachers": "node scripts/e2e-teacher-collaboration.mjs",
     "package": "npm run build && npm run package -w @classmemo/desktop",
     "preview:mac-arm64": "node scripts/preview-mac-arm64.mjs",
-    "mobile": "npm --prefix apps/mobile start"
+    "mobile": "npm --prefix apps/mobile start",
+    "harmony": "bash scripts/harmony-build.sh"
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.0",

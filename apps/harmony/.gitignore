@@ -1,0 +1,10 @@
+.hvigor/
+.idea/
+build/
+oh_modules/
+local.properties
+.sign/
+*.p12
+*.csr
+*.p7b
+*.cer
