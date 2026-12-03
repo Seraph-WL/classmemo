@@ -14,16 +14,6 @@ import base from "./vitest.config.mjs";
 
 const output = mkdtempSync(join(tmpdir(), "classmemo-mobile-actions-"));
 const hitsFile = join(output, "events.txt");
-const bindings = new Set([
-  "onPress",
-  "onChange",
-  "onChangeText",
-  "onSelect",
-  "onClose",
-  "onRefresh",
-  "onRemove",
-  "onRecordAudio",
-]);
 const sourceFiles = [
   "apps/mobile/App.tsx",
   ...["components", "screens", "ui"].flatMap((dir) => {
@@ -46,7 +36,7 @@ function inventory(file, source) {
   function visit(node) {
     if (
       ts.isJsxAttribute(node) &&
-      bindings.has(node.name.getText(tree)) &&
+      /^on[A-Z]/.test(node.name.getText(tree)) &&
       node.initializer?.expression
     ) {
       let owner = node;

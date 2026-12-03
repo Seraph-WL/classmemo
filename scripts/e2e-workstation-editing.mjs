@@ -102,6 +102,21 @@ try {
   await page.keyboard.press('Escape');
   await page.getByRole('button',{name:'放弃修改'}).click();
   await verifyWorkstationChat(page);
+  await page.evaluate(() => window.UI.go('settings'));
+  for (const section of ['reminders', 'shortcuts', 'sync', 'update', 'ai', 'data']) {
+    await page.locator('[data-act="set-sec"][data-s="' + section + '"]').click();
+    const slot = page.locator('#setBody [data-desktop-settings]');
+    const control = slot.locator('button:not(:disabled),input:not(:disabled)').first();
+    if (section === 'ai') await page.locator('details.cm-ai-preferences summary').click();
+    await control.focus();
+    const keptFocus = await control.evaluate(async node => {
+      await window.classmemoWorkbench.refresh();
+      return node.isConnected && node.getRootNode().activeElement === node;
+    });
+    assert(keptFocus, 'A workspace refresh preserves the control in ' + section);
+    if (section === 'ai') assert(await page.locator('details.cm-ai-preferences').evaluate(node => node.open));
+    if (section === 'data') assert(await page.locator('#setBody .info-grid').first().innerText());
+  }
   console.log('Verified stopping, retrying and saving AI replies, nested image/formula dismissal, keyboard roster/timetable, focus containment and restoration, draft dismissal, topic rename and deletion protection.');
 } finally {
   await closeDesktop(application,displayServer);

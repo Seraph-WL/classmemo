@@ -15,11 +15,11 @@ async function openTeacher() {
   page = await teacher.firstWindow();
   page.setDefaultTimeout(20000);
 }
-async function openRep() {
+async function openRep(expectRevoked = false) {
   ({ application: rep, displayServer: repDisplay } = await launchDesktop(root, join(data, 'rep-empty'), [grantFile]));
   terminal = await rep.firstWindow();
   terminal.setDefaultTimeout(20000);
-  await terminal.locator('.cm-hw-roster').waitFor();
+  await terminal.locator(expectRevoked ? '#sync[data-state="revoked"]' : '.cm-hw-roster').waitFor();
 }
 try {
   await openTeacher();
@@ -152,7 +152,12 @@ try {
   await search.fill(searchStudent.name);
   await member(terminal, scope.sids[1]).click();
   assert.match(await terminal.locator('[data-count]').textContent(), /共选 2 人.*筛选外 1 人/);
-  await search.fill('');
+  await terminal.locator('[data-selection] summary').click();
+  assert((await terminal.locator('[data-selection] p').innerText()).includes(searchStudent.name));
+  await search.fill('找不到的测试姓名');
+  await terminal.getByText('没有找到匹配的学生', {exact:true}).waitFor();
+  await terminal.getByRole('button', {name:'清除搜索',exact:true}).click();
+  assert(await search.evaluate(el => document.activeElement === el));
   assert.equal(await terminal.locator('.cm-hw-members [aria-pressed="true"]').count(), 2);
   await terminal.locator('[data-clear]').click();
   await member(terminal, scope.sids[1]).click();
@@ -166,19 +171,19 @@ try {
   displayServer = undefined;
   await member(terminal, scope.sids[2]).click();
   await terminal.locator('[data-set]').getByRole('button', { name: '需订正', exact: true }).click();
-  await terminal.waitForFunction(() => document.querySelector('#sync').textContent.includes('待同步 1'));
+  await terminal.waitForFunction(() => document.querySelector('#sync').textContent.includes('1 人的登记待传'));
   await closeDesktop(rep, repDisplay);
   rep = undefined;
   repDisplay = undefined;
   await openRep();
-  assert.match(await terminal.locator('#sync').textContent(), /待同步 1/);
+  assert.match(await terminal.locator('#sync').textContent(), /1 人的登记待传/);
   await openTeacher();
   await page.waitForFunction((id) => window.S?.hw?.some((h) => h.id === id), scope.assignmentId);
   await page.waitForFunction(({ id, sid }) => window.hwById(id).st[sid] === 'redo', {
     id: scope.assignmentId,
     sid: scope.sids[2],
   });
-  await terminal.waitForFunction(() => document.querySelector('#sync').textContent.includes('待同步 0'));
+  await terminal.waitForFunction(() => document.querySelector('#sync').textContent.includes('没有待传登记'));
   // The two writers choose different new statuses from the same last-seen entry.
   await closeDesktop(rep, repDisplay);
   rep = undefined;
@@ -201,7 +206,7 @@ try {
   await terminal.locator('#conflicts').getByText('采用教师端').waitFor();
   assert.match(await terminal.locator('#conflicts').textContent(), /本机 优秀.*教师端 未交/);
   await terminal.getByRole('button', { name: '采用教师端' }).click();
-  await terminal.waitForFunction(() => document.querySelector('#sync').textContent.includes('待同步 0'));
+  await terminal.waitForFunction(() => document.querySelector('#sync').textContent.includes('没有待传登记'));
   assert.equal(await page.evaluate(({ assignmentId, sids }) => window.hwById(assignmentId).st[sids[1]], scope), 'miss');
   await page.evaluate(({ classId, assignmentId }) => {
     window.Hw.cid = classId;
@@ -219,9 +224,10 @@ try {
   rep = repDisplay = undefined;
   await closeDesktop(teacher, displayServer);
   teacher = displayServer = undefined;
-  await openRep();
+  await openRep(true);
   assert.match(await terminal.locator('#sync').textContent(), /授权已失效/);
   assert(await terminal.locator('#roster').evaluate(el => el.inert));
+  assert.equal(await terminal.locator('[data-sid]').count(), 0);
   console.log(
     'Verified classroom seat and roster registration, long assignment and exam pickers, teacher batch and undo, restricted enrollment, encrypted LAN updates, offline recovery, conflict resolution, and remote revocation.',
   );

@@ -31,7 +31,15 @@ try {
       opts: ['A', longWord, '$x = -2$', '其他'], ans: '$x = 2$', ana: '完整解析 ' + longWord,
       kp: [longWord, '方程'], src: '导入 ' + longWord, img: 'illustration',
     });
-    window.IMG.cache.illustration = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="220"><circle cx="400" cy="100" r="60" fill="steelblue"/></svg>');
+    const drawing = document.createElement('canvas');
+    drawing.width = 1200;
+    drawing.height = 220;
+    const context = drawing.getContext('2d');
+    context.fillStyle = 'steelblue';
+    context.beginPath();
+    context.arc(400, 100, 60, 0, Math.PI * 2);
+    context.fill();
+    window.IMG.cache.illustration = drawing.toDataURL('image/png');
     const items = window.S.qb.slice(0, 17).map(q => ({ ...q, qid: q.id }));
     const paper = window.normPaper({ id: "pagination-paper", title: "分页练习".repeat(22), cids: [cls.id], items });
     window.S.papers = [paper];
@@ -45,6 +53,8 @@ try {
     }));
     window.QW.range = "all";
     window.reindex();
+    window.save(true);
+    await window.classmemoWorkbench.flush();
     window.UI.go("qbank");
   });
 
@@ -79,6 +89,7 @@ try {
     await win.evaluate((window, width) => window.setContentSize(width, 720), width);
     await page.emulateMedia({colorScheme});
     await page.waitForFunction(w => innerWidth === w, width);
+    await firstCard.waitFor({state:'visible'});
     const initialHeight = (await firstCard.boundingBox()).height;
     await first.focus();
     await first.press('Space');

@@ -76,10 +76,26 @@ try {
     }, path);
     await page.getByRole('button', {name:'导出课件', exact:true}).click();
     await page.getByLabel('文件格式').selectOption(format);
+    const exportDialog = page.getByRole('dialog', {name:'导出课件'});
+    const disclosure = exportDialog.locator('summary', {hasText:'核对学生可见内容'});
+    await disclosure.focus();
+    await disclosure.press('Enter');
+    const preview = exportDialog.getByRole('region', {name:'学生画面预览'});
+    await preview.waitFor();
+    await disclosure.press('Tab');
+    const previous = exportDialog.getByRole('button', {name:'预览上一页'});
+    assert(await previous.evaluate(el => el.getRootNode().activeElement === el));
+    await previous.press('Enter');
+    await preview.locator('.katex').first().waitFor();
+    assert(!/52 张|参考答案/.test(await preview.innerText()), 'notes stay out of the visible student content');
+    if (!withNotes && format === 'pptx') await exportDialog.screenshot({path:join(evidence, 'export-student-preview.png')});
     if (format === 'pptx') {
       const notes = page.getByRole('checkbox', {name: '附上教师备注和参考答案'});
       assert.equal(await notes.isChecked(), false);
-      if (withNotes) await notes.check();
+      if (withNotes) {
+        await notes.check();
+        await exportDialog.getByText('拿到这份文件的人可以查看备注和参考答案。').waitFor();
+      }
     }
     await page.getByRole('button', {name:'导出 ' + format.toUpperCase(), exact:true}).click();
     await page.getByText(toast, {exact:true}).waitFor();

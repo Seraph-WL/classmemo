@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { FlatList, Keyboard, Pressable, ScrollView, Text, View } from "react-native";
+import { type ComponentRef, useCallback, useEffect, useRef, useState } from "react";
+import { FlatList, Keyboard, Platform, Pressable, ScrollView, Text, View, type KeyboardEvent } from "react-native";
 import {
   CalendarDays,
   Check,
@@ -56,6 +56,35 @@ export function HomeScreen() {
   const [photoOpen, setPhotoOpen] = useState(false);
   const { colors, ui } = useTheme();
   const app = useMobile();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const composer = useRef<ComponentRef<typeof View>>(null);
+  const composerBottom = useRef(0);
+  const keyboardTop = useRef<number | undefined>(undefined);
+  const revealComposer = useCallback(() => {
+    const top = keyboardTop.current;
+    if (top === undefined || !composer.current || !scroll.current) return;
+    const viewport = scroll.current;
+    // Leave room for the iOS input assistant or Chinese candidate bar.
+    const margin = 48;
+    composer.current.measureInWindow((_x, y, _w, height) => {
+      if (!height || y + height + margin <= top || top !== keyboardTop.current) return;
+      viewport.measureInWindow((_left, viewportTop) => {
+        if (scroll.current === viewport && keyboardTop.current === top)
+          viewport.scrollTo({y: Math.max(0, composerBottom.current + viewportTop + margin - top), animated: false});
+      });
+    });
+  }, []);
+  useEffect(() => {
+    if (Platform.OS !== "ios" || app.sheets.length) return;
+    const update = (event: KeyboardEvent) => {
+      keyboardTop.current = event.endCoordinates.screenY;
+      revealComposer();
+    };
+    const shown = Keyboard.addListener("keyboardDidShow", update);
+    const changed = Keyboard.addListener("keyboardDidChangeFrame", update);
+    const hidden = Keyboard.addListener("keyboardDidHide", () => { keyboardTop.current = undefined; });
+    return () => { shown.remove(); changed.remove(); hidden.remove(); keyboardTop.current = undefined; };
+  }, [app.sheets.length, revealComposer]);
   const today = dateString();
   const lessons = useEntities<LessonData>("lesson", {
     classId: app.classId || undefined,
@@ -65,23 +94,36 @@ export function HomeScreen() {
   const todos = useEntities<TodoData>("todo", {
     classId: app.classId || undefined,
     filters: { done: false },
-    limit: 5,
+    orderBy: "dueAt",
+    limit: 2,
   });
   const records = useEntities<RecordData>("record", {
     classId: app.classId || undefined,
     limit: 3,
   });
-  const op = useOperation();
-  const agenda = !!(lessons.data?.items.length || todos.data?.items.length);
+  const changes = useTodoChange();
+  const due = (todos.data?.items || []).filter(todo => {
+    const value = todo.data.dueAt;
+    if (!value) return false;
+    const localDay = /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : dateString(new Date(value));
+    return localDay <= today;
+  });
+  const agenda = !!(lessons.data?.items.length || due.length);
   return (
     <>
-    <ScrollView contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={scroll} automaticallyAdjustKeyboardInsets contentContainerStyle={ui.content} keyboardShouldPersistTaps="handled">
       <View style={[ui.row, ui.between, ui.wrap, {paddingVertical: 5}]}>
         <Text accessibilityRole="header" style={ui.title}>今日工作台</Text>
         <Text style={ui.small}>{formatDate(new Date(), {weekday: true})}</Text>
       </View>
-      <QuickNoteComposer onRecordAudio={() => app.open(<RecordingSetup />)}
-        onPhoto={() => { Keyboard.dismiss(); setPhotoOpen(true); }} />
+      <View ref={composer} collapsable={false} onLayout={event => {
+        const {y, height} = event.nativeEvent.layout;
+        composerBottom.current = y + height;
+        revealComposer();
+      }}>
+        <QuickNoteComposer onRecordAudio={() => app.open(<RecordingSetup />)}
+          onPhoto={() => { Keyboard.dismiss(); setPhotoOpen(true); }} />
+      </View>
       <View style={[ui.card, {flexDirection: "row", padding: 6, gap: 1}]}>
         <HomeShortcut icon={ClipboardCheck} label="查看作业登记" title="查作业" onPress={() => app.open(<HomeworkSheet />)} />
         <HomeShortcut icon={CalendarDays} label="全部课程" title="课程安排" onPress={() => app.open(<LessonsSheet />)} />
@@ -118,16 +160,15 @@ export function HomeScreen() {
       <View style={{gap: 5}}>
         <Text accessibilityRole="header" style={ui.heading}>今日安排</Text>
         <ErrorNotice error={lessons.error} retry={lessons.reload}/>
-        <ErrorNotice error={todos.error || op.error} retry={todos.error ? todos.reload : undefined}/>
+        <ErrorNotice error={todos.error || changes.error} retry={todos.error ? todos.reload : undefined}/>
         {lessons.loading || todos.loading ? <Loading/> : null}
         {agenda && <Card style={{gap: 0, paddingVertical: 0}}>
           {lessons.data?.items.slice(0, 2).map(lesson => <LessonRow key={lesson.id} lesson={lesson}/>)}
-          {todos.data?.items.slice(0, 2).map(todo => <View key={todo.id} style={ui.item}>
-            <Pressable accessibilityRole="checkbox" accessibilityState={{checked: todo.data.done, disabled: op.busy}}
-              accessibilityLabel={`完成 ${todo.data.content}`} disabled={op.busy}
+          {due.map(todo => <View key={todo.id} style={ui.item}>
+            <Pressable accessibilityRole="checkbox" accessibilityState={{checked: todo.data.done, disabled: changes.busy}}
+              accessibilityLabel={`完成 ${todo.data.content}`} disabled={changes.busy}
               style={{minHeight: 44, width: 44, justifyContent: "center", alignItems: "center"}}
-              onPress={() => void op.run(() => app.request("entity.put", {kind: "todo", id: todo.id,
-                expectedRevision: todo.revision, data: {...todo.data, done: true}}), "已完成，可在已完成中恢复").then(app.refresh)}>
+              onPress={() => void changes.toggle(todo)}>
               <View style={{width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: colors.muted}}/>
             </Pressable>
             <Pressable accessibilityRole="button" style={ui.grow} onPress={() => app.open(<TodoEditor original={todo}/>)}>
@@ -136,8 +177,9 @@ export function HomeScreen() {
             </Pressable>
           </View>)}
         </Card>}
-        {!agenda && !lessons.loading && !todos.loading && !lessons.error && !todos.error &&
-          <Text style={ui.small}>今天没有排课，也没有待跟进的事。</Text>}
+        {changes.notice}
+        {!agenda && !changes.notice && !lessons.loading && !todos.loading && !lessons.error && !todos.error &&
+          <Text style={ui.small}>今天没有排课，也没有到期的待办。</Text>}
         <View style={[ui.row, ui.wrap]}>
           <Button small icon={Plus} onPress={() => app.open(<TodoEditor />)}>添加待办</Button>
           <Button small icon={CalendarDays} onPress={() => app.open(<LessonEditor />)}>安排课程</Button>
@@ -210,11 +252,37 @@ function LessonsSheet() {
         renderItem={({ item }) => <LessonRow lesson={item} showDate/>}
         ListEmptyComponent={lessons.loading ? <Loading/> : !lessons.error ?
           <Empty icon={CalendarDays} title={search ? "没有找到课程" : "还没有课程安排"}
-            description={search ? "试试其他课程名称或关键词。" : "安排后可在工作台查看当天的课程。"}/> : undefined}
+            description={search ? "试试其他课程名称或关键词。" : "安排后可在工作台查看当天的课程。"}
+            action={search ? <Button small onPress={() => setQuery("")}>显示全部课程</Button> : undefined}/> : undefined}
         ListFooterComponent={<Pagination page={page} total={lessons.data?.total} unit="节" onChange={setPage}/>}
       />
     </Sheet>
   );
+}
+
+function useTodoChange() {
+  const {ui} = useTheme();
+  const app = useMobile();
+  const op = useOperation();
+  const [last, setLast] = useState<Entity<TodoData>>();
+  useEffect(() => setLast(undefined), [app.classId]);
+  async function toggle(todo: Entity<TodoData>, undo = false) {
+    const changed = await op.run(() => app.request<Entity<TodoData>>("entity.put", {
+      kind: "todo", id: todo.id, expectedRevision: todo.revision,
+      data: {...todo.data, done: !todo.data.done},
+    }));
+    if (!changed) return;
+    setLast(undo ? undefined : changed);
+    if (undo) app.notify("已撤销，待办状态已恢复");
+    app.refresh();
+  }
+  const notice = last && <View style={[ui.row, ui.between]}>
+    <Text accessibilityLiveRegion="polite" numberOfLines={2} style={[ui.small, ui.grow]}>
+      {last.data.done ? "已完成" : "已恢复待跟进"} · {last.data.content}
+    </Text>
+    <Button small disabled={op.busy} onPress={() => void toggle(last, true)}>撤销</Button>
+  </View>;
+  return { toggle, notice, busy: op.busy, error: op.error };
 }
 
 export function TodosSheet() {
@@ -225,11 +293,12 @@ export function TodosSheet() {
   const todos = useEntities<TodoData>("todo", {
     classId: app.classId || undefined,
     filters: { done: tab === "done" },
+    orderBy: tab === "open" ? "dueAt" : undefined,
     limit: 25,
     offset: page * 25,
   });
-  const op = useOperation();
-  useEffect(() => setPage(0), [tab]);
+  const changes = useTodoChange();
+  useEffect(() => setPage(0), [tab, app.classId]);
   return (
     <Sheet
       title="待办与跟进"
@@ -259,42 +328,25 @@ export function TodosSheet() {
                 { id: "done", label: "已完成" },
               ]}
             />
-            <ErrorNotice error={todos.error || op.error} retry={todos.error ? todos.reload : undefined} />
+            {changes.notice}
+            <ErrorNotice error={todos.error || changes.error} retry={todos.error ? todos.reload : undefined} />
           </View>
         }
         renderItem={({ item }) => (
           <View style={ui.item}>
             <Pressable
               accessibilityRole="checkbox"
-              accessibilityState={{ checked: item.data.done }}
+              accessibilityState={{ checked: item.data.done, disabled: changes.busy }}
               accessibilityLabel={item.data.content}
-              hitSlop={8}
-              onPress={() =>
-                void op
-                  .run(
-                    () =>
-                      app.request("entity.put", {
-                        kind: "todo",
-                        id: item.id,
-                        expectedRevision: item.revision,
-                        data: { ...item.data, done: !item.data.done },
-                      }),
-                    "跟进状态已保存",
-                  )
-                  .then(app.refresh)
-              }
-              style={{
-                width: 22,
-                height: 22,
-                borderRadius: 6,
-                borderWidth: 1,
-                borderColor: colors.line,
-                backgroundColor: item.data.done ? colors.blue : colors.card,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
+              disabled={changes.busy}
+              onPress={() => void changes.toggle(item)}
+              style={{width: 44, minHeight: 44, alignItems: "center", justifyContent: "center"}}
             >
-              {item.data.done && <Check size={15} color={colors.onAccent} />}
+              <View style={{width: 22, height: 22, borderRadius: 6, borderWidth: 1,
+                borderColor: colors.muted, backgroundColor: item.data.done ? colors.blue : colors.card,
+                alignItems: "center", justifyContent: "center"}}>
+                {item.data.done && <Check size={15} color={colors.onAccent} />}
+              </View>
             </Pressable>
             <Pressable accessibilityRole="button"
               style={ui.grow}
@@ -315,13 +367,13 @@ export function TodosSheet() {
           </View>
         )}
         ListEmptyComponent={
-          todos.error ? undefined : todos.loading ? (
+          todos.error || changes.notice ? undefined : todos.loading ? (
             <Loading />
           ) : (
             <Empty
               icon={ClipboardCheck}
-              title="这里还没有跟进事项"
-              description="课堂观察确认时可以创建待办，也可以手动添加。"
+              title={tab === "done" ? "还没有已完成的事项" : "没有待跟进的事项"}
+              description={tab === "done" ? "勾选完成的待办会出现在这里。" : "可以在这里添加待办，或从课堂观察创建。"}
             />
           )
         }

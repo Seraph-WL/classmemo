@@ -1,21 +1,32 @@
 // Map native host views to DOM events for screen tests. Business screens, navigation,
 // permission decisions and SQLite stay real. This host cannot measure native layout.
 import React from "react";
-export const View = ({
-  children,
-  accessibilityElementsHidden,
-  accessibilityViewIsModal,
-  accessibilityRole,
-  pointerEvents,
-}) => (
-  <div
-    hidden={accessibilityElementsHidden}
-    role={accessibilityViewIsModal ? "dialog" : accessibilityRole}
-  >
-    {children}
-  </div>
-);
-export const Modal = ({visible, children}) => visible ? <div role="dialog">{children}</div> : null;
+export function View({children, accessibilityElementsHidden, accessibilityViewIsModal, accessibilityRole,
+  onLayout, ref}) {
+  const host = React.useRef(null);
+  const layout = React.useRef(onLayout);
+  layout.current = onLayout;
+  React.useImperativeHandle(ref, () => ({
+    measureInWindow(callback) {
+      const {x,y,width,height} = host.current.getBoundingClientRect();
+      callback(x,y,width,height);
+    },
+    scrollTo({y}) { host.current.scrollTop = y; },
+  }), []);
+  React.useLayoutEffect(() => {
+    if (layout.current) {
+      const {top, left, height, width} = host.current.getBoundingClientRect();
+      layout.current({nativeEvent: {layout: {y: top, x: left, height, width}}});
+    }
+  }, []);
+  return <div ref={host} data-native-layout={onLayout ? "true" : undefined} hidden={accessibilityElementsHidden}
+    role={accessibilityViewIsModal ? "dialog" : accessibilityRole}>{children}</div>;
+}
+export const Modal = ({visible, children, onRequestClose}) => visible ? (
+  <div role="dialog" onKeyDown={event => {
+    if (event.key === "Escape") { event.stopPropagation(); onRequestClose?.(); }
+  }}>{children}</div>
+) : null;
 export const Text = ({ children }) => <span>{children}</span>;
 export const ScrollView = View,
   KeyboardAvoidingView = View,

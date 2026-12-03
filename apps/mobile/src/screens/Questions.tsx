@@ -123,7 +123,8 @@ export function QuestionsScreen() {
         ) : (
           <Empty icon={BookOpen}
             title={query ? "没找到相关题目" : view === "pending" ? "没有待处理的题目" : view === "reviewed" ? "还没有已校对的题目" : "题库还是空的"}
-            description={query ? "换个关键词，或清除搜索再看。" : view === "reviewed" ? "在「待处理」核对并保存后，题目会出现在这里。" : view === "pending" ? "新拍的题图会先出现在这里。" : "题目校对后，可同步到电脑组卷。"} />
+            description={query ? "换个关键词，或清除搜索再看。" : view === "reviewed" ? "在「待处理」核对并保存后，题目会出现在这里。" : view === "pending" ? "新拍的题图会先出现在这里。" : "题目校对后，可同步到电脑组卷。"}
+            action={query || view !== "all" ? <Button small onPress={() => { setQuery(""); setView("all"); }}>显示全部题目</Button> : undefined} />
         )
       }
       ListFooterComponent={

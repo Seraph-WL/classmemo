@@ -33,3 +33,20 @@ test("receives originals offline, retries individual failures and survives a rep
     assert.deepEqual(await env.workspace.request("tasks.list"), []);
   } finally { await env.close(); }
 });
+
+test("restores a committed photo after a lost result without importing the file a second time", async () => {
+  const env = await setup();
+  try {
+    const {saveRecordPhoto} = await import("./sharedPhotos");
+    const photo = {id: "camera-one", name: "1.png", mimeType: "image/png", uri: join(env.dir, "paper.png")};
+    await writeFile(photo.uri, "synthetic photo");
+    const first = await saveRecordPhoto(env.workspace, photo, "removed-class");
+    assert.equal(first.data.classId, undefined);
+    const replay = await saveRecordPhoto(env.workspace, {...photo, uri: join(env.dir, "expired-picker-uri")});
+    assert.equal(replay.revision, first.revision);
+    assert.equal(replay.id, first.id);
+    await env.workspace.request("entity.delete", {id: first.id, expectedRevision: first.revision});
+    await assert.rejects(saveRecordPhoto(env.workspace, photo), /已删除/);
+    assert.equal((await env.workspace.request<{total:number}>("entity.list", {kind:"record"})).total, 0);
+  } finally { await env.close(); }
+});

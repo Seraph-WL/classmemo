@@ -129,6 +129,8 @@ try {
   await screen.getByText('已暂停', {exact:true}).waitFor();
   await screen.getByRole('button', {name:'下一句'}).click();
   await prompt.getByText('A new boy stopped at the door.').waitFor();
+  assert.equal(await phase.getAttribute('data-phase'), 'paused');
+  await screen.getByRole('button', {name:'继续领读'}).click();
   await screen.waitForFunction(() => ['repeat','silent','blocked'].includes(document.querySelector('.read-aloud-board')?.dataset.phase), undefined, {timeout:20000});
   console.log('Live system speech result:', await phase.getAttribute('data-phase'));
   await screen.getByRole('button', {name:'结束领读'}).click();
@@ -157,6 +159,12 @@ try {
     await board.locator('[data-line]').getByText('Read together.').waitFor();
     await board.getByRole('button', {name:'结束领读'}).click();
     await board.getByText('已结束领读').waitFor();
+    await board.getByRole('button', {name:'返回全文'}).click();
+    assert.deepEqual(await board.locator('li').allTextContents(), ['Good morning!', 'Read together.']);
+    assert.equal(await board.evaluate(() => document.activeElement.textContent), '开始领读');
+    await board.getByRole('button', {name:'开始领读'}).click();
+    await board.locator('[data-line]').getByText('Good morning!').waitFor();
+    await board.getByRole('button', {name:'返回全文'}).click();
     assert.deepEqual(network, []);
     assert.equal(await board.evaluate(() => typeof window.classmemo), 'undefined');
     console.log('Exported English reading opened offline in a standalone browser, with no bridge or network requests.');

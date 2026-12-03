@@ -10,14 +10,14 @@ export function QuickNoteComposer({ onRecorded, onRecordAudio, onPhoto }: { onRe
   const cover = !!onRecordAudio;
   const { workspace, classId, classes, notify } = useMobile();
   const note = workspace.quickNote;
-  const { draft, saving, error } = useSyncExternalStore(note.subscribe, note.snapshot);
+  const { draft, stored, saving, error } = useSyncExternalStore(note.subscribe, note.snapshot);
   const group = draft.text ? draft.classId : classId;
   const className = classes.find(item => item.id === group)?.data.name;
   async function save() {
     const record = await note.save();
     if (!record) return;
     Keyboard.dismiss();
-    notify(group && !record.data.classId ? "已记下。原班级已移除，可稍后在记录中关联。" : "已记入课堂记录");
+    notify(group && !record.data.classId ? "已保存到本机。原班级已移除，可稍后关联。" : "已保存到本机课堂记录");
     onRecorded?.();
   }
   return <View style={cover ? { backgroundColor: colors.inkPanel, borderRadius: 18, paddingHorizontal: 18, paddingTop: 21, paddingBottom: 12, gap: 12 } : ui.stack}>
@@ -37,7 +37,10 @@ export function QuickNoteComposer({ onRecorded, onRecordAudio, onPhoto }: { onRe
       value={draft.text}
       onChangeText={value => { void note.edit(value, classId || undefined); }}
     />
-    {!!draft.text.trim() && (!cover || group !== classId) && <Text style={[ui.small, cover && {color: colors.panelMuted}]}>{className || (group ? "原班级" : "未分班")}</Text>}
+    {!!draft.text.trim() && <View style={[ui.row, ui.wrap]}>
+      {(!cover || group !== classId) && <Text style={[ui.small, cover && {color: colors.panelMuted}]}>{className || (group ? "原班级" : "未分班")}</Text>}
+      <Text style={[ui.small, cover && {color: colors.panelMuted}]}>{stored ? "草稿已存本机" : " "}</Text>
+    </View>}
     <View style={[ui.row, ui.wrap, {gap: 5}]}>
       {onRecordAudio && <Button label="课堂录音" icon={Mic} tone="onPanel" onPress={onRecordAudio} style={{minHeight: 48}}>录音</Button>}
       {onPhoto && <Button label="照片记录" icon={Camera} tone="onPanel" onPress={onPhoto} style={{minHeight: 48}}>拍照</Button>}

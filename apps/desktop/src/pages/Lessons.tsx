@@ -25,7 +25,7 @@ import {
   Field,
   IconButton,
   InlineError,
-  Loading,
+  ResourceBody,
   PageHeader,
   Pagination,
   Panel,
@@ -133,14 +133,9 @@ export function LessonsPage() {
           onChange={setView}
         />
       </div>
-      <InlineError
-        error={op.error || lessons.error}
-        retry={lessons.error ? lessons.reload : undefined}
-      />
+      <InlineError error={op.error} />
       <Panel>
-        {lessons.loading && !lessons.data ? (
-          <Loading />
-        ) : view === "week" ? (
+        <ResourceBody resource={lessons}>{(result) => view === "week" ? (
           <>
             <div className="panel-header">
               <h2>
@@ -149,16 +144,16 @@ export function LessonsPage() {
                 · 周计划
               </h2>
               <span className="subtle tiny">
-                {lessons.data?.items.filter(
+                {result.items.filter(
                   (item) => item.data.status === "completed",
                 ).length || 0}{" "}
-                / {lessons.data?.total || 0} 节已完成
+                / {result.total} 节已完成
               </span>
             </div>
             <div className="schedule-days">
               {days.map((day) => {
                 const dayString = localDate(day);
-                const dayLessons = (lessons.data?.items || [])
+                const dayLessons = result.items
                   .filter((item) => item.data.date === dayString)
                   .sort((a, b) =>
                     (a.data.startTime || "").localeCompare(
@@ -217,7 +212,7 @@ export function LessonsPage() {
                 );
               })}
             </div>
-            {(lessons.data?.total || 0) > 100 && (
+            {result.total > 100 && (
               <p className="field-hint" style={{ padding: 20 }}>
                 本周课程超过 100 节，切换课程列表可分页查看全部安排。
               </p>
@@ -225,8 +220,8 @@ export function LessonsPage() {
           </>
         ) : (
           <>
-            {lessons.data?.items.length ? (
-              lessons.data.items.map((lesson) => (
+            {result.items.length ? (
+              result.items.map((lesson) => (
                 <div className="record-card" key={lesson.id}>
                   <div className="list-icon">
                     <BookOpen />
@@ -293,11 +288,11 @@ export function LessonsPage() {
             <Pagination
               page={page}
               unit="节"
-              total={lessons.data?.total}
+              total={result.total}
               onChange={setPage}
             />
           </>
-        )}
+        )}</ResourceBody>
       </Panel>
       {editor && (
         <LessonEditor

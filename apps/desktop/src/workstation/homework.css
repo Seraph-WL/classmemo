@@ -76,6 +76,16 @@
   grid-column: 2;
   color: #59645e;
 }
+.cm-hw-roster [hidden] { display: none; }
+.cm-hw-empty, .cm-hw-selection {
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.cm-hw-empty { padding-block: 8px; }
+.cm-hw-empty button { margin-inline-start: .35em; }
+.cm-hw-selection summary { cursor: pointer; padding-block: .45em; }
+.cm-hw-selection p { margin: 0; padding: 4px 0; max-height: 9em; overflow: auto; }
 .cm-hw-members [data-mark='miss'] {
   color: #a23d36;
 }

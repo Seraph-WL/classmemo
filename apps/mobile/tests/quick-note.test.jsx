@@ -35,7 +35,8 @@ it("keeps the same note and original class when resumed from another entry point
   fireEvent.click(screen.getByRole("button", {name: "课堂录音"}));
   expect(recordAudio).toHaveBeenCalledOnce();
   fireEvent.change(screen.getByLabelText("随手记正文"), { target: { value: "下次带上教具" } });
-  await waitFor(() => expect(persist).toHaveBeenCalledOnce());
+  await screen.findByText("草稿已存本机");
+  expect(persist).toHaveBeenCalledOnce();
   home.unmount();
   app.classId = "c2";
   render(<QuickNoteSheet />);
@@ -45,5 +46,5 @@ it("keeps the same note and original class when resumed from another entry point
   await waitFor(() => expect(app.close).toHaveBeenCalledOnce());
   expect(commit).toHaveBeenCalledWith({ text: "下次带上教具", classId: undefined });
   expect(screen.getByLabelText("随手记正文").value).toBe("");
-  expect(app.notify).toHaveBeenCalledWith("已记入课堂记录");
+  expect(app.notify).toHaveBeenCalledWith("已保存到本机课堂记录");
 });

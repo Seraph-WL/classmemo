@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { BookOpen, ChevronRight, Plus } from "lucide-react";
 import type { LessonData, RecordData, TodoData } from "@classmemo/shared";
-import { bridge, todoDeadline, displayDate, localDate, putEntity, request } from "../api";
+import { bridge, todoDeadline, displayDate, localDate, request } from "../api";
 import { useApp } from "../app-context";
 import { CollaborationInbox } from "../components/TeacherCollaboration";
 import { Badge, Button, CheckButton, InlineError, Loading, PageHeader, Panel, TextLink } from "../components/ui";
@@ -129,9 +129,7 @@ export function TodayPage({ todayAgenda }: { todayAgenda?: (now: Date) => Teache
             <InlineError error={todos.error} retry={todos.reload} />
             {todos.loading && !todos.data ? <Loading /> : todos.data?.items.length ? todos.data.items.map(todo =>
               <div className="list-row" key={todo.id}>
-                <CheckButton label={"完成：" + todo.data.content} checked={false} disabled={op.busy} onClick={async () => {
-                  if (await op.run(() => putEntity("todo", { ...todo.data, done: true }, todo), "已完成跟进")) app.refresh();
-                }} />
+                <CheckButton label={"完成：" + todo.data.content} checked={false} disabled={op.busy} onClick={() => void op.run(() => app.toggleTodo(todo))} />
                 <div className="row-main">
                   <button className="record-title" onClick={() => void app.navigate({ page: "todos", id: todo.id, classId: todo.data.classId || "" })}>{todo.data.content}</button>
                   <div className="row-subtitle">{[todo.data.dueAt && todoDeadline(todo.data.dueAt, date).label, className(todo.data.classId)].filter(Boolean).join(" · ")}</div>

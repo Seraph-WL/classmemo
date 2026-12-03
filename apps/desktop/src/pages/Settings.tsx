@@ -7,7 +7,6 @@ import { useEffect, useState } from "react";
 import {
   ArchiveRestore,
   ArrowDownToLine,
-  Check,
   Cloud,
   CloudCog,
   Database,
@@ -100,9 +99,10 @@ export function SettingsSection({ section }: { section: DesktopSection }) {
 
 export function SettingsPage() {
   const app = useApp();
-  const [tab, setTab] = useState<"providers" | "sync" | "data" | "update" | "reminders">(
-    app.route.action === "reminders" ? "reminders" : app.route.action === "update" ? "update" : app.route.action === "sync" ? "sync" : app.route.action === "data" ? "data" : "providers",
-  );
+  const section = app.route.action;
+  const requestedTab = section === "reminders" || section === "update" || section === "sync" || section === "data" ? section : "providers";
+  const [tab, setTab] = useState<typeof requestedTab>(requestedTab);
+  useEffect(() => setTab(requestedTab), [app.route, requestedTab]);
   const changeTab = async (next: typeof tab) => {
     if (
       app.hasUnsavedChanges() &&
@@ -408,10 +408,10 @@ function ProviderSettings() {
             <p className="subtle tiny">
               下载完成后创建语音服务，模型权重仅保存在当前设备。
             </p>
-            <InlineError error={catalog.error} />
+            <InlineError error={catalog.error} retry={catalog.reload} />
             {catalog.loading && !catalog.data ? (
               <Loading />
-            ) : catalog.data?.length ? (
+            ) : catalog.error && !catalog.data?.length ? null : catalog.data?.length ? (
               catalog.data.map((model) => (
                 <div className="list-row" key={model.id}>
                   <div className="list-icon">
@@ -922,9 +922,10 @@ function ProviderEditor({
 
 function SyncSettings() {
   const app = useApp();
-  const status = useResource<
-    SyncStatus & { hasCredential?: boolean; hasPassphrase?: boolean }
-  >("sync-settings", () => request("sync.status"));
+  type ConfigStatus = SyncStatus & {
+    config?: Partial<SyncConfig> & { hasCredential?: boolean; hasPassphrase?: boolean };
+  };
+  const status = useResource<ConfigStatus>("sync-settings", () => request("sync.status"));
   const conflicts = useResource<SyncConflict[]>("sync-conflicts", () =>
     request("sync.conflicts"),
   );
@@ -948,6 +949,7 @@ function SyncSettings() {
     accessKeyId: false,
   });
   const [showSecrets, setShowSecrets] = useState(false);
+  const [editPaused, setEditPaused] = useState(false);
   const [conflict, setConflict] = useState<SyncConflict | null>(null);
   const [loaded, setLoaded] = useState(false);
   const op = useOperation();
@@ -958,6 +960,8 @@ function SyncSettings() {
         secretAccessKey: _secret,
         passphrase: _passphrase,
         accessKeyId: _accessKeyId,
+        hasPassphrase: _hasPassphrase,
+        hasCredential: _hasCredential,
         ...safe
       } = status.data.config || {};
       const initial: SyncConfig = {
@@ -978,6 +982,16 @@ function SyncSettings() {
       Object.values(secrets).some(Boolean) ||
       Object.values(clearSecrets).some(Boolean));
   useDirty(dirty);
+  const showConnection = config.enabled || editPaused;
+  const credentialFields = config.backend === "webdav" ? ["password", "passphrase"] as const :
+    ["accessKeyId", "secretAccessKey", "passphrase"] as const;
+  const runSync = async () => {
+    const result = await op.run(() => request<SyncStatus>("sync.run"));
+    if (!result) return;
+    app.refresh();
+    if (result.status === "error") app.toast(result.error || "同步未完成，本机记录已保留。", "error");
+    else app.toast(syncStatusLabel(result));
+  };
   const save = async () => {
     if (
       clearSecrets.passphrase &&
@@ -996,17 +1010,12 @@ function SyncSettings() {
       if (config.enabled && config.backend === "s3" && !config.bucket?.trim())
         throw new Error("请填写 S3 存储桶名称。");
       const payload: SyncConfig = { ...config };
-      for (const key of [
-        "password",
-        "secretAccessKey",
-        "passphrase",
-        "accessKeyId",
-      ] as const) {
+      for (const key of credentialFields) {
         if (clearSecrets[key]) payload[key] = "";
         else if (secrets[key]) payload[key] = secrets[key];
       }
       return request<SyncStatus>("sync.configure", { config: payload });
-    }, "同步设置已保存");
+    }, config.enabled ? "连接设置已保存，电脑将自动同步。" : "同步设置已保存");
     if (result) {
       setBaseline(JSON.stringify(config));
       setSecrets({
@@ -1024,23 +1033,14 @@ function SyncSettings() {
       app.refresh();
     }
   };
-  const sync = async () => {
-    const result = await op.run(async () => {
-      if (dirty) throw new Error("请先保存当前同步设置。");
-      return request<SyncStatus>("sync.run");
-    });
-    if (result) {
-      app.refresh();
-      if (result.status === "error")
-        app.toast(result.error || "同步未完成，请检查远端设置。", "error");
-      else
-        app.toast(
-          result.conflicts
-            ? `同步已处理，有 ${result.conflicts} 项冲突需要确认`
-            : syncStatusLabel(result),
-        );
-    }
-  };
+  if (!loaded) return status.error
+    ? <InlineError error={status.error} retry={status.reload} />
+    : <Loading label="正在读取同步设置…" />;
+  const busy = op.busy || status.data?.status === "syncing";
+  const savedConfig = status.data?.config;
+  const sameLogin = config.backend === savedConfig?.backend && config.endpoint === savedConfig.endpoint &&
+    (config.backend !== "webdav" || config.username === savedConfig.username);
+  const hasCredential = sameLogin && savedConfig?.hasCredential;
   return (
     <div className="stack">
       <Panel padded>
@@ -1048,12 +1048,14 @@ function SyncSettings() {
           <div>
             <h2>连接自己的手机与教师电脑</h2>
             <p className="subtle mt-sm">
-              两端填写同一份 WebDAV 或 S3 存储地址和目录。手机在前台时收发，老师电脑打开 ClassMemo 后收发。两台设备可以分开联网。
+              {status.data?.enabled
+                ? "手机与电脑使用同一存储地址和目录。手机打开 App、电脑运行 ClassMemo 时，各自联网同步。"
+                : "记录先保存在本机。想在手机和电脑上查看同一份记录，可以连接自己的同步空间。"}
             </p>
           </div>
           <Cloud size={29} color="var(--muted)" />
         </div>
-        <div className="metadata-grid mt">
+        {status.data?.enabled && !status.error && <div className="metadata-grid mt">
           <div className="metadata-item">
             <span>同步状态</span>
             <strong style={{ fontSize: 15 }}>
@@ -1072,30 +1074,32 @@ function SyncSettings() {
                 : "尚未同步"}
             </strong>
           </div>
-        </div>
-        {status.data?.enabled && <p className="field-hint mt-sm">
+        </div>}
+        {status.data?.enabled && !status.error && <p className="field-hint mt-sm">
           {status.data.config?.syncAttachments === false
             ? "此电脑只同步记录。要查看手机原图，请在两端开启附件同步。"
-            : "上次同步是这台电脑与存储空间交换数据的时间。"}
+            : "上次同步指这台电脑与存储空间交换数据。手机收到记录的时间取决于它何时联网同步。"}
         </p>}
-        <InlineError
-          error={status.error || status.data?.error}
-          retry={status.reload}
-        />
+        <InlineError error={status.error} retry={status.reload} />
+        <InlineError error={!status.error && status.data?.enabled ? status.data.error : undefined} />
       </Panel>
-      <Panel title="远端存储配置">
-        <div className="panel-body">
+      <Panel title="同步连接">
+        <fieldset className="panel-body" style={{border: 0, margin: 0, minWidth: 0}} disabled={busy}>
           <div className="form-grid">
             <label className="checkbox-label full">
               <input
                 type="checkbox"
                 checked={config.enabled}
-                onChange={(e) =>
-                  setConfig({ ...config, enabled: e.target.checked })
-                }
+                onChange={(e) => {
+                  if (!e.target.checked) setEditPaused(dirty);
+                  setConfig({ ...config, enabled: e.target.checked });
+                }}
               />
               启用多设备同步
             </label>
+            {!config.enabled && !!savedConfig?.endpoint && <Button small tone="ghost" aria-expanded={editPaused}
+              onClick={() => setEditPaused(!editPaused)}>{editPaused ? "收起连接设置" : "编辑已保存的连接"}</Button>}
+            {showConnection && <>
             <Field label="存储方式">
               <select
                 value={config.backend}
@@ -1110,16 +1114,7 @@ function SyncSettings() {
                 <option value="s3">S3 兼容存储</option>
               </select>
             </Field>
-            <Field label="同步目录前缀">
-              <input
-                value={config.prefix || ""}
-                onChange={(e) =>
-                  setConfig({ ...config, prefix: e.target.value })
-                }
-                placeholder="classmemo"
-              />
-            </Field>
-            <Field label="远端地址" className="full">
+            <Field label="远端地址" className="full" hint="填写存储服务提供的 HTTPS 地址。">
               <input
                 type="url"
                 value={config.endpoint}
@@ -1144,7 +1139,7 @@ function SyncSettings() {
                     }
                   />
                 </Field>
-                <Field label="访问密码" hint="留空保留已保存的密码。">
+                <Field label="访问密码" hint="更换服务器或账号时，请使用对应的密码。">
                   <input
                     type="password"
                     autoComplete="new-password"
@@ -1152,7 +1147,7 @@ function SyncSettings() {
                     onChange={(e) =>
                       setSecrets({ ...secrets, password: e.target.value })
                     }
-                    placeholder="留空不更改"
+                    placeholder={hasCredential ? "此连接已有密码，留空保留" : "填写服务商提供的密码"}
                   />
                 </Field>
               </>
@@ -1166,15 +1161,6 @@ function SyncSettings() {
                     }
                   />
                 </Field>
-                <Field label="Region 区域">
-                  <input
-                    value={config.region || ""}
-                    onChange={(e) =>
-                      setConfig({ ...config, region: e.target.value })
-                    }
-                    placeholder="us-east-1"
-                  />
-                </Field>
                 <Field label="Access Key ID">
                   <input
                     autoComplete="off"
@@ -1182,10 +1168,10 @@ function SyncSettings() {
                     onChange={(e) =>
                       setSecrets({ ...secrets, accessKeyId: e.target.value })
                     }
-                    placeholder="留空不更改"
+                    placeholder={hasCredential ? "此连接已有凭据，留空保留" : "填写 S3 访问 ID"}
                   />
                 </Field>
-                <Field label="Secret Access Key" hint="留空保留已保存的密钥。">
+                <Field label="Secret Access Key" hint="使用此存储账号的密钥。">
                   <input
                     type="password"
                     autoComplete="new-password"
@@ -1196,7 +1182,7 @@ function SyncSettings() {
                         secretAccessKey: e.target.value,
                       })
                     }
-                    placeholder="留空不更改"
+                    placeholder={hasCredential ? "此连接已有凭据，留空保留" : "填写 S3 访问密钥"}
                   />
                 </Field>
               </>
@@ -1226,25 +1212,32 @@ function SyncSettings() {
               />
               同步录音、图片和原始文档附件
             </label>
+            <details className="full">
+              <summary>{config.backend === "s3" ? "同步目录与存储区域" : "同步目录"}</summary>
+              <div className="form-grid mt-sm">
+                <Field label="同步目录" hint="手机和电脑需填写同一目录。">
+                  <input value={config.prefix || ""} onChange={e => setConfig({...config, prefix: e.target.value})}
+                    placeholder="留空使用存储根目录" />
+                </Field>
+                {config.backend === "s3" && <Field label="Region 区域">
+                  <input value={config.region || ""} onChange={e => setConfig({...config, region: e.target.value})}
+                    placeholder="us-east-1" />
+                </Field>}
+              </div>
+            </details>
+            </>}
           </div>
-          <Button
+          {showConnection && !!savedConfig?.endpoint && <Button
             className="mt-sm"
             small
             tone="ghost"
             onClick={() => setShowSecrets(!showSecrets)}
           >
             {showSecrets ? "收起凭据管理" : "管理已保存凭据"}
-          </Button>
-          {showSecrets && (
+          </Button>}
+          {showConnection && showSecrets && (
             <div className="form-stack mt-sm">
-              {(
-                [
-                  "password",
-                  "secretAccessKey",
-                  "passphrase",
-                  "accessKeyId",
-                ] as const
-              ).map((key) => (
+              {credentialFields.map((key) => (
                 <label className="checkbox-label" key={key}>
                   <input
                     type="checkbox"
@@ -1269,41 +1262,38 @@ function SyncSettings() {
             </div>
           )}
           <InlineError error={op.error} />
-          <div className="row between mt">
+          {(dirty || status.data?.enabled) && <div className="row between mt">
             <span className="save-hint">
-              {dirty ? "有未保存的修改" : "配置保存后，可立即同步验证连接"}
+              {dirty ? "有未保存的修改" : ""}
             </span>
             <div className="button-group">
-              <Button
+              {!dirty && status.data?.enabled && <Button
                 icon={RefreshCw}
-                busy={op.busy}
-                disabled={!status.data?.enabled || dirty || status.data.status === "syncing"}
-                onClick={() => void sync()}
+                busy={busy}
+                onClick={() => void runSync()}
               >
-                立即同步
-              </Button>
-              <Button
+                {status.data.status === "error" ? "重试同步" : "立即同步"}
+              </Button>}
+              {dirty && <Button
                 tone="primary"
                 icon={Save}
                 busy={op.busy}
                 onClick={() => void save()}
               >
-                保存同步设置
-              </Button>
+                {config.enabled ? "保存并同步" : "保存同步设置"}
+              </Button>}
             </div>
-          </div>
-        </div>
+          </div>}
+        </fieldset>
       </Panel>
-      <Panel
+      {(!!conflicts.data?.length || !!conflicts.error) && <Panel
         title="需要确认的冲突"
         action={
-          <Badge tone={conflicts.data?.length ? "orange" : "green"}>
-            {conflicts.data?.length || 0} 项
-          </Badge>
+          conflicts.data?.length ? <Badge tone="orange">{conflicts.data.length} 项</Badge> : undefined
         }
       >
         <div className="panel-body">
-          <InlineError error={conflicts.error} />
+          <InlineError error={conflicts.error} retry={conflicts.reload} />
           {conflicts.data?.length ? (
             conflicts.data.map((item) => (
               <div className="list-row" key={item.id}>
@@ -1331,16 +1321,9 @@ function SyncSettings() {
                 </Button>
               </div>
             ))
-          ) : (
-            <EmptyState
-              compact
-              icon={Check}
-              title="没有待处理的冲突"
-              description="如果多个设备同时编辑同一项内容，我们会在这里保留双方版本。"
-            />
-          )}
+          ) : null}
         </div>
-      </Panel>
+      </Panel>}
       {conflict && (
         <ConflictDialog conflict={conflict} onClose={() => { setConflict(null); conflicts.reload(); }} />
       )}

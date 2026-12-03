@@ -204,7 +204,8 @@ export function RecordsScreen() {
       ListEmptyComponent={
         records.error ? undefined : records.loading ? <Loading /> : (
           <Empty icon={FilePenLine} title={query || observationTag ? "没有找到相关记录" : emptyRecordListTitle[status]}
-            description={query || observationTag ? "试试其他关键词或调整筛选条件。" : status === "all" ? "记下的文字、照片和录音会按日期出现在这里。" : "可切换到全部记录。"} />
+            description={query || observationTag ? "试试其他关键词或调整筛选条件。" : status === "all" ? "记下的文字、照片和录音会按日期出现在这里。" : "可切换到全部记录。"}
+            action={query || observationTag || status !== "all" ? <Button small onPress={() => { setQuery(""); clearFilters(); }}>显示全部记录</Button> : undefined} />
         )
       }
       ListFooterComponent={

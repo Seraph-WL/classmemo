@@ -16,9 +16,10 @@ import type {
   ProviderProfile,
   SyncStatus,
   Task,
+  TodoData,
   WorkspaceSummary,
 } from "@classmemo/shared";
-import { errorMessage, request } from "./api";
+import { errorMessage, putEntity, request } from "./api";
 import { Button, Dialog, IconButton } from "./components/ui";
 import { LegacyImportReport, parseLegacyImportResult, type LegacyImportResult } from "./components/LegacyImportReport";
 import { setWorkspaceDirty } from "./workstation/dirty";
@@ -56,6 +57,7 @@ interface Toast {
   id: number;
   message: string;
   tone: "success" | "error";
+  undo?: () => Promise<void>;
 }
 interface AppContextValue {
   route: Route;
@@ -75,6 +77,7 @@ interface AppContextValue {
   revision: number;
   refresh: () => void;
   toast: (message: string, tone?: "success" | "error") => void;
+  toggleTodo: (todo: Entity<TodoData>) => Promise<void>;
   confirm: (options: ConfirmOptions) => Promise<boolean>;
   setDirty: (id: string, dirty: boolean) => void;
   hasUnsavedChanges: () => boolean;
@@ -139,14 +142,14 @@ export function AppProvider({ children, initialRoute = { page: "today" } }: { ch
     } catch {}
   }, []);
   const toast = useCallback(
-    (message: string, tone: "success" | "error" = "success") => {
+    (message: string, tone: "success" | "error" = "success", undo?: Toast["undo"]) => {
       const id = ++toastIds.current;
       // Keep one expandable message. Four persistent summaries can cover the working area on a small screen.
       setToasts((all) => [
-        ...all.filter(item => item.message !== message && (message.length <= 80 || item.message.length <= 80)).slice(-2),
-        { id, message, tone },
+        ...all.filter(item => item.message !== message && (!undo || !item.undo) && (message.length <= 80 || item.message.length <= 80)).slice(-2),
+        { id, message, tone, undo },
       ]);
-      if (message.length <= 80) {
+      if (!undo && message.length <= 80) {
         const timer = setTimeout(() => {
           setToasts((all) => all.filter((item) => item.id !== id));
           timers.current = timers.current.filter(existing => existing !== timer);
@@ -156,6 +159,16 @@ export function AppProvider({ children, initialRoute = { page: "today" } }: { ch
     },
     [],
   );
+  const toggleTodo = async (todo: Entity<TodoData>) => {
+    const saved = await putEntity("todo", { ...todo.data, done: !todo.data.done }, todo);
+    refresh();
+    const message = saved.data.done ? "已完成" : "已重新打开";
+    toast(message + "「" + todo.data.content + "」", "success", async () => {
+      await putEntity("todo", todo.data, saved);
+      refresh();
+      toast("已撤销");
+    });
+  };
   const confirm = useCallback(
     (options: ConfirmOptions) =>
       new Promise<boolean>((resolve) => {
@@ -361,6 +374,7 @@ export function AppProvider({ children, initialRoute = { page: "today" } }: { ch
         revision,
         refresh,
         toast,
+        toggleTodo,
         confirm,
         setDirty,
         hasUnsavedChanges,
@@ -379,6 +393,10 @@ export function AppProvider({ children, initialRoute = { page: "today" } }: { ch
             {item.message.length > 80
               ? <details><summary title="展开完整提示">{item.message.slice(0, 42)}…</summary><span>{item.message}</span></details>
               : <span>{item.message}</span>}
+            {item.undo && <Button small tone="ghost" onClick={() => {
+              setToasts(all => all.filter(t => t.id !== item.id));
+              void item.undo?.().catch(error => { refresh(); toast("未能撤销。" + errorMessage(error), "error"); });
+            }}>撤销</Button>}
             <IconButton
               icon={X}
               label="关闭通知"

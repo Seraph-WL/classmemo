@@ -57,6 +57,10 @@
 .deck-pages button { background: transparent; border: 0; padding: 8px; text-align: left; border-radius: 6px; overflow-wrap: anywhere; }
 .deck-pages [aria-current=page] { background: #e7edeb; color: #23483e; font-weight: 600; }
 .deck-preview { background: #fafaf8; border: 1px solid var(--line); border-radius: 8px; padding: 20px; margin-top: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.deck-preview-label { margin: 0 0 12px; color: #52645c; font-size: 12px; font-weight: 600; }
+.deck-export-preview { margin-block-start: 16px; }
+.deck-export-preview > summary { width: fit-content; padding-block: 6px; color: var(--ink); font-weight: 550; cursor: pointer; }
+.deck-preview-pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-block-start: 8px; color: var(--ink2); font-variant-numeric: tabular-nums; }
 .deck-preview .deck-heading { font-weight: 700; font-size: 20px; margin-bottom: 10px; }
 .deck-preview img { max-width: 48%; max-height: 240px; object-fit: contain; }
 @media(max-width:760px) { .deck-layout { grid-template-columns: 1fr; } }

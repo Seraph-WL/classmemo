@@ -30,49 +30,36 @@ export function useResource<T>(
   const workspaceRevision = refreshOnWorkspaceChange ? revision : 0;
   const loader = useRef(load);
   loader.current = load;
-  const [data, setData] = useState<T>();
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [result, setResult] = useState<{ key: string; data?: T; loading: boolean; error: string }>({
+    key, loading: true, error: "",
+  });
   const [reloadKey, setReloadKey] = useState(0);
-  const keyRef = useRef(key);
-  const sequence = useRef(0);
   useEffect(() => {
     let live = true;
-    const requestId = ++sequence.current;
-    if (keyRef.current !== key) {
-      keyRef.current = key;
-      setData(undefined);
-    }
-    setLoading(true);
-    setError("");
+    setResult(previous => ({ key, loading: true, error: "", data: previous.key === key ? previous.data : undefined }));
     void loader
       .current()
       .then((value) => {
-        if (live && requestId === sequence.current) {
-          setData(value);
-          setLoading(false);
-        }
+        if (live) setResult({ key, data: value, loading: false, error: "" });
       })
       .catch((err) => {
-        if (live && requestId === sequence.current) {
-          setError(errorMessage(err));
-          setLoading(false);
-        }
+        if (live) setResult(previous => ({ ...previous, loading: false, error: errorMessage(err) }));
       });
     return () => {
       live = false;
     };
   }, [key, workspaceRevision, reloadKey]);
   return {
-    data,
-    loading,
-    error,
+    // A new class or query must never render the previous result, even before effects run.
+    data: result.key === key ? result.data : undefined,
+    loading: result.key !== key || result.loading,
+    error: result.key === key ? result.error : "",
     reload: useCallback(() => setReloadKey((value) => value + 1), []),
   };
 }
 // Notification, search and student-profile links may point at an item deleted on another device.
 export function useLinkedEntity<T>(id: string | undefined, open: (item: Entity<T>) => void, kinds: EntityKind[]) {
-  const { toast } = useApp();
+  const { toast, route } = useApp();
   const onOpen = useRef(open);
   onOpen.current = open;
   const kindKey = kinds.join(",");
@@ -85,7 +72,7 @@ export function useLinkedEntity<T>(id: string | undefined, open: (item: Entity<T
       else toast("这项内容已删除或无法找到。", "error");
     }).catch(error => { if (active) toast(errorMessage(error), "error"); });
     return () => { active = false; };
-  }, [id, kindKey, toast]);
+  }, [route, id, kindKey, toast]);
 }
 
 export function useEntities<T>(

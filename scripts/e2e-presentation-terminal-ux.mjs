@@ -113,6 +113,8 @@ try {
   });
   await size(teacher, projector, 375, 740);
   await projector.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  assert(await projector.locator('.scene-header').evaluate(el => el.clientHeight <= 48),
+    'a typical class name fits on the same header line as the display mode at 375px');
   await update(longRoom);
   await projector.locator('summary').waitFor();
   await tap(projector, 'summary');
@@ -129,6 +131,20 @@ try {
   await projector.waitForFunction(() => document.querySelector('.room-zoom').getAttribute('aria-pressed') === 'false');
   await update({ kind: 'birthday', view: 'student', className: longClass, title: '生日快乐', studentName: longName, celebrating: true, message: '愿你永远保持好奇。' });
   await projector.locator('.recipient').waitFor();
+  const card = await projector.evaluate(() => {
+    const rect = selector => document.querySelector(selector).getBoundingClientRect();
+    return {
+      header: rect('.scene-header').height, available: rect('.scene-header').width,
+      nameWidth: rect('.class-label').width, nameTop: rect('.class-label').top,
+      modeBottom: rect('.mode-label').bottom, copyTop: rect('.card-copy').top,
+      messageBottom: rect('.card-message').bottom, height: innerHeight,
+      student: document.querySelector('.recipient').textContent,
+    };
+  });
+  assert(card.nameTop >= card.modeBottom && card.nameWidth >= card.available - 1 && card.header <= 100,
+    'a long class name uses the available line and the header fits in 100px');
+  assert(card.student === longName && card.copyTop < card.height / 2 && card.messageBottom < card.height,
+    'the full recipient and birthday message remain readable in a 375 × 740 window');
   assert.equal(await projector.locator('.card-emblem').evaluate(el => getComputedStyle(el).animationName), 'none');
   await shot(projector, 'projector-card-dark-375');
   const closed = projector.waitForEvent('close');
@@ -146,6 +162,8 @@ try {
   await size(rep, terminal, 850, 740);
   await terminal.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
   await terminal.waitForFunction(() => document.querySelector('#sync')?.dataset.state === 'connected');
+  assert.match(await terminal.locator('#sync').innerText(), /没有待传登记/);
+  assert.match(await terminal.locator('#counts').innerText(), /未登记 42 人/);
   await shot(terminal, 'terminal-normal-light');
   await frameTimes(terminal, 'terminalNormalRosterScroll', '.cm-hw-members');
   await terminal.locator('[data-sid="ux-0"]').focus();
@@ -194,7 +212,7 @@ try {
     assert.deepEqual(await selectedIds(), [], 'submitted selection must be cleared before tapping again');
     await tap(terminal, '[data-set] button:first-of-type');
   });
-  await terminal.waitForFunction(() => document.querySelector('#sync').textContent.includes('待同步 0'));
+  await terminal.waitForFunction(() => document.querySelector('#sync').textContent.includes('没有待传登记'));
   const markedIds = await terminal.locator('[data-sid]:has([data-mark="ok"])').evaluateAll(buttons => buttons.map(button => button.dataset.sid));
   assert.deepEqual(markedIds, ['ux-1'], 'the acknowledged roster must contain only the submitted student');
   await main.waitForFunction(({assignmentId}) => window.hwById(assignmentId)?.st?.['ux-1'] === 'ok', scope);
@@ -211,6 +229,9 @@ try {
   await main.evaluate(scope => window.classmemo.homeworkGrant('revoke', scope), scope);
   await terminal.waitForFunction(() => document.querySelector('#sync').dataset.state === 'revoked');
   assert(await terminal.locator('#roster').evaluate(el => el.inert));
+  assert.equal(await terminal.locator('[data-sid]').count(), 0);
+  const closedView = await terminal.locator('main').innerText();
+  assert(!closedView.includes(longName) && !closedView.includes(longTitle) && !closedView.includes(longClass));
   await terminal.evaluate(() => scrollTo(0, 0));
   await shot(terminal, 'terminal-revoked-dark-375');
   assert.deepEqual(errors, []);

@@ -15,18 +15,17 @@ const modeLabels = { 'read-aloud': '英语领读', slide: '教学课件', classr
 
 function header(snapshot: ClassroomSnapshot) {
   const top = element('header', 'scene-header');
-  const identity = element('div', 'identity');
   const brand = element('span', 'wordmark', 'ClassMemo');
   const swallow = document.createElement('img');
   swallow.src = swallowUrl; swallow.alt = '';
-  brand.prepend(swallow); identity.append(brand);
+  brand.prepend(swallow);
+  const mode = snapshot.kind === 'classroom' ? (snapshot.view === 'teacher' ? '老师视角' : '学生视角') : modeLabels[snapshot.kind];
+  top.append(brand, element('span', 'mode-label', mode));
   if (snapshot.className) {
     const label = element('span', 'class-label', snapshot.className);
     label.title = snapshot.className;
-    identity.append(label);
+    top.append(label);
   }
-  const label = snapshot.kind === 'classroom' ? (snapshot.view === 'teacher' ? '老师视角' : '学生视角') : modeLabels[snapshot.kind];
-  top.append(identity, element('span', 'mode-label', label));
   return top;
 }
 

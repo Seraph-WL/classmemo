@@ -114,7 +114,7 @@ export function StudentsScreen() {
                   : app.classes.length ? "点右上角加号添加学生。" : "先创建班级，然后添加学生。"
               }
               action={
-                !query && !app.classes.length ? (
+                query ? <Button small onPress={() => setQuery("")}>显示全部学生</Button> : !app.classes.length ? (
                   <Button icon={Plus} onPress={() => app.open(<ClassEditor />)}>
                     新建班级
                   </Button>
@@ -216,6 +216,7 @@ export function ClassesSheet() {
               icon={GraduationCap}
               title={search ? "没有找到这个班级" : "还没有班级"}
               description={search ? "试试班级名称中的其他字。" : "创建班级后就可以添加学生。"}
+              action={search ? <Button small onPress={() => setQuery("")}>显示全部班级</Button> : undefined}
             />
           )
         }
@@ -538,7 +539,7 @@ export function StudentProfile({ id }: { id: string }) {
               ]}
             />
             {tab === "event" && <Input label="观察标签" value={tag} onChangeText={setTag} placeholder="全部标签" />}
-            <ErrorNotice error={op.error || items.error || student.error} />
+            <ErrorNotice error={op.error || items.error || student.error} retry={items.error ? items.reload : student.error ? student.reload : undefined} />
           </View>
         }
         renderItem={({ item }) =>
@@ -641,6 +642,7 @@ export function StudentProfile({ id }: { id: string }) {
           ) : (
             <Empty
               icon={BookOpen}
+              action={tab === "event" && observationTag ? <Button small onPress={() => setTag("")}>显示全部观察</Button> : undefined}
               title={tab === "event" ? (observationTag ? "没有这个标签的观察" : "还没有课堂观察") : tab === "todo" ? "没有跟进事项" : "还没有测评记录"}
               description={tab === "event" ? (observationTag ? "换个标签，或清除筛选查看全部观察。" : "在课堂记录中关联这位学生即可查看。") :
                 tab === "todo" ? "与这位学生关联的待办会显示在这里。" : "可以先记录课堂表现。已有的成绩与错题同步后会出现在这里。"}

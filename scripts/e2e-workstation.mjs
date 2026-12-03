@@ -275,6 +275,8 @@ try {
       return Math.abs(content.getBoundingClientRect().left - sidebar.right) < 2 && content.scrollWidth <= content.clientWidth + 1;
     }), 'the main pane fits beside the shared sidebar at ' + width);
   }
+  const undoNotice = page.locator('.toast-stack .toast').filter({has:page.getByRole('button', {name:'撤销', exact:true})});
+  await undoNotice.getByRole('button', {name:'关闭通知'}).click();
   await page.locator('.toast-stack .toast').last().waitFor({state:'hidden'});
   await screenshot('workstation-today-narrow.png');
   await go('class');
@@ -347,6 +349,7 @@ try {
   await page.waitForFunction(async () => (await window.classmemo.getShortcuts()).records.accelerator === 'Alt+Shift+F8');
   await page.getByRole('button', { name: '恢复默认' }).first().click();
   await page.locator('[data-act="set-sec"][data-s="sync"]').click();
+  await page.getByRole('checkbox', {name:'启用多设备同步'}).check();
   const endpoint = page.getByLabel('远端地址', {exact:true});
   await endpoint.fill('https://example.test/classroom');
   await go('class');

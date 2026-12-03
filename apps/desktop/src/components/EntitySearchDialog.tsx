@@ -20,11 +20,21 @@ async function loadStudents() {
     if (!page.items.length) throw Error("学生名单发生变化，请重新搜索。");
   }
 }
-interface Suggestion { key: string; title: string; detail: string; route: Route; student?: Entity<StudentData> }
-const shortcuts: Suggestion[] = [
-  { key: "directory", title: "学生名单", detail: "", route: { page: "students" } },
-  { key: "timetable", title: "课表", detail: "", route: { page: "lessons", action: "timetable" } },
-  { key: "todos", title: "待办与跟进", detail: "", route: { page: "todos" } },
+interface Suggestion { key: string; title: string; detail?: string; route: Route; student?: Entity<StudentData>; exactCommand?: boolean }
+interface Shortcut extends Suggestion { aliases?: string[]; quick?: boolean }
+const shortcuts: Shortcut[] = [
+  { key: "go:directory", title: "学生名单", quick: true, route: { page: "students" } },
+  { key: "go:timetable", title: "课表", aliases: ["课程表"], quick: true, route: { page: "lessons", action: "timetable" } },
+  { key: "go:todos", title: "待办与跟进", quick: true, route: { page: "todos" } },
+  { key: "go:note", title: "新建文字记录", aliases: ["写记录", "记一笔", "记录观察"], route: { page: "records", action: "new" } },
+  { key: "go:todo", title: "添加待办", aliases: ["建待办", "新建待办"], route: { page: "todos", action: "new" } },
+  { key: "go:recording", title: "开始录音", aliases: ["课堂录音"], route: { page: "records", action: "record" } },
+  { key: "go:records", title: "课堂记录", route: { page: "records" } },
+  { key: "go:resources", title: "科目资源", aliases: ["找教材", "找真题"], route: { page: "resources" } },
+  { key: "go:recognize", title: "图片或文档识题", aliases: ["拍题", "识题"], route: { page: "questions", action: "import" } },
+  { key: "go:reminders", title: "系统提醒", aliases: ["提醒设置", "通知", "上课提醒"], route: { page: "settings", action: "reminders" } },
+  { key: "go:sync", title: "多设备同步", aliases: ["多端同步"], route: { page: "settings", action: "sync" } },
+  { key: "go:update", title: "软件更新", aliases: ["检查更新"], route: { page: "settings", action: "update" } },
 ];
 function entitySuggestion(item: Entity): Suggestion {
   const { data, kind } = item;
@@ -45,6 +55,7 @@ export function EntitySearchDialog({ onClose, anchor, openStudent }: {
   const { navigate, classes, selectedClassId } = useApp();
   const [text, setText] = useState("");
   const [choice, setChoice] = useState("");
+  const [submitted, setSubmitted] = useState("");
   const term = text.trim();
   const debounced = useDebounced(term, 140);
   const students = useResource("student-search-directory", loadStudents);
@@ -97,8 +108,17 @@ export function EntitySearchDialog({ onClose, anchor, openStudent }: {
       a.item.data.name.localeCompare(b.item.data.name, "zh-CN")).slice(0, 30);
   }, [students.data, term, selectedClassId]);
   const results = useMemo(() => {
-    if (!term) return shortcuts;
+    if (!term) return shortcuts.filter(shortcut => shortcut.quick);
     const items = new Map<string, Suggestion>();
+    const key = searchTerm(term);
+    // Keep an exact action available while database results are loading. A broad
+    // prefix or a single initial should still favor students and teaching material.
+    const commands = key ? shortcuts.map(shortcut => {
+      const score = Math.min(...[shortcut.title, ...(shortcut.aliases || [])].map(title => studentMatch(title, "", key)));
+      return { shortcut, score };
+    }).filter(match => Number.isFinite(match.score)).sort((a, b) => a.score - b.score) : [];
+    const addCommand = (shortcut: Shortcut, exactCommand: boolean) => items.set(shortcut.key, { ...shortcut, detail: "工作台操作", exactCommand });
+    for (const { shortcut, score } of commands) if (score === 0) addCommand(shortcut, true);
     const student = (item: Entity<StudentData>) => { const { name, classIds, number } = item.data;
       items.set(item.id, { key: item.id, title: name, detail: [
         classIds.map(id => classNames.get(id)).filter(Boolean).join("、"), number && ("学号 " + number)
@@ -111,6 +131,7 @@ export function EntitySearchDialog({ onClose, anchor, openStudent }: {
       if (item.kind === "student") student(item as unknown as Entity<StudentData>);
       else items.set(item.id, entitySuggestion(item));
     }
+    for (const { shortcut } of commands.slice(0, 4)) if (!items.has(shortcut.key)) addCommand(shortcut, false);
     return [...items.values()];
   }, [ranked, term, entities.data, classNames]);
   const active = Math.max(0, results.findIndex(result => result.key === choice));
@@ -122,27 +143,43 @@ export function EntitySearchDialog({ onClose, anchor, openStudent }: {
     if (!result) return;
     onClose();
     if (result.student && openStudent?.(result.student)) return;
-    void navigate(result.route);
+    void navigate({ ...result.route });
   };
   const dismiss = () => {
     onClose();
     if (restore.current?.isConnected) restore.current.focus({ preventScroll: true });
   };
-  const loading = term && (students.loading || debounced !== term || entities.loading || entities.data?.term !== term);
+  const lookupError = term && (students.error || (term === debounced && entities.error));
+  const loading = term && (students.loading || debounced !== term || entities.loading);
+  useEffect(() => {
+    if (!submitted || submitted !== term || loading) return;
+    setSubmitted("");
+    if (!lookupError) accept(results[0]);
+  }, [submitted, term, loading, lookupError, results]);
+  const retryLookup = () => {
+    if (students.error) students.reload();
+    if (entities.error) entities.reload();
+    input.current?.focus();
+  };
   return <div className="cm-omnibox" role="dialog" aria-label="搜索工作空间" popover="auto" ref={panel}>
     <div className="cm-omnibox-field"><Search size={18} aria-hidden="true" />
       <input ref={input} type="text" role="combobox" aria-label="搜索工作空间" aria-expanded="true" aria-autocomplete="list"
         aria-controls={listId} aria-activedescendant={results.length ? listId + "-" + active : undefined}
-        placeholder="姓名、学号、拼音或关键词" autoComplete="off" spellCheck={false} maxLength={200} value={text}
-        onChange={e => { setText(e.target.value); setChoice(""); }}
+        placeholder="搜姓名、学号、拼音或工作台操作" autoComplete="off" spellCheck={false} maxLength={200} value={text}
+        onChange={e => { setText(e.target.value); setChoice(""); setSubmitted(""); }}
         onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }}
         onKeyDown={event => {
           if (composing.current || event.nativeEvent.isComposing || event.keyCode === 229) return;
           if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); dismiss(); }
-          if (event.key === "Tab") { dismiss(); return; }
-          if (event.key === "Enter") { event.preventDefault(); accept(results[active]); }
+          if (event.key === "Tab" && (!lookupError || event.shiftKey)) { dismiss(); return; }
+          if (event.key === "Enter") {
+            event.preventDefault();
+            if (loading && !choice && !results[active]?.exactCommand) setSubmitted(term);
+            else accept(results[active]);
+          }
           if ((event.key === "ArrowDown" || event.key === "ArrowUp") && results.length) {
             event.preventDefault();
+            setSubmitted("");
             setChoice(results[(active + (event.key === "ArrowDown" ? 1 : -1) + results.length) % results.length].key);
           }
         }} /><button type="button" tabIndex={-1} aria-label="关闭搜索" onClick={dismiss}>Esc</button>
@@ -150,15 +187,15 @@ export function EntitySearchDialog({ onClose, anchor, openStudent }: {
     {!term && <p className="cm-omnibox-group">快速前往</p>}
     <div id={listId} role="listbox" aria-label="搜索建议" className="cm-omnibox-list">
       {results.map((result, i) => {
-        const Icon = !term ? ArrowUpRight : result.student ? UserRound : FileText;
+        const Icon = result.key.startsWith("go:") ? ArrowUpRight : result.student ? UserRound : FileText;
         return <button role="option" type="button" tabIndex={-1} key={result.key} id={listId + "-" + i}
           aria-selected={i === active} onMouseDown={e => e.preventDefault()} onClick={() => accept(result)}>
           <Icon size={16} aria-hidden="true" /><span><strong>{result.title}</strong>{result.detail && <small>{result.detail}</small>}</span>
         </button>;
       })}
     </div>
-    {!results.length && !students.error && !entities.error && <p role="status" className="cm-omnibox-group">
-      {loading ? "正在查找…" : "没有找到，试试姓名、拼音首字母或学号"}</p>}
-    <InlineError error={students.error || (term === debounced ? entities.error : "")} />
+    {(!results.length || submitted) && !lookupError && <p role="status" className="cm-omnibox-group">
+      {loading ? "正在查找…" : "没有找到结果。可以换个关键词，或输入学生姓名的拼音首字母。"}</p>}
+    {lookupError && <InlineError error={lookupError} retry={retryLookup} />}
   </div>;
 }

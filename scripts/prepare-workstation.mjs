@@ -23,6 +23,10 @@ function replaceUnique(input, marker, value) {
   if (first === -1 || first !== input.lastIndexOf(marker)) throw new Error(`Missing or ambiguous upstream marker: ${marker}`);
   return input.slice(0, first) + value + input.slice(first + marker.length);
 }
+// Let the adapter refresh backup statistics without detaching a settings form in use.
+script = replaceUnique(script,
+  "function renderSetBody() {\n  var st = S.settings, h = '', el = $('#setBody');",
+  "function renderSetBody(target) {\n  var st = S.settings, h = '', el = target || $('#setBody');");
 // Changing the system preference takes effect in a live classroom, including a roll call in flight.
 script = replaceUnique(script, "var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;",
   "var motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');\nvar REDUCED = motionPreference.matches;\nmotionPreference.addEventListener('change', function(e) { REDUCED = e.matches; });");

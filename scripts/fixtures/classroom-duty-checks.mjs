@@ -45,12 +45,19 @@ export async function verifyClassroomDuty({ page, viewer, capture }) {
         return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
       });
     }), false);
-    const live = page.getByRole('button', {name: '正在展示 · 班级座位', exact: true});
+    const live = page.getByRole('button', {name: '学生窗口已打开 · 班级座位', exact: true});
     assert(await live.isVisible());
     if (await page.locator('#cm-workstation-sidebar').getAttribute('data-compact') === 'true') {
       assert(await live.locator('svg').isVisible());
       assert(await live.locator('span').isHidden());
-      assert((await live.boundingBox()).height <= 34);
+      // The sidebar can be replaced after the duty update. Measure the current
+      // indicator in the same frame as its visibility and accessibility checks.
+      await page.waitForFunction(() => {
+        const indicator = document.querySelector('#cm-workstation-sidebar[data-compact="true"] .cm-live');
+        if (indicator?.getAttribute('aria-label') !== '学生窗口已打开 · 班级座位') return false;
+        const height = indicator.getBoundingClientRect().height;
+        return height > 0 && height <= 34;
+      });
     }
     await capture(page, 'duty-homeroom');
     await capture(viewer, 'duty-student-screen');

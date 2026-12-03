@@ -264,8 +264,13 @@ export class Repository {
       `SELECT COUNT(*) total FROM entities WHERE ${condition}`,
       ...params,
     ))!.total;
+    if (p.orderBy != null && (p.kind !== "todo" || p.orderBy !== "dueAt"))
+      throw new Error("当前列表不支持此排序方式。");
+    const order = p.orderBy === "dueAt"
+      ? "julianday(json_extract(data,'$.dueAt')) ASC NULLS LAST,updated_at DESC,id ASC"
+      : "updated_at DESC,id ASC";
     const rows = await db.all<Row>(
-      `SELECT ${columns} FROM entities WHERE ${condition} ORDER BY updated_at DESC,id ASC LIMIT ? OFFSET ?`,
+      `SELECT ${columns} FROM entities WHERE ${condition} ORDER BY ${order} LIMIT ? OFFSET ?`,
       ...params,
       Math.min(500, limit),
       offset,

@@ -154,7 +154,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
     return result;
   });
   function status() {
-    const label = open ? '正在展示 · ' + (selected ? labels[selected.kind] : '课堂展示') : '展示窗口已关闭';
+    const label = open ? '学生窗口已打开 · ' + (selected ? labels[selected.kind] : '课堂展示') : '展示窗口已关闭';
     const tool = document.querySelector<HTMLButtonElement>('[data-act="cm-classroom"]');
     if (tool) { tool.dataset.open = String(open); tool.title = '课堂工具 · ' + label; tool.setAttribute('aria-label', tool.title); }
     const stop = document.querySelector<HTMLButtonElement>('#app .top-tools [data-act="cm-stop-display"]');
@@ -191,6 +191,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
   async function publish(input: ClassroomSnapshot, mode?: 'fullscreen' | 'windowed') {
     const previous = selected, previousTimer = publishedTimer, previousClassId = publicClassId;
     const ticket = ++revision, attempt = Symbol();
+    const opening = !open && !pendingOpen;
     if (!open) pendingOpen = attempt;
     try {
       if (protectMirroredDesktop) {
@@ -206,6 +207,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge): () => void
       selected = snapshot;
       publishedTimer = snapshot.kind === 'timer' ? timers.current() : undefined;
       await bridge.presentClassroom(snapshot, mode);
+      if (opening && revision === ticket) ui.toast('学生窗口已打开，请查看教室屏幕。');
     } catch (error) {
       if (revision === ticket) {
         selected = previous;

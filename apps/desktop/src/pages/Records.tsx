@@ -1,5 +1,5 @@
 import { assistantSvg, emptyRecordListTitle, recordStatusLabel } from "@classmemo/shared";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Check,
   FileAudio,
@@ -56,10 +56,11 @@ import {
   Button,
   Dialog,
   EmptyState,
+  FilteredEmpty,
+  ResourceBody,
   Field,
   IconButton,
   InlineError,
-  Loading,
   PageHeader,
   Pagination,
   Panel,
@@ -72,8 +73,10 @@ import { ObservationTagFilter, ObservationTagPicker } from "../components/Observ
 
 export function RecordsPage() {
   const app = useApp();
+  const searchInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState(app.route.query || "");
   const search = useDebounced(query);
+  const tagInput = useRef<HTMLInputElement>(null);
   const [tag, setTag] = useState("");
   const observationTag = useDebounced(tag.trim());
   const [page, setPage] = useState(0);
@@ -99,7 +102,7 @@ export function RecordsPage() {
   useEffect(() => {
     if (app.route.action === "new") setEditor("new");
     if (app.route.action === "record") setRecordingSetup(true);
-  }, [app.route.action]);
+  }, [app.route]);
   useLinkedEntity<RecordData>(app.route.id, setEditor, ["record"]);
   const remove = async (item: Entity<RecordData>) => {
     if (
@@ -129,7 +132,6 @@ export function RecordsPage() {
     const [studentId] = app.route.studentId ? await studentsInClass([app.route.studentId], classId) : [];
     return { classId, studentId };
   };
-  const visible = records.data?.items || [];
   const activeTasks = app.tasks
     .filter(
       (task) =>
@@ -167,8 +169,8 @@ export function RecordsPage() {
           onChange={setFilter}
         />
         {!app.route.studentId && app.classes.length > 0 && <ClassSelect label="筛选班级" allLabel="全部班级" value={app.selectedClassId} onChange={app.setSelectedClassId} />}
-        <ObservationTagFilter value={tag} onChange={setTag} />
-        <SearchField
+        <ObservationTagFilter inputRef={tagInput} value={tag} onChange={setTag} />
+        <SearchField inputRef={searchInput}
           label="搜索记录"
           placeholder="搜索标题或记录内容"
           value={query}
@@ -176,7 +178,6 @@ export function RecordsPage() {
         />
       </div>
       <InlineError error={op.error} />
-      <InlineError error={records.error} retry={records.reload} />
       {activeTasks.length > 0 && (
         <div className="mb">
           {activeTasks.map((task) => (
@@ -185,10 +186,8 @@ export function RecordsPage() {
         </div>
       )}
       <Panel>
-        {records.loading && !records.data ? (
-          <Loading />
-        ) : visible.length ? (
-          visible.map((item) => (
+        <ResourceBody resource={records}>{({ items }) => items.length ? (
+          items.map((item) => (
             <div className="record-card" key={item.id}>
               <div className="list-icon">
                 {item.data.attachmentKind === "photo" ? <FileImage /> : item.data.source === "text" ? <FileText /> : <FileAudio />}
@@ -244,21 +243,18 @@ export function RecordsPage() {
               </div>
             </div>
           ))
+        ) : search.trim() || observationTag ? (
+          <FilteredEmpty focusTarget={search.trim() ? searchInput : tagInput} title="没有找到相关记录" resetLabel={observationTag ? (search.trim() ? "清除搜索和标签" : "清除标签") : "清除搜索"}
+            onReset={() => { setQuery(""); setTag(""); }} />
         ) : (
           <EmptyState
             icon={FilePenLine}
-            title={
-              query || observationTag
-                ? "没有找到相关记录"
-                : emptyRecordListTitle[filter]
-            }
+            title={emptyRecordListTitle[filter]}
             description={
-              query || observationTag
-                ? "可以清除观察标签、减少关键词或切换关联班级。"
-                : filter === "pending" ? "保存了观察草稿的记录会出现在这里。" : "文字、录音和照片都可以先存到本机，课后再整理。"
+              filter === "pending" ? "保存了观察草稿的记录会出现在这里。" : "文字、录音和照片都可以先存到本机，课后再整理。"
             }
             action={
-              filter === "all" && !query && !observationTag && <Button
+              filter === "all" && <Button
                 tone="primary"
                 icon={Plus}
                 onClick={() => setEditor("new")}
@@ -267,7 +263,7 @@ export function RecordsPage() {
               </Button>
             }
           />
-        )}
+        )}</ResourceBody>
         <Pagination
           page={page}
           unit="条"

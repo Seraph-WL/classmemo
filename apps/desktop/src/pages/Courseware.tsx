@@ -20,6 +20,31 @@ import { openDeck, emptyPage } from '../resources/courseware';
 import { projectSlide } from '../workstation/slide-projector';
 
 type Initial = Awaited<ReturnType<typeof openDeck>>;
+function StudentSlidePreview({ slide }: { slide: CoursewareSlide }) {
+  return <section className="deck-preview" aria-label="学生画面预览">
+    <h3 className="deck-preview-label">学生画面预览</h3>
+    <MathText text={slide.title} className="deck-heading" />
+    <MathText text={slide.body} />
+    {slide.figureIds?.map(id => <img key={id} alt="课堂题图" src={bridge().attachmentUrl(id)} />)}
+  </section>;
+}
+
+function ExportPreview({ slides, initialPage }: { slides: CoursewareSlide[]; initialPage: number }) {
+  const [page, setPage] = useState(initialPage);
+  const [open, setOpen] = useState(false);
+  return <details className="deck-export-preview" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>核对学生可见内容</summary>
+    {open && <>
+      <StudentSlidePreview slide={slides[page]} />
+      {slides.length > 1 && <div className="deck-preview-pager">
+        <IconButton icon={ChevronLeft} label="预览上一页" disabled={page === 0} onClick={() => setPage(page - 1)} />
+        <span aria-live="polite">第 {page + 1} 页，共 {slides.length} 页</span>
+        <IconButton icon={ChevronRight} label="预览下一页" disabled={page + 1 === slides.length} onClick={() => setPage(page + 1)} />
+      </div>}
+    </>}
+  </details>;
+}
+
 export function CoursewarePage() {
   const app = useApp();
   const [loaded, setLoaded] = useState<Initial>();
@@ -214,6 +239,8 @@ function Editor({ initial }: { initial: Initial }) {
         </Field>
         {format === 'pptx' && <label className="checkbox-label"><input type="checkbox" checked={includeNotes} disabled={op.busy}
           onChange={event => setIncludeNotes(event.target.checked)} />附上教师备注和参考答案</label>}
+        {format === 'pptx' && includeNotes && <p role="status" className="field-hint">拿到这份文件的人可以查看备注和参考答案。</p>}
+        <ExportPreview slides={lesson.slides} initialPage={index} />
         <InlineError error={op.error} />
       </Dialog>}
       {!exportOpen && <InlineError error={op.error} />}
@@ -346,13 +373,7 @@ function Editor({ initial }: { initial: Initial }) {
                 onChange={(e) => changePage({ notes: e.target.value })}
               />
             </Field>
-            <div className="deck-preview">
-              <MathText text={selected.title} className="deck-heading" />
-              <MathText text={selected.body} />
-              {selected.figureIds?.map((id) => (
-                <img key={id} alt="课堂题图" src={bridge().attachmentUrl(id)} />
-              ))}
-            </div>
+            <StudentSlidePreview slide={selected} />
             <div className="button-group mt">
               <Button icon={Monitor} onClick={() => void op.run(() => cast(index))}>
                 {live ? '更新展示页' : '投放此页'}

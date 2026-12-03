@@ -2,7 +2,7 @@ import { matchesResourceText } from "./textbook-model";
 import { downloadPaper, downloadPaperSupplement } from "./official-download";
 import { paperSources, paperSupplements } from "./paper-sources";
 import { BankImport } from "./BankImport";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   Attachment,
   Entity,
@@ -18,6 +18,8 @@ import {
   Button,
   Dialog,
   Field,
+  FilteredEmpty,
+  EmptyState,
   InlineError,
   Loading,
   Panel,
@@ -468,12 +470,16 @@ function ImportResource({
 export function Library({
   selection,
   library,
+  loading = false,
+  readFailed = false,
   onSaved,
   onSelect,
   onRead,
 }: {
   selection: ResourceSelection;
   library: Row[];
+  loading?: boolean;
+  readFailed?: boolean;
   onSaved: () => void;
   onSelect: (patch: ResourceSelection) => void;
   onRead: (view: LocalReader) => void;
@@ -484,7 +490,9 @@ export function Library({
   const [bank, setBank] = useState(false);
   const [edit, setEdit] = useState<{ row?: Row; type: ResourceType }>();
   const [intake, setIntake] = useState<ResourceIntake>();
+  const searchInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
+  const scopeInput = useRef<HTMLInputElement>(null);
   const [mine, setMine] = useState(true);
   const [page, setPage] = useState(0);
   const pageSize = 8;
@@ -620,7 +628,7 @@ export function Library({
         <Button onClick={() => setBank(true)}>导入题库</Button>
       </div>
       <div className="toolbar">
-        <SearchField
+        <SearchField inputRef={searchInput}
           label="搜索本地资料"
           placeholder="名称、年份、知识点或出处"
           value={query}
@@ -629,15 +637,23 @@ export function Library({
         <label>
           <input
             type="checkbox"
+            ref={scopeInput}
             checked={mine}
             onChange={(e) => setMine(e.target.checked)}
           />{" "}
           仅当前学段学科
         </label>
       </div>
-      {!items.length && (
-        <p>此范围内尚无本地资料。导入教材或整卷，或在资源目录中选择练习包。</p>
-      )}
+      {!items.length && loading && <Loading label="正在读取本地资料…" />}
+      {!items.length && !loading && !readFailed && (query.trim() ? (
+        <FilteredEmpty focusTarget={searchInput} title="没有找到相关资料" onReset={() => setQuery("")} />
+      ) : mine && library.length ? (
+        <FilteredEmpty focusTarget={scopeInput} title={selection.stage + selection.subject + "还没有本地资料"}
+          resetLabel="查看所有学段学科" onReset={() => setMine(false)} />
+      ) : (
+        <EmptyState compact icon={BookOpen} title="还没有本地资料"
+          description="可以导入自己的教材、试卷或题库。下载的练习包也会保存在这里。" />
+      ))}
       {items.slice(page * pageSize, (page + 1) * pageSize).map((row) => {
         const r = row.data.value;
         return (

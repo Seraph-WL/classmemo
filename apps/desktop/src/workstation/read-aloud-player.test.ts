@@ -63,6 +63,22 @@ it('runs timed reading offline with only remote voices and can stop, restart and
 it('recovers from autoplay restrictions with a tap on the classroom display', () => {
   const {button,spoken} = run([voice]); spoken[0].onerror!({error:'not-allowed'});
   expect(button('play').textContent).toBe('开始领读');
+  button('next').click();
+  expect(button('play').textContent).toBe('开始领读');
   vi.advanceTimersByTime(15000); expect(spoken).toHaveLength(1);
-  button('play').click(); expect(spoken[1].text).toBe('Good morning.');
+  button('play').click(); expect(spoken[1].text).toBe('Welcome back.');
+});
+
+it('allows a teacher to browse sentences while paused without starting speech or the next timer', () => {
+  const {button,spoken,text} = run([voice]);
+  button('play').click();
+  button('next').click();
+  expect(text()).toBe('Welcome back.');
+  button('prev').click();
+  vi.advanceTimersByTime(20000);
+  expect(text()).toBe('Good morning.');
+  expect(button('play').textContent).toBe('继续领读');
+  expect(spoken).toHaveLength(1);
+  button('play').click();
+  expect(spoken[1].text).toBe('Good morning.');
 });

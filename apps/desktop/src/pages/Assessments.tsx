@@ -1,5 +1,5 @@
 import { RangeSummary } from "../resources/RangeSummary";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Check,
   ClipboardCheck,
@@ -54,7 +54,8 @@ import {
   Field,
   IconButton,
   InlineError,
-  Loading,
+  ResourceBody,
+  FilteredEmpty,
   PageHeader,
   Pagination,
   Panel,
@@ -63,6 +64,7 @@ import {
 
 export function AssessmentsPage() {
   const app = useApp();
+  const searchInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const search = useDebounced(query);
   const [page, setPage] = useState(0);
@@ -118,22 +120,19 @@ export function AssessmentsPage() {
         <span className="subtle">
           {assessments.data?.total || 0} 次测评 · 成绩与错题关联学生档案
         </span>
-        <SearchField
+        <SearchField inputRef={searchInput}
           label="搜索测评"
           value={query}
           onChange={setQuery}
           placeholder="搜索测评名称"
         />
       </div>
-      <InlineError
-        error={op.error || assessments.error}
-        retry={assessments.error ? assessments.reload : undefined}
-      />
+      <InlineError error={op.error} />
       <Panel>
-        {assessments.loading && !assessments.data ? (
-          <Loading />
-        ) : assessments.data?.items.length ? (
-          assessments.data.items.map((item) => (
+        <ResourceBody resource={assessments}>{({ items }) => !items.length && search.trim() ? (
+          <FilteredEmpty focusTarget={searchInput} title="没有找到相关测评" onReset={() => setQuery("")} />
+        ) : items.length ? (
+          items.map((item) => (
             <div className="record-card" key={item.id}>
               <div className="list-icon">
                 <GraduationCap />
@@ -181,7 +180,7 @@ export function AssessmentsPage() {
         ) : (
           <EmptyState
             icon={ClipboardCheck}
-            title={query ? "没有找到相关测评" : "让每次练习，都能带来下一步"}
+            title="还没有测评"
             description="创建测评并关联试卷，录入成绩与错题。AI 批改建议始终由你校对确认。"
             action={
               <Button
@@ -193,7 +192,7 @@ export function AssessmentsPage() {
               </Button>
             }
           />
-        )}
+        )}</ResourceBody>
         <Pagination
           page={page}
           unit="场"
@@ -439,10 +438,8 @@ export function AssessmentDetail({
       }
     >
       <RangeSummary ranges={assessment.data.teachingRanges}/>
-      <InlineError error={scores.error || op.error} />
-      {scores.loading && !scores.data ? (
-        <Loading />
-      ) : scores.data?.items.length ? (
+      <InlineError error={op.error} />
+      <ResourceBody resource={scores}>{({ items }) => items.length ? (
         <div className="table-wrap">
           <table className="data-table">
             <thead>
@@ -455,7 +452,7 @@ export function AssessmentDetail({
               </tr>
             </thead>
             <tbody>
-              {scores.data.items.map((score) => (
+              {items.map((score) => (
                 <tr key={score.id}>
                   <td>
                     <button
@@ -514,7 +511,7 @@ export function AssessmentDetail({
             </Button>
           }
         />
-      )}
+      )}</ResourceBody>
       <Pagination
         page={page}
         unit="条"

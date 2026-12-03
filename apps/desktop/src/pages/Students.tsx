@@ -1,7 +1,7 @@
 import { characterSvg, workbenchRawId, WORKBENCH_NAMESPACE, type CharacterPerson } from "@classmemo/shared";
 import { CollaborationInbox, ShareObservationDialog, isShareableObservation } from "../components/TeacherCollaboration";
 import { ObservationTagFilter } from "../components/ObservationTags";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -44,6 +44,8 @@ import {
   CheckButton,
   Dialog,
   EmptyState,
+  FilteredEmpty,
+  ResourceBody,
   Field,
   IconButton,
   InlineError,
@@ -82,6 +84,7 @@ export function StudentsPage() {
   >(null);
   const [bulk, setBulk] = useState(false);
   const [profileId, setProfileId] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState(app.route.query || "");
   const [page, setPage] = useState(0);
   const [showAll, setShowAll] = useState(false);
@@ -233,7 +236,7 @@ export function StudentsPage() {
                 </Button>
               )}
             </div>
-            <SearchField
+            <SearchField inputRef={searchInput}
               label="搜索学生"
               placeholder="搜索姓名、学号或别名"
               value={query}
@@ -265,18 +268,13 @@ export function StudentsPage() {
                 </TextLink>
               )}
             </div>
-            <InlineError error={students.error} retry={students.reload} />
-            {students.loading && !students.data ? (
-              <Loading />
-            ) : !students.data?.items.length ? (
+            <ResourceBody resource={students}>{({ items }) => !items.length && search.trim() ? (
+              <FilteredEmpty focusTarget={searchInput} title="没有找到这位学生" onReset={() => setQuery("")} />
+            ) : !items.length ? (
               <EmptyState
                 icon={Users}
-                title={query ? "没有找到这位学生" : "名单还没有录入"}
-                description={
-                  query
-                    ? "试试其他姓名、学号或别名。"
-                    : "可以逐个添加，也可以粘贴班级名单批量导入。"
-                }
+                title="名单还没有录入"
+                description="可以逐个添加，也可以粘贴班级名单批量导入。"
                 action={
                   !query && (
                     <Button icon={Plus} onClick={() => setStudentDialog("new")}>
@@ -298,7 +296,7 @@ export function StudentsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {students.data.items.map((item) => (
+                    {items.map((item) => (
                       <tr key={item.id}>
                         <td>
                           <div className="row">
@@ -346,7 +344,7 @@ export function StudentsPage() {
                   </tbody>
                 </table>
               </div>
-            )}
+            )}</ResourceBody>
             <Pagination
               page={page}
               unit="人"
@@ -733,6 +731,7 @@ export function StudentProfile({
   const [shareSource, setShareSource] = useState("");
   const [source, setSource] = useState<Entity | null>(null);
   const op = useOperation();
+  const tagInput = useRef<HTMLInputElement>(null);
   const [tag, setTag] = useState("");
   const observationTag = useDebounced(tag.trim());
   useEffect(() => setPage(0), [observationTag]);
@@ -800,7 +799,7 @@ export function StudentProfile({
       {student.loading && !item ? (
         <Loading />
       ) : !item ? (
-        <InlineError error={student.error || "该学生不存在或已被删除。"} />
+        <InlineError error={student.error || "该学生不存在或已被删除。"} retry={student.error ? student.reload : undefined} />
       ) : (
         <>
           <div className="student-header" style={{ padding: "0 0 23px" }}>
@@ -955,18 +954,19 @@ export function StudentProfile({
           <div className="mt">
             {tab === "collaboration" ? <CollaborationInbox studentId={id} /> : tab === "events" ? (
               <>
-                <ObservationTagFilter value={tag} onChange={setTag} />
-                <InlineError error={events.error} />
-                {!events.data?.items.length ? (
+                <ObservationTagFilter inputRef={tagInput} value={tag} onChange={setTag} />
+                <ResourceBody resource={events}>{({ items }) => !items.length && observationTag ? (
+                  <FilteredEmpty focusTarget={tagInput} title="没有匹配标签的观察" resetLabel="清除标签" onReset={() => setTag("")} />
+                ) : !items.length ? (
                   <EmptyState
                     compact
                     icon={BookOpen}
-                    title={observationTag ? "没有匹配标签的观察" : "还没有已确认的观察"}
-                    description={observationTag ? "清除标签可查看全部成长观察。" : "在课堂记录中整理并确认后，相关材料会出现在这里。"}
+                    title="还没有已确认的观察"
+                    description="在课堂记录中确认的观察会出现在这里。"
                   />
                 ) : (
                   <div className="timeline">
-                    {events.data.items.map((event) => (
+                    {items.map((event) => (
                       <div className="timeline-item" key={event.id}>
                         <p className="timeline-content">{event.data.summary}</p>
                         <div className="timeline-meta">
@@ -995,7 +995,7 @@ export function StudentProfile({
                       </div>
                     ))}
                   </div>
-                )}
+                )}</ResourceBody>
                 <Pagination
                   page={page}
                   unit="条"
@@ -1006,8 +1006,7 @@ export function StudentProfile({
               </>
             ) : tab === "todos" ? (
               <>
-                <InlineError error={todos.error} />
-                {todos.data?.items.map((todo) => (
+                <ResourceBody resource={todos}>{({ items }) => items.length ? items.map((todo) => (
                   <div
                     className={`list-row ${todo.data.done ? "completed" : ""}`}
                     key={todo.id}
@@ -1015,32 +1014,22 @@ export function StudentProfile({
                     <CheckButton
                       label={todo.data.done ? "标记未完成" : "完成待办"}
                       checked={todo.data.done}
-                      onClick={() => {
-                        void op
-                          .run(() =>
-                            putEntity(
-                              "todo",
-                              { ...todo.data, done: !todo.data.done },
-                              todo,
-                            ),
-                          )
-                          .then(app.refresh);
-                      }}
+                      disabled={op.busy}
+                      onClick={() => void op.run(() => app.toggleTodo(todo))}
                     />
                     <span className="row-title grow">{todo.data.content}</span>
                     {todo.data.dueAt && (
                       <Badge>{displayDate(todo.data.dueAt)}</Badge>
                     )}
                   </div>
-                ))}
-                {!todos.data?.items.length && (
+                )) : (
                   <EmptyState
                     compact
                     icon={ClipboardList}
                     title="暂无跟进事项"
                     description="确认观察时可一并创建待办，也可从待办页面手动添加。"
                   />
-                )}
+                )}</ResourceBody>
                 <Pagination
                   page={page}
                   unit="条"
@@ -1051,8 +1040,7 @@ export function StudentProfile({
               </>
             ) : (
               <>
-                <InlineError error={scores.error} />
-                {scores.data?.items.map((score) => (
+                <ResourceBody resource={scores}>{({ items }) => items.length ? items.map((score) => (
                   <div className="list-row" key={score.id}>
                     <div className="row-main">
                       <div className="row-title">
@@ -1092,15 +1080,14 @@ export function StudentProfile({
                       查看测评
                     </Button>
                   </div>
-                ))}
-                {!scores.data?.items.length && (
+                )) : (
                   <EmptyState
                     compact
                     icon={GraduationCap}
                     title="暂无测评记录"
                     description="录入成绩并关联这位学生后，即可查看表现和错题。"
                   />
-                )}
+                )}</ResourceBody>
                 <Pagination
                   page={page}
                   unit="条"

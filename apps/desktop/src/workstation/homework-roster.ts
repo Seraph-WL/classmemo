@@ -23,6 +23,8 @@ export function rosterControls(
   root.innerHTML =
     '<div class="cm-hw-bar"><input type="search" placeholder="姓名、学号或拼音首字母" aria-label="搜索作业名单"><div role="group" aria-label="名单排序"><button type="button" value="no">按学号</button><button type="button" value="name">按姓名拼音</button></div></div>' +
     '<div class="cm-hw-actions"><button type="button" data-pick>选中当前名单</button><span data-count role="status"></span><button type="button" data-clear hidden>清空全部选择</button></div><div class="cm-hw-members" role="group" aria-label="本班作业名单"></div>' +
+    '<div class="cm-hw-empty" data-empty hidden><span></span> <button type="button" data-reset-search>清除搜索</button></div>' +
+    '<details class="cm-hw-selection" data-selection hidden><summary></summary><p></p></details>' +
     '<div class="cm-hw-actions" data-set><strong>将选中学生登记为</strong></div><div class="cm-hw-actions" data-rest><strong>本班其余未登记</strong></div>';
   const search = root.querySelector('input')!,
     grid = root.querySelector<HTMLElement>('.cm-hw-members')!;
@@ -49,6 +51,11 @@ export function rosterControls(
   const set = root.querySelector('[data-set]')!,
     rest = root.querySelector('[data-rest]')!;
   const restLabel = rest.querySelector('strong')!;
+  const setLabel = set.querySelector('strong')!;
+  const empty = root.querySelector<HTMLElement>('[data-empty]')!;
+  const resetSearch = empty.querySelector('button')!;
+  const selection = root.querySelector<HTMLDetailsElement>('[data-selection]')!;
+  resetSearch.onclick = () => { search.value = ''; render(); search.focus(); };
   const remainingStudents = (students: RosterStudent[], st: Record<string, Mark>) =>
     students.filter(student => !selected.has(student.id) && !st[student.id]);
   const undoButton = action(set, '撤销上次登记', () => {
@@ -154,6 +161,20 @@ export function rosterControls(
       if (grid.children[index] !== button) grid.insertBefore(button, grid.children[index] ?? null);
     });
     const hiddenCount = Array.from(selected.keys()).filter(id => !ids.has(id)).length;
+    grid.hidden = !visible.length;
+    empty.hidden = !!visible.length;
+    if (!empty.hidden) {
+      empty.querySelector('span')!.textContent = students.length ? '没有找到匹配的学生' : '班级名单为空';
+      resetSearch.hidden = !students.length;
+    }
+    setLabel.textContent = selected.size ? '将选中的 ' + selected.size + ' 人登记为' : '将选中学生登记为';
+    selection.hidden = !hiddenCount;
+    if (hiddenCount) {
+      selection.querySelector('summary')!.textContent = '核对已选名单（含搜索结果外 ' + hiddenCount + ' 人）';
+      const text = students.filter(student => selected.has(student.id)).map(s => s.name + (s.no ? '（' + s.no + '）' : '')).join('、');
+      const list = selection.querySelector('p')!;
+      if (list.textContent !== text) list.textContent = text;
+    } else selection.open = false;
     const count = root.querySelector('[data-count]')!;
     const status = '共选 ' + selected.size + ' 人' + (search.value.trim()
       ? ' · 搜索结果 ' + visible.length + ' 人' + (hiddenCount ? ' · 已选中筛选外 ' + hiddenCount + ' 人' : '')

@@ -41,8 +41,11 @@ try {
   const pos = locator => locator.evaluate(n => Math.round(n.scrollTop));
   const settle = () => page.evaluate(() => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok))));
   async function wheel(pane, dy) {
-    const bounds = await pane.boundingBox();
-    await page.mouse.move(bounds.x + Math.min(18, bounds.width / 2), bounds.y + bounds.height / 2);
+    const point = await pane.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return {x:r.left + Math.min(18, r.width / 2), y:r.top + r.height / 2};
+    });
+    await page.mouse.move(point.x,point.y);
     await page.mouse.wheel(0, dy); await settle();
   }
   async function isolate(name, width, split, { list = true, detail = true } = {}) {
@@ -128,10 +131,24 @@ try {
   const beforeSwitch=await pos(detail); assert(beforeSwitch>0);
   await matches.nth(1).click(); await settle(); assert.equal(await pos(detail),0);
   await wheel(detail,500); await matches.nth(0).click(); await settle(); assert.equal(await pos(detail),beforeSwitch);
-  await list.evaluate(n=>n.scrollTop=0); await list.focus(); await page.keyboard.press('PageDown');
-  await page.waitForFunction(()=>document.querySelector('.hw-layout > .exam-list').scrollTop>0);
-  await settle(); assert.equal(await pos(detail),beforeSwitch);
-  await wheel(list,100000); await settle();
+  await list.evaluate(n=>n.scrollTop=0);
+  await list.focus();
+  // A PageDown animates past the first two frames. Remember the position the
+  // teacher actually reached, once Chromium reports that gesture has ended.
+  const pageDown = await list.evaluateHandle(node => {
+    const state = { ended: false };
+    const onEnd = () => {
+      if (!node.scrollTop) return;
+      state.ended = true;
+      node.removeEventListener('scrollend', onEnd);
+    };
+    node.addEventListener('scrollend', onEnd);
+    return state;
+  });
+  await page.keyboard.press('PageDown');
+  await page.waitForFunction(state => state.ended, pageDown);
+  await pageDown.dispose();
+  assert.equal(await pos(detail),beforeSwitch);
   const savedLeft=await pos(list);
   await go('scores'); await go('homework'); await settle();
   assert.equal(await pos(list),savedLeft); assert.equal(await pos(detail),beforeSwitch);
@@ -142,9 +159,18 @@ try {
   await session.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
   const x=Math.round(box.x+box.width/2), y=Math.round(box.y+box.height-12);
   await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
-  for (let i=1;i<=5;i++) { await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:Math.round(y-i*box.height*.14)}]}); await settle(); }
+  let midGestureTop;
+  for (let i=1;i<=5;i++) {
+    await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:Math.round(y-i*box.height*.14)}]});
+    await settle();
+    if (i === 2) {
+      midGestureTop = await pos(list);
+      assert(midGestureTop > 0, 'the touch gesture is already scrolling the roster');
+      await page.evaluate(() => window.classmemoWorkbench.refresh());
+    }
+  }
   await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-  await page.waitForFunction(()=>document.querySelector('.hw-layout > .exam-list').scrollTop>0);
+  await page.waitForFunction(prior=>document.querySelector('.hw-layout > .exam-list').scrollTop>prior,midGestureTop);
   assert.equal(await pos(detail),beforeSwitch);
   await session.send('Emulation.setTouchEmulationEnabled',{enabled:false}); await session.detach();
 

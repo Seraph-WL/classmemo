@@ -44,7 +44,7 @@ export function RecordPhotoSheet({onClose}: {onClose: () => void}) {
     if (saved) {
       app.refresh();
       onClose();
-      app.notify("照片已存入课堂记录");
+      app.notify(scope && !saved.data.classId ? "照片已保存到本机。原班级已移除，可稍后关联。" : "照片已保存到本机课堂记录");
     }
   }
   return <Modal visible transparent animationType={motion ? "fade" : "none"} onRequestClose={close}>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Check,
   ClipboardCheck,
@@ -25,10 +25,11 @@ import {
   CheckButton,
   Dialog,
   EmptyState,
+  FilteredEmpty,
+  ResourceBody,
   Field,
   IconButton,
   InlineError,
-  Loading,
   PageHeader,
   Pagination,
   Panel,
@@ -49,6 +50,7 @@ export function TodosPage() {
   const now = useMinuteClock();
   const [tab, setTab] = useState<"open" | "done" | "all">("open");
   const [classFilter, setClassFilter] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const search = useDebounced(query);
   const [page, setPage] = useState(0);
@@ -59,6 +61,7 @@ export function TodosPage() {
   const todos = useEntities<TodoData>("todo", {
     classId: classFilter || undefined,
     query: search || undefined,
+    orderBy: tab === "open" ? "dueAt" : undefined,
     filters: tab === "all" ? undefined : { done: tab === "done" },
     limit: 30,
     offset: page * 30,
@@ -66,16 +69,8 @@ export function TodosPage() {
   useEffect(() => {
     setPage(0);
   }, [tab, search, classFilter]);
+  useEffect(() => { if (app.route.action === "new") setEditor("new"); }, [app.route]);
   useLinkedEntity<TodoData>(app.route.id, setEditor, ["todo"]);
-  const toggle = async (todo: Entity<TodoData>) => {
-    if (
-      await op.run(
-        () => putEntity("todo", { ...todo.data, done: !todo.data.done }, todo),
-        todo.data.done ? "已重新打开待办" : "已完成跟进",
-      )
-    )
-      app.refresh();
-  };
   const remove = async (todo: Entity<TodoData>) => {
     if (
       !(await app.confirm({
@@ -128,23 +123,18 @@ export function TodosPage() {
           <option value="">所有待办（含个人）</option>
           {app.classes.map((item) => <option value={item.id} key={item.id}>{item.data.name}</option>)}
         </select>
-        <SearchField
+        <SearchField inputRef={searchInput}
           label="搜索待办"
           value={query}
           onChange={setQuery}
           placeholder="搜索跟进事项"
         />
       </div>
-      <InlineError
-        error={op.error || todos.error}
-        retry={todos.error ? todos.reload : undefined}
-      />
+      <InlineError error={op.error} />
       <Panel>
-        {todos.loading && !todos.data ? (
-          <Loading />
-        ) : todos.data?.items.length ? (
+        <ResourceBody resource={todos}>{({ items }) => items.length ? (
           <div className="panel-body" style={{ paddingTop: 8 }}>
-            {todos.data.items.map((todo) => {
+            {items.map((todo) => {
               const deadline = todo.data.dueAt && todoDeadline(todo.data.dueAt, now);
               return (
                 <div
@@ -159,7 +149,7 @@ export function TodosPage() {
                     }
                     checked={todo.data.done}
                     disabled={op.busy}
-                    onClick={() => void toggle(todo)}
+                    onClick={() => void op.run(() => app.toggleTodo(todo))}
                   />
                   <div className="row-main">
                     <p className="row-title">{todo.data.content}</p>
@@ -206,28 +196,17 @@ export function TodosPage() {
               );
             })}
           </div>
+        ) : search.trim() ? (
+          <FilteredEmpty focusTarget={searchInput} title="没有找到相关待办" onReset={() => setQuery("")} />
         ) : (
-          <EmptyState
-            icon={ClipboardCheck}
-            title={
-              tab === "done"
-                ? "完成的跟进会留在这里"
-                : query
-                  ? "没有找到相关待办"
-                  : "给重要的小事留一个位置"
-            }
-            description={
-              tab === "done"
-                ? "每一项完成的跟进，都是持续陪伴学生的记录。"
-                : "添加一项待办，关联班级或学生，并设置一个合适的跟进日期。"
-            }
-            action={
-              <Button icon={Plus} onClick={() => setEditor("new")}>
-                添加一项跟进
-              </Button>
-            }
+          <EmptyState compact icon={ClipboardCheck}
+            title={tab === "done" ? "还没有已完成的待办" : tab === "open" ? "当前没有待跟进的事项" : "还没有待办"}
+            description={tab === "done" ? "勾选完成的待办会出现在这里。" : undefined}
+            action={tab === "done"
+              ? <Button small onClick={() => setTab("open")}>查看待跟进</Button>
+              : <Button small icon={Plus} onClick={() => setEditor("new")}>添加一项跟进</Button>}
           />
-        )}
+        )}</ResourceBody>
         <Pagination
           page={page}
           unit="条"

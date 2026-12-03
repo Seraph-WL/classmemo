@@ -692,19 +692,22 @@ svg {
   stroke-width: 1.4;
 }
 .empty-state h3 {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.55;
+  text-wrap: balance;
   color: var(--ink);
 }
 .empty-state p {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
-  line-height: 1.9;
-  max-width: 310px;
-  margin: 7px auto 17px;
+  line-height: 1.65;
+  max-width: 32em;
+  margin: 6px auto 0;
 }
 .empty-state .button {
-  font-size: 11px;
+  margin-block-start: 14px;
+  font-size: 13px;
 }
 .week-strip {
   display: grid;

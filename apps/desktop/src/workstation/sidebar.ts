@@ -152,7 +152,25 @@ export function workstationSidebar(onLayoutChanged: (dragging: boolean) => void)
     };
     display(savedWidth());
   }
-  return { mount, dispose() {
+  function rememberReadingState() {
+    const top = side?.querySelector('.cm-side-scroll')?.scrollTop;
+    const focused = document.activeElement;
+    let selector = '';
+    if (focused instanceof HTMLElement && side?.contains(focused)) {
+      if (focused === handle) selector = '.cm-sidebar-divider';
+      else if (focused === toggle) selector = '.cm-sidebar-toggle';
+      else selector = ['data-act','data-page','data-id'].filter(attr => focused.hasAttribute(attr))
+        .map(attr => `[${attr}="${CSS.escape(focused.getAttribute(attr)!)}"]`).join('');
+    }
+    return () => {
+      const scroll = side?.querySelector('.cm-side-scroll');
+      if (scroll && top !== undefined) scroll.scrollTop = top;
+      if (!side || !selector || focused?.isConnected || document.activeElement !== document.body) return;
+      const control = Array.from(side.querySelectorAll<HTMLElement>(selector)).find(el => el.getClientRects().length > 0);
+      control?.focus({preventScroll:true});
+    };
+  }
+  return { mount, rememberReadingState, dispose() {
     observeColumns.disconnect();
     stopDrag(false);
     window.removeEventListener('resize', onResize); window.removeEventListener('blur', onBlur);

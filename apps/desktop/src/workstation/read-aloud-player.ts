@@ -116,8 +116,14 @@ export function readAloudPlayer(title: string, sentences: string[]) {
     delay(failed, 6000);
     try { speech.speak(phrase); } catch { failed(); }
   }
-  prev.onclick = () => { if (index > 0) { index--; begin(); } };
-  next.onclick = () => { if (index + 1 < sentences.length) { index++; begin(); } };
+  function move(delta: number) {
+    if (phase === 'done' || index + delta < 0 || index + delta >= sentences.length) return;
+    index += delta;
+    if (phase === 'paused' || phase === 'blocked') set(phase, label.textContent || '');
+    else begin();
+  }
+  prev.onclick = () => move(-1);
+  next.onclick = () => move(1);
   play.onclick = () => {
     if (phase === 'done') { index = 0; begin(); }
     else if (phase === 'paused' || phase === 'blocked') begin();

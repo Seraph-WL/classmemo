@@ -7,6 +7,7 @@ import {
   useRef,
   type ButtonHTMLAttributes,
   type ReactNode,
+  type RefObject,
   type SelectHTMLAttributes,
 } from "react";
 import {
@@ -133,7 +134,7 @@ export function EmptyState({
 }: {
   icon: LucideIcon;
   title: string;
-  description: string;
+  description?: string;
   action?: ReactNode;
   compact?: boolean;
 }) {
@@ -143,7 +144,7 @@ export function EmptyState({
         <Icon />
       </div>
       <h3>{title}</h3>
-      <p>{description}</p>
+      {description && <p>{description}</p>}
       {action}
     </div>
   );
@@ -174,6 +175,26 @@ export function InlineError({
       )}
     </div>
   ) : null;
+}
+export function ResourceBody<T extends { items: readonly unknown[] }>({ resource, children, loadingLabel }: {
+  resource: { data?: T; loading: boolean; error: string; reload: () => void };
+  children: (data: T) => ReactNode;
+  loadingLabel?: string;
+}) {
+  const { data, loading, error, reload } = resource;
+  const canShowData = data !== undefined && (data.items.length > 0 || (!loading && !error));
+  return <>
+    <InlineError error={error && (data?.items.length ? "显示上次读取的内容。本次刷新失败。" + error : error)} retry={reload} />
+    {canShowData ? children(data) : !error && <Loading label={loadingLabel} />}
+  </>;
+}
+
+export function FilteredEmpty({ title, description, resetLabel = "清除搜索", onReset, focusTarget }: {
+  title: string; description?: string; resetLabel?: string; onReset: () => void; focusTarget: RefObject<HTMLInputElement | null>;
+}) {
+  return <EmptyState compact icon={Search} title={title}
+    description={description}
+    action={<Button small onClick={() => { onReset(); focusTarget.current?.focus(); }}>{resetLabel}</Button>} />;
 }
 export function SelectValue() {
   return typeof window !== "undefined" && "HTMLSelectedContentElement" in window
@@ -214,6 +235,7 @@ export function Field({
   );
 }
 export function SearchField({
+  inputRef,
   value,
   onChange,
   placeholder = "搜索…",
@@ -223,11 +245,12 @@ export function SearchField({
   onChange: (value: string) => void;
   placeholder?: string;
   label?: string;
+  inputRef?: RefObject<HTMLInputElement | null>;
 }) {
   return (
     <div className="search-field">
       <Search />
-      <input
+      <input ref={inputRef}
         type="search"
         aria-label={label}
         value={value}
@@ -332,7 +355,7 @@ function deepActiveElement(): HTMLElement | null {
 }
 
 function dialogControls(node: HTMLElement) {
-  const selector = 'button:enabled:not(select > button), input:enabled:not([type="hidden"]), textarea:enabled, select:enabled, a[href], [tabindex]';
+  const selector = 'button:enabled:not(select > button), input:enabled:not([type="hidden"]), textarea:enabled, select:enabled, a[href], details > summary:first-of-type, audio[controls], video[controls], [tabindex]';
   return Array.from(node.querySelectorAll<HTMLElement>(selector)).filter(el =>
     el.tabIndex >= 0 && !el.closest('[hidden], [inert], [aria-hidden="true"]') &&
     (!el.checkVisibility || el.checkVisibility({ visibilityProperty: true })));

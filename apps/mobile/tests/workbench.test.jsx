@@ -13,6 +13,7 @@ import { writeFile } from "node:fs/promises";
 import { setup } from "./workspace-fixture";
 import App from "../App";
 import { BackHandler } from "./native-controls";
+import { photoQueue } from "../src/native/photo-queue";
 
 let env;
 const picker = vi.hoisted(() => ({
@@ -31,6 +32,7 @@ vi.mock("react-native-safe-area-context", async () => {
     useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
   };
 });
+vi.mock("../src/native/photo-queue", () => ({ photoQueue: { list: vi.fn(), acknowledge: vi.fn() } }));
 vi.mock("expo-status-bar", () => ({ StatusBar: () => null }));
 vi.mock("expo-navigation-bar", () => ({ NavigationBar: () => null }));
 vi.mock("react-native-svg", () => ({ SvgXml: () => null }));
@@ -71,6 +73,8 @@ vi.mock("../src/data", async (importer) => ({
 beforeEach(async () => {
   vi.stubGlobal("__DEV__", true);
   delete picker.start;
+  photoQueue.list.mockReset().mockResolvedValue([]);
+  photoQueue.acknowledge.mockReset().mockResolvedValue();
   picker.recording = false;
   picker.recorder = {
     prepareToRecordAsync: async () => {},
@@ -715,12 +719,17 @@ it("reopens, completes and restores the same follow-up from home and its class l
   await click("关联学生：待确认 / 不关联");
   await tapText("吴同学");
   field("计划日期（YYYY-MM-DD）", "2030-03-03");
+  await click("今天");
   await click("保存跟进事项");
   await tapText("发练习");
   await click("关闭页面");
   await click("完成 发练习", "checkbox");
+  await click("撤销");
+  await click("完成 发练习", "checkbox");
   await click("全部待办");
   await click("已完成", "tab");
+  await click("发练习", "checkbox");
+  await click("撤销");
   await click("发练习", "checkbox");
   await click("待跟进", "tab");
   await tapText("发练习");
@@ -1485,4 +1494,178 @@ it("lets the teacher retry the same photo after a failed save without asking for
   expect(saved.data.title).toBe("课堂照片");
   expect(imports.mock.calls[0][3]).toBe(imports.mock.calls[1][3]);
   expect(imports.mock.calls[1][1]).toBe("25.png");
+});
+
+it("shows due and overdue tasks before more recently edited future and unscheduled tasks", async () => {
+  const day = new Date();
+  const today = [day.getFullYear(), String(day.getMonth()+1).padStart(2,"0"), String(day.getDate()).padStart(2,"0")].join("-");
+  await put("todo", {content: "昨天应反馈", dueAt: "2000-01-01", done: false});
+  await put("todo", {content: "今天发回练习册", dueAt: today, done: false});
+  for (let i = 0; i < 7; i++) await put("todo", {content: "以后再跟进 " + i, done: false, ...(i % 2 && {dueAt: "2099-12-31"})});
+  await boot();
+  await find("今天发回练习册");
+  await find("昨天应反馈");
+  expect(screen.queryByText(/^以后再跟进/)).toBeNull();
+  await click("全部待办");
+  await find("以后再跟进 6");
+  const rows = screen.getAllByRole("checkbox").map(el => el.getAttribute("aria-label"));
+  expect(rows.slice(0,2)).toEqual(["昨天应反馈", "今天发回练习册"]);
+});
+
+it("resets a no-result search in place on every searchable list and retains the selected class", async () => {
+  const group = await put("class", {name: "初一班"});
+  await put("student", {name: "何同学",classIds:[group.id]});
+  await put("record", {title:"今日口算", text:"", status:"draft",source:"text",classId:group.id});
+  await put("lesson", {title:"代数复习",date:"2026-12-03",status:"planned",classId:group.id});
+  await boot();
+  await click("切换班级，当前全部班级");
+  field("搜索班级名称", "未匹配");
+  await click("显示全部班级");
+  await tapText("初一班");
+  await click("全部课程");
+  field("搜索课程", "未匹配");
+  await click("显示全部课程");
+  await find("代数复习");
+  await close();
+  await click("记录","tab");
+  await click("筛选记录");
+  await click("已归档","tab");
+  field("搜索记录标题或内容","未匹配");
+  await click("显示全部记录");
+  await find("今日口算");
+  await click("学生","tab");
+  field("搜索姓名、学号或别名","未匹配");
+  await click("显示全部学生");
+  await tapText("何同学");
+  field("观察标签", "未匹配");
+  await click("显示全部观察");
+  await find("还没有课堂观察");
+  await close();
+  await click("题库","tab");
+  await click("已校对","tab");
+  field("搜索题干、学科或知识点","未匹配");
+  await click("显示全部题目");
+  await find("题库还是空的");
+  await click("工作台","tab");
+  expect(screen.getByRole("button",{name:"切换班级，当前初一班"})).toBeTruthy();
+});
+
+it("can inspect the device version and the local-only sync state directly from the header", async () => {
+  await boot();
+  await click(/^查看同步状态/);
+  await waitFor(() => expect(screen.getByRole("button", {name:"立即同步"}).disabled).toBe(true));
+  await close();
+  await click("设置");
+  await click("数据与版本");
+  await find("数据与备份");
+  await close();
+  await close();
+  await find("今日工作台");
+});
+
+it("recovers staged photos after a read failure, opens each received image and dismisses later notices", async () => {
+  const p = {id:"share-qa-paper", name:"合成样张.png", mimeType:"image/png", uri:join(env.dir,"纸.png")};
+  await writeFile(p.uri,"fixture");
+  photoQueue.list.mockRejectedValueOnce(Error("temporarily unavailable")).mockResolvedValueOnce([p,{...p,id:"share-qa-sign",name:"登记样张.png"}]);
+  await boot();
+  await find("暂时无法读取待保存的照片，请重试。");
+  await click("重试");
+  await click("查看");
+  await find("刚收下的照片");
+  await click("登记样张.png");
+  await find("记录详情");
+  await close();
+  await close();
+  await find("今日工作台");
+  cleanup();
+  photoQueue.list.mockResolvedValueOnce([{...p,id:"share-qa-dismiss"}]);
+  await boot();
+  await click("收起照片提示");
+  expect(screen.queryByRole("button",{name:"收起照片提示"})).toBeNull();
+});
+
+it("closes photo capture on background tap or system back and can discard an undelivered photograph", async () => {
+  await boot();
+  await click("照片记录");
+  const backdrop = screen.getAllByRole("dialog").at(-1).querySelector("button");
+  expect(backdrop.textContent).toBe("");
+  fireEvent.click(backdrop);
+  expect(screen.queryByText("添加照片到课堂记录")).toBeNull();
+  await click("照片记录");
+  fireEvent.keyDown(screen.getAllByRole("dialog")[0], {key: "Escape"});
+  expect(screen.queryByText("添加照片到课堂记录")).toBeNull();
+  const pickerApi = await import("expo-image-picker");
+  const {Linking} = await import("./native-controls");
+  const openSettings = vi.spyOn(Linking, "openSettings").mockResolvedValue();
+  pickerApi.getCameraPermissionsAsync.mockResolvedValueOnce({granted:false, canAskAgain:false});
+  await click("照片记录");
+  await click("拍一张");
+  await click("去设置开启相机");
+  expect(openSettings).toHaveBeenCalledOnce();
+  picker.photo.mockResolvedValueOnce({canceled:false, assets:[{uri:join(env.dir,"lost.jpg"),fileName:"合成.jpg"}]});
+  await click("从相册选一张");
+  await find("重试保存照片");
+  await click("取消");
+  await click("放弃这次记录");
+  expect(await all("record")).toHaveLength(0);
+  openSettings.mockRestore();
+});
+
+it("opens lesson creation from the lesson list and custom observation templates from settings", async () => {
+  await boot();
+  await click("全部课程");
+  await click("安排课程");
+  await find("课程标题");
+  await close();
+  await close();
+  await click("设置");
+  await click("AI 整理模板");
+  await find("新建模板");
+  await close();
+});
+
+it("can retry a failed manual sync in place while preserving the local record", async () => {
+  await put("record",{title:"合成随手记", text:"",source:"text",status:"draft"});
+  const offline = vi.fn(async () => {throw Error("学校网络暂不可用");});
+  env.native.fetch = offline;
+  await env.workspace.request("sync.configure", {config:{backend:"webdav",enabled:true,endpoint:"https://example.invalid/fixture",prefix:"mobile-qa"}});
+  await boot();
+  await click(/^查看同步状态/);
+  await click("立即同步");
+  await waitFor(() => expect(offline).toHaveBeenCalled());
+  await waitFor(() => expect(screen.getByRole("button", {name:"立即同步"}).disabled).toBe(false));
+  const previous = offline.mock.calls.length;
+  await click("立即同步");
+  await waitFor(() => expect(offline.mock.calls.length).toBeGreaterThan(previous));
+  expect((await all("record"))[0].data.title).toBe("合成随手记");
+});
+
+it("scrolls the quick note action row into view only when the iOS keyboard overlaps it", async () => {
+  const {Keyboard, Platform} = await import("./native-controls");
+  const os = Platform.OS;
+  Platform.OS = "ios";
+  const listeners = new Map();
+  const keyboard = vi.spyOn(Keyboard, "addListener").mockImplementation((name, callback) => {
+    if (!listeners.has(name)) listeners.set(name, new Set());
+    listeners.get(name).add(callback);
+    return {remove: () => listeners.get(name).delete(callback)};
+  });
+  const measure = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function () {
+    return this.dataset.nativeLayout ? {x:0,y:120,top:120,left:0,height:400,width:375}
+      : {x:0,y:50,top:50,left:0,height:720,width:375};
+  });
+  try {
+    await boot();
+    const card = document.querySelector('[data-native-layout="true"]');
+    const viewport = card.parentElement;
+    const present = y => act(() => listeners.get("keyboardDidShow").forEach(callback => callback({endCoordinates:{screenY:y}})));
+    present(700);
+    expect(viewport.scrollTop).toBe(0);
+    present(480);
+    expect(viewport.scrollTop).toBeGreaterThan(0);
+  } finally {
+    Platform.OS=os;
+    keyboard.mockRestore();
+    measure.mockRestore();
+  }
 });

@@ -50,10 +50,11 @@ import {
   Button,
   Dialog,
   EmptyState,
+  FilteredEmpty,
+  ResourceBody,
   Field,
   IconButton,
   InlineError,
-  Loading,
   PageHeader,
   Pagination,
   Panel,
@@ -74,6 +75,7 @@ export const blankQuestion = (): QuestionData => ({
 
 export function QuestionsPage({ reviewOnly = false }: { reviewOnly?: boolean } = {}) {
   const app = useApp();
+  const searchInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState(app.route.query || "");
   const search = useDebounced(query);
   const [page, setPage] = useState(0);
@@ -91,6 +93,7 @@ export function QuestionsPage({ reviewOnly = false }: { reviewOnly?: boolean } =
   useEffect(() => {
     setPage(0);
   }, [search]);
+  useEffect(() => { if (app.route.action === "import") setRecognize(true); }, [app.route]);
   useLinkedEntity<QuestionData>(app.route.id, item => {
     if (item.data.source === "photo-inbox" && !item.data.reviewed) setRecognize(item);
     else setEditor(item);
@@ -139,30 +142,25 @@ export function QuestionsPage({ reviewOnly = false }: { reviewOnly?: boolean } =
       />
       <div className="toolbar">
         <span className="subtle">
-          {reviewOnly ? "待校对" : "已保存"} {questions.data?.total || 0} 道习题
+          {questions.data && (reviewOnly ? "待校对" : "已保存") + " " + questions.data.total + " 道习题"}
         </span>
-        <SearchField
+        <SearchField inputRef={searchInput}
           label="搜索习题"
           value={query}
           onChange={setQuery}
           placeholder="搜索题干、学科或知识点"
         />
       </div>
-      <InlineError
-        error={op.error || questions.error}
-        retry={questions.error ? questions.reload : undefined}
-      />
-      {questions.loading && !questions.data ? (
-        <Loading />
-      ) : !questions.data?.items.length ? (
+      <InlineError error={op.error} />
+      <ResourceBody resource={questions}>{({ items }) => !items.length && search.trim() ? (
+        <Panel><FilteredEmpty focusTarget={searchInput} title="没有找到相关习题" onReset={() => setQuery("")} /></Panel>
+      ) : !items.length ? (
         <Panel>
           <EmptyState
             icon={BookOpen}
-            title={query ? "暂未找到相关习题" : reviewOnly ? "没有待校对的题目" : "你的好题，从这里积累"}
+            title={reviewOnly ? "没有待校对的题目" : "还没有已保存的习题"}
             description={
-              query
-                ? "更换关键词，或清空搜索查看全部题目。"
-                : reviewOnly ? "可以从图片、PDF 或文本文档开始识题。" : "上传图片或文档识别后校对入库，也可以直接手动录入。每道题都保留答案与解析。"
+              reviewOnly ? "可以从图片、PDF 或文本文档开始识题。" : "上传图片或文档识别后校对入库，也可以直接手动录入。每道题都保留答案与解析。"
             }
             action={
               <Button
@@ -177,7 +175,7 @@ export function QuestionsPage({ reviewOnly = false }: { reviewOnly?: boolean } =
         </Panel>
       ) : (
         <div className="question-grid">
-          {questions.data.items.map((item, index) => (
+          {items.map((item, index) => (
             <QuestionCard
               key={item.id}
               question={item.data}
@@ -207,7 +205,7 @@ export function QuestionsPage({ reviewOnly = false }: { reviewOnly?: boolean } =
             />
           ))}
         </div>
-      )}
+      )}</ResourceBody>
       <Pagination
         page={page}
         unit="道"

@@ -1,5 +1,5 @@
 import { observationTopics, toggleObservationTag } from "@classmemo/shared";
-import { useId } from "react";
+import { useId, type RefObject } from "react";
 import { TagInput } from "./controls";
 import { Field } from "./ui";
 
@@ -28,15 +28,16 @@ export function ObservationTagPicker({ value = [], onChange, number }: {
   );
 }
 
-export function ObservationTagFilter({ value, onChange }: {
+export function ObservationTagFilter({ value, onChange, inputRef }: {
   value: string;
   onChange: (tag: string) => void;
+  inputRef?: RefObject<HTMLInputElement | null>;
 }) {
   const id = useId();
   return (
     <div className="observation-tag-filter">
       <label htmlFor={id}>观察标签</label>
-      <input id={id} type="search" list={id + "-options"} value={value}
+      <input ref={inputRef} id={id} type="search" list={id + "-options"} value={value}
         placeholder="全部标签" onChange={event => onChange(event.target.value)} />
       <datalist id={id + "-options"}>
         {observationTopics.map(tag => <option key={tag} value={tag} />)}

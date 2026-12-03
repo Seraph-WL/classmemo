@@ -108,6 +108,13 @@ it('accumulates across searches, announces hidden choices, and clears only stale
   expect(count.textContent).toMatch(/共选 1 人/);
   filter('李');
   expect(count.textContent).toMatch(/共选 1 人.*搜索结果 0 人.*筛选外 1 人/);
+  expect(controls.root.querySelector<HTMLElement>('[data-empty]')!.hidden).toBe(false);
+  expect(controls.root.querySelector('[data-selection] p')!.textContent).toBe('曾雪（3）');
+  expect(controls.root.querySelector('[data-set] strong')!.textContent).toContain('1 人');
+  controls.root.querySelector<HTMLButtonElement>('[data-reset-search]')!.click();
+  expect(search.value).toBe('');
+  expect(controls.root.querySelector<HTMLElement>('[data-empty]')!.hidden).toBe(true);
+  expect(controls.root.querySelector('[data-sid="c"]')!.getAttribute('aria-pressed')).toBe('true');
   controls.root.querySelector<HTMLButtonElement>('[data-clear]')!.click();
   expect(count.textContent).toMatch(/共选 0 人/);
   expect(controls.root.querySelector<HTMLButtonElement>('[data-set] button')!.disabled).toBe(true);

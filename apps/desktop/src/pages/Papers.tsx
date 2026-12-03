@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -44,7 +44,8 @@ import {
   Field,
   IconButton,
   InlineError,
-  Loading,
+  ResourceBody,
+  FilteredEmpty,
   PageHeader,
   Pagination,
   Panel,
@@ -54,6 +55,7 @@ import {
 
 export function PapersPage() {
   const app = useApp();
+  const searchInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const search = useDebounced(query);
   const [page, setPage] = useState(0);
@@ -122,24 +124,21 @@ export function PapersPage() {
         <span className="subtle">
           {papers.data?.total || 0} 份试卷 · 题目、分值和顺序由你决定
         </span>
-        <SearchField
+        <SearchField inputRef={searchInput}
           label="搜索试卷"
           value={query}
           onChange={setQuery}
           placeholder="搜索试卷名称"
         />
       </div>
-      <InlineError
-        error={op.error || papers.error}
-        retry={papers.error ? papers.reload : undefined}
-      />
+      <InlineError error={op.error} />
       <Panel>
-        {papers.loading && !papers.data ? (
-          <Loading />
-        ) : !papers.data?.items.length ? (
+        <ResourceBody resource={papers}>{({ items }) => !items.length && search.trim() ? (
+          <FilteredEmpty focusTarget={searchInput} title="没有找到这份试卷" onReset={() => setQuery("")} />
+        ) : !items.length ? (
           <EmptyState
             icon={FileStack}
-            title={query ? "没有找到这份试卷" : "把你的好题，连成一份练习"}
+            title="还没有试卷"
             description="从习题库选题，调整顺序与分值。试卷保存题目快照，可独立导出试卷与答案。"
             action={
               <Button
@@ -152,7 +151,7 @@ export function PapersPage() {
             }
           />
         ) : (
-          papers.data.items.map((paper) => (
+          items.map((paper) => (
             <div className="record-card" key={paper.id}>
               <div className="list-icon">
                 <FileStack />
@@ -232,7 +231,7 @@ export function PapersPage() {
               </div>
             </div>
           ))
-        )}
+        )}</ResourceBody>
         <Pagination
           page={page}
           unit="份"
@@ -497,6 +496,7 @@ function QuestionPicker({
   onChange: (items: PaperItem[]) => void;
   onClose: () => void;
 }) {
+  const searchInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const search = useDebounced(query);
   const [page, setPage] = useState(0);
@@ -535,18 +535,15 @@ function QuestionPicker({
         </>
       }
     >
-      <SearchField
+      <SearchField inputRef={searchInput}
         label="选题搜索"
         value={query}
         onChange={setQuery}
         placeholder="搜索题干、知识点或学科"
       />
-      <InlineError error={questions.error} />
-      {questions.loading && !questions.data ? (
-        <Loading />
-      ) : (
+      <ResourceBody resource={questions}>{({ items: available }) => (
         <div className="question-picker mt">
-          {questions.data?.items.map((question) => {
+          {available.map((question) => {
             const selected = items.some(
               (item) => item.questionId === question.id,
             );
@@ -564,7 +561,7 @@ function QuestionPicker({
               </button>
             );
           })}
-          {!questions.data?.items.length && (
+          {!available.length && (search.trim() ? <FilteredEmpty focusTarget={searchInput} title="没有找到相关习题" onReset={() => setQuery("")} /> :
             <EmptyState
               icon={FileStack}
               title="没有可选的题目"
@@ -572,7 +569,7 @@ function QuestionPicker({
             />
           )}
         </div>
-      )}
+      )}</ResourceBody>
       <Pagination
         page={page}
         unit="道"

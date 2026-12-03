@@ -21,9 +21,35 @@ async function viewport(width) {
   await windowHandle.evaluate((win,w)=>{win.setContentSize(w,760);win.show();win.focus();}, width);
   await page.waitForFunction(w=>innerWidth===w,width);
 }
-async function drag(delta,finish=true) {
-  const b=await separator.boundingBox(), x=b.x+b.width/2, y=b.y+Math.min(215,b.height/2);
-  await page.mouse.move(x,y); await page.mouse.down(); await page.mouse.move(x+delta,y,{steps:6});
+// Query the current node and its rectangle in one renderer callback. The
+// packaged workbench can replace a visible scene between separate CDP calls.
+async function visibleBox(locator) {
+  const deadline = Date.now() + 7000;
+  do {
+    const rect = await locator.evaluateAll(([node]) => {
+      const bounds = node?.getBoundingClientRect();
+      return bounds?.width && bounds.height ? bounds.toJSON() : null;
+    });
+    if (rect) return rect;
+    await locator.waitFor({state:'visible',timeout:Math.max(1, deadline-Date.now())});
+  } while (Date.now() < deadline);
+  throw Error('Could not measure a visible ' + locator);
+}
+async function drag(delta,finish=true,refreshDuringDrag=false) {
+  const position = {x: 2, y: 100};
+  await separator.hover({position});
+  await page.mouse.down();
+  const start = await separator.evaluate((handle, offset) => {
+    const rect = handle.getBoundingClientRect();
+    return {x: Math.round(rect.left + offset.x), y: Math.round(rect.top + offset.y)};
+  }, position);
+  if (refreshDuringDrag) {
+    assert(await separator.evaluate(async handle => {
+      await window.classmemoWorkbench.refresh();
+      return handle.isConnected && document.documentElement.hasAttribute('data-cm-resizing-sidebar');
+    }), 'a background class refresh keeps the pressed divider and its active drag');
+  }
+  await page.mouse.move(start.x+delta,start.y,{steps:6});
   if(finish) await page.mouse.up();
 }
 async function widthIs(width,description) {
@@ -48,10 +74,10 @@ async function labelsVisible(expected) {
   assert.equal(await side.locator('.brand-sub,.me-sub').count(),0);
   const profile = side.getByRole('button',{name:/个人资料$/});
   assert(await profile.isVisible());
-  const portrait = await profile.locator('.ava').boundingBox();
+  const portrait = await visibleBox(profile.locator('.ava'));
   assert.equal(portrait.width,32); assert.equal(portrait.height,32);
   assert.equal(await profile.locator('.ava').getAttribute('viewBox'),'-46 -50 92 92');
-  assert.equal((await side.locator('.brand-mark').boundingBox()).width,40);
+  assert.equal((await visibleBox(side.locator('.brand-mark'))).width,40);
 }
 async function toggle(name) { await side.getByRole('button',{name,exact:true}).click(); }
 function overview(open) { return page.getByRole('button', {name: open ? '收起课堂概况' : '展开课堂概况', exact:true}); }
@@ -79,20 +105,20 @@ async function verifyDailyRail() {
   await viewport(1360);
   const rail = page.locator('#rail'), stage = page.locator('#stage'), scene = page.locator('#stageInner');
   await overview(true).waitFor();
-  const railWidth = (await rail.boundingBox()).width;
-  const stageWidth = (await stage.boundingBox()).width;
+  const railWidth = (await visibleBox(rail)).width;
+  const stageWidth = (await visibleBox(stage)).width;
   const transform = await scene.evaluate(el => el.style.transform);
   await rail.locator('#todoNew').fill('下节课的待办草稿');
   await overview(true).press('Enter');
   assert.equal(await overview(false).getAttribute('aria-expanded'), 'false');
   assert.equal(await rail.isVisible(), false);
-  const stripWidth = (await page.locator('.cm-overview').boundingBox()).width;
+  const stripWidth = (await visibleBox(page.locator('.cm-overview'))).width;
   assert(stripWidth < 60 && stripWidth > 30);
-  assert(Math.abs((await stage.boundingBox()).width - (stageWidth + railWidth + 1 - stripWidth)) <= 1);
+  assert(Math.abs((await visibleBox(stage)).width - (stageWidth + railWidth + 1 - stripWidth)) <= 1);
   assert.notEqual(await scene.evaluate(el => el.style.transform), transform);
   await overview(false).press('Space');
   assert.equal(await rail.locator('#todoNew').inputValue(), '下节课的待办草稿');
-  assert.equal((await stage.boundingBox()).width, stageWidth);
+  assert.equal((await visibleBox(stage)).width, stageWidth);
   await rail.locator('#todoNew').fill('');
   // Start with an open overview behind the embedded page.
   await side.getByRole('link', {name:'今日工作台', exact:true}).click();
@@ -107,7 +133,7 @@ async function verifyDailyRail() {
   await verifyTwoColumns('settings');
   await side.locator('[data-page="class"]').click();
   assert.equal(await overview(true).getAttribute('aria-expanded'), 'true');
-  assert.equal((await stage.boundingBox()).width, stageWidth);
+  assert.equal((await visibleBox(stage)).width, stageWidth);
   await overview(true).click();
   await side.getByRole('link', {name:'待办与跟进', exact:true}).click();
   await verifyTwoColumns('todos', true);
@@ -115,10 +141,10 @@ async function verifyDailyRail() {
   assert.equal(await overview(false).getAttribute('aria-expanded'), 'false');
 
   await viewport(750);
-  const compactWidth = (await stage.boundingBox()).width;
+  const compactWidth = (await visibleBox(stage)).width;
   await overview(false).click();
-  assert.equal((await stage.boundingBox()).width, compactWidth);
-  const panel = await rail.boundingBox(), control = await overview(true).boundingBox();
+  assert.equal((await visibleBox(stage)).width, compactWidth);
+  const panel = await visibleBox(rail), control = await visibleBox(overview(true));
   assert(panel.y >= control.y + control.height, 'the flyout leaves its close button in view');
   const progress = await rail.locator('.mini-bar + .num').evaluateAll(labels => labels.map(label => {
     const range = document.createRange();
@@ -192,11 +218,14 @@ try {
   assert(await label.evaluate(el => el.scrollWidth > el.clientWidth));
   await refreshProfile(teacherName);
   const previousView=await page.locator('#stageInner').evaluate(el=>el.style.transform);
-  await drag(101); await widthIs(301,'pointer resize');
+  await drag(101,true,true); await widthIs(301,'pointer resize across background refresh');
   await page.waitForFunction(before=>document.querySelector('#stageInner').style.transform!==before,previousView);
   await drag(-210); await widthIs(64,'snap to icons'); await labelsVisible(false);
   await toggle('展开导航栏'); await widthIs(301,'restore last expanded width');
-  await separator.focus(); await page.keyboard.press('ArrowRight'); await widthIs(317,'keyboard wider');
+  await separator.focus();
+  await page.evaluate(() => window.classmemoWorkbench.refresh());
+  assert(await separator.evaluate(el => el === document.activeElement), 'background data refresh restores keyboard focus to the divider');
+  await page.keyboard.press('ArrowRight'); await widthIs(317,'keyboard wider after refresh');
   await page.keyboard.press('Shift+ArrowLeft'); await widthIs(269,'keyboard narrower');
   await page.keyboard.press('Home'); await widthIs(64,'keyboard collapse');
   await page.keyboard.press('Enter'); await widthIs(269,'keyboard expand');
@@ -204,7 +233,7 @@ try {
   await viewport(750); await widthIs(64,'narrow automatic');
   await toggle('展开导航栏'); await widthIs(228,'narrow manual expand'); await labelsVisible(true);
   await separator.focus(); await page.keyboard.press('End'); await widthIs(228,'narrow maximum retains 480px');
-  assert.equal((await page.locator('#main').boundingBox()).width, 480);
+  assert.equal((await visibleBox(page.locator('#main'))).width, 480);
   await side.getByRole('link',{name:'成绩录入',exact:true}).click();
   await verifyTwoColumns('scores');
   assert.equal(await separator.getAttribute('aria-valuemax'), '270', 'only the classroom reserves its overview strip');
@@ -227,7 +256,7 @@ try {
   await viewport(750); await overview(true).click();
   await viewport(750); await widthIs(64,'restart restores compact mode'); await labelsVisible(false);
   const touch=await page.context().newCDPSession(page);
-  const b=await separator.boundingBox(), x=Math.round(b.x+b.width/2), y=Math.round(b.y+b.height/2);
+  const b=await visibleBox(separator), x=Math.round(b.x+b.width/2), y=Math.round(b.y+b.height/2);
   await touch.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
   await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
   await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+148,y}]});

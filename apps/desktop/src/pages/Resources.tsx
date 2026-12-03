@@ -344,9 +344,10 @@ export function ResourcesPage({
           )}
         </Panel>
         <InlineError
-          error={op.error || stored.error || library.error}
-          retry={library.error ? library.reload : undefined}
+          error={op.error || stored.error}
+          retry={!op.error && stored.error ? stored.reload : undefined}
         />
+        <InlineError error={library.error && (library.data?.length ? "显示上次读取的资料。本次刷新失败。" + library.error : library.error)} retry={library.reload} />
         <Tabs
           label="教学资源分类"
           options={[...sections]}
@@ -380,13 +381,15 @@ export function ResourcesPage({
             onRead={openReader}
           />
         ) : tab === "library" ? (
-          <Library
+          library.data ? <Library
             selection={selection}
-            library={library.data || []}
+            library={library.data}
+            loading={library.loading}
+            readFailed={!!library.error}
             onSaved={library.reload}
             onRead={openReader}
             onSelect={pick}
-          />
+          /> : !library.error && <Loading label="正在读取本地资料…" />
         ) : (
           tab === "links" && (
             <RangeLinks

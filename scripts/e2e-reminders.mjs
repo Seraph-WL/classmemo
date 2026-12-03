@@ -19,7 +19,10 @@ async function launch() {
       globalThis.notificationInitializations++;
       return true;
     };
-    shell.openExternal = async url => { globalThis.openedSettings.push(url); };
+    shell.openExternal = async url => {
+      globalThis.openedSettings.push(url);
+      if (globalThis.holdSettingsLaunch) await new Promise(resolve => { globalThis.finishSettingsLaunch = resolve; });
+    };
     Notification.prototype.show = function () {
       globalThis.capturedReminders.push(this);
       this.emit('show');
@@ -58,7 +61,18 @@ try {
     const { platform, packaged } = await app.evaluate(({ app }) => ({ platform: process.platform, packaged: app.isPackaged }));
     const openSettingsButton = page.getByRole('button', { name: '打开系统通知设置' });
     if (platform === 'darwin' || platform === 'win32') {
-      await openSettingsButton.click();
+      // A background class update must preserve both the pressed button and the in-flight IPC feedback.
+      await app.evaluate(() => { globalThis.holdSettingsLaunch = true; });
+      await openSettingsButton.hover();
+      await page.mouse.down();
+      try { await page.evaluate(() => window.classmemoWorkbench.refresh()); }
+      finally { await page.mouse.up(); }
+      await app.evaluate(async () => {
+        for (let i = 0; i < 100 && !globalThis.finishSettingsLaunch; i++) await new Promise(done => setTimeout(done, 20));
+        if (!globalThis.finishSettingsLaunch) throw Error('The pressed settings button lost the click during a workspace refresh');
+      });
+      await page.evaluate(() => window.classmemoWorkbench.refresh());
+      await app.evaluate(() => { globalThis.holdSettingsLaunch = false; globalThis.finishSettingsLaunch(); });
       await page.getByText('调整权限后，可在这里发送测试提醒。').waitFor();
       const pane = 'x-apple.systempreferences:com.apple.Notifications-Settings.extension';
       const target = platform === 'win32' ? 'ms-settings:notifications' : packaged ? pane + '?id=app.classmemo.desktop' : pane;

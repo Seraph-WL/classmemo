@@ -40,6 +40,7 @@ async function run() {
     state = next;
   }
   function effective() {
+    if (revoked) return { students: [], st: {} };
     const st = Object.fromEntries(state.snapshot.students.map((s) => [s.id, s.mark]));
     for (const p of state.pending) if (Object.hasOwn(st, p.id)) st[p.id] = p.after;
     return { students: state.snapshot.students, st };
@@ -99,22 +100,37 @@ async function run() {
   headingObserver.observe(heading);
   window.addEventListener('pagehide', () => headingObserver.disconnect(), { once: true });
   function draw() {
+    if (revoked) {
+      heading.textContent = '登记入口已关闭';
+      toggle.hidden = true;
+      node('class').textContent = '';
+      node('counts').textContent = '';
+      for (const id of ['roster', 'conflicts']) {
+        const section = node(id);
+        section.inert = section.hidden = true;
+        section.replaceChildren();
+      }
+      node('sync').dataset.state = 'revoked';
+      node('sync').textContent = revokedStatus;
+      node('message').textContent = state.pending.length
+        ? '有 ' + state.pending.length + ' 人的本机登记尚未收到教师确认，请告知老师。' : '';
+      return;
+    }
     if (heading.textContent !== state.snapshot.title) {
       heading.textContent = state.snapshot.title;
       measureHeading();
     }
     node('class').textContent = state.snapshot.className + ' · ' + state.snapshot.date;
-    const sync = status + ' · 本机待同步 ' + state.pending.length + ' 人';
+    const queue = state.pending.length ? state.pending.length + ' 人的登记待传' : '没有待传登记';
+    const sync = status + ' · ' + queue;
     if (node('sync').textContent !== sync) node('sync').textContent = sync;
-    node('sync').dataset.state = revoked ? 'revoked' : status.startsWith('已连接') ? 'connected' : 'waiting';
+    node('sync').dataset.state = status.startsWith('已连接') ? 'connected' : 'waiting';
     const counts = markCounts(Object.values(effective().st).map((mark) => ({ mark })));
     node('counts').textContent = Object.entries(homeworkLabels)
       .map(([k, v]) => v + ' ' + counts[k as keyof typeof homeworkLabels])
-      .concat('未登记 ' + counts.none)
+      .concat('未登记 ' + counts.none + ' 人')
       .join('  ·  ');
     controls.render();
-    node('roster').inert = revoked;
-    node('conflicts').inert = revoked;
     const version = JSON.stringify(state.conflicts.map(id => [
       id, state.pending.find(edit => edit.id === id), state.snapshot.students.find(student => student.id === id),
     ]));
@@ -165,7 +181,7 @@ async function run() {
           revoked = true;
           status = revokedStatus;
           persist({ ...state, revoked: true });
-        } else status = '未找到授权，请检查网络或向教师重新领取登记入口。';
+        } else status = '未找到登记入口。当前显示本机名单，请向老师确认连接或领取新入口。';
       } else {
         const pending = state.pending.slice();
         const conflicts = new Set(state.conflicts);
@@ -188,7 +204,7 @@ async function run() {
         }
       }
     } catch {
-      status = revoked ? revokedStatus : '离线 · 登记保存在此电脑，将自动重试';
+      status = revoked ? revokedStatus : '教师电脑未连接。可用这台电脑上的名单继续登记，连上后自动同步。';
     } finally {
       exchanging = false;
       draw();

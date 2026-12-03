@@ -602,7 +602,7 @@ describe("teacher workbench workflows", () => {
     );
     await user.clear(endpoint);
     await user.type(endpoint, "https://new.example/dav");
-    await user.click(screen.getByRole("button", { name: "保存同步设置" }));
+    await user.click(screen.getByRole("button", { name: "保存并同步" }));
     await waitFor(() =>
       expect(fixture.syncConfig.endpoint).toBe("https://new.example/dav"),
     );

@@ -705,7 +705,28 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     catch (error) { upstream.UI.toast(errorMessage(error)); }
   };
   const renderSettings = upstream.renderSetBody;
+  function refreshMountedSettings() {
+    if (upstream.UI.page !== "settings") return false;
+    const target = document.getElementById("setBody");
+    const slot = target?.querySelector<HTMLElement>(":scope > [data-desktop-settings]");
+    const sec = upstream.SetP.sec;
+    if (!target || !slot || slot.dataset.desktopSettings !== (sec === "ai" ? "providers" : sec)) return false;
+    // The React panels subscribe to their own data. Keep their focus, feedback and pending operations.
+    if (sec === "data") {
+      const fresh = document.createElement("div");
+      renderSettings(fresh);
+      const statistics = fresh.querySelector(".info-grid");
+      if (statistics) target.querySelector(".info-grid")?.replaceChildren(...statistics.childNodes);
+    } else if (sec === "ai") {
+      const mask = target.querySelector<HTMLInputElement>('[data-chg="ai-mask"]');
+      const temperature = target.querySelector<HTMLInputElement>('[data-path="ai.temp"]');
+      if (mask) mask.checked = upstream.S.settings.ai.mask !== false;
+      if (temperature && document.activeElement !== temperature) temperature.value = String(upstream.S.settings.ai.temp ?? 0.7);
+    }
+    return true;
+  }
   upstream.renderSetBody = () => {
+    if (refreshMountedSettings()) return;
     renderSettings();
     const target = document.getElementById("setBody");
     if (!target) return;
@@ -803,7 +824,10 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       initial = loaded; upstream.S = loaded; upstream.reindex(); await loadImages();
       externalPending = generation !== externalGeneration;
       const page = upstream.UI.page, options = upstream.UI.opts;
-      upstream.UI.shell(); upstream.UI.go(page, options);
+      const restoreSidebar = sidebar.rememberReadingState();
+      if (refreshMountedSettings()) upstream.UI.refreshSide();
+      else { upstream.UI.shell(); upstream.UI.go(page, options); }
+      restoreSidebar();
     } catch (error) {
       // A newer database change can invalidate pagination during the read.
       if (generation === externalGeneration) throw error;

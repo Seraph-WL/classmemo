@@ -30,8 +30,10 @@ export function mountReadingLaunch(button: HTMLButtonElement, status: HTMLElemen
       const { title, sentences } = material();
       before?.();
       await projectSlide({ kind: 'read-aloud', view: 'student', className, title, sentences });
-      const display = await bridge().classroomDisplays?.();
-      status.textContent = display?.viewer === 'extended' ? '学生窗口已在扩展屏打开。' : '学生窗口已在本机打开。无线投屏请只共享这个窗口。';
+      const display = await bridge().classroomDisplays?.().catch(() => undefined);
+      status.textContent = display?.viewer === 'closed' ? '学生窗口已关闭。'
+        : display?.viewer === 'local' ? '学生窗口已在本机打开。使用投屏软件时，请只共享学生窗口。'
+        : '学生窗口已打开，请查看教室屏幕。';
     } catch (error) { status.textContent = errorMessage(error); }
     finally { button.disabled = false; }
   };

@@ -5,6 +5,7 @@ const empty: QuickNoteDraft = { text: "" };
 
 interface Snapshot {
   draft: QuickNoteDraft;
+  stored: boolean;
   saving: boolean;
   error: string;
 }
@@ -20,7 +21,7 @@ export class QuickNote {
     private readonly persist: (draft: QuickNoteDraft) => Promise<void>,
     private readonly commit: (draft: QuickNoteDraft) => Promise<Entity<RecordData>>,
   ) {
-    this.state = { draft: initial ?? empty, saving: false, error: "" };
+    this.state = { draft: initial ?? empty, stored: !!initial?.text, saving: false, error: "" };
   }
   snapshot = () => this.state;
   subscribe = (listener: () => void) => {
@@ -35,12 +36,13 @@ export class QuickNote {
     const { draft: previous, saving } = this.state;
     if (saving || text === previous.text) return;
     const draft = { text, classId: text ? (previous.text ? previous.classId : currentClass) : undefined };
-    this.update({ draft, error: "" });
+    this.update({ draft, stored: false, error: "" });
     this.writes = this.writes.then(async () => {
       // Faster typing can supersede a queued write before it starts.
       if (this.state.draft !== draft) return;
       try {
         await this.persist(draft);
+        if (this.state.draft === draft) this.update({ stored: !!draft.text });
       } catch {
         if (this.state.draft === draft) this.update({ error: "这段文字尚未保存到本机，请点「记下」重试。" });
       }
@@ -54,10 +56,10 @@ export class QuickNote {
     try {
       await this.writes;
       const saved = await this.commit(draft);
-      this.update({ draft: empty, saving: false });
+      this.update({ draft: empty, stored: false, saving: false });
       return saved;
     } catch (error) {
-      this.update({ saving: false, error: error instanceof Error ? error.message : String(error) });
+      this.update({ saving: false, error: "未能记下，文字仍在输入框。请重试。" + (error instanceof Error ? " " + error.message : "") });
     }
   }
 }
