@@ -11,7 +11,7 @@ export function restartBlocker(dirty: boolean, busy: boolean, audio: string, tas
   if (dirty) return '请先保存或放弃当前草稿。';
   if (audio !== 'idle') return '请先结束录音并保存录音内容。';
   if (tasks.some(task => task.status === 'running' || task.status === 'queued')) return '请等待后台任务完成，或先取消任务。';
-  if (sync === 'syncing') return '正在同步，请等同步结束后再安装。';
+  if (sync === 'syncing') return '正在同步，请等同步结束后再重启。';
   if (busy) return '正在处理工作台操作，请稍后重试。';
 }
 

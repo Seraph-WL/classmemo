@@ -25,6 +25,8 @@ function setup(initial: Partial<SyncStatus> = {}) {
 it("keeps local workspaces free of credential forms and enables native automatic sync without dispatching a second transfer", async () => {
   const rpc = setup();
   const enable = await screen.findByRole("checkbox", {name:"启用多设备同步"});
+  expect(screen.getByRole("heading", {name:"连接自己的手机与教师电脑"}).closest(".panel")?.contains(enable)).toBe(true);
+  expect(screen.queryByText("同步连接")).toBeNull();
   expect(screen.queryByLabelText("远端地址")).toBeNull();
   expect(screen.queryByText("需要确认的冲突")).toBeNull();
   expect(screen.queryByText("上次同步")).toBeNull();
@@ -119,4 +121,18 @@ it("keeps unsupported saved URLs out of the clipboard and error message", async 
   fireEvent.click(await screen.findByRole("button", handoffButton));
   expect(writeText).not.toHaveBeenCalled();
   expect(app.toast).toHaveBeenCalledWith("无法生成手机连接信息，请检查 WebDAV 地址和同步目录。", "error");
+});
+
+it("does not trap navigation when expanding a blank sync form and allows discarding drafts", async () => {
+  setup();
+  const enable = await screen.findByRole("checkbox", { name: "启用多设备同步" });
+  app.setDirty.mockClear();
+  fireEvent.click(enable);
+  expect(screen.getByLabelText("远端地址")).toBeTruthy();
+  expect(app.setDirty).not.toHaveBeenCalledWith(expect.any(String), true);
+  fireEvent.change(screen.getByLabelText("远端地址"), { target: { value: "https://school.example/dav" } });
+  expect(app.setDirty).toHaveBeenCalledWith(expect.any(String), true);
+  fireEvent.click(screen.getByRole("button", { name: "放弃修改" }));
+  expect(screen.queryByLabelText("远端地址")).toBeNull();
+  expect((enable as HTMLInputElement).checked).toBe(false);
 });

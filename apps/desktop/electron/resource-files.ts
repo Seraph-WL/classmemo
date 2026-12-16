@@ -124,7 +124,9 @@ async function fetchVerifiedPdf(url: string, path: string, paper: { bytes: numbe
     if (size !== paper.bytes || hash.digest("hex") !== paper.sha256)
       throw new Error("发布文件校验失败，请前往来源页重新核对。");
   } catch (error) {
-    if (timer.signal.aborted) throw Error("下载暂时中断，请重试或打开来源页。");
+    if (timer.signal.aborted || (error instanceof Error && /net::ERR_|^Failed to fetch/i.test(error.message))) {
+      throw Error("下载中断，文件未保存。请检查网络后重试，或打开来源页查看。");
+    }
     throw error;
   } finally {
     clearTimeout(idle);

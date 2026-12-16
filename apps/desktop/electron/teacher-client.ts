@@ -4,8 +4,9 @@ import { dirname, join } from 'node:path';
 import {
   checkTeacher, createTeacherCredential, enrollTeacher, parseInvitation, teacherRequest,
   TeacherAccessError, TeacherObservationError, validScope,
-  type TeacherCredential, type TeacherInvitation, type TeacherReceipt, type TeacherScope,
+  type TeacherAction, type TeacherCredential, type TeacherInvitation, type TeacherReceipt, type TeacherScope,
 } from './teacher-room-wire';
+import { decodeTeacherPackage, encodeTeacherPackage, type ConfirmImport, type TeacherPackage } from './teacher-package';
 import type { TeacherMembership, TeacherOutgoing, TeacherPreview } from '@classmemo/shared';
 import { checkLocalScope, observationSource, UnavailableSource, type SourceReader } from './teacher-client-source';
 
@@ -160,7 +161,7 @@ export class TeacherClient {
         if (member.view.status === 'paused') throw Error('该授权已停用。请向班主任获取新邀请。');
       } else {
         member = { invitation, credential: createTeacherCredential(invitation),
-          view: { ...scopeOf(invitation.scope), id: invitation.id, localClassId, status: 'joining' } };
+          view: { ...scopeOf(invitation.scope), id: invitation.id, localClassId, status: 'joining', ...(!invitation.hosts.length && { offline: true }) } };
         if (expired(member.view)) throw Error('该邀请已过期。');
         store.members.push(member);
         await this.persist(store);
@@ -170,7 +171,7 @@ export class TeacherClient {
     });
   }
   private async check(store: Store, member: LocalMember) {
-    if (member.view.status === 'paused' || !member.credential) return false;
+    if (member.view.status === 'paused' || !member.credential || member.view.offline) return false;
     try {
       if (expired(member.view)) throw new TeacherAccessError('本次任教授权已到期。');
       await checkLocalScope(this.worker, member.view.localClassId, member.view);
@@ -311,7 +312,7 @@ export class TeacherClient {
     const view = entry.view;
     const member = this.member(store, view.membershipId);
     const cred = member.credential;
-    if (!cred || member.view.status !== 'active' || ['paused', 'cancelled', 'withdrawn'].includes(view.status)) return;
+    if (!cred || member.view.offline || member.view.status !== 'active' || ['paused', 'cancelled', 'withdrawn'].includes(view.status)) return;
     try {
       if (expired(member.view)) throw new TeacherAccessError('本次任教授权已到期。');
       await checkLocalScope(this.worker, member.view.localClassId, member.view);
@@ -353,6 +354,78 @@ export class TeacherClient {
       else return; // Offline/unknown outcome: keep the durable intent and reuse its ID.
     }
     await this.persist(store);
+  }
+  exportPackage(kind: 'enroll' | 'action', id: string) {
+    return this.run(async store => {
+      await this.expire(store);
+      if (kind === 'enroll') {
+        const { invitation, credential, view } = this.member(store, id);
+        if (!invitation || !credential || view.status !== 'joining') throw new TeacherAccessError('这条邀请不再等待绑定。');
+        await checkLocalScope(this.worker, view.localClassId, view);
+        return encodeTeacherPackage(credential, view, 'enroll', { op: 'enroll', secret: invitation.secret, scope: scopeOf(view) });
+      }
+      const entry = store.entries.find(row => row.view.id === id);
+      if (!entry || kind !== 'action') throw Error('未找到这条分享。');
+      const view = entry.view;
+      const member = this.member(store, view.membershipId);
+      if (!member.credential || member.view.status !== 'active') throw new TeacherAccessError();
+      await checkLocalScope(this.worker, member.view.localClassId, member.view);
+      let action: TeacherAction;
+      if (view.status === 'queued') {
+        const { studentNo, studentName, text, date } = await this.currentSource(this.worker, member, entry);
+        action = { op: 'deliver', observation: { id, studentNo, studentName, text, date, followUp: view.followUp, note: view.note } };
+      } else if (view.status === 'cancelling') action = { op: 'cancel', id };
+      else if (view.status === 'withdrawing') action = { op: 'withdraw', id };
+      else throw Error('分享状态已变化，请先刷新。');
+      const packet = encodeTeacherPackage(member.credential, member.view, 'action', action);
+      // After a file can leave this device, cancellation must be acknowledged
+      // by the host, even if the LAN transport never transmitted this item.
+      if (!entry.attempted) { entry.attempted = true; await this.persist(store); }
+      return packet;
+    });
+  }
+  markPackageSaved(id: string) {
+    return this.run(async store => {
+      const entry = store.entries.find(row => row.view.id === id);
+      if (entry?.view.status !== 'queued' || entry.view.packageSaved) return;
+      entry.view.packageSaved = true;
+      await this.persist(store);
+    });
+  }
+  importPackage(packet: TeacherPackage, confirm: ConfirmImport) {
+    return this.run(async store => {
+      await this.expire(store);
+      const m = this.member(store, packet.id);
+      if (m.view.status === 'paused' || !m.credential || !['connected', 'receipt'].includes(packet.kind)) throw new TeacherAccessError();
+      const body = decodeTeacherPackage(packet, m.credential, m.view);
+      await checkLocalScope(this.worker, m.view.localClassId, m.view);
+      const connected = packet.kind === 'connected';
+      if (connected ? !body || !sameScope(m.view, body) : m.view.status !== 'active') throw new TeacherAccessError();
+      if (!await confirm(connected ? '确认启用这份任教授权？' : '接收班主任的回执？', m.view)) return false;
+      await this.expire(store);
+      await checkLocalScope(this.worker, m.view.localClassId, m.view);
+      if (!m.credential) throw new TeacherAccessError();
+      if (connected) {
+        delete m.invitation;
+        m.view.status = 'active';
+      } else {
+        const entry = store.entries.find(row => row.view.membershipId === packet.id && row.view.id === body?.id);
+        if (!entry?.attempted || !['delivered', 'followup', 'replied', 'withdrawn', 'cancelled'].includes(body.status) ||
+            typeof body.reply !== 'string' || body.reply.length > 2000 || (body.status === 'replied' ? !body.reply.trim() : !!body.reply))
+          throw Error('未找到与这份回执匹配的分享。');
+        const current = entry.view.status;
+        if (current === 'paused') throw Error('此分享已暂停，请重新核对。');
+        // Receipts can arrive out of order, or after a newer LAN response.
+        const order = ['queued', 'cancelling', 'delivered', 'followup', 'replied', 'withdrawing', 'withdrawn'];
+        if (current === 'cancelled' || current === 'withdrawn' ||
+            (body.status === 'cancelled' ? !['queued','cancelling'].includes(current) :
+              order.indexOf(body.status) <= order.indexOf(current))) return true;
+        if (body.status !== 'withdrawn' && body.status !== 'cancelled') await this.currentSource(this.worker, m, entry);
+        markReceipt(entry, body);
+      }
+      await this.persist(store);
+      return true;
+    });
   }
   sync() {
     if (this.refreshing) return this.refreshing;

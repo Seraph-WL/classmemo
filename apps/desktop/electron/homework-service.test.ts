@@ -16,7 +16,7 @@ async function fixture() {
   put('s1', 'student', { name: '甲', number: '01', classIds: ['one'], note: '教师观察' });
   put('s2', 'student', { name: '乙', number: '02', classIds: ['one'] });
   put('out', 'student', { name: '其他学生', classIds: ['two'] });
-  const hw = { id: 'math', cid: 'one', title: '练习册', date: '2026-11-29', st: { s1: 'good' }, note: '教师批注' };
+  const hw = { id: 'math', cid: 'one', title: '练习册', date: '2026-11-29', note: '教师批注' };
   const id = await workstationId('extension', 'hw', 'id:math:0');
   put(id, 'workstation', {
     namespace: WORKBENCH_NAMESPACE,
@@ -24,6 +24,11 @@ async function fixture() {
     key: 'id:math:0',
     classId: 'one',
     value: hw,
+  });
+  const key = JSON.stringify(['one', 'math', 's1']);
+  put(await workstationId('extension', MARK_COLLECTION, key), 'workstation', {
+    namespace: WORKBENCH_NAMESPACE, collection: MARK_COLLECTION, key, classId: 'one', studentId: 's1',
+    value: { cid: 'one', aid: 'math', sid: 's1', status: 'good' },
   });
   let beforeWrite: undefined | (() => void);
   const mock = {
@@ -82,7 +87,7 @@ it('names registration files by the stored class, assignment and date using a po
   const { scope, mock, rows } = await fixture();
   expect(await enrollmentFilename(mock, scope)).toBe('作业登记-一班-练习册-2026-11-29.cmhomework');
   const previous = [...rows.values()].find(row => row.data.collection === 'hw')!;
-  const old = previous.data.value as { id: string; cid: string; date: string; st: object };
+  const old = previous.data.value as { id: string; cid: string; date: string };
   const next = { ...old, id: 'another', cid: 'two', title: '练习册' };
   const key = 'id:another:0', id = await workstationId('extension', 'hw', key);
   rows.set(id, { ...previous, id, data: { ...previous.data, key, classId:'two', value: next } });
@@ -100,7 +105,7 @@ it('guards student membership inside the same transaction as a status write', as
   await expect(
     serveHomework(mock, scope, [{ id: 's2', before: null, after: 'ok', version: 'base-none' }]),
   ).rejects.toThrow('Revision conflict');
-  expect([...rows.values()].some((e) => e.data.collection === MARK_COLLECTION)).toBe(false);
+  expect([...rows.values()].filter((e) => e.data.collection === MARK_COLLECTION).map(e => e.data.studentId)).toEqual(['s1']);
 });
 it('authenticates the grant, message direction and reply nonce', () => {
   const key = Buffer.alloc(32, 1).toString('base64url'),

@@ -1,4 +1,5 @@
 import type { TeacherCollaborationRequest, TeacherCollaborationResult } from '@classmemo/shared';
+import type { teacherFileDialogs } from './teacher-file-dialogs';
 import { TeacherClient, inspectTeacherInvitation } from './teacher-client';
 import { TeacherRoomHost } from './teacher-room-host';
 import type { WorkerClient } from './worker-client';
@@ -27,12 +28,35 @@ export class DesktopTeacherCollaboration {
     clearInterval(this.timer);
     this.host.stop();
   }
-  async handle(request: TeacherCollaborationRequest): Promise<TeacherCollaborationResult> {
+  async handle(request: TeacherCollaborationRequest, files: ReturnType<typeof teacherFileDialogs>): Promise<TeacherCollaborationResult> {
     if (this.closed || !request || typeof request !== 'object') throw Error('教师协作暂不可用。');
     await this.ready;
     const extra: Partial<TeacherCollaborationResult> = {};
     switch (request.op) {
       case 'state': break;
+      case 'exportPackage': {
+        const { kind, id } = request;
+        if (!['enroll', 'action', 'receipt'].includes(kind) || typeof id !== 'string') throw Error('协作包类型无效。');
+        const label = kind === 'enroll' ? '绑定申请' : kind === 'receipt' ? '回执' : '协作包';
+        const saved = await files.save(label, () => kind === 'receipt' ? this.host.exportReceipt(id) : this.client.exportPackage(kind, id));
+        if (saved && kind === 'action') await this.client.markPackageSaved(id);
+        if (saved) extra.packageMessage = label + '已保存，请私下交给对方导入。';
+        break;
+      }
+      case 'importPackage': {
+        const packet = await files.pick();
+        if (!packet) break;
+        if (packet.kind === 'action' || packet.kind === 'enroll') {
+          const ack = await this.host.importPackage(packet, files.confirm);
+          if (ack) {
+            const saved = await files.save('回执', async () => ack).catch(() => false);
+            extra.packageMessage = saved ? '已导入。请把回执私下交给任课老师导入。' : '已导入，回执未保存。可再次导入同一个协作包补存回执。';
+          }
+        } else if (await this.client.importPackage(packet, files.confirm)) {
+          extra.packageMessage = packet.kind === 'connected' ? '任教授权已生效。' : '已核对回执，保留最新状态。';
+        }
+        break;
+      }
       case 'sync': await this.client.sync(); break;
       case 'issue': extra.invitation = await this.host.issue(request); break;
       case 'inspect': extra.invitationScope = inspectTeacherInvitation(request.code); break;

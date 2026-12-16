@@ -3,9 +3,9 @@ import { activeHotwords, hotwordCollection, readHotwordGroups, splitHotwords, wo
 import { applyHotwordEdit } from "./HotwordSettings";
 
 const group = { id: "vocab", name: "物理", enabled: true, words: ["动量守恒", "李冉"] };
-it("reads the old configuration shape and normalizes duplicate words without storing other fields", () => {
-  const old = { hotword_groups: [{...group, readonly:false, words:[" 动量守恒 ", "李冉","动量守恒"]}], key:"private" };
-  expect(readHotwordGroups(old.hotword_groups)).toEqual([group]);
+it("normalizes saved groups and distinguishes empty settings from a new workspace", () => {
+  expect(readHotwordGroups([{...group, words:[" 动量守恒 ", "李冉", "动量守恒"]}])).toEqual([group]);
+  expect(() => readHotwordGroups([group, group])).toThrow("重复");
   expect(splitHotwords("李冉，动量守恒 / 李冉\n张老师；相位")).toEqual(["李冉","动量守恒","张老师","相位"]);
   expect(workspaceHotwords(null).map(g => g.name)).toEqual(["学科词汇","课堂用语"]);
   expect(workspaceHotwords({id:"cfg", kind:"workstation",revision:1,updatedAt:"",data:{collection:hotwordCollection,value:[]}})).toEqual([]);

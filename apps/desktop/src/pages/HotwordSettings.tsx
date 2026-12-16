@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { hotwordCollection, hotwordEntityId, readHotwordGroups, splitHotwords, workspaceHotwords, type Entity, type HotwordGroup } from "@classmemo/shared";
+import { hotwordCollection, hotwordEntityId, splitHotwords, workspaceHotwords, type Entity, type HotwordGroup } from "@classmemo/shared";
 import { request, errorMessage } from "../api";
 import { useApp } from "../app-context";
 import { Button, Field, InlineError } from "../components/ui";
@@ -20,13 +20,13 @@ export function applyHotwordEdit(groups: HotwordGroup[], id: string, original?: 
   return current ? groups.map(g => g.id === id ? next : g) : [...groups, next];
 }
 
-async function storeGroups(change: (groups: HotwordGroup[], stored: boolean) => HotwordGroup[]) {
+async function storeGroups(change: (groups: HotwordGroup[]) => HotwordGroup[]) {
   // Compare the edited group with its original value on each optimistic retry.
   // Changes to other groups can merge independently.
   for (let attempt = 0; ; attempt++) {
     const row = await load();
     const current = workspaceHotwords(row);
-    const value = change(current, !!row && !row.deletedAt);
+    const value = change(current);
     if (JSON.stringify(current) === JSON.stringify(value)) return;
     const put = { method: "entity.put" as const, params: {
       id: hotwordEntityId, kind: "workstation", expectedRevision: (row?.revision || 0) + (row?.deletedAt ? 1 : 0),
@@ -52,11 +52,10 @@ export function HotwordSettings() {
   const [pendingToggle, setPendingToggle] = useState<{group: HotwordGroup; enabled: boolean} | null>(null);
   const [error, setError] = useState("");
   const pending = useRef(false);
-  const importFile = useRef<HTMLInputElement>(null);
   const groups = data.data || [];
   const dirty = !!draft && (draft.name !== (draft.original?.name || "") || draft.text !== (draft.original?.words.join("、") || "") || draft.enabled !== (draft.original?.enabled ?? true));
   const mayDiscard = useConfirmDiscard(dirty);
-  const run = async (change: (groups: HotwordGroup[], stored: boolean) => HotwordGroup[], done: string) => {
+  const run = async (change: (groups: HotwordGroup[]) => HotwordGroup[], done: string) => {
     if (pending.current) return;
     pending.current = true; setBusy(true); setError("");
     try {
@@ -72,19 +71,10 @@ export function HotwordSettings() {
     const next = { id: draft.id, name: draft.name.trim(), enabled: draft.enabled, words };
     void run(current => applyHotwordEdit(current, next.id, draft.original, next), "热词组已保存");
   };
-  const importOld = async (file?: File) => {
-    if (!file) return;
-    try {
-      const imported = readHotwordGroups(JSON.parse(await file.text()).hotword_groups);
-      await run((current, stored) => stored
-        ? [...current, ...imported.filter(g => !current.some(existing => existing.id === g.id))]
-        : imported, "已合并旧版热词组");
-    } catch (e) { setError(errorMessage(e)); }
-  };
   return (
     <details className="panel padded mt">
       <summary><strong>语音热词</strong>{data.data && <span className="subtle"> · 已启用 {groups.filter(g => g.enabled).length} 组</span>}</summary>
-      <p className="field-hint mt-sm">转写时会合并已启用词组和所选班级的学生姓名。豆包、支持提示词的兼容接口，以及本机 FunASR Nano、Zipformer 支持热词。SenseVoice 使用原模型识别。</p>
+      <p className="field-hint mt-sm">转写时会合并已启用词组和所选班级的学生姓名。开启姓名保护后，网络转写会过滤含学生姓名或别名的热词，录音仍按原样发送。豆包、支持提示词的兼容接口，以及本机 FunASR Nano、Zipformer 支持热词。SenseVoice 使用原模型识别。</p>
       <InlineError error={data.error} retry={data.reload} />
       <InlineError error={error} />
       {data.data && <>
@@ -103,8 +93,6 @@ export function HotwordSettings() {
         ))}
         {!draft ? <div className="button-group mt-sm">
           <Button small onClick={() => { setError(""); setDraft(draftFor()); }} disabled={busy}>添加词组</Button>
-          <Button small onClick={() => importFile.current?.click()} disabled={busy}>导入旧版热词</Button>
-          <input hidden type="file" accept=".json,application/json" ref={importFile} onChange={e => { void importOld(e.target.files?.[0]); e.target.value = ""; }} />
         </div> : <fieldset disabled={busy} className="form-grid mt" style={{padding:0,border:0}}>
           <Field label="词组名称"><input value={draft.name} onChange={e => setDraft({...draft, name: e.target.value})} /></Field>
           <label><input type="checkbox" checked={draft.enabled} onChange={e => setDraft({...draft, enabled: e.target.checked})} /> 启用此词组</label>

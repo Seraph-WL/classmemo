@@ -87,7 +87,7 @@ export function parseInvitation(code: string): TeacherInvitation {
     if (typeof code !== 'string' || code.length > 8000 || !code.trim().startsWith(prefix)) throw Error();
     const p: TeacherInvitation = JSON.parse(Buffer.from(code.trim().slice(prefix.length), 'base64url').toString('utf8'));
     if (!grantId(p.id) || !publicKeyValid(p.publicKey) || !/^[A-Za-z0-9_-]{43}$/.test(p.secret) || !validScope(p.scope)
-        || !Array.isArray(p.hosts) || !p.hosts.length || p.hosts.length > 8 || !p.hosts.every(privateHost)) throw Error();
+        || !Array.isArray(p.hosts) || p.hosts.length > 8 || !p.hosts.every(privateHost)) throw Error();
     return p;
   } catch { throw Error('协作邀请格式无效。请粘贴班主任发来的完整邀请码。'); }
 }

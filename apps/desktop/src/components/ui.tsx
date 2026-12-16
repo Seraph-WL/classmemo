@@ -9,6 +9,7 @@ import {
   type ReactNode,
   type RefObject,
   type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
 } from "react";
 import {
   AlertCircle,
@@ -223,6 +224,12 @@ export function Field({
     control = props.multiple || (props.size ?? 0) > 1
       ? cloneElement(children, labelProps)
       : cloneElement(children, labelProps, <SelectValue />, props.children);
+  } else if (isValidElement<TextareaHTMLAttributes<HTMLTextAreaElement>>(children) && children.type === "textarea") {
+    // A prefilled textarea contributes text nodes to a wrapping label. Give
+    // it the same stable accessible name before and after bringing back a draft.
+    if (!children.props["aria-label"] && !children.props["aria-labelledby"]) {
+      control = cloneElement(children, { "aria-labelledby": labelId });
+    }
   }
   return (
     <div className={`field ${className}`}>

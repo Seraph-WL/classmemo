@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  ClipboardCheck,
   FileAudio,
   FileImage,
   Info,
-  LoaderCircle,
   Paperclip,
   Square,
   Volume2,
@@ -148,7 +148,7 @@ export function StudentSelect({
           onChange={(event) => onChange(event.target.value)}
         >
           <SelectValue />
-          <option value="">{loading ? "读取学生…" : "待确认 / 不关联"}</option>
+          <option value="">{loading && !data ? "读取学生…" : "待确认 / 不关联"}</option>
           {!hasSelected && selected.data && (
             <option value={selected.data.id}>{selected.data.data.name}</option>
           )}
@@ -409,7 +409,7 @@ export function TaskDialog({ onClose }: { onClose: () => void }) {
         tasks.map((task) => <TaskCard key={task.id} task={task} />)
       ) : (
         <EmptyState
-          icon={LoaderCircle}
+          icon={ClipboardCheck}
           title="当前没有处理任务"
           description="录音转写、模型下载等任务会显示在这里。"
         />

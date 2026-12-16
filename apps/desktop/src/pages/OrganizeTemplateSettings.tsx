@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { defaultOrganizeTemplates, importLegacyTemplates, isBuiltinTemplate, removeOrganizeTemplate, templateEntityId, templateWrite, workspaceTemplates, type Entity, type OrganizeTemplate, type OrganizeTemplates } from '@classmemo/shared';
+import { defaultOrganizeTemplates, isBuiltinTemplate, removeOrganizeTemplate, templateEntityId, templateWrite, workspaceTemplates, type Entity, type OrganizeTemplate, type OrganizeTemplates } from '@classmemo/shared';
 import { errorMessage, request } from '../api';
 import { useApp } from '../app-context';
 import { useConfirmDiscard, useResource } from '../hooks';
@@ -15,7 +15,6 @@ export function OrganizeTemplateSettings() {
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
   const pending = useRef(false);
-  const upload = useRef<HTMLInputElement>(null);
   const config = data.data?.config;
   const edit = (original?: OrganizeTemplate) => {
     if (!data.data) return;
@@ -34,12 +33,6 @@ export function OrganizeTemplateSettings() {
       data.reload();
     } finally { pending.current = false; setBusy(false); }
   };
-  const importFile = async (file?: File) => {
-    const source = data.data;
-    if (!file || !source) return;
-    try { await save(importLegacyTemplates(JSON.parse(await file.text()), source.config), source.row, '旧版整理模板已合并，已采用旧配置的启用项'); }
-    catch(e) {setError(errorMessage(e));}
-  };
   return <details className="panel padded mt">
     <summary><strong>AI 整理模板</strong>{config && <span className="subtle"> · {config.templates.find(t => t.id === config.activeId)?.name}</span>}</summary>
     <p className="field-hint mt-sm">启用的模板用于下一次课堂记录整理。模板可调整观察重点和表述风格，整理出的观察仍需教师确认。</p>
@@ -52,8 +45,6 @@ export function OrganizeTemplateSettings() {
       </div>)}
       {!draft ? <div className="button-group mt-sm">
         <Button small disabled={busy} onClick={() => edit()}>新建模板</Button>
-        <Button small disabled={busy} onClick={() => upload.current?.click()}>导入旧版整理模板</Button>
-        <input hidden type="file" accept=".json,application/json" ref={upload} onChange={e=>{void importFile(e.target.files?.[0]);e.target.value='';}}/>
       </div> : <fieldset className="form-grid mt" disabled={busy} style={{border:0,padding:0}}>
         <Field label="模板名称" className="full"><input value={draft.template.name} onChange={e=>setDraft({...draft,template:{...draft.template,name:e.target.value}})}/></Field>
         <Field label="整理要求" className="full"><textarea rows={5} value={draft.template.body} onChange={e=>setDraft({...draft,template:{...draft.template,body:e.target.value}})}/></Field>

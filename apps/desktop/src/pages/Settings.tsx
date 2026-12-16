@@ -1,3 +1,6 @@
+import { ModelScenes } from "./ModelScenes";
+import { CollaborationInbox } from "../components/TeacherCollaboration";
+import { copyFromClick } from "../copy";
 import { OrganizeTemplateSettings } from "./OrganizeTemplateSettings";
 import { HotwordSettings } from "./HotwordSettings";
 import { ShortcutSettings } from "./ShortcutSettings";
@@ -8,16 +11,12 @@ import {
   ArchiveRestore,
   ArrowDownToLine,
   Cloud,
-  CloudCog,
   Database,
   Download,
-  Eye,
-  FileInput,
   HardDrive,
   Info,
   KeyRound,
   Laptop,
-  Mic,
   Pencil,
   Plus,
   RefreshCw,
@@ -27,7 +26,6 @@ import {
   Sparkles,
   Trash2,
   Volume2,
-  WandSparkles,
 } from "lucide-react";
 import { createWebDavHandoff, syncStatusLabel } from "@classmemo/shared";
 import type {
@@ -59,7 +57,6 @@ import {
 import { SpeakButton, TaskCard } from "../components/controls";
 import { PaddleOcrSettings } from "../components/PaddleOcrPack";
 import { presetProfile, protocolCapabilities, providerPresets } from "./provider-presets";
-import { LegacyImportReport } from "../components/LegacyImportReport";
 import {
   Badge,
   Button,
@@ -89,7 +86,12 @@ export type DesktopSection = "providers" | "sync" | "data" | "update" | "shortcu
 export function SettingsSection({ section }: { section: DesktopSection }) {
   switch (section) {
     case "providers": return <><ProviderSettings /><OrganizeTemplateSettings /><HotwordSettings /></>;
-    case "sync": return <SyncSettings />;
+    case "sync": return (
+      <div className="stack">
+        {window.classmemo?.teacherCollaboration && <CollaborationInbox allClasses collapsible />}
+        <SyncSettings />
+      </div>
+    );
     case "data": return <DataSettings />;
     case "reminders": return <ReminderSettings />;
     case "update": return <DesktopUpdateSettings />;
@@ -225,40 +227,12 @@ function ProviderSettings() {
       <div className="info-box">
         <ShieldCheck />
         <div>
-          文字记录、班级和习题保存在本地。模型只有在你主动调用时处理相应材料；云端服务使用你自己的账户，密钥不随业务数据同步。
+          本机离线使用无需密钥。云端服务需要 API Key，调用时才会发送相关材料。密钥仅保存在本机。
         </div>
       </div>
-      <div className="capability-grid">
-        {capabilities.map((capability) => {
-          const available = app.providers.filter(
-            (profile) =>
-              profile.enabled && profile.capabilities.includes(capability),
-          );
-          const preferred = available.find((profile) =>
-            profile.defaults?.includes(capability),
-          );
-          const Icon =
-            capability === "asr"
-              ? Mic
-              : capability === "tts"
-                ? Volume2
-                : capability === "vision"
-                  ? Eye
-                  : WandSparkles;
-          return (
-            <div className="capability-card" key={capability}>
-              <Icon />
-              <h3>{capabilityLabels[capability]}</h3>
-              <p>
-                {preferred?.name ||
-                  (available.length
-                    ? `${available.length} 个可用服务`
-                    : "尚未配置")}
-              </p>
-            </div>
-          );
-        })}
-      </div>
+      <ModelScenes />
+      <details className="model-management mt" open={app.providers.length > 0}>
+        <summary>{app.providers.length ? "管理模型服务" : "高级 · 手动管理模型服务"}</summary>
       <div className="toolbar">
         <Tabs
           options={[
@@ -282,7 +256,7 @@ function ProviderSettings() {
             ))}
           </select>
         )}
-        <Button tone="primary" icon={Plus} onClick={() => setEditor("new")}>
+        <Button tone={visible.length ? "primary" : undefined} icon={Plus} onClick={() => setEditor("new")}>
           添加模型服务
         </Button>
       </div>
@@ -369,24 +343,9 @@ function ProviderSettings() {
             </div>
           ))}
         </div>
-      ) : (
-        <Panel>
-          <EmptyState
-            icon={CloudCog}
-            title="选择适合你的模型服务"
-            description={filter === "local" ? "添加 Ollama 服务，或从本地语音模型目录选择已安装的引擎。" : "添加服务时可以选择 DeepSeek、千问、豆包、Kimi、OpenAI 等预设，或填写自定义接口。"}
-            action={
-              <Button
-                tone="primary"
-                icon={Plus}
-                onClick={() => setEditor("new")}
-              >
-                添加第一个服务
-              </Button>
-            }
-          />
-        </Panel>
-      )}
+      ) : app.providers.length ? (
+        <p className="subtle">此分类暂无服务，可以添加服务或查看全部。</p>
+      ) : null}
       {filter !== "cloud" && <div className="mt">
         <PaddleOcrSettings />
       </div>}
@@ -476,6 +435,7 @@ function ProviderSettings() {
           </div>
         </Panel>
       </div>}
+      </details>
       {(editor || preset) && (
         <ProviderEditor
           original={editor && editor !== "new" ? editor : undefined}
@@ -649,14 +609,36 @@ function ProviderEditor({
     >
       <div className="form-grid">
         {!original && !preset && (
-          <Field label="服务商预设" className="full" hint={template?.hint || "预设会填入服务地址、模型和对应能力。"}>
-            <select value={templateId} onChange={e => void applyTemplate(e.target.value)}>
-              <option value="">自定义服务</option>
-              {providerPresets.map(p => <option key={p.id} value={p.id}>
-                {p.name} · {p.capabilities.map(c => capabilityLabels[c]).join("、")}
-              </option>)}
-            </select>
-          </Field>
+          <div className="full">
+            <div className="provider-preset-chips" role="group" aria-label="常用服务商快捷选择">
+              {[
+                ["deepseek", "DeepSeek"],
+                ["qwen", "通义千问"],
+                ["ark", "豆包"],
+                ["kimi", "Kimi"],
+                ["openai", "OpenAI"],
+                ["ollama", "Ollama 本机"],
+              ].map(([id, label]) => (
+                <button
+                  type="button"
+                  key={id}
+                  className={`provider-preset-chip${templateId === id ? " active" : ""}`}
+                  aria-pressed={templateId === id}
+                  onClick={() => void applyTemplate(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <Field label="服务商预设" hint={template?.hint || "预设会填入服务地址、模型和对应能力。"}>
+              <select value={templateId} onChange={e => void applyTemplate(e.target.value)}>
+                <option value="">自定义服务</option>
+                {providerPresets.map(p => <option key={p.id} value={p.id}>
+                  {p.name} · {p.capabilities.map(c => capabilityLabels[c]).join("、")}
+                </option>)}
+              </select>
+            </Field>
+          </div>
         )}
         <Field label="服务名称" className="full">
           <input
@@ -752,8 +734,8 @@ function ProviderEditor({
         {!native && (
           <Field
             label="服务地址"
-            className="full"
-            hint="填写服务商提供的兼容地址，或本机服务地址。"
+            className={profile.protocol === "system-tts" ? "full" : undefined}
+            hint="填写兼容地址或本机地址。"
           >
             <input
               aria-label="服务地址"
@@ -775,7 +757,7 @@ function ProviderEditor({
             label={
               profile.protocol === "sherpa-onnx" ? "本地模型引擎" : "模型 ID"
             }
-            className="full"
+            className={native ? "full" : undefined}
           >
             <div className="row">
               <input
@@ -903,7 +885,7 @@ function ProviderEditor({
         <Field
           label="附加参数 JSON"
           hint={profile.protocol === "doubao"
-            ? "resourceId 为已开通的语音资源 ID。旧版双凭据模式请设置 authMode 为 legacy，并在 API 密钥栏填写含 appId 和 accessToken 的 JSON。"
+            ? "resourceId 填写已开通的语音资源 ID，API 密钥填写该服务的 API Key。"
             : "例如 maxTokens 控制输出长度，useModelTemperature 设为 true 可沿用模型的采样温度。"}
         >
           <textarea
@@ -918,23 +900,6 @@ function ProviderEditor({
       <InlineError error={op.error} />
     </Dialog>
   );
-}
-
-function copyFromClick(text: string) {
-  let written = false;
-  function write(event: ClipboardEvent) {
-    if (!event.clipboardData) return;
-    event.preventDefault();
-    event.clipboardData.setData("text/plain", text);
-    written = true;
-  }
-  document.addEventListener("copy", write, { once: true });
-  try {
-    // Electron permits a user-initiated copy even with async clipboard access restricted.
-    return document.execCommand?.("copy") && written;
-  } finally {
-    document.removeEventListener("copy", write);
-  }
 }
 
 function CopyPhoneConnection({ endpoint, prefix }: { endpoint: string; prefix?: string }) {
@@ -1026,7 +991,25 @@ function SyncSettings() {
     (JSON.stringify(config) !== baseline ||
       Object.values(secrets).some(Boolean) ||
       Object.values(clearSecrets).some(Boolean));
-  useDirty(dirty);
+  const justExpandedEmpty =
+    loaded &&
+    !status.data?.enabled &&
+    !status.data?.config?.endpoint &&
+    config.enabled &&
+    !config.endpoint.trim() &&
+    !config.username?.trim() &&
+    !config.bucket?.trim() &&
+    !Object.values(secrets).some(Boolean) &&
+    !Object.values(clearSecrets).some(Boolean);
+  useDirty(dirty && !justExpandedEmpty);
+  const resetDraft = () => {
+    if (!baseline) return;
+    setConfig(JSON.parse(baseline) as SyncConfig);
+    setSecrets({ password: "", secretAccessKey: "", passphrase: "", accessKeyId: "" });
+    setClearSecrets({ password: false, secretAccessKey: false, passphrase: false, accessKeyId: false });
+    setEditPaused(false);
+    op.clearError();
+  };
   const showConnection = config.enabled || editPaused;
   const credentialFields = config.backend === "webdav" ? ["password", "passphrase"] as const :
     ["accessKeyId", "secretAccessKey", "passphrase"] as const;
@@ -1086,19 +1069,32 @@ function SyncSettings() {
   const sameLogin = config.backend === savedConfig?.backend && config.endpoint === savedConfig.endpoint &&
     (config.backend !== "webdav" || config.username === savedConfig.username);
   const hasCredential = sameLogin && savedConfig?.hasCredential;
+  const showFields = showConnection || savedConfig?.endpoint || dirty || status.data?.enabled || op.error;
   return (
     <div className="stack">
       <Panel padded>
-        <div className="row between">
+        <div className="row between sync-overview">
           <div>
             <h2>连接自己的手机与教师电脑</h2>
             <p className="subtle mt-sm">
               {status.data?.enabled
                 ? "手机与电脑使用同一存储地址和目录。手机打开 App、电脑运行 ClassMemo 时，各自联网同步。"
-                : "记录先保存在本机。想在手机和电脑上查看同一份记录，可以连接自己的同步空间。"}
+                : "记录先保存在本机。连接后，可在手机和电脑上查看同一份记录。"}
             </p>
           </div>
-          <Cloud size={29} color="var(--muted)" />
+          <label className="checkbox-label cm-switch-label">
+            启用多设备同步
+            <input
+              type="checkbox"
+              className="cm-switch-input"
+              disabled={busy}
+              checked={config.enabled}
+              onChange={(e) => {
+                if (!e.target.checked) setEditPaused(dirty && !justExpandedEmpty);
+                setConfig({ ...config, enabled: e.target.checked });
+              }}
+            />
+          </label>
         </div>
         {status.data?.enabled && !status.error && <div className="metadata-grid mt">
           <div className="metadata-item">
@@ -1130,21 +1126,8 @@ function SyncSettings() {
         )}
         <InlineError error={status.error} retry={status.reload} />
         <InlineError error={!status.error && status.data?.enabled ? status.data.error : undefined} />
-      </Panel>
-      <Panel title="同步连接">
-        <fieldset className="panel-body" style={{border: 0, margin: 0, minWidth: 0}} disabled={busy}>
+        {showFields && <fieldset className="sync-fields" disabled={busy}>
           <div className="form-grid">
-            <label className="checkbox-label full">
-              <input
-                type="checkbox"
-                checked={config.enabled}
-                onChange={(e) => {
-                  if (!e.target.checked) setEditPaused(dirty);
-                  setConfig({ ...config, enabled: e.target.checked });
-                }}
-              />
-              启用多设备同步
-            </label>
             {!config.enabled && !!savedConfig?.endpoint && <Button small tone="ghost" aria-expanded={editPaused}
               onClick={() => setEditPaused(!editPaused)}>{editPaused ? "收起连接设置" : "编辑已保存的连接"}</Button>}
             {showConnection && <>
@@ -1323,6 +1306,12 @@ function SyncSettings() {
                 {status.data.status === "error" ? "重试同步" : "立即同步"}
               </Button>}
               {dirty && <Button
+                disabled={op.busy}
+                onClick={resetDraft}
+              >
+                放弃修改
+              </Button>}
+              {dirty && <Button
                 tone="primary"
                 icon={Save}
                 busy={op.busy}
@@ -1332,7 +1321,7 @@ function SyncSettings() {
               </Button>}
             </div>
           </div>}
-        </fieldset>
+        </fieldset>}
       </Panel>
       {(!!conflicts.data?.length || !!conflicts.error) && <Panel
         title="需要确认的冲突"
@@ -1502,6 +1491,7 @@ function ConflictDialog({
 function DataSettings() {
   const app = useApp();
   const op = useOperation();
+  const [backupPath, setBackupPath] = useState("");
   const [recycle, setRecycle] = useState(false);
   const [page, setPage] = useState(0);
   const [trashKind, setTrashKind] = useState<Entity["kind"]>("record");
@@ -1522,10 +1512,17 @@ function DataSettings() {
     const result = await op.run(() =>
       request<{ cancelled?: boolean; path?: string }>("workspace.backup"),
     );
-    if (result && !result.cancelled) app.toast("本地备份已保存");
+    if (result && !result.cancelled) {
+      setBackupPath(result.path ?? "");
+      app.toast("完整备份已保存");
+    }
   };
-  const legacy = async () => {
-    await op.run(() => bridge().pickFiles("legacy"));
+  const restoreBackup = async () => {
+    await op.run(async () => {
+      const restore = bridge().restoreBackup;
+      if (!restore) throw Error("请在 ClassMemo 桌面端恢复完整备份。");
+      return restore();
+    });
   };
   const demo = async (remove: boolean) => {
     if (
@@ -1563,21 +1560,28 @@ function DataSettings() {
   return (
     <div className="stack">
       <Panel padded>
-        <h2>本地数据概况</h2>
-        <p className="subtle mt-sm">
-          业务记录保存在本机；备份和迁移不会要求配置模型服务。
+        <div className="row">
+          <div className="provider-icon"><Database /></div>
+          <div>
+            <h2>完整备份与恢复</h2>
+            <p className="field-hint">包含本机教学数据和附件，包括录音与照片。模型和同步凭据需另行配置。</p>
+          </div>
+        </div>
+        <div className="button-group mt">
+          <Button tone="primary" icon={ArrowDownToLine} busy={op.busy} onClick={() => void backup()}>
+            导出完整备份
+          </Button>
+          <Button icon={ArchiveRestore} busy={op.busy} onClick={() => void restoreBackup()}>
+            恢复完整备份
+          </Button>
+        </div>
+        <p className="subtle tiny mt">
+          换电脑时请复制整个备份文件夹。恢复前会先校验并预览，确认后自动备份当前数据，再重启切换工作空间。
         </p>
-        <div className="metadata-grid mt">
-          {(
-            [
-              "student",
-              "record",
-              "question",
-              "paper",
-              "lesson",
-              "assessment",
-            ] as const
-          ).map((kind) => (
+        {backupPath && <p className="field-hint" role="status" style={{ overflowWrap: "anywhere" }}>已保存到 {backupPath}</p>}
+        <InlineError error={op.error} />
+        <div className="metadata-grid mt" role="group" aria-label="本机数据概况">
+          {(["class", "student", "record", "question", "paper", "assessment"] as const).map((kind) => (
             <div className="metadata-item" key={kind}>
               <span>{kindLabels[kind]}</span>
               <strong>{app.summary?.counts[kind] ?? "—"}</strong>
@@ -1585,78 +1589,19 @@ function DataSettings() {
           ))}
         </div>
       </Panel>
-      <div className="settings-grid">
-        <Panel padded>
-          <div className="row">
-            <div className="provider-icon">
-              <Database />
-            </div>
-            <div>
-              <h3>保存本地备份</h3>
-              <p className="field-hint">选择一个安全的位置保留工作空间副本。</p>
-            </div>
-          </div>
-          <p className="subtle tiny mt">
-            使用系统保存窗口选择位置，已有文件不会被静默覆盖。
-          </p>
-          <Button
-            className="mt"
-            icon={ArrowDownToLine}
-            busy={op.busy}
-            onClick={() => void backup()}
-          >
-            导出备份
-          </Button>
-        </Panel>
-        <Panel padded>
-          <div className="row">
-            <div className="provider-icon">
-              <FileInput />
-            </div>
-            <div>
-              <h3>导入旧版数据</h3>
-              <p className="field-hint">将旧 ClassMemo 数据带入新的工作台。</p>
-            </div>
-          </div>
-          <p className="subtle tiny mt">
-            旧 SQLite
-            文件只读访问；重复导入会复用已有映射，不重复创建同一份历史内容。
-          </p>
-          <Button
-            className="mt"
-            icon={FileInput}
-            busy={op.busy}
-            onClick={() => void legacy()}
-          >
-            选择旧版数据库
-          </Button>
-        </Panel>
-      </div>
-      <InlineError error={op.error} />
-      {app.legacyImport && <Panel title="最近一次旧版导入"><div className="panel-body"><LegacyImportReport result={app.legacyImport} /></div></Panel>}
-      <Panel title="示例工作空间">
-        <div className="panel-body">
-          <p className="subtle">
-            用示例了解班级、课堂记录、学生档案和组卷流程。
-          </p>
+      <Panel padded>
+        <details>
+          <summary style={{ cursor: "pointer" }}>管理示例数据</summary>
+          <p className="subtle mt">用示例了解班级、课堂记录、学生档案和组卷流程。</p>
           <div className="button-group mt">
-            <Button
-              icon={Sparkles}
-              busy={op.busy}
-              onClick={() => void demo(false)}
-            >
+            <Button icon={Sparkles} busy={op.busy} onClick={() => void demo(false)}>
               添加示例数据
             </Button>
-            <Button
-              tone="ghost"
-              icon={Trash2}
-              busy={op.busy}
-              onClick={() => void demo(true)}
-            >
+            <Button tone="ghost" icon={Trash2} busy={op.busy} onClick={() => void demo(true)}>
               移除示例数据
             </Button>
           </div>
-        </div>
+        </details>
       </Panel>
       <Panel
         title="回收站"

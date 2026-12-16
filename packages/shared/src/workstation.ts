@@ -95,9 +95,20 @@ function observationDay(timestamp: string) {
   const month = String(instant.getMonth() + 1).padStart(2, '0');
   return `${instant.getFullYear()}-${month}-${String(instant.getDate()).padStart(2, '0')}`;
 }
-const total = (row: unknown) => Object.values(object(row)).filter((value): value is number => typeof value === 'number' && Number.isFinite(value)).reduce((sum, value) => sum + value, 0);
-const scorePresent = (row: unknown) => Object.values(object(row)).some(value => typeof value === 'number' && Number.isFinite(value));
-const examFull = (exam: JsonObject) => array(exam.parts).reduce((sum, part) => sum + Math.max(0, numberOr(part.full, 0)), 0) || 100;
+// Changing the input format leaves previous columns in the row. Keep them in
+// upstream metadata, but count only the displayed columns, just like stuTotal.
+function scoreTotal(value: unknown, exam: JsonObject): number | undefined {
+  const row = object(value);
+  const keys = new Set(array(exam.parts).map(part => text(part?.name)).filter(Boolean));
+  let sum: number | undefined;
+  for (const key of keys) {
+    const score = row[key];
+    if (typeof score === 'number' && Number.isFinite(score)) sum = (sum ?? 0) + score;
+  }
+  return sum;
+}
+const examFull = (exam: JsonObject) => array(exam.parts).reduce((sum, part) => sum + Math.max(0, numberOr(part?.full, 0)), 0)
+  || 100;
 const link = (value: string | undefined, key: string): JsonObject => value ? { [key]: value } : {};
 
 function questionData(q: JsonObject, existing: JsonObject, state: WorkbenchState): JsonObject {
@@ -108,6 +119,7 @@ function questionData(q: JsonObject, existing: JsonObject, state: WorkbenchState
   const attachmentIds = [...new Set([...array(existing.attachmentIds), ...figureAttachmentIds, ...answerFigureAttachmentIds])];
   return { ...existing, stem: text(q.stem) || '（图片题目）', type: questionType[text(q.type)] || 'short', answer: text(q.ans),
     options: array(q.opts), explanation: text(q.ana), subject: text(q.sub), knowledgePoints: array(q.kp),
+    ...(q.teachingRange ? { teachingRange: q.teachingRange } : {}), ...(typeof q.grade === 'string' ? {grade: q.grade} : {}),
     difficulty: difficulty[Math.max(0, Math.min(2, numberOr(q.diff, 2) - 1))], source: text(q.src), reviewed: true,
     ...(attachmentIds.length || has(existing, 'attachmentIds') ? { attachmentIds } : {}),
     ...(answerFigureAttachmentIds.length || has(existing, 'answerFigureAttachmentIds') ? { answerFigureAttachmentIds } : {}),
@@ -119,6 +131,8 @@ function readQuestion(data: JsonObject, fallback: JsonObject, id: string, state:
   const hasRaw = Object.keys(raw).length > 0;
   const result: JsonObject = hasRaw ? copy(raw) : { id, sub: '', type: 'short', stem: '', opts: [], ans: '', ana: '', kp: [], diff: 2, score: 5, img: '', src: '', ct: 0 };
   result.id ||= id;
+  if (data.teachingRange) result.teachingRange = copy(data.teachingRange);
+  if (typeof data.grade === 'string') result.grade = data.grade;
   result.stem = data.stem === '（图片题目）' && raw.stem === '' ? '' : text(data.stem, text(raw.stem));
   result.type = (questionType[text(raw.type)] || 'short') === data.type && raw.type ? raw.type : upstreamType[text(data.type)] || 'short';
   for (const [upstream, standard] of [['ans', 'answer'], ['ana', 'explanation'], ['sub', 'subject'], ['opts', 'options'], ['kp', 'knowledgePoints'], ['src', 'source']]) {
@@ -160,6 +174,10 @@ export function entitiesToWorkbench(defaultState: WorkbenchState, all: Entity[])
     if (e.data.collection === '__order') orders.set(String(e.data.key), array(e.data.value));
     if (e.data.collection === '__keyNames') { const v = object(e.data.value); keyNames.set(`${v.collection}\0${v.key}`, text(v.name)); }
   }
+  // Observation order belongs to the list, not each observation. A new
+  // classroom entry must not revise every existing student's observations.
+  const recordOrder = new Map((orders.get('records') || []).map((key, index) =>
+    [keyNames.get('records\0' + key) || key, index]));
   for (const [collection, shape] of shapes) {
     const name = text(shape.name, collection);
     if (forbiddenProperties.has(name)) continue;
@@ -197,6 +215,7 @@ export function entitiesToWorkbench(defaultState: WorkbenchState, all: Entity[])
     const desks = packDesks(numberOr(d.seatColumns, 6), 2);
     const value: JsonObject = m ? copy(raw) : { id: e.id, name: d.name, color: classes.size, room: '', seats: {}, layout: { per: 2, auto: false, groups: desks.length, deskSizes: desks, rows: 6, order: 'row', side: { l: 0, r: 0 } } };
     value.id = rawId(e); value.name = d.name; value.students = [];
+    if (typeof d.grade === 'string') value.grade = d.grade;
     if (d.note !== undefined && (has(raw, 'note') || d.note)) value.note = d.note;
     value.seats = object(value.seats);
     classes.set(e.id, value); push('classes', value, numberOr(m?.index, Number.MAX_SAFE_INTEGER));
@@ -225,6 +244,9 @@ export function entitiesToWorkbench(defaultState: WorkbenchState, all: Entity[])
   const questionEntities = new Map(active.filter(e => e.kind === 'question').map(e => [e.id, e]));
   for (const e of active) {
     const m = meta(e), raw = object(m?.value), d = e.data, index = numberOr(m?.index, Number.MAX_SAFE_INTEGER);
+    // Closed attendance and timetable exceptions remain ordinary native rows
+    // for historical queries. Only the active workbench excludes them.
+    if (m?.archivedTerm && (e.kind === 'attendance' || (e.kind === 'lesson' && m.collection === 'changes'))) continue;
     const value: JsonObject = m ? copy(raw) : {};
     if (e.kind === 'question' && d.reviewed === true) {
       const question = readQuestion(d, raw, rawId(e), state);
@@ -248,7 +270,7 @@ export function entitiesToWorkbench(defaultState: WorkbenchState, all: Entity[])
       if (d.occurredAt || !m) value.date = observationDay(text(d.occurredAt, e.updatedAt));
       if (d.classId && (has(raw, 'cid') || !m)) value.cid = upstreamId('class', d.classId);
       if (!d.classId) delete value.cid;
-      push('records', value, index);
+      push('records', value, recordOrder.get(`id:${value.id}:0`) ?? Number.MAX_SAFE_INTEGER);
     }
     if (e.kind === 'paper') {
       Object.assign(value, { id: rawId(e), title: d.title });
@@ -270,8 +292,11 @@ export function entitiesToWorkbench(defaultState: WorkbenchState, all: Entity[])
     }
     if (e.kind === 'assessment') {
       Object.assign(value, { id: rawId(e), name: d.title, date: d.date, scores: {}, ss: {} });
+      if (Array.isArray(d.teachingRanges)) value.teachingRanges = copy(d.teachingRanges);
       if (!m) Object.assign(value, { type: '其他', cids: d.classId ? [upstreamId('class', d.classId)] : [], parts: [{ name: '成绩', full: d.maxScore }], subs: [] });
-      if (d.paperId) value.paper = upstreamId('paper', d.paperId);
+      const paper = idMaps.get('paper')?.get(String(d.paperId || ''));
+      if (paper) value.paper = paper;
+      else delete value.paper;
       exams.set(e.id, value); push('exams', value, index);
     }
     if (e.kind === 'lesson') {
@@ -283,11 +308,16 @@ export function entitiesToWorkbench(defaultState: WorkbenchState, all: Entity[])
         continue;
       }
       Object.assign(value, { id: rawId(e), title: d.title, date: d.date, status: d.status });
+      if (d.teachingRange) value.teachingRange = copy(d.teachingRange);
       if (d.classId) value.cid = upstreamId('class', d.classId);
       else delete value.cid;
       for (const [native, up] of [['startTime', 'start'], ['endTime', 'end'], ['content', 'content'], ['subject', 'subject']]) {
         if (d[native]) value[up] = d[native];
         else if (value[up]) delete value[up];
+      }
+      for (const key of ['periodId', 'unitId', 'progressCompletion']) {
+        if (d[key]) value[key] = d[key];
+        else delete value[key];
       }
       push('lessons', value, index);
     }
@@ -311,7 +341,8 @@ export function entitiesToWorkbench(defaultState: WorkbenchState, all: Entity[])
   for (const e of active.filter(e => e.kind === 'score')) {
     const exam = exams.get(String(e.data.assessmentId)); if (!exam) continue;
     const raw = object(meta(e)?.value), part = text(array(exam.parts)[0]?.name, '成绩');
-    exam.scores[upstreamId('student', e.data.studentId)] = scorePresent(raw) && total(raw) === e.data.score ? copy(raw) : { [part]: e.data.score };
+    const matches = scoreTotal(raw, exam) === e.data.score;
+    exam.scores[upstreamId('student', e.data.studentId)] = matches ? copy(raw) : { [part]: e.data.score };
   }
   for (const e of upstream) {
     if (e.data.collection === 'examScores' || e.data.collection === 'examSubjectScores') {
@@ -324,14 +355,18 @@ export function entitiesToWorkbench(defaultState: WorkbenchState, all: Entity[])
     if (e.data.collection === 'attendanceUnassigned') state.attendance[String(e.data.key)] = { ...object(state.attendance[String(e.data.key)]), ...object(e.data.value) };
   }
   for (const [collection, entries] of indexed) state[collection] = entries.sort((a, b) => a.index - b.index).map(entry => entry.value);
-  const assignments = new Map(array(state.hw).map(hw => [JSON.stringify([hw.cid, hw.id]), hw]));
+  // The classroom edits a map in memory. Only the individual status rows are persisted.
+  const assignments = new Map<string, JsonObject>();
+  for (const hw of array(state.hw)) {
+    hw.st = {};
+    assignments.set(JSON.stringify([hw.cid, hw.id]), hw);
+  }
   for (const entity of upstream) {
     const mark = markData(entity);
     if (!mark) continue;
     const hw = assignments.get(JSON.stringify([mark.cid, mark.aid]));
     if (!hw || forbiddenProperties.has(mark.sid)) continue;
-    hw.st ||= {};
-    if (mark.status) hw.st[mark.sid] = mark.status; else delete hw.st[mark.sid];
+    if (mark.status) hw.st[mark.sid] = mark.status;
   }
   // Existing native classes should open directly; no demonstration data is generated.
   if (classes.size) { state.settings = object(state.settings); state.settings.onboarded = true; state.settings.cur ||= classes.values().next().value?.id || ''; }
@@ -372,7 +407,7 @@ export async function workbenchToEntities(state: WorkbenchState, previous: Workb
     const { students: ignored, ...raw } = cls;
     const base = object(existing.get(id)?.data);
     const columns = layoutColumns(cls.layout, array(cls.students).length, 0);
-    add(id, 'class', { ...base, name: cls.name, ...(has(cls, 'note') ? { note: cls.note } : {}), ...(columns > 0 ? { seatColumns: columns } : {}), upstream: metadata('classes', String(cls.id), raw, index) });
+    add(id, 'class', { ...base, name: cls.name, ...(has(cls, 'grade') ? {grade: cls.grade} : {}), ...(has(cls, 'note') ? { note: cls.note } : {}), ...(columns > 0 ? { seatColumns: columns } : {}), upstream: metadata('classes', String(cls.id), raw, index) });
     mark('classes', index);
     for (const [studentIndex, value] of array(cls.students).entries()) {
       const student = object(value); if (!student.id || !student.name) continue;
@@ -452,7 +487,7 @@ export async function workbenchToEntities(state: WorkbenchState, previous: Workb
     for (const [index, value] of array(state[collection]).entries()) {
       const raw = object(value), kind = collection === 'records' ? 'event' : collection === 'todos' ? 'todo' : 'lesson';
       if (!raw.id || (collection === 'records' && (!raw.text || !studentLink(raw))) || (collection === 'todos' && !raw.text) || (collection === 'changes' && (raw.act !== 'set' || !raw.pid || !raw.date))) continue;
-      const id = await resolve(kind, raw.id), base = object(existing.get(id)?.data), data: JsonObject = { ...base, ...relationLinks(raw), upstream: metadata(collection, String(raw.id), raw, index) };
+      const id = await resolve(kind, raw.id), base = object(existing.get(id)?.data), data: JsonObject = { ...base, ...relationLinks(raw), upstream: metadata(collection, String(raw.id), raw, collection === 'records' ? undefined : index) };
       const previousRaw = object(previousById.get(raw.id));
       for (const [source, target] of [['cid', 'classId'], ['sid', 'studentId'], ['due', 'dueAt'], ['start', 'startTime'], ['end', 'endTime'], ['content', 'content'], ['subject', 'subject']]) {
         if (has(previousRaw, source) && !raw[source]) delete data[target];
@@ -461,6 +496,10 @@ export async function workbenchToEntities(state: WorkbenchState, previous: Workb
         occurredAt: base.occurredAt && raw.date === previousRaw.date ? base.occurredAt : dateOf(raw.date),
         ...(raw.type && (!base.summary || raw.type !== previousRaw.type) ? { tags: [...new Set([...array(base.tags), String(raw.type)])] } : {}) });
       if (collection === 'todos') Object.assign(data, { content: raw.text, done: !!raw.done, ...(raw.due ? { dueAt: raw.due } : {}) });
+      if (collection === 'lessons') for (const key of ['periodId','unitId','progressCompletion']) {
+        if (raw[key]) data[key] = raw[key];
+        else delete data[key];
+      }
       if (collection === 'lessons') Object.assign(data, { title: text(raw.title, '课程'), date: dateOf(raw.date), status: raw.status === 'completed' ? 'completed' : 'planned', ...(raw.start ? { startTime: raw.start } : {}), ...(raw.end ? { endTime: raw.end } : {}), ...(raw.content ? { content: raw.content } : {}), ...(raw.subject ? { subject: raw.subject } : {}) });
       if (collection === 'changes') {
         const period = object(array(state.settings?.periods).find(p => p.id === raw.pid));
@@ -470,20 +509,33 @@ export async function workbenchToEntities(state: WorkbenchState, previous: Workb
       add(id, kind, data); mark(collection, index);
     }
   }
+  const storedScores = new Map<string, Entity>();
+  for (const row of all) {
+    if (row.kind === 'score') {
+      const key = JSON.stringify([row.data.assessmentId, row.data.studentId]);
+      if (!row.deletedAt || !storedScores.has(key)) storedScores.set(key, row);
+    }
+  }
   for (const [index, value] of array(state.exams).entries()) {
     const exam = object(value); if (!exam.id) continue;
     const id = await resolve('assessment', exam.id), base = object(existing.get(id)?.data), cids = array(exam.cids).map(cid => classIds.get(String(cid))).filter(Boolean);
     const { scores: ignoredScores, ss: ignoredSubjects, ...raw } = exam;
     const paperId = exam.paper ? idMaps.get('paper')?.get(String(exam.paper)) : undefined;
-    add(id, 'assessment', { ...base, title: text(exam.name, '考试'), date: dateOf(exam.date), maxScore: examFull(exam), ...(cids.length ? { classId: cids[0], classIds: cids } : {}), ...link(paperId, 'paperId'), upstream: metadata('exams', String(exam.id), raw, index) });
+    const maxScore = examFull(exam);
+    const data: JsonObject = { ...base, title: text(exam.name, '考试'), date: dateOf(exam.date), maxScore, ...(cids.length ? { classId: cids[0], classIds: cids } : {}) };
+    // idMaps also contains deleted papers and papers removed in this batch.
+    if (paperId && result.get(paperId)?.kind === 'paper') data.paperId = paperId;
+    else { delete data.paperId; delete raw.paper; }
+    add(id, 'assessment', { ...data, upstream: metadata('exams', String(exam.id), raw, index) });
     mark('exams', index);
     for (const [sid, row] of Object.entries(object(exam.scores))) {
       const studentId = nativeStudentIds.get(sid), key = JSON.stringify([exam.id, sid]);
-      if (studentId && scorePresent(row) && total(row) >= 0 && total(row) <= examFull(exam)) {
-        const native = all.find(e => e.kind === 'score' && e.data.assessmentId === id && e.data.studentId === studentId);
+      const score = scoreTotal(row, exam);
+      if (studentId && score !== undefined && score >= 0 && score <= maxScore) {
+        const native = storedScores.get(JSON.stringify([id, studentId]));
         const scoreId = native?.id || await workstationId('score', String(exam.id), sid);
         const cid = students.get(sid)?.map(s => classIds.get(s.cid)).find(c => cids.includes(c));
-        add(scoreId, 'score', { ...object(native?.data), assessmentId: id, studentId, score: total(row), maxScore: examFull(exam), ...link(cid, 'classId'), upstream: metadata('examScores', key, row) });
+        add(scoreId, 'score', { ...object(native?.data), assessmentId: id, studentId, score, maxScore, ...link(cid, 'classId'), upstream: metadata('examScores', key, row) });
       } else await extension('examScores', key, row, studentId ? { studentId } : {});
     }
     for (const [sid, row] of Object.entries(object(exam.ss))) await extension('examSubjectScores', JSON.stringify([exam.id, sid]), row, link(nativeStudentIds.get(sid), 'studentId'));
@@ -500,7 +552,7 @@ export async function workbenchToEntities(state: WorkbenchState, previous: Workb
     for (const [sid, status] of Object.entries(object(statuses))) {
       const member = students.get(sid), studentId = nativeStudentIds.get(sid);
       if (!member?.length || !studentId || !['present', 'absent', 'late', 'leave'].includes(String(status))) { unassigned[sid] = status; continue; }
-      // An old unscoped mark belongs to one roster. Never copy it into every class.
+      // An unscoped mark belongs to one roster even when a student joins a second class.
       const owner = member.find(m => m.cid === state.settings?.hr) || member[0];
       putStatus(classIds.get(owner.cid)!, studentId, status);
     }
@@ -552,17 +604,15 @@ export async function workbenchToEntities(state: WorkbenchState, previous: Workb
         if (originalKey !== key) await extension('__keyNames', await workstationId(collection, key), { collection, key, name: originalKey });
         if (isArray && standardCollections.has(name) && handled.get(name)?.has(index)) continue;
         if (name === 'classes' && handled.get(name)?.has(index)) continue;
-        if (name === 'hw' && entry?.id && entry.cid && entry.st && typeof entry.st === 'object') {
-          // Existing inline grades remain the baseline for pre-upgrade workspaces.
-          // Each later student edit has an independent revision and sync history.
-          const metadataId = await workstationId('extension', collection, key);
-          const prior = existing.get(metadataId);
-          const inline = prior && !prior.deletedAt ? object(object(prior.data.value).st) : entry.st;
-          await extension(collection, key, { ...entry, st: inline }, relationLinks(entry));
+        if (name === 'hw' && entry?.id && entry.cid) {
+          const { st, ...assignment } = entry;
+          const statuses = object(st);
+          await extension(collection, key, assignment, relationLinks(entry));
           const known = persistedMarks.get(JSON.stringify([entry.cid, entry.id])) || new Set<string>();
-          for (const sid of new Set([...Object.keys(inline), ...Object.keys(entry.st), ...known])) {
-            const status = entry.st[sid] ?? null;
-            if (!isMark(status) || (!known.has(sid) && status === (inline[sid] ?? null))) continue;
+          for (const sid of new Set([...Object.keys(statuses), ...known])) {
+            const status = statuses[sid] ?? null;
+            // A cleared status must reach peers, including devices that were offline.
+            if (!isMark(status) || (status === null && !known.has(sid))) continue;
             await extension(MARK_COLLECTION, await workstationKey(MARK_COLLECTION, JSON.stringify([entry.cid, entry.id, sid])), { cid: entry.cid, aid: entry.id, sid, status },
               { ...relationLinks(entry), ...link(nativeStudentIds.get(sid), 'studentId') });
           }

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import type { Attachment, DesktopBridge, Entity, WorkbenchState } from '@classmemo/shared';
-import { workbenchToEntities } from '@classmemo/shared';
+import { workbenchToEntities, WORKBENCH_NAMESPACE, MARK_COLLECTION } from '@classmemo/shared';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -120,6 +120,29 @@ describe('workbench entity mapping', () => {
     }
   });
 
+  it('keeps list order separate from record edits across bulk insert, reorder and delete', async () => {
+    const db = new Database(), repo = await repository(db);
+    await repo.load(defaults());
+    const state = completeState();
+    await repo.save(state);
+    const before = db.rows.get('ob1');
+    const batch = Array.from({length:35}, (_,i) => ({
+      ...state.records[0], id:i ? 'extra' + i : '异'.repeat(200), text:'记录' + i,
+    }));
+    state.records.unshift(...batch);
+    await repo.save(state);
+    expect(db.rows.get('ob1')).toEqual(before);
+    expect((await repo.load(defaults())).records).toEqual(state.records);
+    state.records.reverse();
+    await repo.save(state);
+    expect(db.batches.at(-1)?.map(op => op.params.data.collection)).toEqual(['__order']);
+    expect((await repo.load(defaults())).records).toEqual(state.records);
+    state.records.splice(1,12);
+    await repo.save(state);
+    expect(db.rows.get('ob1')).toEqual(before);
+    expect((await repo.load(defaults())).records).toEqual(state.records);
+  });
+
   it('round trips upstream records without a whole-state entity and maps shared teaching data', async () => {
     const db = new Database(), repo = await repository(db);
     await repo.load(defaults());
@@ -166,6 +189,88 @@ describe('workbench entity mapping', () => {
     const updated = db.rows.get('todo1')!;
     expect(updated.data.done).toBe(true);
     for (const field of ['classId', 'studentId', 'dueAt']) expect(updated.data).not.toHaveProperty(field);
+  });
+
+  it('counts only the current exam columns while retaining feedback, wrong questions and archived rows', async () => {
+    const db = new Database(), repo = await repository(db);
+    await repo.load(defaults());
+    await repo.save(completeState());
+    const score = db.active('score')[0];
+    const feedback = { comment: '检查过程', reviewed: true, wrongQuestionIds: ['q1'] };
+    Object.assign(score.data, feedback);
+    score.revision++;
+    const state = await repo.load(defaults()), exam = state.exams[0];
+    const archived = clone(exam);
+    state.termArchiveData = { 'past:exams': [archived] };
+    // The workbench adds the total and keeps the old columns when switching format.
+    exam.parts = [{ name: '成绩', full: 100 }];
+    exam.scores.s1.成绩 = 85;
+    await repo.save(state);
+    expect(db.active('score')).toHaveLength(1);
+    expect(db.rows.get(score.id)?.data).toMatchObject({ score: 85, maxScore: 100, ...feedback });
+    const reopened = await repo.load(defaults());
+    expect(reopened.exams[0].scores.s1).toEqual(exam.scores.s1);
+    expect(reopened.termArchiveData['past:exams']).toEqual([archived]);
+    reopened.exams[0].scores.s1.成绩 = 0;
+    await repo.save(reopened);
+    expect(db.rows.get(score.id)?.data).toMatchObject({ score: 0, ...feedback });
+    reopened.exams[0].scores.s1.成绩 = null;
+    await repo.save(reopened);
+    expect(db.active('score')).toEqual([]);
+    const absent = await repo.load(defaults());
+    expect(absent.exams[0].scores.s1.成绩).toBeNull();
+    absent.exams[0].scores.s1.成绩 = 7;
+    await repo.save(absent);
+    expect(db.rows.get(score.id)?.data).toMatchObject({ score: 7, ...feedback });
+  });
+
+  it('never includes stale totals in split scores', async () => {
+    const db = new Database(), repo = await repository(db), state = completeState();
+    await repo.load(defaults());
+    state.exams[0].scores.s1 = { 成绩: 20, 选择: 5, 解答: 10 };
+    await repo.save(state);
+    expect(db.active('score').map(s => s.data)).toEqual([
+      expect.objectContaining({ assessmentId: 'exam1', score: 15 }),
+    ]);
+    const reopened = await repo.load(defaults());
+    expect(reopened.exams[0].scores.s1).toEqual(state.exams[0].scores.s1);
+  });
+
+  it('clears paper references on unlink and deletion without altering other assessment fields', async () => {
+    const db = new Database(), repo = await repository(db), state = completeState();
+    await repo.load(defaults());
+    await repo.save(state);
+    expect(db.rows.get('exam1')?.data.paperId).toBe('p1');
+    delete state.exams[0].paper;
+    await repo.save(state);
+    expect(db.rows.get('exam1')?.data).not.toHaveProperty('paperId');
+    const reopened = await repo.load(defaults());
+    expect(reopened.exams[0]).not.toHaveProperty('paper');
+    reopened.exams[0].paper = 'p1';
+    await repo.save(reopened);
+    reopened.papers = [];
+    await repo.save(reopened);
+    expect(db.rows.get('exam1')?.data).not.toHaveProperty('paperId');
+    expect(db.rows.get('exam1')?.data).not.toHaveProperty('upstream.value.paper');
+    const unlinked = await repo.load(defaults());
+    expect(unlinked.exams[0]).toEqual(state.exams[0]);
+  });
+
+  it('stores initial homework marks and clears as independent synced rows without rewriting the assignment', async () => {
+    const db = new Database(), repo = await repository(db);
+    await repo.load(defaults());
+    await repo.save(completeState());
+    const assignment = db.active('workstation').find(e => e.data.collection === 'hw')!;
+    const mark = db.active('workstation').find(e => e.data.collection === MARK_COLLECTION)!;
+    expect(assignment.data.value).not.toHaveProperty('st');
+    expect(mark.data.value).toEqual({ cid: 'c1', aid: 'hw1', sid: 's1', status: 'ok' });
+    const loaded = await repo.load(defaults());
+    expect(loaded.hw[0].st).toEqual({ s1: 'ok' });
+    delete loaded.hw[0].st.s1;
+    await repo.save(loaded);
+    expect(db.rows.get(mark.id)?.data.value).toMatchObject({ status: null });
+    expect(db.rows.get(assignment.id)?.revision).toBe(assignment.revision);
+    expect((await repo.load(defaults())).hw[0].st).toEqual({});
   });
 
   it('pages through existing entities, preserves multi-class students and protects all unreviewed questions', async () => {
@@ -586,6 +691,21 @@ describe('workbench entity mapping', () => {
       loaded.todos[0].text = 'SQLite 修改已保存';
       await repo.save(loaded);
       expect((await worker.request<{ items: Entity[] }>('entity.list', { kind: 'todo' })).items[0].data.content).toBe('SQLite 修改已保存');
+      const [score] = (await worker.request<{ items: Entity[] }>('entity.list', { kind: 'score' })).items;
+      const feedback = { comment: '审题细致', reviewed: true, wrongQuestionIds: ['q1'] };
+      await worker.request('entity.put', { kind: score.kind, id: score.id, expectedRevision: score.revision, data: { ...score.data, ...feedback } });
+      const edited = await repo.load(defaults());
+      edited.exams[0].parts = [{ name: '成绩', full: 100 }];
+      edited.exams[0].scores.s1.成绩 = 88;
+      edited.papers = [];
+      await repo.save(edited);
+      const saved = await worker.request<Entity>('entity.get', { id: score.id });
+      expect(saved.deletedAt).toBeFalsy();
+      expect(saved.data).toMatchObject({ score: 88, ...feedback });
+      expect((await worker.request<Entity>('entity.get', { id: 'exam1' })).data).not.toHaveProperty('paperId');
+      const reopened = await repo.load(defaults());
+      expect(reopened.exams[0]).not.toHaveProperty('paper');
+      expect(reopened.exams[0].scores.s1.成绩).toBe(88);
     } finally { await worker.stop(); await rm(dataDir, { recursive: true, force: true }); }
   });
 });

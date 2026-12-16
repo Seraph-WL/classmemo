@@ -2,18 +2,18 @@
    Keep the actual select, option, labels, keyboard navigation and change events. */
 select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) {
   --select-accent: #24625e;
-  --select-line: #c7d1cc;
-  --select-surface: #fcfdfb;
-  --select-ink: #253330;
+  --select-line: var(--control-stroke, #c7d1cc);
+  --select-surface: var(--control-surface, #fcfdfb);
+  --select-ink: var(--ink, #253330);
   --select-chevron: #53675f;
   --select-choice: #e5efea;
   box-sizing: border-box;
   min-inline-size: 0;
   max-inline-size: 100%;
-  min-block-size: 28px;
+  min-block-size: var(--select-height,28px);
   padding-inline: 11px 33px;
   border: 1px solid var(--select-line);
-  border-radius: 8px;
+  border-radius: var(--control-radius,8px);
   color: var(--select-ink);
   background-color: var(--select-surface);
   appearance: none;
@@ -181,7 +181,7 @@ select.ctx-chip.on {
 @media (prefers-color-scheme: dark) {
   select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) {
     --select-accent: #92cdbb; --select-ink: #e1ece6;
-    --select-surface: #292f2c; --select-line: #526159;
+    --select-surface: var(--control-surface,#292f2c); --select-line: var(--control-stroke,#526159);
     --select-chevron: #b2c5b9; --select-choice: #354b40;
   }
   select:not([multiple]):is(:not([size]), [size="0"], [size="1"]):is(:enabled:hover, :open),

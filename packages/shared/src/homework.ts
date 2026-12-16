@@ -70,15 +70,17 @@ export function markCounts(members: readonly { mark: Mark }[]) {
   for (const member of members) counts[member.mark || 'none']++;
   return counts;
 }
-export interface Assignment {
+interface AssignmentInfo {
   id: string;
   cid: string;
   title: string;
   date: string;
+}
+export interface Assignment extends AssignmentInfo {
   st: Record<string, Mark>;
 }
-export function homeworkData(entity: Entity): Assignment | undefined {
-  const value = entity.data.value as Assignment | undefined;
+export function homeworkData(entity: Entity): AssignmentInfo | undefined {
+  const value = entity.data.value as AssignmentInfo | undefined;
   return !entity.deletedAt &&
     entity.kind === 'workstation' &&
     entity.data.namespace === WORKBENCH_NAMESPACE &&
@@ -124,15 +126,15 @@ export async function allHomeworkRows(
   return rows;
 }
 export function projectHomework(
-  assignment: Assignment,
+  assignment: AssignmentInfo,
   cls: Entity,
   members: Entity[],
   marks: Entity[],
 ): HomeworkSnapshot {
-  const overrides = new Map<string, Entity>();
+  const marksByStudent = new Map<string, Entity>();
   for (const e of marks) {
     const m = markData(e);
-    if (m?.aid === assignment.id && m.cid === assignment.cid && e.data.classId === cls.id) overrides.set(m.sid, e);
+    if (m?.aid === assignment.id && m.cid === assignment.cid && e.data.classId === cls.id) marksByStudent.set(m.sid, e);
   }
   return {
     className: String(cls.data.name),
@@ -145,15 +147,14 @@ export function projectHomework(
       )
       .map((s) => {
         const id = workbenchRawId(s),
-          row = overrides.get(id);
-        const raw = row ? markData(row)!.status : assignment.st?.[id];
-        const mark = isMark(raw) ? raw : null;
+          row = marksByStudent.get(id);
+        const mark = row ? markData(row)!.status : null;
         return {
           id,
           name: String(s.data.name),
           no: String(s.data.number ?? ''),
           mark,
-          version: row?.changeId || (row ? 'rev-' + row.revision : 'base-' + (mark || 'none')),
+          version: row?.changeId || (row ? 'rev-' + row.revision : 'base-none'),
         };
       }),
   };

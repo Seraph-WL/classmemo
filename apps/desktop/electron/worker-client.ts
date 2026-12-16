@@ -14,6 +14,7 @@ export class WorkerClient {
   private pending = new Map<string, Pending>();
   private listeners = new Set<(event: AppEvent) => void>();
   private stopped = false;
+  restoreLocked = false;
   constructor(private readonly options: Options) {}
 
   get hasPendingRequests() { return this.pending.size > 0; }
@@ -87,13 +88,18 @@ export class WorkerClient {
     });
     try { await this.starting; } finally { this.starting = undefined; }
   }
-  async request<T = unknown>(method: string, params: Record<string, unknown> = {}, timeoutMs = this.options.timeoutMs ?? 180_000): Promise<T> {
+  async request<T = unknown>(method: string, params: Record<string, unknown> = {}, timeoutMs = this.options.timeoutMs ?? 180_000, sourceWindow?: number): Promise<T> {
     await this.start();
+    // Also pause background writers (homework and teacher collaboration) while
+    // the final rollback snapshot is being captured.
+    if (this.restoreLocked && !['workspace.backup', 'audio.stop', 'audio.status', 'tasks.list', 'sync.status'].includes(method)) {
+      throw Error('正在恢复完整备份，请稍后再试。');
+    }
     const child = this.child;
     if (!child) throw new Error('原生服务尚未就绪。');
     if (this.pending.size >= 128) throw new Error('正在处理的任务较多，请稍后重试。');
     const id = randomUUID();
-    const frame = JSON.stringify({ jsonrpc: '2.0', id, method, params });
+    const frame = JSON.stringify({ jsonrpc: '2.0', id, method, params, sourceWindow });
     if (Buffer.byteLength(frame) > MAX_FRAME_BYTES) throw new Error('请求内容过大，请拆分操作或通过附件导入。');
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => { this.pending.delete(id); reject(new Error('操作超时。原始数据已保留，可稍后查看任务状态。')); }, timeoutMs);

@@ -3,7 +3,7 @@ import type { AppEvent, Attachment } from './domain';
 import type { ClassroomSnapshot } from './classroom';
 
 export const RPC_METHODS = [
-  'system.info', 'workspace.summary', 'workspace.demo', 'workspace.importLegacy', 'workspace.backup',
+  'system.info', 'workspace.summary', 'workspace.demo', 'workspace.backup',
   'entity.list', 'entity.get', 'entity.put', 'entity.delete', 'entity.restore', 'entity.batch',
   'attachments.import', 'attachments.list',
   'providers.list', 'providers.save', 'providers.delete', 'providers.test', 'providers.models',
@@ -39,7 +39,8 @@ export interface DesktopBridge {
   subscribe(listener: (event: AppEvent) => void): () => void;
   importPhotos?(context: RecordingImportContext, retryToken?: string): Promise<RecordingImportResult>;
   importRecordings?(context: RecordingImportContext, retryToken?: string): Promise<RecordingImportResult>;
-  pickFiles(kind: 'audio' | 'image' | 'document' | 'question-bank' | 'pdf' | 'legacy'): Promise<Attachment[]>;
+  restoreBackup?(): Promise<{ cancelled: boolean }>;
+  pickFiles(kind: 'audio' | 'image' | 'document' | 'question-bank' | 'pdf'): Promise<Attachment[]>;
   pickCornerFiles?(): Promise<{ files: Attachment[]; issues: string[] }>;
   readCornerText?(id: string): Promise<string>;
   readQuestionBank?(id: string): Promise<string>;

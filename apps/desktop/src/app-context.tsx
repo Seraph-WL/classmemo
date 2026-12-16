@@ -21,7 +21,6 @@ import type {
 } from "@classmemo/shared";
 import { errorMessage, putEntity, request } from "./api";
 import { Button, Dialog, IconButton } from "./components/ui";
-import { LegacyImportReport, parseLegacyImportResult, type LegacyImportResult } from "./components/LegacyImportReport";
 import { setWorkspaceDirty } from "./workstation/dirty";
 
 export type Page =
@@ -38,6 +37,7 @@ export type Page =
   | "courseware"
   | "settings";
 export interface Route {
+  lessonSlot?: Partial<import("@classmemo/shared").LessonData>;
   page: Page;
   material?: import("./resources/model").ResourceSelection;
   id?: string;
@@ -73,7 +73,6 @@ interface AppContextValue {
   sync?: SyncStatus;
   audio: { state: string; recordId?: string; error?: string };
   connectionError: string;
-  legacyImport?: LegacyImportResult;
   revision: number;
   refresh: () => void;
   toast: (message: string, tone?: "success" | "error") => void;
@@ -121,10 +120,6 @@ export function AppProvider({ children, initialRoute = { page: "today" } }: { ch
     error?: string;
   }>({ state: "idle" });
   const [connectionError, setConnectionError] = useState("");
-  const [legacyImport, setLegacyImport] = useState<LegacyImportResult | undefined>(() => {
-    try { return parseLegacyImportResult(JSON.parse(localStorage.getItem("classmemo.lastLegacyImport") || "null")); } catch { return undefined; }
-  });
-  const [showLegacyImport, setShowLegacyImport] = useState(false);
   const [revision, setRevision] = useState(0);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const toastIds = useRef(0);
@@ -301,15 +296,6 @@ export function AppProvider({ children, initialRoute = { page: "today" } }: { ch
           String(event.message || event.error || "原生操作未完成，请重试。"),
           "error",
         );
-      if (event.type === "legacy.imported") {
-        refresh();
-        const report = parseLegacyImportResult(event.result);
-        if (report) {
-          setLegacyImport(report);
-          setShowLegacyImport(true);
-          try { localStorage.setItem("classmemo.lastLegacyImport", JSON.stringify(report)); } catch {}
-        } else toast("旧版数据已导入，但结果摘要无法显示，请检查工作空间。", "error");
-      }
       listeners.current.forEach((listener) => listener(event));
     });
     const preventUnload = (event: BeforeUnloadEvent) => {
@@ -370,7 +356,6 @@ export function AppProvider({ children, initialRoute = { page: "today" } }: { ch
         sync,
         audio,
         connectionError,
-        legacyImport,
         revision,
         refresh,
         toast,
@@ -382,7 +367,6 @@ export function AppProvider({ children, initialRoute = { page: "today" } }: { ch
       }}
     >
       {children}
-      {showLegacyImport && legacyImport && <Dialog title="旧版数据导入结果" onClose={() => setShowLegacyImport(false)} footer={<Button tone="primary" onClick={() => setShowLegacyImport(false)}>我已查看</Button>}><LegacyImportReport result={legacyImport} /></Dialog>}
       <div className="toast-stack" aria-live="polite">
         {toasts.map((item) => (
           <div

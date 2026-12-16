@@ -74,6 +74,24 @@ it("keeps classmates separate and does not complete an observation when opened o
   await screen.findByRole("button", { name: /解释了第二种解法/ });
 });
 
+it("separates observations to package from saved files waiting for a receipt and opens pending items first", async () => {
+  const row = { ...item, membershipId: membership.id, eventId: "event-1", reason: "" };
+  setup(() => ({ ...empty, memberships: [membership], outbox: [
+    { ...row, status: "delivered" },
+    { ...row, id: "sent", eventId: "event-2", status: "queued", packageSaved: true },
+    { ...row, id: "new", eventId: "event-3", status: "queued" },
+  ] }));
+  render(<CollaborationInbox allClasses collapsible />);
+  const guide = within(await screen.findByRole("region", { name: "离线协作包" }));
+  expect(guide.getByText("收发协作包").closest("li")?.getAttribute("aria-current")).toBe("step");
+  fireEvent.click(guide.getByRole("button", { name: "1 条观察待打包 · 1 条待回执" }));
+  expect(screen.getByRole("tab", { name: "已发送" }).getAttribute("aria-selected")).toBe("true");
+  const rows = screen.getAllByRole("button", { name: /小文/ });
+  expect(rows).toHaveLength(3);
+  expect(rows[0].textContent).toContain("待发送");
+  expect(rows[1].textContent).toContain("已导出，待回执");
+});
+
 it("binds a private invitation to the chosen local class", async () => {
   let state = empty;
   const call = setup(q => { if (q.op === "inspect") return { ...empty, invitationScope: membership }; if (q.op === "join") state = { ...empty, memberships: [membership] }; return state; });

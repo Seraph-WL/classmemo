@@ -8,9 +8,11 @@ import type { AppEvent, Attachment, Entity, PaperData, QuestionData } from '@cla
 import { HomeworkHost } from './homework-host';
 import { enrollmentFilename } from './homework-service';
 import { DesktopTeacherCollaboration } from './teacher-collaboration';
+import { teacherFileDialogs } from './teacher-file-dialogs';
 import { enrollmentPath, openHomeworkTerminal, terminalIPC } from './homework-terminal';
 import { ClassroomWindow } from './classroom-window';
 import { WorkerClient } from './worker-client';
+import { activeWorkspace, restoreWorkspace } from './restore-workspace';
 import { createRecordFileImporter, photoExtensions, recordingExtensions } from './recorder-import';
 import { autoUpdater } from 'electron-updater';
 import { createQuickNote } from './quick-note';
@@ -58,6 +60,7 @@ app.on('open-file', (event, path) => {
   if (initialReady) openEnrollment(path); else startupEnrollment = path;
 });
 let quitting = false;
+let restoring = false;
 let hasUnsavedChanges = false;
 let appUrl = '';
 let worker: WorkerClient;
@@ -99,7 +102,7 @@ function runSync() {
 function scheduleSync(delay = 4_000) {
   clearTimeout(syncTimer);
   syncTimer = setTimeout(async () => {
-    if (quitting || updates?.installing) return;
+    if (quitting || worker.restoreLocked || updates?.installing) return;
     try {
       const status = await worker.request<{ enabled: boolean }>('sync.status');
       if (!status.enabled || quitting || updates?.installing) return;
@@ -122,6 +125,7 @@ function showWindow() {
 }
 function trusted(event: Electron.IpcMainInvokeEvent, allowDuringUpdate = false) {
   if (!window || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame || !isTrustedSender(event.senderFrame.url, appUrl)) throw new Error('请求来源无效。');
+  if (worker?.restoreLocked) throw Error('正在恢复完整备份。');
   if (!allowDuringUpdate && updates?.installing) throw Error('正在准备重启更新。');
 }
 function nativeWorkerPath() {
@@ -270,6 +274,20 @@ async function printDocument(input: unknown) {
   try {
     await printWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(document.html)}`);
     await printWindow.webContents.executeJavaScript('Promise.all([document.fonts.ready, ...Array.from(document.images).map(image => image.complete ? Promise.resolve() : new Promise(resolve => { image.onload = resolve; image.onerror = resolve; }))])');
+    if (document.html.includes('<main class="class-slips">')) {
+      // Size each class slip against the same loaded fonts and A4 margins
+      // that printToPDF will use. Never truncate or spill a long result.
+      const fits = await printWindow.webContents.executeJavaScript(`(() => {
+        const pages = Array.from(document.querySelectorAll('.class-slips > .slip'));
+        const maxHeight = 260 * 96 / 25.4;
+        const heights = pages.map(page => page.getBoundingClientRect().height);
+        pages.forEach((page, i) => {
+          if (heights[i] > maxHeight) page.style.zoom = String(Math.max(.7, (maxHeight - 1) / heights[i]));
+        });
+        return pages.length > 0 && pages.every(page => page.getBoundingClientRect().height <= maxHeight);
+      })()`);
+      if (!fits) throw new Error('有反馈条内容过长，无法每人一页。请精简考试或分项名称后重试。');
+    }
     if (document.format === 'print') {
       return await new Promise<{ cancelled: boolean }>((resolvePrint, reject) => printWindow.webContents.print({ printBackground: true }, (success, reason) => success ? resolvePrint({ cancelled: false }) : /cancel/i.test(reason) ? resolvePrint({ cancelled: true }) : reject(new Error(reason || '打印失败。'))));
     }
@@ -289,8 +307,9 @@ async function ready() {
     openEnrollment(startupEnrollment);
     return;
   }
-  const dataDir = process.env.CLASSMEMO_DATA_DIR || join(app.getPath('userData'), 'workspace');
-  await mkdir(dataDir, { recursive: true });
+  const dataRoot = resolve(process.env.CLASSMEMO_DATA_DIR || join(app.getPath('userData'), 'workspace'));
+  await mkdir(dataRoot, { recursive: true });
+  const { dataDir, rollback } = activeWorkspace(dataRoot);
   worker = new WorkerClient({ command: nativeWorkerPath(), dataDir, env: { ...process.env, ...(ffmpegPath ? { CLASSMEMO_FFMPEG: ffmpegPath.replace('app.asar', 'app.asar.unpacked') } : {}) } });
   // On macOS isSupported() creates Electron's notification presenter, which requests
   // OS authorization. Opening the app or inspecting settings must not prompt.
@@ -323,7 +342,7 @@ async function ready() {
   teacherCollaboration = new DesktopTeacherCollaboration(dataDir, worker);
   ipcMain.handle('classmemo:teacher-collaboration', (event, input) => {
     trusted(event);
-    return teacherCollaboration!.handle(input);
+    return teacherCollaboration!.handle(input, teacherFileDialogs(window!));
   });
   powerMonitor.on('resume', () => teacherCollaboration?.retry());
   homeworkHost = new HomeworkHost(dataDir, worker);
@@ -333,13 +352,14 @@ async function ready() {
   const suffix = process.platform === 'win32' ? '.exe' : process.platform === 'darwin' ? '.zip' :
     process.env.APPIMAGE ? '.AppImage' : existsSync(packageType) && readFileSync(packageType, 'utf8').trim() === 'deb' ? '.deb' : undefined;
   const engine = app.isPackaged && suffix && existsSync(join(process.resourcesPath, 'app-update.yml')) ? autoUpdater : undefined;
+  const prepareRestart = async () => {
+    const [audio, tasks, sync] = await Promise.all([
+      worker.request<{state:string}>('audio.status'), worker.request<Task[]>('tasks.list'), worker.request<SyncStatus>('sync.status'),
+    ]);
+    return restartBlocker(hasUnsavedChanges, printing || worker.hasPendingRequests, audio.state, tasks, syncPromise ? 'syncing' : sync.status, classroom?.isPresenting);
+  };
   updates = new DesktopUpdates(app.getVersion(), engine, '-' + process.arch + suffix,
-    async () => {
-      const [audio, tasks, sync] = await Promise.all([
-        worker.request<{state:string}>('audio.status'), worker.request<Task[]>('tasks.list'), worker.request<SyncStatus>('sync.status'),
-      ]);
-      return restartBlocker(hasUnsavedChanges, printing || worker.hasPendingRequests, audio.state, tasks, syncPromise ? 'syncing' : sync.status, classroom?.isPresenting);
-    }, locked => {
+    prepareRestart, locked => {
       if (window && !window.isDestroyed()) window.setEnabled(!locked);
     }, version => send({ type: 'desktop.update-version', version }),
     app.isPackaged && JSON.parse(readFileSync(join(app.getAppPath(), 'package.json'), 'utf8')).classmemoBuild === 'preview',
@@ -364,7 +384,12 @@ async function ready() {
     }
     return {cancelled:false};
   });
-  worker.onEvent(event => { send(event); if (event.type === 'entity.changed' && !syncPromise) scheduleSync(); });
+  worker.onEvent(event => {
+    if (event.type !== 'entity.changed') { send(event); return; }
+    const { sourceWindow, ...change } = event;
+    send({ ...change, fromThisWindow: sourceWindow !== undefined && sourceWindow === window?.webContents.id });
+    if (!syncPromise) scheduleSync();
+  });
   protocol.handle('classmemo', async request => {
     try {
       const url = new URL(request.url), id = decodeURIComponent(url.pathname.slice(1));
@@ -378,6 +403,37 @@ async function ready() {
       headers.set('Content-Security-Policy', "default-src 'none'; sandbox");
       return new Response(request.method === 'HEAD' ? null : response.body, { status: response.status, headers });
     } catch { return new Response('附件不可用', { status: 404 }); }
+  });
+  ipcMain.handle('classmemo:restore-backup', async event => {
+    trusted(event);
+    if (restoring || quitting) throw Error('正在恢复或退出工作台。');
+    restoring = true;
+    const owner = window!;
+    try {
+      const target = await dialog.showOpenDialog(owner, {
+        title: '选择包含 backup.json 的完整备份文件夹', properties: ['openDirectory'], defaultPath: rollback,
+      });
+      if (target.canceled || !target.filePaths[0]) return { cancelled: true };
+      return await restoreWorkspace(target.filePaths[0], {
+        root: dataRoot, worker,
+        confirm: async options => {
+          trusted(event);
+          return (await dialog.showMessageBox(owner, options)).response === 1;
+        },
+        lock: locked => {
+          if (locked) trusted(event);
+          if (!owner.isDestroyed()) owner.setEnabled(!locked);
+          worker.restoreLocked = locked;
+        },
+        check: async () => {
+          const reason = await prepareRestart();
+          if (reason) throw Error(reason);
+          if (quitting || owner.isDestroyed() || updates?.installing) throw Error('工作台正在关闭。');
+          if (BrowserWindow.getAllWindows().some(other => other !== owner)) throw Error('请先保存并关闭随手记及其他窗口。');
+        },
+        restart: () => { app.relaunch(); app.quit(); },
+      });
+    } finally { restoring = false; }
   });
   ipcMain.handle('classmemo:request', async (event, method, params = {}) => {
     trusted(event); assertRendererRequest(method, params);
@@ -393,7 +449,7 @@ async function ready() {
       await requireRecordingAccess();
       trusted(event);
     }
-    const result = await worker.request(method, params);
+    const result = await worker.request(method, params, undefined, event.sender.id);
     if (method === 'sync.configure') scheduleSync(1_000);
     return result;
   });
@@ -416,24 +472,26 @@ async function ready() {
   }, 'photo');
   ipcMain.handle('classmemo:import-photos', (event, context, retryToken) => {
     trusted(event);
-    return importPhotos(context, retryToken);
+    return importPhotos(context, retryToken, event.sender.id);
   });
   ipcMain.handle('classmemo:import-recordings', (event, context, retryToken) => {
     trusted(event);
-    return importRecordings(context, retryToken);
+    return importRecordings(context, retryToken, event.sender.id);
   });
   ipcMain.handle('classmemo:pick-files', async (event, kind: string) => {
     trusted(event);
-    const extensions: Record<string, string[]> = { audio: recordingExtensions, image: ['png', 'jpg', 'jpeg', 'webp', 'bmp'], pdf: ['pdf'], 'question-bank': ['json','csv'], document: ['pdf', 'docx', 'txt', 'md', 'png', 'jpg', 'jpeg', 'webp'], legacy: ['db', 'sqlite', 'sqlite3'] };
+    const extensions: Record<string, string[]> = { audio: recordingExtensions, image: ['png', 'jpg', 'jpeg', 'webp', 'bmp'], pdf: ['pdf'], 'question-bank': ['json','csv'], document: ['pdf', 'docx', 'txt', 'md', 'png', 'jpg', 'jpeg', 'webp'] };
     extensions.corner = cornerExtensions;
     if (!Object.hasOwn(extensions, kind)) throw new Error('文件类型无效。');
-    const result = await dialog.showOpenDialog(window!, { title: kind === 'legacy' ? '导入旧版 ClassMemo 数据库' : '选择教学资料', properties: ['openFile', ...(kind === 'legacy' ? [] : ['multiSelections' as const])], filters: [{ name: '支持的文件', extensions: extensions[kind] }] });
+    const result = await dialog.showOpenDialog(window!, {
+      title: '选择教学资料', properties: ['openFile', 'multiSelections'],
+      filters: [{ name: '支持的文件', extensions: extensions[kind] }],
+    });
     if (result.canceled) return kind === 'corner' ? { files: [], issues: [] } : [];
     const attachments: Attachment[] = [];
     const issues: string[] = [];
     for (const path of result.filePaths) {
-      if (kind === 'legacy') { const result = await worker.request('workspace.importLegacy', { path }); send({ type: 'legacy.imported', result }); }
-      else if (kind === 'corner') {
+      if (kind === 'corner') {
         const name = basename(path);
         if (!cornerFileFormat(name)) { issues.push(name + '：不支持此格式'); continue; }
         try { attachments.push(await worker.request<Attachment>('attachments.import', { path })); }
@@ -529,7 +587,7 @@ async function ready() {
     if (classroom?.coversDisplay(target.getBounds())) throw Error('当前屏幕正在全屏向学生展示。结束全屏后即可随手记。');
   });
   async function openQuickNote() {
-    if (quitting || updates?.installing || !window || window.isDestroyed()) throw Error('工作台正在关闭，暂时无法打开随手记。');
+    if (quitting || worker.restoreLocked || updates?.installing || !window || window.isDestroyed()) throw Error('工作台正在关闭，暂时无法打开随手记。');
     await quickNote(window);
   }
   const quickFromSystem = () => {

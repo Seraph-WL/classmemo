@@ -91,14 +91,14 @@ export function ReminderSettings() {
     {feedback && !error && !state?.error && <small role="status">{feedback}</small>}
     {prefs && <fieldset className="cm-reminder-options" disabled={busy || !state.supported}>
       <div className="cm-reminder-setting">
-        <label className="cm-reminder-toggle"><input type="checkbox" checked={prefs.todos} onChange={e => void save({ todos: e.target.checked })}/>待办到期提醒</label>
+        <label className="cm-reminder-toggle cm-switch-label"><input type="checkbox" className="cm-switch-input" checked={prefs.todos} onChange={e => void save({ todos: e.target.checked })}/>待办到期提醒</label>
         <small>只提醒有截止日期的未完成待办。</small>
         {prefs.todos && <label className="cm-reminder-value">仅设日期时的提醒时间
           <input type="time" required value={prefs.todoTime} onChange={e => { if (/^([01]\d|2[0-3]):[0-5]\d$/.test(e.target.value)) void save({ todoTime: e.target.value }); }}/>
         </label>}
       </div>
       <div className="cm-reminder-setting">
-        <label className="cm-reminder-toggle"><input type="checkbox" checked={prefs.lessons} onChange={e => void save({ lessons: e.target.checked })}/>课前提醒</label>
+        <label className="cm-reminder-toggle cm-switch-label"><input type="checkbox" className="cm-switch-input" checked={prefs.lessons} onChange={e => void save({ lessons: e.target.checked })}/>课前提醒</label>
         <small>跟随我的课表，调课和停课后自动调整。</small>
         {prefs.lessons && <label className="cm-reminder-value">提醒时间
           <select value={prefs.leadMinutes} onChange={e => void save({ leadMinutes: Number(e.target.value) })}>

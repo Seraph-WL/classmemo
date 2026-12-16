@@ -1,3 +1,5 @@
+import { observationPrompt } from "../model-prompts";
+import { PromptActions } from "../components/PromptActions";
 import { assistantSvg, emptyRecordListTitle, recordStatusLabel } from "@classmemo/shared";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -103,7 +105,7 @@ export function RecordsPage() {
     if (app.route.action === "new") setEditor("new");
     if (app.route.action === "record") setRecordingSetup(true);
   }, [app.route]);
-  useLinkedEntity<RecordData>(app.route.id, setEditor, ["record"]);
+  useLinkedEntity<RecordData>(app.route.id, item => setEditor(current => current ?? item), ["record"]);
   const remove = async (item: Entity<RecordData>) => {
     if (
       !(await app.confirm({
@@ -168,7 +170,21 @@ export function RecordsPage() {
           value={filter}
           onChange={setFilter}
         />
-        {!app.route.studentId && app.classes.length > 0 && <ClassSelect label="筛选班级" allLabel="全部班级" value={app.selectedClassId} onChange={app.setSelectedClassId} />}
+        {!app.route.studentId && app.classes.length > 0 && (
+          <select
+            className="todo-class-filter"
+            aria-label="筛选班级"
+            value={app.selectedClassId}
+            onChange={(event) => app.setSelectedClassId(event.target.value)}
+          >
+            <option value="">全部班级</option>
+            {app.classes.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.data.name}
+              </option>
+            ))}
+          </select>
+        )}
         <ObservationTagFilter inputRef={tagInput} value={tag} onChange={setTag} />
         <SearchField inputRef={searchInput}
           label="搜索记录"
@@ -273,6 +289,7 @@ export function RecordsPage() {
       </Panel>
       {editor && (
         <RecordEditor
+          key={editor === "new" ? "new" : editor.id}
           original={editor === "new" ? undefined : editor}
           onClose={() => setEditor(null)}
         />
@@ -312,10 +329,12 @@ export function mergeRecordEdit(base: RecordData, edit: RecordData, latest: Reco
 }
 
 export function RecordEditor({
+  onArchived,
   original,
   onClose,
 }: {
   original?: Entity<RecordData>;
+  onArchived?: () => void;
   onClose: () => void;
 }) {
   const app = useApp();
@@ -331,6 +350,7 @@ export function RecordEditor({
   const [initial] = useState(original?.data || blank);
   const [data, setData] = useState<RecordData>(initial);
   const [providerId, setProviderId] = useState("");
+  const canOrganize = app.providers.some(p => p.enabled && p.capabilities.includes("text"));
   const [asrProviderId, setAsrProviderId] = useState("");
   const observations = data.observationDraft?.observations || [];
   const organizeSummary = data.observationDraft?.summary;
@@ -449,6 +469,7 @@ export function RecordEditor({
       app.toast(
         `已归档 ${result.events.length} 条观察、${result.todos.length} 项跟进`,
       );
+      onArchived?.();
     }
   };
   const reloadRecord = async () => {
@@ -498,7 +519,7 @@ export function RecordEditor({
       subtitle={
         entity
           ? `本地保存 · ${displayDate(entity.updatedAt, true)}`
-          : "未配置模型也能保存文字，稍后再整理。"
+          : "保存后可以继续补充观察。"
       }
       wide
       onClose={() => void close()}
@@ -508,13 +529,14 @@ export function RecordEditor({
           <span className="footer-note">
             {data.status === "confirmed"
               ? "已归档"
-              : "AI 整理结果需要教师确认"}
+              : canOrganize ? "AI 整理结果需要教师确认" : "记录保存在本机"}
           </span>
           <Button onClick={() => void close()}>关闭</Button>
           <Button
             tone="primary"
             icon={Save}
             busy={op.busy}
+            disabled={!!original && !dirty}
             onClick={() => void save()}
           >
             保存记录
@@ -595,12 +617,14 @@ export function RecordEditor({
         </>
       ) : (
         <>
-          <div className="split-fields mt">
-            <ProviderSelect
-              capability="text"
-              value={providerId}
-              onChange={setProviderId}
-            />
+          <div className={canOrganize ? "split-fields mt" : "record-actions mt"}>
+            {canOrganize && (
+              <ProviderSelect
+                capability="text"
+                value={providerId}
+                onChange={setProviderId}
+              />
+            )}
             <Button
               icon={Plus}
               onClick={() =>
@@ -609,14 +633,18 @@ export function RecordEditor({
             >
               手动添加观察
             </Button>
-            <Button
+            {canOrganize && <Button
               tone="soft"
               icon={Sparkles}
               busy={op.busy}
               onClick={() => void organize()}
             >
               AI 整理
-            </Button>
+            </Button>}
+            <div className={canOrganize ? "button-group full" : "button-group record-ai-options"}>
+              {!canOrganize && <span>未配置文本模型</span>}
+              <PromptActions configureLabel={canOrganize ? undefined : "去配置"} disabled={op.busy} failed={!!op.error} prompt={() => observationPrompt(data.text || data.transcript || "")}/>
+            </div>
           </div>
           {observations.length > 0 && (
             <section className="mt">

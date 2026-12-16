@@ -21,7 +21,7 @@ export function createRecordFileImporter(worker: Pick<WorkerClient, 'request'>, 
   const extensions = photo ? photoExtensions : recordingExtensions;
   let retry: { token: string; paths: string[]; context: RecordingImportContext } | undefined;
   let busy = false;
-  return async function importFiles(context: RecordingImportContext = {}, retryToken?: string): Promise<RecordingImportResult> {
+  return async function importFiles(context: RecordingImportContext = {}, retryToken?: string, sourceWindow?: number): Promise<RecordingImportResult> {
     if (busy) throw Error('上一批' + label + '仍在保存。');
     busy = true;
     try {
@@ -40,7 +40,7 @@ export function createRecordFileImporter(worker: Pick<WorkerClient, 'request'>, 
       for (const path of paths) {
         try {
           if (!extensions.includes(extname(path).toLowerCase().slice(1))) throw Error(photo ? '请将照片导出为 JPG 或 PNG 后再导入。' : '此文件的格式不支持，请选择音频文件。');
-          rows.push(await worker.request<RecordingImportRow>(photo ? 'internal.importPhoto' : 'internal.importRecording', { path, ...scope }, 300_000));
+          rows.push(await worker.request<RecordingImportRow>(photo ? 'internal.importPhoto' : 'internal.importRecording', { path, ...scope }, 300_000, sourceWindow));
         } catch (error) {
           rows.push({name:basename(path), state:'failed', error:importError(error, photo)});
           failed.push(path);

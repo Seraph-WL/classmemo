@@ -29,29 +29,6 @@ export function workspaceTemplates(row: Entity | null): OrganizeTemplates {
   if (row.kind !== 'workstation' || row.data.collection !== templateCollection) throw Error('工作空间整理模板配置类型有误。');
   return validateTemplates(row.data.value);
 }
-export function importLegacyTemplates(raw: unknown, current: OrganizeTemplates): OrganizeTemplates {
-  const llm = (raw as {llm?:{templates?: unknown; active_template_id?: string}} | null)?.llm;
-  const incoming = validateTemplates({templates:llm?.templates, activeId:llm?.active_template_id || 'classroom'});
-  const merged = current.templates.map(t => ({...t}));
-  let activeId = current.activeId;
-  for (const template of incoming.templates) {
-    const index = merged.findIndex(t => t.id === template.id);
-    const original = defaults.templates.find(t => t.id === template.id);
-    let id = template.id;
-    if (index < 0) merged.push(template);
-    else if (original && merged[index].body === original.body && merged[index].name === original.name) merged[index] = template;
-    else if (merged[index].name !== template.name || merged[index].body !== template.body) {
-      let n = 1;
-      id = template.id + '-legacy-' + n;
-      while (merged.some(t => t.id === id && (t.name !== template.name || t.body !== template.body))) {
-        id = template.id + '-legacy-' + ++n;
-      }
-      if (!merged.some(t => t.id === id)) merged.push({...template, id});
-    }
-    if (template.id === incoming.activeId) activeId = id;
-  }
-  return validateTemplates({templates: merged, activeId});
-}
 export function removeOrganizeTemplate(config: OrganizeTemplates, id: string): OrganizeTemplates {
   if (isBuiltinTemplate(id)) throw Error('内置模板需要保留。');
   const templates = config.templates.filter(t => t.id !== id);

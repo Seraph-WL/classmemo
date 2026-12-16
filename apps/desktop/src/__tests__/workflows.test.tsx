@@ -334,8 +334,10 @@ describe("teacher workbench workflows", () => {
     await user.click(
       await screen.findByRole("button", { name: "打开记录：课堂记录" }),
     );
-    await user.click(screen.getByRole("button", { name: "AI 整理" }));
-    expect(await screen.findByText(/尚未配置文本模型/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "AI 整理" })).toBeNull();
+    expect(screen.getByText("未配置文本模型")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "复制脱敏提示词" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "去配置" })).toBeTruthy();
     expect(
       fixture.entities.find((e) => e.kind === "record")?.data.status,
     ).not.toBe("confirmed");
@@ -399,23 +401,22 @@ describe("teacher workbench workflows", () => {
     expect(fixture.entities.find(item => item.id === record.id)?.data.text).toBe("已转写部分，教师已校正");
   });
 
-  it("shows and retains migration warnings after importing legacy data", async () => {
+  it("keeps a single complete backup and restore path separate from example data", async () => {
     const user = userEvent.setup();
     render(<App />);
-    await screen.findByRole("heading", { name: "今日工作台" });
-    await act(async () => fixture.emit({ type: "legacy.imported", result: { imported: 4, skipped: 2, preservedCandidates: 1, backupPath: "/safe/legacy-backup.sqlite", warnings: ["旧记录 7 的音频已不存在，原文已保留"] } }));
-    const summary = await screen.findByRole("dialog", { name: "旧版数据导入结果" });
-    expect(within(summary).getByText("旧记录 7 的音频已不存在，原文已保留")).toBeTruthy();
-    expect(within(summary).getByText("/safe/legacy-backup.sqlite")).toBeTruthy();
-    await user.click(within(summary).getByRole("button", { name: "我已查看" }));
-    await user.click(screen.getByRole("button", { name: "设置" }));
+    await user.click(await screen.findByRole("button", { name: "设置" }));
     await user.click(screen.getByRole("tab", { name: "数据与备份" }));
-    expect(await screen.findByText("旧记录 7 的音频已不存在，原文已保留")).toBeTruthy();
-    expect(localStorage.getItem("classmemo.lastLegacyImport")).toContain("legacy-backup.sqlite");
+    expect(await screen.findByRole("button", { name: "导出完整备份" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "恢复完整备份" })).toBeTruthy();
+    expect(screen.queryByText(/选择旧版数据库|旧版数据导入|JSON 交换/)).toBeNull();
+    await user.click(screen.getByText("管理示例数据"));
+    expect(screen.getByRole("button", { name: "添加示例数据" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "移除示例数据" })).toBeTruthy();
   });
 
   it("lets the teacher edit AI observations before confirming evidence and followups", async () => {
     fixture.organizeAvailable = true;
+    fixture.providers = [{id:"text",name:"测试文本模型",enabled:true,protocol:"ollama",location:"local",capabilities:["text"],defaults:["text"]}];
     const record = await fixture.bridge.request<Entity>("entity.put", {
       kind: "record",
       data: {

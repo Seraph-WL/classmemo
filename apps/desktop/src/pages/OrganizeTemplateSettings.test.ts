@@ -1,18 +1,21 @@
 import { expect, it } from 'vitest';
-import { defaultOrganizeTemplates, importLegacyTemplates, removeOrganizeTemplate, templateWrite, validateTemplates } from '@classmemo/shared';
+import { defaultOrganizeTemplates, removeOrganizeTemplate, templateWrite, validateTemplates, workspaceTemplates } from '@classmemo/shared';
 
-it('keeps both versions of a conflicting legacy template and activates the imported version once',()=>{
-  const current=defaultOrganizeTemplates();current.templates[0].body='已保存的新要求';
-  const original={llm:{active_template_id:'classroom',templates:[{id:'classroom',name:'课堂观察',body:'历史模板正文',builtin:true}],api_key:'secret'}};
-  const result=importLegacyTemplates(original,current);
-  expect(result.templates.find(t=>t.id==='classroom')?.body).toBe('已保存的新要求');
-  expect(result.templates.find(t=>t.id===result.activeId)?.body).toBe('历史模板正文');
-  expect(importLegacyTemplates(original,result)).toEqual(result);
-  expect(JSON.stringify(result)).not.toContain('secret');
-  expect(removeOrganizeTemplate(result,result.activeId).activeId).toBe('classroom');
-  expect(()=>removeOrganizeTemplate(result,'classroom')).toThrow('内置');
-  expect(()=>validateTemplates({activeId:'missing',templates:result.templates})).toThrow('启用');
-  expect(templateWrite(result,null).params).toHaveProperty('expectedRevision',0);
+it('saves the selected template, validates its ID and preserves the built-in fallback', () => {
+  const config = defaultOrganizeTemplates();
+  const custom = {id:'process', name:'过程观察', body:'重点提取说明理由时引用的证据。'};
+  const next = {activeId:custom.id, templates:[...config.templates, custom]};
+  const write = templateWrite(next, null);
+  expect(write.method).toBe('entity.put');
+  if (write.method !== 'entity.put') throw Error('Expected a new template row');
+  expect(write.params.expectedRevision).toBe(0);
+  const row = {id:write.params.id, kind:'workstation' as const, revision:1, updatedAt:'', data:write.params.data};
+  expect(workspaceTemplates(row)).toEqual(next);
+  expect(templateWrite(next, row).params).toHaveProperty('expectedRevision', 1);
+  expect(removeOrganizeTemplate(next, custom.id)).toEqual(config);
+  expect(() => removeOrganizeTemplate(config, config.activeId)).toThrow('内置');
+  expect(() => validateTemplates({...next, activeId:'missing'})).toThrow('启用');
+  expect(() => validateTemplates({...next, templates:[custom, custom]})).toThrow('唯一编号');
 });
 
 it('deletes from existing custom-only workspaces and restores shipped templates only when the last one is removed',()=>{

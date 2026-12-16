@@ -1,5 +1,6 @@
 /** Private teacher desktop contract. Projection and homework terminals have separate preloads. */
 export interface TeacherMember {
+  offline?: boolean;
   id: string;
   classId: string;
   className: string;
@@ -32,6 +33,7 @@ export interface TeacherInboxItem {
 }
 
 export interface TeacherMembership {
+  offline?: boolean;
   id: string;
   localClassId: string;
   classId: string;
@@ -46,6 +48,7 @@ export interface TeacherMembership {
 }
 
 export interface TeacherOutgoing {
+  packageSaved?: boolean;
   id: string;
   membershipId: string;
   eventId: string;
@@ -77,7 +80,9 @@ export interface TeacherPreview {
 
 export type TeacherCollaborationRequest =
   | { op: 'state' | 'sync' }
-  | { op: 'issue'; classId: string; teacherName: string; homeroomName?: string; subject: string; term: string; expiresAt: string }
+  | { op: 'importPackage' }
+  | { op: 'exportPackage'; kind: 'enroll' | 'action' | 'receipt'; id: string }
+  | { op: 'issue'; offline?: boolean; classId: string; teacherName: string; homeroomName?: string; subject: string; term: string; expiresAt: string }
   | { op: 'join'; code: string; localClassId: string }
   | { op: 'inspect'; code: string }
   | { op: 'preview'; membershipId: string; eventId: string }
@@ -94,6 +99,7 @@ export interface TeacherCollaborationResult {
   memberships: TeacherMembership[];
   outbox: TeacherOutgoing[];
   invitation?: string;
+  packageMessage?: string;
   invitationScope?: Pick<TeacherMember, 'classId' | 'className' | 'homeroomName' | 'teacherName' | 'subject' | 'term' | 'expiresAt'>;
   preview?: TeacherPreview;
 }

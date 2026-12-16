@@ -1,0 +1,15 @@
+/* Shared by the workbench and the embedded React panels. */
+:root, :host {
+  --control-radius: 8px;
+  --control-small-radius: 7px;
+  --control-height: 34px;
+  --control-text: 13px;
+  --control-small-text: 12px;
+  --control-stroke: var(--line2);
+  --control-surface: var(--panel);
+  --control-focus: var(--ink);
+  --segment-radius: 999px;
+  --segment-gap: 2px;
+  --segment-inset: 3px;
+  --section-heading: 600 15px/1.5 var(--font);
+}

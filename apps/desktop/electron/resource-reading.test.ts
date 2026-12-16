@@ -102,6 +102,14 @@ it("downloads and imports a selected original only once across concurrent reader
 });
 
 
+it("explains a network interruption and never imports an incomplete paper", async () => {
+  const request = vi.fn(async () => []);
+  fetchFile.mockRejectedValueOnce(Error("net::ERR_CONTENT_LENGTH_MISMATCH"));
+  await expect(downloadOfficialPaper({ request } as unknown as WorkerClient, "paper-fixture"))
+    .rejects.toThrow("下载中断，文件未保存");
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
 it("uses the verified math mirror after an incomplete response created a partial file", async () => {
   fetchFile.mockResolvedValueOnce(new Response("partial"));
   const request = vi.fn(async (method: string, params: { path?: string }) => {

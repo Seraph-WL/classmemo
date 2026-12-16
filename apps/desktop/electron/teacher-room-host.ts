@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { allHomeworkRows, workbenchRawId, workstationId, WORKBENCH_NAMESPACE, type Entity, type TeacherMember, type TeacherInboxItem } from '@classmemo/shared';
 import type { WorkerClient } from './worker-client';
 import { seal, unseal } from './homework-wire';
+import { decodeTeacherPackage, encodeTeacherPackage, type ConfirmImport, type TeacherPackage } from './teacher-package';
 import {
   channelKey, grantId, invitationCode, maxPacket, newKeyPair, observationId, privateHost, publicKeyValid,
   shortText, TEACHER_PORT, teacherPath, TeacherAccessError, TeacherObservationError, validDate, validScope,
@@ -13,7 +14,7 @@ import {
 } from './teacher-room-wire';
 
 export type { TeacherMember, TeacherInboxItem } from '@classmemo/shared';
-export type TeacherIssue = Omit<TeacherScope, 'className' | 'homeroomName'> & { homeroomName?: string };
+export type TeacherIssue = Omit<TeacherScope, 'className' | 'homeroomName'> & { homeroomName?: string; offline?: boolean };
 interface Grant {
   id: string;
   scope: TeacherScope;
@@ -24,6 +25,7 @@ interface Grant {
   termVersion?: string;
   revoked?: boolean;
   peer?: string;
+  offline?: boolean;
 }
 interface InboxRecord {
   grant: string;
@@ -104,7 +106,7 @@ export class TeacherRoomHost {
       catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e; }
       if (this.store.grants.length) {
         const room = await this.homeroom();
-        if (room && this.store.grants.some(g => g.scope.classId === room.cls.id
+        if (room && this.store.grants.some(g => !g.offline && g.scope.classId === room.cls.id
             && ['active','invited'].includes(grantState(g, room)))) await this.resume();
       }
     });
@@ -169,10 +171,10 @@ export class TeacherRoomHost {
           || (room.end?.data.value && input.expiresAt > room.end.data.value) || input.expiresAt < localDate()
           || (room.start?.data.value && localDate() < room.start.data.value))
         throw Error('请核对任课老师、学科、当前学期和本学期内的授权截止日期。');
-      const hosts = await this.listen();
+      const hosts = input.offline === true ? [] : await this.listen();
       const { publicKey, privateKey } = newKeyPair();
       const id = randomBytes(16).toString('hex'), secret = randomBytes(32).toString('base64url');
-      const g: Grant = { id, scope, privateKey, invitationHash: hash(secret).toString('hex'), hrVersion: version(room.hr),
+      const g: Grant = { id, scope, privateKey, offline: !hosts.length, invitationHash: hash(secret).toString('hex'), hrVersion: version(room.hr),
         termVersion: room.term && version(room.term), inviteUntil: Date.now() + 24 * 60 * 60 * 1000 };
       await this.save({ ...this.store, grants: [...this.store.grants, g] });
       return invitationCode({ id, hosts, publicKey, secret, scope });
@@ -188,7 +190,7 @@ export class TeacherRoomHost {
       const active = new Set<string>();
       for (const g of grants) {
         const state = grantState(g, room);
-        members.push({ ...g.scope, id: g.id, state });
+        members.push({ ...g.scope, id: g.id, state, ...(g.offline && { offline: true }) });
         if (state === 'active') active.add(g.id);
       }
       const inbox = this.store.inbox.filter(r => active.has(r.grant));
@@ -209,7 +211,7 @@ export class TeacherRoomHost {
       await this.save({ ...this.store, grants: this.store.grants.map(row => row === g ? { ...row, revoked: true } : row) });
     });
   }
-  private async receive(g: Grant, peer: string, action: any): Promise<TeacherScope | TeacherReceipt> {
+  private async authorize(g: Grant, peer: string, action: any) {
     if (g.revoked || !action) throw new TeacherAccessError();
     if (action.op === 'enroll') {
       if ((g.peer && g.peer !== peer) || !shortText(action.secret, 64)
@@ -218,6 +220,10 @@ export class TeacherRoomHost {
     } else if (g.peer !== peer) throw new TeacherAccessError();
     const room = await this.homeroom(g.scope.classId);
     if (!room || !['active','invited'].includes(grantState(g, room))) throw new TeacherAccessError();
+    return room;
+  }
+  private async receive(g: Grant, peer: string, action: any): Promise<TeacherScope | TeacherReceipt> {
+    const room = await this.authorize(g, peer, action);
     if (action.op === 'enroll') {
       if (!g.peer) await this.save({ ...this.store, grants: this.store.grants.map(row => row === g ? { ...g, peer } : row) });
       return g.scope;
@@ -336,13 +342,47 @@ export class TeacherRoomHost {
   reply(classId: string, itemId: string, text: string) {
     return this.run(() => this.handleItem(classId, itemId, { reply: text }));
   }
+  importPackage(packet: TeacherPackage, confirm: ConfirmImport) {
+    return this.run(async () => {
+      const g = this.store.grants.find(g => g.id === packet.id);
+      if (!g || g.revoked || (g.peer && g.peer !== packet.publicKey) || (!g.peer && packet.kind !== 'enroll'))
+        throw new TeacherAccessError('此协作包不属于本机的有效邀请。');
+      const cred = this.packageCredential(g, packet.publicKey);
+      const action = decodeTeacherPackage(packet, cred, g.scope);
+      const enroll = packet.kind === 'enroll';
+      if (!action || (enroll ? action.op !== 'enroll' :
+          packet.kind !== 'action' || !['deliver', 'cancel', 'withdraw'].includes(action.op))) throw new TeacherAccessError();
+      await this.authorize(g, packet.publicKey, action);
+      const label = enroll ? '确认绑定这位任课老师的设备？' : action.op === 'deliver' ? '接收这条课堂观察？' :
+        action.op === 'withdraw' ? '确认作废这条已送达的观察？' : '接收撤销请求？';
+      if (!await confirm(label, g.scope)) return;
+      // The dialog can stay open across roster/term edits. Re-run the normal
+      // delivery checks after confirmation, including duplicate/tombstone checks.
+      const response = await this.receive(g, packet.publicKey, action);
+      if ('status' in response && response.status === 'unknown') throw Error('此设备没有对应的已送达观察。');
+      return encodeTeacherPackage(cred, g.scope, enroll ? 'connected' : 'receipt', response);
+    });
+  }
+  private packageCredential(grant: Grant, publicKey: string) {
+    try { return { id: grant.id, hosts: [], publicKey, key: channelKey(grant.privateKey, publicKey, grant.id) }; }
+    catch { throw new TeacherAccessError('协作包的设备信息无效。'); }
+  }
+  exportReceipt(itemId: string) {
+    return this.run(async () => {
+      const row = this.store.inbox.find(r => r.item.id === itemId);
+      const g = row && this.store.grants.find(g => g.id === row.grant);
+      if (!row || !g?.peer) throw new TeacherAccessError();
+      const value = await this.receive(g, g.peer, { op: 'status', id: row.sourceId });
+      return encodeTeacherPackage(this.packageCredential(g, g.peer), g.scope, 'receipt', value);
+    });
+  }
   private async handleHttp(req: IncomingMessage, res: ServerResponse) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Content-Type', 'text/plain');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     if (!privateHost(req.socket.remoteAddress) || !privateHost(req.socket.localAddress)) { res.writeHead(403).end(); return; }
     const id = req.url?.slice(teacherPath.length);
-    if (!grantId(id) || req.url !== teacherPath + id || !this.store.grants.some(g => g.id === id)) { res.writeHead(404).end(); return; }
+    if (!grantId(id) || req.url !== teacherPath + id || !this.store.grants.some(g => !g.offline && g.id === id)) { res.writeHead(404).end(); return; }
     if (req.method === 'GET') {
       const challenge = randomBytes(16).toString('hex');
       // Challenges are deliberately ephemeral: recording an encrypted request cannot

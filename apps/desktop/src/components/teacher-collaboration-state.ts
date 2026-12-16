@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TeacherCollaborationRequest, TeacherCollaborationResult } from "@classmemo/shared";
 import { bridge, errorMessage } from "../api";
+import { useApp } from "../app-context";
 
 export async function teacherRequest(request: TeacherCollaborationRequest) {
   const api = bridge();
@@ -9,6 +10,9 @@ export async function teacherRequest(request: TeacherCollaborationRequest) {
 }
 
 export function useTeacherCollaboration() {
+  const { toast } = useApp();
+  const notify = useRef(toast);
+  notify.current = toast;
   const [state, setState] = useState<TeacherCollaborationResult>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -26,6 +30,7 @@ export function useTeacherCollaboration() {
     try {
       const result = await teacherRequest(request);
       if (!mounted.current || sequence.current !== ticket) return;
+      if (result.packageMessage) notify.current(result.packageMessage);
       setState({ members: result.members, memberships: result.memberships, items: result.items, outbox: result.outbox });
       setError("");
       return result;

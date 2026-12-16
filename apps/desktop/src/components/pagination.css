@@ -69,8 +69,10 @@ cm-workstation-pager { display: block; min-width: 0; }
 .pagination svg { width: 16px; height: 16px; }
 .pagination-gap { display: inline-grid; place-items: center; min-width: 22px; color: var(--ink2); }
 .pagination-jump { gap: 5px; }
+.pagination .pagination-jump input,
 .pagination input {
   width: 6ch;
+  max-width: 76px;
   min-width: var(--pager-control);
   padding: 0 5px;
   text-align: center;

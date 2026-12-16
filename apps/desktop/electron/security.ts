@@ -1,8 +1,7 @@
 import { isRpcMethod } from '@classmemo/shared';
 
-const NATIVE_ONLY = new Set(['attachments.import', 'workspace.importLegacy']);
 export function assertRendererRequest(method: unknown, params: unknown): asserts method is string {
-  if (!isRpcMethod(method) || NATIVE_ONLY.has(method)) throw new Error('此操作需要通过应用的原生入口执行。');
+  if (!isRpcMethod(method) || method === 'attachments.import') throw new Error('此操作需要通过应用的原生入口执行。');
   if (params === null || typeof params !== 'object' || Array.isArray(params)) throw new Error('请求参数无效。');
   if (method === 'workspace.backup' && Object.keys(params).length > 0) throw new Error('备份位置只能通过系统目录选择器指定。');
   let serialized: string;

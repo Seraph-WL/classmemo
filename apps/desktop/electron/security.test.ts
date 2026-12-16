@@ -5,7 +5,7 @@ import { assertRendererRequest, assertExternalUrl, isTrustedSender } from './sec
 describe('renderer boundary', () => {
   it('allows domain commands but keeps path-bearing and internal methods behind native dialogs', () => {
     expect(() => assertRendererRequest('entity.put', { kind: 'class', data: { name: '七年级一班' } })).not.toThrow();
-    for (const method of ['internal.attachmentPath', 'attachments.import', 'workspace.importLegacy', 'workspace.backup', 'shell.exec']) {
+    for (const method of ['internal.attachmentPath', 'internal.stageRestore', 'workspace.restore', 'attachments.import', 'workspace.importLegacy', 'workspace.backup', 'shell.exec']) {
       expect(() => assertRendererRequest(method, { path: '/private/file' })).toThrow();
     }
   });

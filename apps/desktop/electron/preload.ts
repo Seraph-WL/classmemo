@@ -11,6 +11,7 @@ const bridge: DesktopBridge = {
   },
   importPhotos: (context, retryToken) => ipcRenderer.invoke('classmemo:import-photos', context, retryToken),
   importRecordings: (context, retryToken) => ipcRenderer.invoke('classmemo:import-recordings', context, retryToken),
+  restoreBackup: () => ipcRenderer.invoke('classmemo:restore-backup'),
   pickFiles: kind => ipcRenderer.invoke('classmemo:pick-files', kind),
   pickCornerFiles: () => ipcRenderer.invoke('classmemo:pick-files', 'corner'),
   readCornerText: id => ipcRenderer.invoke('classmemo:read-corner-text', id),
