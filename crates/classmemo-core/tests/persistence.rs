@@ -205,7 +205,7 @@ fn pending_observations_use_the_same_status_in_lists_and_summary() {
         ("raw", "draft", Value::Null),
         ("empty", "draft", json!({"observations":[]})),
         ("prepared", "draft", observations.clone()),
-        ("legacy", "pending", Value::Null),
+        ("manual", "pending", Value::Null),
         ("archived", "confirmed", observations.clone()),
     ] {
         let mut data = json!({"text":id, "source":"text", "status":status});
@@ -223,7 +223,7 @@ fn pending_observations_use_the_same_status_in_lists_and_summary() {
     assert_eq!(second["total"], summary());
     let mut ids = [first["items"][0]["id"].as_str().unwrap(), second["items"][0]["id"].as_str().unwrap()];
     ids.sort();
-    assert_eq!(ids, ["legacy", "prepared"]);
+    assert_eq!(ids, ["manual", "prepared"]);
     assert_eq!(list("draft", 0)["total"], 2);
     assert_eq!(list("confirmed", 0)["items"][0]["id"], "archived");
     let prepared = call(&store, "entity.get", json!({"id":"prepared"}));
@@ -232,7 +232,7 @@ fn pending_observations_use_the_same_status_in_lists_and_summary() {
 
     call(&store, "records.confirm", json!({"recordId":"prepared","observations":observations["observations"]}));
     assert_eq!(summary(), 1);
-    call(&store, "entity.delete", json!({"id":"legacy"}));
+    call(&store, "entity.delete", json!({"id":"manual"}));
     assert_eq!(summary(), 0);
     assert_eq!(list("pending", 0)["total"], 0);
 }
@@ -396,4 +396,20 @@ fn recycle_bin_has_an_accurate_total_before_pagination() {
     assert!(deleted["items"][0]["deletedAt"].is_string());
     assert_eq!(call(&store, "entity.list", json!({"includeDeleted":true,"filters":{"deleted":false}}))["total"], 2);
     assert!(store.dispatch("entity.list", json!({"filters":{"deleted":"yes"}})).is_err());
+}
+
+#[test]
+fn refuses_foreign_or_unversioned_databases_without_initializing_them() {
+    for version in [0, 1, 2] {
+        let d = tempfile::tempdir().unwrap();
+        let db = d.path().join("classmemo.sqlite");
+        rusqlite::Connection::open(&db).unwrap().execute_batch(&format!(
+            "CREATE TABLE unrelated(value TEXT); INSERT INTO unrelated VALUES ('keep'); PRAGMA user_version={version};"
+        )).unwrap();
+        let original = std::fs::read(&db).unwrap();
+        assert!(Store::open(d.path()).is_err());
+        assert_eq!(std::fs::read(&db).unwrap(), original);
+        assert!(!d.path().join("private").exists());
+        assert!(!d.path().join("attachments").exists());
+    }
 }

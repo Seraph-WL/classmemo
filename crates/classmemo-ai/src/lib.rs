@@ -104,6 +104,20 @@ impl AiService {
                 let provider = self.provider(required(&params, "id")?)?;
                 transport::list_models(&self.inner.client, &provider).await
             }
+            "providers.test" if params.get("profile").is_some() => {
+                let draft = SelectedProvider::draft(&params)?;
+                let local = draft.profile.location == "local";
+                // Failure bodies can echo a temporary secret unknown to the registry.
+                let message = match tokio::time::timeout(
+                    std::time::Duration::from_secs(12), self.test_provider(draft)
+                ).await {
+                    Ok(Ok(value)) if value["ok"] == true => return Ok(value),
+                    Err(_) => "连接超时，请检查网络或稍后重试。",
+                    _ if local => "无法连接本机服务，请检查 Ollama 是否已启动。",
+                    _ => "连接失败，请检查网络、API Key 和服务访问权限。",
+                };
+                Ok(json!({"ok":false, "message":message}))
+            }
             "providers.test" => {
                 let provider = self.provider(required(&params, "id")?)?;
                 self.test_provider(provider).await
@@ -133,13 +147,15 @@ impl AiService {
             "tasks.list" => self.inner.tasks.list(),
             "tasks.cancel" => self.inner.tasks.cancel(required(&params, "id")?),
             "ai.complete" => {
-                let request = completion::Request::parse(params)?;
+                let mut request = completion::Request::parse(params)?;
                 let provider = self.select(request.capability(), request.provider_id.as_deref())?;
                 let service = self.clone();
                 self.spawn("ai.complete", json!({}), move |control| async move {
+                    let mut mask = service.name_mask()?;
+                    request.protect(&mut mask)?;
                     let text = completion::complete(&service.inner.client, &provider, &request).await?;
                     control.check()?;
-                    Ok(json!({"text":text}))
+                    Ok(json!({"text":mask.restore(&text)}))
                 })
             }
             "audio.status" => {
@@ -443,7 +459,11 @@ impl AiService {
         let provider = self.select("asr", provider_id)?;
         let path = self.inner.store.resolve_attachment(attachment_id)?;
         let record = self.entity(record_id, "record")?;
-        let hotwords = self.transcription_hotwords(&record)?;
+        let mut hotwords = self.transcription_hotwords(&record)?;
+        if provider.profile.protocol != "sherpa-onnx" {
+            let mut mask = self.name_mask()?;
+            hotwords.retain(|word| mask.protect(word) == *word);
+        }
         let mut source = media::AudioSource::open(&path, &control.cancel).await?;
         let duration = source.duration;
         let mut transcript = String::new();
@@ -631,6 +651,7 @@ impl AiService {
         let task = self.spawn("tts.speak", json!({}), move |control| async move {
             let audio = match provider.profile.protocol.as_str() {
                 "openai-compatible" => {
+                    let text = service.name_mask()?.protect(&text);
                     transport::speech(&service.inner.client, &provider, &text, voice.as_deref())
                         .await?
                 }
@@ -717,26 +738,7 @@ fn doubao_params(provider: &SelectedProvider) -> Result<asr::doubao::DoubaoParam
     let credential = provider
         .credential
         .as_deref()
-        .ok_or_else(|| anyhow!("请配置豆包 API Key 或旧版凭据"))?;
-    let auth_mode = provider
-        .profile
-        .options
-        .get("authMode")
-        .and_then(Value::as_str)
-        .unwrap_or(AUTH_MODE_API_KEY);
-    if ![AUTH_MODE_API_KEY, AUTH_MODE_LEGACY].contains(&auth_mode) {
-        bail!("豆包鉴权模式无效");
-    }
-    let auth = if auth_mode == AUTH_MODE_LEGACY {
-        let value: Value = serde_json::from_str(credential)
-            .context("旧版豆包凭据应为包含 appId 和 accessToken 的 JSON")?;
-        AuthMode::Legacy {
-            app_id: required(&value, "appId")?.to_string(),
-            token: required(&value, "accessToken")?.to_string(),
-        }
-    } else {
-        AuthMode::ApiKey(credential.to_string())
-    };
+        .ok_or_else(|| anyhow!("请配置豆包 API Key"))?;
     let mut request = DoubaoRequestConfig::default();
     if let Some(language) = &provider.profile.language {
         request.language = language.clone();
@@ -766,13 +768,12 @@ fn doubao_params(provider: &SelectedProvider) -> Result<asr::doubao::DoubaoParam
             .and_then(Value::as_str)
             .unwrap_or(MODEL_VERSION)
             .into(),
-        auth,
+        api_key: credential.to_string(),
         request,
         custom_fields: vec![],
     })
 }
 async fn test_doubao(provider: &SelectedProvider) -> Result<()> {
-    use asr::doubao::AuthMode;
     use tokio_tungstenite::tungstenite::{client::IntoClientRequest, http::HeaderValue};
     let params = doubao_params(provider)?;
     let mut request = params.url.into_client_request()?;
@@ -785,15 +786,7 @@ async fn test_doubao(provider: &SelectedProvider) -> Result<()> {
         "X-Api-Connect-Id",
         HeaderValue::from_str(&uuid::Uuid::new_v4().to_string())?,
     );
-    match params.auth {
-        AuthMode::ApiKey(key) => {
-            headers.insert("X-Api-Key", HeaderValue::from_str(&key)?);
-        }
-        AuthMode::Legacy { app_id, token } => {
-            headers.insert("X-Api-App-Key", HeaderValue::from_str(&app_id)?);
-            headers.insert("X-Api-Access-Key", HeaderValue::from_str(&token)?);
-        }
-    }
+    headers.insert("X-Api-Key", HeaderValue::from_str(&params.api_key)?);
     let (mut socket, _) = tokio::time::timeout(
         Duration::from_secs(15),
         tokio_tungstenite::connect_async(request),

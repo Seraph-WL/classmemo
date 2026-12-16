@@ -250,6 +250,9 @@ pub fn list(c: &Connection, p: &Value) -> Result<Value> {
     values.push((offset as i64).into());
     let order = match p.get("orderBy") {
         None | Some(Value::Null) => "updated_at DESC,id ASC",
+        Some(value) if value == "studentTimeline" && p["studentId"].is_string() => {
+            "COALESCE(julianday(json_extract(data,'$.occurredAt')),julianday(updated_at)) DESC,updated_at DESC,id ASC"
+        }
         Some(value) if value == "dueAt" && p["kind"] == "todo" => {
             "julianday(json_extract(data,'$.dueAt')) ASC NULLS LAST,updated_at DESC,id ASC"
         }

@@ -5,10 +5,13 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createServer } from "node:http";
 import { createMobileWorkspace } from "./index";
+import { aiSettingsId, nameProtection, nameProtectionWrite } from "../models/privacy";
+import { workstationId } from "@classmemo/shared";
 import type {
   Task,
   Entity,
   ProviderProfile,
+  SyncStatus,
   OrganizeResult,
 } from "@classmemo/shared";
 async function settled(
@@ -76,6 +79,44 @@ test("retrying a recording after a task write failure commits exactly one record
     assert.equal(items[0].data.attachmentId, attachment.id);
     assert.deepEqual(task.result, { recordId: items[0].id });
     assert.equal((await env.workspace.request<Task[]>("tasks.list")).length, 1);
+  } finally {
+    await env.close();
+  }
+});
+test("mobile only uses explicitly referenced credentials and leaves incomplete sync settings offline", async () => {
+  const env = await setup();
+  try {
+    const activity: string[] = [];
+    env.native.secrets.get = async (key) => {
+      activity.push("get " + key);
+      return "unrelated-secret";
+    };
+    env.native.secrets.delete = async (key) => { activity.push("delete " + key); };
+    env.native.fetch = async () => {
+      activity.push("fetch");
+      throw new Error("unexpected sync request");
+    };
+    const profile = {
+      id: "no-key", name: "本机服务", enabled: true, location: "local",
+      protocol: "openai-compatible", capabilities: ["text"],
+      baseUrl: "http://localhost:1", model: "text",
+    };
+    env.raw.prepare("INSERT INTO providers(id,payload) VALUES(?,?)")
+      .run(profile.id, JSON.stringify(profile));
+    const [saved] = await env.workspace.request<ProviderProfile[]>("providers.list");
+    assert.equal(saved.hasCredential, false);
+    await env.workspace.request("providers.delete", { id: profile.id });
+    const incomplete = JSON.stringify({
+      enabled: true, backend: "webdav", endpoint: "https://example.invalid",
+      password: "inline", passphrase: "inline",
+    });
+    env.raw.prepare("INSERT INTO meta(key,value) VALUES('sync_config',?)").run(incomplete);
+    const status = await env.workspace.request<SyncStatus>("sync.run");
+    assert.equal(status.enabled, false);
+    assert.equal(status.config?.hasCredential, false);
+    assert.equal(status.config?.hasPassphrase, false);
+    assert.equal(env.raw.prepare("SELECT value FROM meta WHERE key='sync_config'").get()?.value, incomplete);
+    assert.deepEqual(activity, []);
   } finally {
     await env.close();
   }
@@ -221,7 +262,7 @@ test("mobile HTTP ASR uploads the original binary and preserves teacher edits on
     await writeFile(path, original);
     const attachment = await env.workspace.importAttachment(
       path,
-      "原始音频.wav",
+      "张冉的录音.wav",
       "audio/wav",
     );
     const cls = await env.workspace.request<Entity>("entity.put", {kind:"class",data:{name:"当前班级"}});
@@ -239,12 +280,15 @@ test("mobile HTTP ASR uploads the original binary and preserves teacher edits on
     assert.match(contentType, /multipart\/form-data; boundary=classmemo-/);
     assert.ok(payload.includes(original));
     assert.ok(payload.includes(Buffer.from("asr-model")));
-    assert.ok(payload.includes(Buffer.from("张冉、动量")));
+    assert.ok(!payload.includes(Buffer.from("张冉")));
+    assert.ok(payload.includes(Buffer.from("动量")));
     assert.ok(!payload.includes(Buffer.from("古史辨")));
     await env.workspace.request("entity.put", {kind:"workstation",id:settings.id,expectedRevision:settings.revision,data:{
       ...groupData,value:groupData.value.map(group => ({...group,enabled:false})),
     }});
     const recordId = (done.result as { recordId: string }).recordId;
+    const write = nameProtectionWrite(null, false);
+    await env.workspace.request(write.method, write.params);
     let record = await env.workspace.request<Entity>("entity.get", {
       id: recordId,
     });
@@ -418,6 +462,8 @@ async function modelFixture() {
 test("organization ignores model-proposed IDs and only derives a unique exact original name or alias", async () => {
   const env = await modelFixture();
   try {
+    const write = nameProtectionWrite(null, false);
+    await env.workspace.request(write.method, write.params);
     const students: Entity[] = [];
     for (const data of [
       { name: "张伟", classIds: [] },
@@ -670,4 +716,62 @@ test("an earlier remote TTS result cannot interrupt a newer system reading",asyn
     assert.equal((await settled(env.workspace,task.taskId)).status,"completed");
     assert.deepEqual(calls,["最新内容"]);
   } finally {release();await env.close();}
+});
+
+test("mobile protects model text by default, restores valid codes locally and syncs the workbench switch", async () => {
+  const env = await setup();
+  try {
+    assert.equal(aiSettingsId, await workstationId("extension", "settings", "ai"));
+    assert.equal(nameProtection(null), true);
+    await env.workspace.request("providers.save", {profile: {
+      id: "test", name: "文本", protocol: "openai-compatible", location: "local",
+      enabled: true, capabilities: ["text"], model: "model", baseUrl: "http://localhost:1",
+    }});
+    for (const [id, name, aliases] of [
+      ["s1", "李明远", ["明明"]], ["s2", "李明", ["小李"]], ["s3", "陈晨", ["小李"]],
+    ]) {
+      await env.workspace.request("entity.put", {id, kind:"student", data:{name, aliases, classIds:[]}});
+    }
+    const original = "李明远和明明、小李一起朗读";
+    const record = await env.workspace.request<Entity>("entity.put", {kind:"record", data:{
+      text:original, source:"text", status:"pending", studentIds:["s1"], upstream:{name:"李明远"},
+    }});
+    let body = "";
+    env.native.fetch = async (_url, options) => {
+      body = String(options?.body);
+      const content = JSON.parse(body).messages.at(-1).content;
+      const input = JSON.parse(content.slice(content.lastIndexOf("\n") + 1));
+      let reply;
+      if (input.students) {
+        const [name, alias, shared] = input.text.replace("一起朗读", "").split(/[和、]/);
+        const other = input.students.find((s:any) => s.name !== name);
+        reply = { summary:input.text, observations:[
+          {candidateName:alias, summary:name, studentId:"s2", todos:[alias]},
+          {candidateName:shared, summary:"歧义", studentId:"s2"},
+          {candidateName:other.name, summary:"只在名单出现", studentId:"s2"},
+          {candidateName:"李明", summary:"猜测", studentId:"s2"},
+          {candidateName:"【CMbad-9】", summary:"伪造", studentId:"s2"},
+        ]};
+      } else {
+        reply = {summary:input.student.name, sources:[input.evidence[0].id]};
+      }
+      return Response.json({choices:[{message:{content:JSON.stringify(reply)}}]});
+    };
+    const result = await env.workspace.request<OrganizeResult>("records.organize", {recordId:record.id});
+    assert.doesNotMatch(body, /李明|明明|小李|陈晨/);
+    assert.equal(result.summary, original);
+    assert.equal(result.observations[0].studentId, "s1");
+    assert.equal(result.observations[0].candidateName, "明明");
+    assert.equal(result.observations[0].summary, "李明远");
+    assert.deepEqual(result.observations[0].todos, ["明明"]);
+    assert.ok(result.observations.slice(1).every(o => !o.studentId));
+    const summary = await env.workspace.request("students.summarize", {studentId:"s1"});
+    assert.deepEqual(summary, {summary:"李明远", sources:[record.id]});
+    assert.doesNotMatch(body, /李明|明明|小李|陈晨|upstream|studentIds/);
+    const write = nameProtectionWrite(null, false);
+    await env.workspace.request(write.method, write.params);
+    await env.workspace.request("students.summarize", {studentId:"s1"});
+    assert.ok(body.includes(original));
+    assert.equal((await env.workspace.request<Entity>("entity.get", {id:record.id})).revision, 1);
+  } finally { await env.close(); }
 });

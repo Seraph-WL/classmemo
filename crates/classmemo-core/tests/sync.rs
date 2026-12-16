@@ -284,6 +284,11 @@ fn two_device_roundtrip(s3: bool, encrypted: bool) {
         .unwrap(),
         b"attachment roundtrip"
     );
+    assert_eq!(call(&b, "sync.run", json!({}))["receivedChanges"], 0);
+    let file = b.resolve_attachment(attachment["id"].as_str().unwrap()).unwrap();
+    std::fs::remove_file(&file).unwrap();
+    assert_eq!(call(&b, "sync.run", json!({}))["receivedChanges"], 1);
+    assert_eq!(std::fs::read(&file).unwrap(), b"attachment roundtrip");
     call(
         &a,
         "entity.put",

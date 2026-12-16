@@ -20,6 +20,14 @@ async fn server(
     content_type: &'static str,
     delay: Duration,
 ) -> (String, Arc<Mutex<Vec<u8>>>) {
+    responding_server(move |_| body, content_type, delay).await
+}
+
+async fn responding_server(
+    reply: impl FnOnce(&[u8]) -> Vec<u8> + Send + 'static,
+    content_type: &'static str,
+    delay: Duration,
+) -> (String, Arc<Mutex<Vec<u8>>>) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let request = Arc::new(Mutex::new(Vec::new()));
@@ -48,6 +56,7 @@ async fn server(
                 }
             }
         }
+        let body = reply(&bytes);
         *capture.lock().unwrap() = bytes;
         tokio::time::sleep(delay).await;
         let header = format!("HTTP/1.1 200 OK\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
@@ -59,6 +68,22 @@ async fn server(
 
 async fn save_provider(ai: &AiService, base: &str, capability: &str, protocol: &str) {
     ai.dispatch("providers.save", json!({"profile":{"id":capability,"name":"Test provider","location":"local","protocol":protocol,"baseUrl":base,"model":"test-model","capabilities":[capability],"defaults":[capability],"enabled":true},"apiKey":"test-secret"})).await.unwrap();
+}
+
+#[tokio::test]
+async fn probe_uses_only_the_supplied_draft_and_never_saves_it() {
+    let (_dir, _, ai) = setup();
+    let (base, capture) = server(br#"{"data":[{"id":"test-model"}]}"#.to_vec(), "application/json", Duration::ZERO).await;
+    save_provider(&ai, &base, "text", "openai-compatible").await;
+    let before = ai.dispatch("providers.list", json!({})).await.unwrap();
+    let profile = json!({"id":"text","name":"Draft","location":"cloud","protocol":"openai-compatible",
+        "baseUrl":base,"model":"test-model","capabilities":["text"],"defaults":["text"],"enabled":true});
+    assert!(ai.dispatch("providers.test", json!({"profile":profile})).await.is_err());
+    let response = ai.dispatch("providers.test", json!({"profile":profile,"apiKey":"ephemeral-key"})).await.unwrap();
+    assert_eq!(response["ok"], true, "{response}");
+    let request = String::from_utf8_lossy(&capture.lock().unwrap()).to_string();
+    assert!(request.contains("ephemeral-key") && !request.contains("test-secret"));
+    assert_eq!(ai.dispatch("providers.list", json!({})).await.unwrap(), before);
 }
 
 fn wav(path: &std::path::Path) {
@@ -297,7 +322,8 @@ async fn text_organizing_uses_real_request_and_never_confirms_ambiguous_students
     assert_eq!(result["observations"][0]["tags"], json!(["同伴关系"]));
     let raw = String::from_utf8(request.lock().unwrap().clone()).unwrap();
     assert!(raw.starts_with("POST /v1/chat/completions "));
-    assert!(raw.contains("李明今天主动帮助同学"));
+    assert!(!raw.contains("李明"));
+    assert!(raw.contains("】今天主动帮助同学"));
     assert!(raw.contains("家长沟通、出勤、其他"));
     assert_eq!(
         store
@@ -385,8 +411,8 @@ async fn imported_audio_uses_multipart_and_preserves_original_attachment() {
     assert!(raw.contains("name=\"file\""));
     assert!(raw.contains("test-model"));
     assert!(raw.contains("name=\"prompt\""));
-    assert!(raw.contains("当前学生、动量守恒"));
-    assert_eq!(raw.matches("当前学生").count(), 1);
+    assert!(raw.contains("动量守恒"));
+    assert!(!raw.contains("当前学生"));
     assert!(!raw.contains("甲骨文"));
     assert!(!raw.contains("其他班级学生"));
     assert!(store
@@ -672,6 +698,7 @@ async fn anthropic_summary_uses_only_actual_student_sources() {
     assert!(raw.starts_with("POST /v1/messages "));
     assert!(raw.to_lowercase().contains("x-api-key: test-secret"));
     assert!(raw.contains("主动回答了一道数学题"));
+    assert!(!raw.contains("王玲"));
     assert!(store
         .dispatch("entity.get", json!({"id":student["id"]}))
         .unwrap()["data"]
@@ -815,4 +842,145 @@ async fn an_unavailable_microphone_leaves_no_visible_empty_record() {
     let (_dir,store,ai)=setup();
     assert!(ai.dispatch("audio.start",json!({})).await.is_err());
     assert_eq!(store.dispatch("entity.list",json!({"kind":"record"})).unwrap()["total"],0);
+}
+
+#[tokio::test]
+async fn protected_organization_restores_only_exact_issued_codes_in_the_original_class() {
+    let (_dir, store, ai) = setup();
+    for id in ["math", "science"] {
+        store.dispatch("entity.put", json!({"kind":"class","id":id,"data":{"name":id}})).unwrap();
+    }
+    for (id, name, alias, class) in [
+        ("a", "李明远", "明明", "math"),
+        ("b", "李明", "小李", "math"),
+        ("c", "小陈", "小李", "math"),
+        ("d", "张飞", "明明", "science"),
+    ] {
+        store.dispatch("entity.put",json!({"kind":"student","id":id,"data":{"name":name,"aliases":[alias],"classIds":[class]}})).unwrap();
+    }
+    let original = "李明远和明明、小李、张飞一起阅读。";
+    let record = store.dispatch("entity.put",json!({"kind":"record","data":{"text":original,"source":"text","status":"pending","classId":"math"}})).unwrap();
+    let (url, request) = responding_server(|bytes| {
+        let body: Value = serde_json::from_str(std::str::from_utf8(bytes).unwrap().split_once("\r\n\r\n").unwrap().1).unwrap();
+        let input: Value = serde_json::from_str(body["messages"][1]["content"].as_str().unwrap()).unwrap();
+        let raw = input["originalRecord"].as_str().unwrap();
+        let (primary, rest) = raw.split_once('和').unwrap();
+        let mut names = rest.split('、');
+        let alias = names.next().unwrap();
+        let ambiguous = names.next().unwrap();
+        let unmentioned = input["classRosterForReference"].as_array().unwrap().iter()
+            .find(|s| s["aliases"][0] == ambiguous).unwrap();
+        let response = json!({"summary":raw,"observations":[
+            {"candidateName":alias,"studentId":"b","summary":primary,"todos":[alias]},
+            {"candidateName":ambiguous,"studentId":"b","summary":"同名"},
+            {"candidateName":unmentioned["name"],"studentId":"c","summary":"只在名单中"},
+            {"candidateName":"李明","studentId":"b","summary":"猜测姓名"},
+            {"candidateName":"【CMbad-9】","studentId":"b","summary":"无效代号"}
+        ]});
+        json!({"choices":[{"message":{"content":response.to_string()}}]}).to_string().into_bytes()
+    }, "application/json", Duration::ZERO).await;
+    save_provider(&ai, &url, "text", "openai-compatible").await;
+    let result = ai.dispatch("records.organize",json!({"recordId":record["id"]})).await.unwrap();
+    let request = request_json(&request).1.to_string();
+    for name in ["李明", "明明", "小李", "小陈", "张飞"] {
+        assert!(!request.contains(name));
+    }
+    assert_eq!(result["summary"], original);
+    let rows = result["observations"].as_array().unwrap();
+    assert_eq!(rows[0]["candidateName"], "明明");
+    assert_eq!(rows[0]["studentId"], "a");
+    assert_eq!(rows[0]["summary"], "李明远");
+    assert_eq!(rows[0]["todos"], json!(["明明"]));
+    assert!(rows[1..].iter().all(|o| o.get("studentId").is_none()));
+    assert_eq!(store.dispatch("entity.get", json!({"id":record["id"]})).unwrap()["data"]["text"], original);
+}
+
+#[tokio::test]
+async fn completion_masks_message_blocks_and_respects_the_synced_workbench_preference() {
+    let (_dir, store, ai) = setup();
+    store.dispatch("entity.put",json!({"kind":"student","data":{"name":"陈晨","aliases":["小晨"],"classIds":[]}})).unwrap();
+    for enabled in [true, false] {
+        if !enabled {
+            store.dispatch("entity.put",json!({"kind":"workstation","id":"ws_a7bf02741a3acc99afc5db2f432d587b627ef5c35404b484529b649fbdb5ce39","data":{
+                "namespace":"teacher-workbench-v3","collection":"settings","key":"ai","value":{"mask":false}
+            }})).unwrap();
+        }
+        let (url, request) = responding_server(|bytes| {
+            let body: Value = serde_json::from_str(std::str::from_utf8(bytes).unwrap().split_once("\r\n\r\n").unwrap().1).unwrap();
+            let content = &body["messages"][1]["content"][0]["text"];
+            json!({"choices":[{"message":{"content":content}}]}).to_string().into_bytes()
+        }, "application/json", Duration::ZERO).await;
+        save_provider(&ai, &url, "text", "openai-compatible").await;
+        let task = ai.dispatch("ai.complete",json!({"capability":"text","messages":[
+            {"role":"system","content":"陈晨的简短评语"},
+            {"role":"user","content":[{"type":"text","text":"小晨在朗读"}]}
+        ]})).await.unwrap();
+        let task = terminal(&ai, task["id"].as_str().unwrap()).await;
+        assert_eq!(task["result"]["text"], "小晨在朗读");
+        let raw = request_json(&request).1.to_string();
+        assert_eq!(raw.contains("陈晨"), !enabled);
+        assert_eq!(raw.contains("小晨"), !enabled);
+    }
+}
+
+#[tokio::test]
+async fn doubao_uses_a_single_private_api_key_for_the_websocket_handshake() {
+    use tokio_tungstenite::tungstenite::handshake::server::{Request, Response};
+
+    let (_dir, store, ai) = setup();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}", listener.local_addr().unwrap());
+    let handshake = tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        tokio_tungstenite::accept_hdr_async(stream, |request: &Request, response: Response| {
+            assert_eq!(request.headers()["X-Api-Key"], "test-speech-key");
+            assert_eq!(request.headers()["X-Api-Resource-Id"], "test-resource");
+            Ok(response)
+        })
+        .await
+        .unwrap()
+    });
+
+    let mut profile = json!({
+        "id":"speech","name":"Speech","protocol":"doubao","location":"cloud",
+        "baseUrl":url,"capabilities":["asr"],"enabled":true,
+        "options":{"authMode":"apikey","resourceId":"test-resource"}
+    });
+    let saved = ai.dispatch("providers.save", json!({"profile":profile, "apiKey":"test-speech-key"}))
+        .await.unwrap();
+    assert_eq!(saved["hasCredential"], true);
+    assert!(saved.get("credentialRef").is_none());
+    assert!(!saved.to_string().contains("test-speech-key"));
+
+    profile["options"]["authMode"] = json!("unsupported");
+    assert!(ai.dispatch("providers.save", json!({"profile":profile, "apiKey":"other-key"}))
+        .await.is_err());
+    profile["options"].as_object_mut().unwrap().remove("authMode");
+    let invalid = json!({"token":"private-token"}).to_string();
+    let err = ai.dispatch("providers.save", json!({"profile":profile, "apiKey":invalid}))
+        .await.unwrap_err();
+    assert!(!err.to_string().contains("private-token"));
+    ai.dispatch("providers.save", json!({"profile":profile})).await.unwrap();
+    let reopened = AiService::new(store, Arc::new(|_| {})).unwrap();
+    let result = reopened.dispatch("providers.test", json!({"id":"speech"})).await.unwrap();
+    assert_eq!(result["ok"], true);
+    handshake.await.unwrap();
+}
+
+#[tokio::test]
+async fn a_public_profile_id_never_selects_a_credential_without_a_private_reference() {
+    let (dir, store, ai) = setup();
+    save_provider(&ai, "http://127.0.0.1:42/v1", "text", "openai-compatible").await;
+    let root = dir.path().join("private");
+    let path = root.join("ai-providers.json");
+    let mut stored: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    stored["text"].as_object_mut().unwrap().remove("credentialRef");
+    std::fs::write(path, stored.to_string()).unwrap();
+    let keys = root.join("ai-credentials.json");
+    let original = json!({"text":"do-not-use"}).to_string();
+    std::fs::write(&keys, &original).unwrap();
+    let reopened = AiService::new(store, Arc::new(|_| {})).unwrap();
+    let list = reopened.dispatch("providers.list", json!({})).await.unwrap();
+    assert_eq!(list[0]["hasCredential"], false);
+    assert_eq!(std::fs::read_to_string(keys).unwrap(), original);
 }

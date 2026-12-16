@@ -306,7 +306,6 @@ export class Repository {
     for (const [key, target] of Object.entries({
       classIds: "class",
       studentIds: "student",
-      wrongQuestionIds: "question",
     }))
       for (const id of data[key] ?? []) {
         if (key !== "studentIds" || !originalStudents.has(id)) await check(id, target);
@@ -316,11 +315,30 @@ export class Repository {
         if (!item.question) await check(item.questionId, "question");
     if (kind === "attendance")
       for (const id of Object.keys(data.students)) await check(id, "student");
+    const wrong = new Set<string>(data.wrongQuestionIds ?? []);
     if (kind === "score") {
       const assessment = await this.get(data.assessmentId, db);
       if (data.score > (data.maxScore ?? assessment!.data.maxScore))
         throw new Error("成绩不能超过满分");
+      // Preserve this pupil's historical feedback after a paper is removed.
+      if (previous?.kind === "score" &&
+          previous.data.assessmentId === data.assessmentId &&
+          previous.data.studentId === data.studentId) {
+        for (const id of (previous.data.wrongQuestionIds as string[] | undefined) ?? [])
+          wrong.delete(id);
+      }
+      // Only an embedded snapshot on the assessment's own active paper counts.
+      const paperId = assessment!.data.paperId;
+      if (wrong.size && typeof paperId === "string") {
+        const paper = await this.get(paperId, db);
+        if (paper?.kind === "paper" && !paper.deletedAt && Array.isArray(paper.data.items)) {
+          for (const item of paper.data.items)
+            if (item.question && typeof item.question === "object" && !Array.isArray(item.question))
+              wrong.delete(item.questionId);
+        }
+      }
     }
+    for (const id of wrong) await check(id, "question");
   }
   private async write(entity: Entity, db: SqlConnection) {
     const data = entity.data as Data;

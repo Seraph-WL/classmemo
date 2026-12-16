@@ -212,12 +212,12 @@ test("mobile SQLite and actual Rust worker exchange encrypted changes, deletion 
       passphrase: "desktop and mobile secret",
       syncAttachments: true,
     };
-    // Upgrade an installed mobile workspace with the original fixed SecureStore keys.
-    const {password, passphrase, ...legacySettings} = config;
-    secrets.set("classmemo.sync.password", password);
-    secrets.set("classmemo.sync.passphrase", passphrase);
-    await repository.setMeta("sync_config", JSON.stringify(legacySettings));
-    await sync.configure({enabled:true});
+    await sync.configure(config);
+    const stored = JSON.parse((await repository.meta("sync_config"))!);
+    assert.equal(secrets.get(stored.secretRefs.password), config.password);
+    assert.equal(secrets.get(stored.secretRefs.passphrase), config.passphrase);
+    assert.equal(stored.password, undefined);
+    assert.equal(stored.passphrase, undefined);
     await rpc("sync.configure", { config });
     // A teacher captures a roll call offline, then the two devices visit the store at different times.
     const workspace = await createMobileWorkspace(native);
@@ -293,12 +293,12 @@ test("mobile SQLite and actual Rust worker exchange encrypted changes, deletion 
       await rpc("entity.get", { id: first.id }),
     );
     assert.equal((await rpc("sync.conflicts")).length, 0);
-    // A teacher phone reads the exact legacy baseline and per-student update written by the desktop.
+    // The assignment and its per-student status are separate synchronized rows.
     await rpc("entity.batch", {operations:[
       {id:"homework-class", kind:"class", data:{name:"八年级"}},
       {id:"homework-student", kind:"student", data:{name:"林雨", classIds:["homework-class"]}},
       {id:"assignment", kind:"workstation", data:{namespace:WORKBENCH_NAMESPACE, collection:"hw", key:"id:hw:0", classId:"homework-class",
-        value:{id:"hw",cid:"homework-class",title:"课堂练习",date:"2026-11-29",st:{"homework-student":"miss"}}}},
+        value:{id:"hw",cid:"homework-class",title:"课堂练习",date:"2026-11-29"}}},
       {id:"student-mark",kind:"workstation",data:{namespace:WORKBENCH_NAMESPACE,collection:MARK_COLLECTION,key:JSON.stringify(["homework-class","hw","homework-student"]),
         classId:"homework-class",studentId:"homework-student",value:{cid:"homework-class",aid:"hw",sid:"homework-student",status:"redo"}}}
     ].map(params => ({method:"entity.put",params}))});

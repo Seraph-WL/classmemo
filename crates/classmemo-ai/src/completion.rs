@@ -64,6 +64,22 @@ struct ImageUrl {
 }
 
 impl Request {
+    pub fn protect(&mut self, mask: &mut crate::names::NameMask) -> Result<()> {
+        for message in &mut self.messages {
+            match &mut message.content {
+                Content::Text(text) => *text = mask.protect(text),
+                Content::Blocks(blocks) => {
+                    for block in blocks {
+                        if let Block::Text { text } = block {
+                            *text = mask.protect(text);
+                        }
+                    }
+                }
+            }
+        }
+        self.validate()
+    }
+
     pub fn parse(params: Value) -> Result<Self> {
         if serde_json::to_vec(&params)?.len() > 7 * 1024 * 1024 {
             bail!("Invalid params: completion request exceeds 7 MiB");

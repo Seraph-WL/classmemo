@@ -46,6 +46,45 @@ function database(path: string): SqlDatabase & { close(): void } {
   };
 }
 
+test("score feedback accepts only bank questions or snapshots from its own paper and preserves historical selections", async () => {
+  const db = database(":memory:");
+  try {
+    const repo = await Repository.open(db, randomUUID);
+    const put = (id: string, kind: string, data: object) => repo.request("entity.put", { id, kind, data });
+    const question = { stem: "题目", type: "short", answer: "答案" };
+    for (const id of ["s1", "s2"]) await put(id, "student", { name: id, classIds: [] });
+    await put("bank", "question", question);
+    await put("reference", "question", question);
+    await put("p1", "paper", { title: "答案卡", items: [
+      { questionId: "item1", points: 5, question },
+      { questionId: "item2", points: 5, question },
+      { questionId: "reference", points: 1 },
+    ] });
+    await put("p2", "paper", { title: "另一份卷", items: [{ questionId: "foreign", points: 5, question }] });
+    await assert.rejects(put("bad", "paper", { title: "无效快照", items: [{ questionId: "bank", points: 1, question: null }] }));
+    const exam = { title: "测验", date: "2026-12-16", maxScore: 11 };
+    await put("e1", "assessment", { ...exam, paperId: "p1" });
+    await put("e2", "assessment", exam);
+    const score = { studentId: "s1", assessmentId: "e1", score: 7, wrongQuestionIds: ["bank", "item1"] };
+    await put("grade", "score", score);
+    assert.equal(await repo.request("entity.get", { id: "item1" }), null);
+    await assert.rejects(put("todo", "todo", { content: "跟进", done: false, assessmentId: "e1", wrongQuestionIds: ["item1"] }));
+    await assert.rejects(put("other", "score", { ...score, assessmentId: "e2", paperId: "p1" }));
+    await repo.request("entity.delete", { id: "reference" });
+    for (const invalid of ["foreign", "unknown", "reference"])
+      await assert.rejects(put("grade", "score", { ...score, paperId: "p2", wrongQuestionIds: ["item1", invalid] }));
+    await repo.request("entity.delete", { id: "p1" });
+    await assert.rejects(put("new", "score", score));
+    await put("e1", "assessment", exam);
+    const edited = await put("grade", "score", { ...score, comment: "补充评语" });
+    assert.deepEqual(edited.data.wrongQuestionIds, score.wrongQuestionIds);
+    for (const change of [{ studentId: "s2" }, { assessmentId: "e2" }, { wrongQuestionIds: ["item1", "item2"] }])
+      await assert.rejects(put("grade", "score", { ...score, ...change }));
+    await put("grade", "score", { ...score, wrongQuestionIds: ["bank"] });
+    await assert.rejects(put("grade", "score", score));
+  } finally { db.close(); }
+});
+
 test("resolving one of three concurrent device revisions preserves the other conflict ID and date",async()=>{
   const dbs=[database(":memory:"),database(":memory:"),database(":memory:")];
   try {
@@ -381,7 +420,7 @@ test("pending observations use the same status in lists and summary", async () =
       ["raw", "draft", undefined],
       ["empty", "draft", { observations: [] }],
       ["prepared", "draft", preparedDraft],
-      ["legacy", "pending", undefined],
+      ["pending-audio", "pending", undefined],
       ["archived", "confirmed", preparedDraft],
     ] as const) {
       await repo.request("entity.put", { kind: "record", id, data: {
@@ -395,7 +434,7 @@ test("pending observations use the same status in lists and summary", async () =
     const second = await list("pending", 1);
     assert.equal(first.total, 2);
     assert.equal(second.total, await summary());
-    assert.deepEqual([first.items[0].id, second.items[0].id].sort(), ["legacy", "prepared"]);
+    assert.deepEqual([first.items[0].id, second.items[0].id].sort(), ["pending-audio", "prepared"]);
     assert.equal((await list("draft")).total, 2);
     assert.equal((await list("confirmed")).items[0].id, "archived");
     const prepared = await repo.request("entity.get", { id: "prepared" });
@@ -404,7 +443,7 @@ test("pending observations use the same status in lists and summary", async () =
 
     await repo.request("records.confirm", { recordId: "prepared", observations: preparedDraft.observations });
     assert.equal(await summary(), 1);
-    await repo.request("entity.delete", { id: "legacy" });
+    await repo.request("entity.delete", { id: "pending-audio" });
     assert.equal(await summary(), 0);
     assert.equal((await list("pending")).total, 0);
   } finally { db.close(); }

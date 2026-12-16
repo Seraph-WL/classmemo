@@ -8,10 +8,10 @@ use tokio::{io::{AsyncReadExt, AsyncWriteExt}, sync::{mpsc, Semaphore}, task::Jo
 
 const MAX_FRAME: usize = 8 * 1024 * 1024;
 const CORE_METHODS: &[&str] = &[
-    "system.info", "workspace.summary", "workspace.demo", "workspace.importLegacy", "workspace.backup",
+    "system.info", "workspace.summary", "workspace.demo", "workspace.backup",
     "entity.list", "entity.get", "entity.put", "entity.delete", "entity.restore", "entity.batch",
     "attachments.import", "attachments.list", "records.confirm", "sync.status", "sync.configure",
-    "sync.run", "sync.conflicts", "sync.resolve", "internal.attachmentPath", "internal.importRecording", "internal.importPhoto",
+    "sync.run", "sync.conflicts", "sync.resolve", "internal.attachmentPath", "internal.importRecording", "internal.importPhoto", "internal.stageRestore",
 ];
 const AI_METHODS: &[&str] = &[
     "providers.list", "providers.save", "providers.delete", "providers.test", "providers.models",
@@ -37,8 +37,10 @@ fn dispatch_frame(
         let _ = output.send(error(Value::Null, -32600, "请求格式无效。")); return;
     }
     let method = request["method"].as_str().unwrap().to_owned();
+    let source_window = request["sourceWindow"].as_u64();
     let params = request.get("params").cloned().unwrap_or_else(|| json!({}));
     if !params.is_object() { let _ = output.send(error(id, -32602, "请求参数必须是对象。")); return; }
+    let workstation_write = method == "entity.batch" && params["workstationWrite"] == true;
     let is_core = CORE_METHODS.contains(&method.as_str());
     if !is_core && !AI_METHODS.contains(&method.as_str()) {
         let _ = output.send(error(id, -32601, "不支持此操作。")); return;
@@ -77,8 +79,16 @@ fn dispatch_frame(
         };
         let response = match result {
             Ok(result) => {
-                if ["internal.importRecording", "internal.importPhoto", "entity.put", "entity.delete", "entity.restore", "entity.batch", "records.confirm", "workspace.demo", "workspace.importLegacy", "sync.run", "sync.resolve"].contains(&method.as_str()) {
-                    let _ = output.send(json!({"jsonrpc":"2.0","method":"event","params":{"type":"entity.changed"}}));
+                let imported = matches!(method.as_str(), "internal.importRecording" | "internal.importPhoto") && result["state"] == "saved";
+                if imported || ["entity.put", "entity.delete", "entity.restore", "entity.batch", "records.confirm", "workspace.demo", "sync.run", "sync.resolve"].contains(&method.as_str()) {
+                    let mut event = json!({"type":"entity.changed"});
+                    if method == "sync.run" {
+                        event["receivedChanges"] = json!(result["receivedChanges"].as_u64().unwrap_or(0));
+                    } else if let Some(window) = source_window {
+                        event["sourceWindow"] = json!(window);
+                        if workstation_write { event["workstationWrite"] = json!(true); }
+                    }
+                    let _ = output.send(json!({"jsonrpc":"2.0","method":"event","params":event}));
                 }
                 json!({"jsonrpc":"2.0","id":id,"result":result})
             }
@@ -115,7 +125,8 @@ async fn serve() -> Result<()> {
         Ok::<(), anyhow::Error>(())
     });
     let events = output.clone();
-    let ai = Arc::new(AiService::new(store.clone(), Arc::new(move |event| {
+    let ai = Arc::new(AiService::new(store.clone(), Arc::new(move |mut event| {
+        if event["type"] == "entity.changed" { event["localTask"] = json!(true); }
         let _ = events.send(json!({"jsonrpc":"2.0","method":"event","params":event}));
     })).map_err(|failure| failure.to_string()));
     // Reads are short blocking-pool jobs. Reserve enough slots for initial panels;

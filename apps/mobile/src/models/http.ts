@@ -11,7 +11,6 @@ import { readResponse } from "../native/http";
 type ModelResponse = Pick<Response, "json" | "arrayBuffer">;
 
 type StoredProfile = ProviderProfile & { credentialRef?: string | null };
-const credentialRef = (profile: StoredProfile) => profile.credentialRef === undefined ? `classmemo.provider.${profile.id}` : profile.credentialRef;
 
 export class Providers {
   private writes: Promise<unknown> = Promise.resolve();
@@ -21,8 +20,7 @@ export class Providers {
     private readonly native: NativeServices,
   ) {}
   private async publicProfile(stored: StoredProfile): Promise<ProviderProfile> {
-    const {credentialRef: _ref,...profile} = stored;
-    const ref = credentialRef(stored);
+    const { credentialRef: ref, ...profile } = stored;
     const key = ref ? await this.native.secrets.get(ref) : null;
     profile.hasCredential = !!key;
     this.selectedKeys.set(profile,key);
@@ -98,7 +96,7 @@ export class Providers {
       this.url(profile, "");
     if (params.apiKey !== undefined && typeof params.apiKey !== "string") throw new Error("API Key必须是文本");
     const existing = (await this.repo.stored<StoredProfile>("providers")).find(p=>p.id === profile.id);
-    const previous = existing ? credentialRef(existing) : null;
+    const previous = existing?.credentialRef ?? null;
     profile.credentialRef = previous;
     let staged: string | undefined;
     try {
@@ -127,7 +125,7 @@ export class Providers {
       validateId(id);
       const existing = (await this.repo.stored<StoredProfile>("providers")).find(p=>p.id === id);
       await this.repo.deleteProvider(id);
-      const key = existing && credentialRef(existing);
+      const key = existing?.credentialRef;
       if (key) await this.native.secrets.delete(key);
     });
   }
@@ -396,7 +394,7 @@ export class Providers {
       );
     chunks.push(
       utf8(
-        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${attachment.name.replace(/["\r\n]/g, "_")}"\r\nContent-Type: ${attachment.mimeType.replace(/[\r\n]/g, "")}\r\n\r\n`,
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="recording.${attachment.name.match(/\.(wav|mp3|webm|ogg|mp4|m4a|flac|aac|caf|opus|amr)$/i)?.[1] ?? "audio"}"\r\nContent-Type: ${attachment.mimeType.replace(/[\r\n]/g, "")}\r\n\r\n`,
       ),
       bytes,
       utf8(`\r\n--${boundary}--\r\n`),

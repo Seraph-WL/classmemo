@@ -24,20 +24,12 @@ use super::{AsrEngine, AsrEvent};
 // ---------------------------------------------------------------------------
 
 /// 豆包流式(seedasr sauc bigmodel)WebSocket 端点。
-///
-/// 公开给 `config.rs` 的 `AppConfig::default()` 引用,确保配置默认值与本模块
-/// 协议实现里假设的默认值单一来源、不会漂移。
 pub const DOUBAO_WS_URL: &str = "wss://openspeech.bytedance.com/api/v3/sauc/bigmodel_async";
 /// 资源 ID。
 pub const DOUBAO_RESOURCE_ID: &str = "volc.seedasr.sauc.duration";
 /// 模型名 / 版本。
 pub const MODEL_NAME: &str = "bigmodel";
 pub const MODEL_VERSION: &str = "400";
-/// 鉴权方式的默认值(旧版 App ID + Access Token)。
-pub const AUTH_MODE_LEGACY: &str = "legacy";
-/// 新版鉴权(单一 API Key)标识。本项目按需求文档命名为
-/// `"apikey"`(见 [`AuthMode::ApiKey`])。
-pub const AUTH_MODE_API_KEY: &str = "apikey";
 const OPERATION: &str = "submit";
 const RESULT_TYPE: &str = "full";
 /// last-audio 帧发出后等待最终结果的空闲超时上界(秒),即 15s 提交等待窗口。
@@ -244,21 +236,7 @@ pub(crate) fn parse_server_response(buffer: &[u8]) -> Option<Value> {
 /// 上下文热词的原生字段;本项目 trait 的 `hotwords: Vec<String>` 直接映射到此处。
 ///
 /// `reqid`(uuid)通过 URL 的 `request_id` query 参数与 `X-Api-Connect-Id` 头
-/// 传给服务端(见 [`DoubaoAsr::stream`]),这就是豆包用来标识本次请求的 id;
-/// 同时也拼进 `user.uid` 以便日志关联。
-/// 豆包识别请求的**全量参数**(设计稿「高级参数 22 项」)。字段名 / 默认值逐条
-/// 对齐设计稿参数矩阵的 `doubao-streaming.default_config`,控件类型见
-/// `web/src/settings/lib/model.ts` 的 `FIELD_META`。`model_name` / `model_version`
-/// 属于「连接」常显组,不在此结构里(由 [`DoubaoParams`] 直接携带)。
-///
-/// 落盘:整体作为 `AppConfig::doubao_params` 的一个 serde-defaulted 子结构
-/// (见 `config.rs`),`#[serde(default)]` 保证旧 `config.json` 缺字段时逐字段
-/// 回落到下面的 [`Default`]——默认值即 registry 值,单一来源不漂移。
-///
-/// **默认值裁定(`enable_nonstream`)**:早期实现曾硬编码为 serde 默认
-/// (`false`);但本任务的绑定源(设计稿参数矩阵 +
-/// `registry.json` `default_config`)均为 `true`(二遍识别默认开)。按
-/// "每个默认必须等于矩阵值"的原则,此处以矩阵/registry 为准取 `true`。
+/// 豆包识别的默认请求参数。连接和模型信息单独存放在 [`DoubaoParams`]。
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct DoubaoRequestConfig {
@@ -424,9 +402,9 @@ pub(crate) fn build_api_request_body(
         "user": {
             "uid": format!("classmemo_{reqid}"),
             "did": "classmemo_electron",
-            "platform": if cfg!(target_os = "macos") { "macOS/Tauri" } else { "Windows/Tauri" },
+            "platform": format!("{}/Electron", std::env::consts::OS),
             "sdk_version": "0.1.0",
-            "app_version": "0.1.0",
+            "app_version": env!("CARGO_PKG_VERSION"),
         },
         "audio": audio,
         "request": Value::Object(request),
@@ -495,30 +473,14 @@ fn normalize_error_message(error: &str) -> String {
 // DoubaoAsr —— AsrEngine 实现
 // ---------------------------------------------------------------------------
 
-/// 豆包鉴权方式。
-///
-/// - `Legacy`:火山引擎旧版控制台的 App Key + Access Key 鉴权(`X-Api-App-Key` /
-///   `X-Api-Access-Key` 请求头)。
-/// - `ApiKey`:新版控制台的单一 API Key 鉴权(`X-Api-Key` 请求头,外加
-///   `X-Api-Request-Id` / `X-Api-Sequence: -1`)。
-///
-/// 本项目按需求文档命名为 `"apikey"`,协议行为完全一致。
-#[derive(Debug, Clone)]
-pub enum AuthMode {
-    Legacy { app_id: String, token: String },
-    ApiKey(String),
-}
-
-/// 豆包连接参数:WebSocket 地址、资源 ID、模型名/版本、鉴权方式,外加识别请求
-/// 的全量参数([`DoubaoRequestConfig`])与自定义请求字段。由 `session.rs` 从
-/// `AppConfig`(含密钥字段)组装后传入 [`DoubaoAsr::new`]。
-#[derive(Debug, Clone)]
+/// 豆包 WebSocket 连接及识别请求参数。
+#[derive(Clone)]
 pub struct DoubaoParams {
     pub url: String,
     pub resource_id: String,
     pub model_name: String,
     pub model_version: String,
-    pub auth: AuthMode,
+    pub api_key: String,
     /// 高级参数 22 项(设计稿「高级参数」),接入 first-frame 请求体。
     pub request: DoubaoRequestConfig,
     /// 自定义请求字段(KV),最后合入请求体,可覆盖默认字段。
@@ -564,7 +526,7 @@ impl DoubaoAsr {
         hotwords: Vec<String>,
         sink: &Sender<AsrEvent>,
     ) -> Result<()> {
-        // ---- 1. 建立 wss 连接(按鉴权方式选择请求头) ----
+        // ---- 1. 建立 WebSocket 连接 ----
         let connect_id = Uuid::new_v4().to_string();
         let url = format!("{}?request_id={connect_id}", self.params.url);
         let mut request = url
@@ -572,25 +534,14 @@ impl DoubaoAsr {
             .map_err(|e| anyhow!("构造 ASR WebSocket 请求失败: {e}"))?;
         {
             let headers = request.headers_mut();
-            // 两种鉴权方式共同的头。
             headers.insert(
                 "X-Api-Resource-Id",
                 HeaderValue::from_str(&self.params.resource_id)?,
             );
             headers.insert("X-Api-Connect-Id", HeaderValue::from_str(&connect_id)?);
-            match &self.params.auth {
-                AuthMode::ApiKey(api_key) => {
-                    // 新版控制台:单一 API Key。
-                    headers.insert("X-Api-Key", HeaderValue::from_str(api_key)?);
-                    headers.insert("X-Api-Request-Id", HeaderValue::from_str(&connect_id)?);
-                    headers.insert("X-Api-Sequence", HeaderValue::from_static("-1"));
-                }
-                AuthMode::Legacy { app_id, token } => {
-                    // 旧版控制台:App Key + Access Key。
-                    headers.insert("X-Api-App-Key", HeaderValue::from_str(app_id)?);
-                    headers.insert("X-Api-Access-Key", HeaderValue::from_str(token)?);
-                }
-            }
+            headers.insert("X-Api-Key", HeaderValue::from_str(&self.params.api_key)?);
+            headers.insert("X-Api-Request-Id", HeaderValue::from_str(&connect_id)?);
+            headers.insert("X-Api-Sequence", HeaderValue::from_static("-1"));
         }
 
         let (ws_stream, _resp) =
@@ -810,7 +761,7 @@ fn compute_tail(result_text: &str, completed: &str, streaming_partial: &str) -> 
 
 /// 纯逻辑:给定一帧的完整假设 `result_text`、累计确认 `completed`、兜底尾部
 /// `streaming_partial`、上一次的 `last_final` 与是否已提交 `committed`,
-/// 计算应下发的事件序列与新的 `last_final`。不触网、不碰 Tauri,便于单测。
+/// 计算应下发的事件序列与新的 `last_final`。便于离线测试。
 ///
 /// - `asr:final` 承载**累计已确认全文**(替换语义),仅在其增长/变化时下发,避免重复。
 /// - `asr:partial` 承载**未确认尾部**,已提交后不再下发(此时整段最新假设直接转正为 Final)。

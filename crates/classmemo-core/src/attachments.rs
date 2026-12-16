@@ -59,10 +59,7 @@ pub fn list(c: &Connection, p: &Value) -> Result<Value> {
             }
         }
     } else {
-        let mut stmt=c.prepare("SELECT id,name,mime_type,size,sha256,created_at FROM attachments ORDER BY created_at DESC,id")?;
-        out = stmt
-            .query_map([], row)?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
+        out = metadata_manifest(c)?;
     }
     Ok(serde_json::to_value(out)?)
 }
@@ -292,6 +289,8 @@ pub fn write_download(root: &Path, a: &Attachment, bytes: &[u8]) -> Result<()> {
     }
     result
 }
-pub fn metadata_manifest(c: &Connection) -> Result<Value> {
-    list(c, &json!({}))
+pub fn metadata_manifest(c: &Connection) -> Result<Vec<Attachment>> {
+    let mut stmt = c.prepare("SELECT id,name,mime_type,size,sha256,created_at FROM attachments ORDER BY created_at DESC,id")?;
+    let rows = stmt.query_map([], row)?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
 }

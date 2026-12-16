@@ -1,4 +1,4 @@
-//! Native Fn hold events. Uses the exact keytap revision from the Tauri app.
+//! Native Fn hold events via keytap.
 //! Only Fn transitions are written to stdout. A closed parent pipe ends the helper.
 #[cfg(target_os = "macos")]
 pub fn listen(request_permission: bool) -> anyhow::Result<()> {

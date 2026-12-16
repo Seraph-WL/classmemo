@@ -104,12 +104,14 @@ impl Registry {
         Value::Array(self.profiles.values().map(|p| self.public(p)).collect())
     }
 
-    fn secret_ref(profile: &Profile) -> &str { profile.credential_ref.as_deref().unwrap_or(&profile.id) }
+    fn credential(&self, profile: &Profile) -> Option<&String> {
+        self.credentials.get(profile.credential_ref.as_ref()?)
+    }
 
     fn public(&self, profile: &Profile) -> Value {
         let mut value = serde_json::to_value(profile).unwrap_or(Value::Null);
         value.as_object_mut().unwrap().remove("credentialRef");
-        value["hasCredential"] = json!(self.credentials.contains_key(Self::secret_ref(profile)));
+        value["hasCredential"] = json!(self.credential(profile).is_some());
         value
     }
 
@@ -122,10 +124,9 @@ impl Registry {
         validate(&profile)?;
         // A profile points to a version of its credential. Staging a replacement
         // never modifies the credential used by the currently committed profile.
-        profile.credential_ref = match self.profiles.get(&profile.id) {
-            Some(old) => old.credential_ref.clone(),
-            None => Some(uuid::Uuid::new_v4().to_string()),
-        };
+        profile.credential_ref = self.profiles.get(&profile.id)
+            .and_then(|saved| saved.credential_ref.clone())
+            .or_else(|| Some(uuid::Uuid::new_v4().to_string()));
         let mut credentials = self.credentials.clone();
         if params.get("clearCredential").and_then(Value::as_bool) == Some(true) {
             profile.credential_ref = Some(uuid::Uuid::new_v4().to_string());
@@ -136,6 +137,8 @@ impl Registry {
             credentials.insert(handle.clone(),key.to_string());
             profile.credential_ref = Some(handle);
         }
+        let key = profile.credential_ref.as_ref().and_then(|id| credentials.get(id));
+        validate_credential(&profile, key.map(String::as_str))?;
         let mut profiles = self.profiles.clone();
         for other in profiles.values_mut() {
             other.defaults.retain(|c| !profile.defaults.contains(c));
@@ -154,7 +157,9 @@ impl Registry {
 
     fn prune_credentials(&mut self) {
         let mut active = self.credentials.clone();
-        let refs: std::collections::BTreeSet<&str> = self.profiles.values().map(Self::secret_ref).collect();
+        // Missing references make it unsafe to decide which credentials are unused.
+        let Some(refs) = self.profiles.values().map(|p| p.credential_ref.as_deref())
+            .collect::<Option<std::collections::BTreeSet<_>>>() else { return; };
         active.retain(|handle, _| refs.contains(handle.as_str()));
         if active.len() != self.credentials.len() && atomic_private_json(&self.directory.join("ai-credentials.json"), &active).is_ok() {
             self.credentials = active;
@@ -177,10 +182,9 @@ impl Registry {
             .get(id)
             .ok_or_else(|| anyhow!("模型配置不存在"))?
             .clone();
-        Ok(SelectedProvider {
-            credential: self.credentials.get(Self::secret_ref(&profile)).cloned(),
-            profile,
-        })
+        let credential = self.credential(&profile).cloned();
+        validate_credential(&profile, credential.as_deref())?;
+        Ok(SelectedProvider { credential, profile })
     }
 
     pub fn select(&self, capability: &str, id: Option<&str>) -> Result<SelectedProvider> {
@@ -251,6 +255,16 @@ impl Registry {
             _ => {}
         }
     }
+}
+
+fn validate_credential(profile: &Profile, key: Option<&str>) -> Result<()> {
+    if profile.protocol == "doubao"
+        && (profile.options.get("authMode").is_some_and(|mode| mode != "apikey")
+            || key.is_some_and(|key| key.trim_start().starts_with(['{', '['])))
+    {
+        bail!("豆包仅支持单一 API Key，请检查凭据与鉴权设置");
+    }
+    Ok(())
 }
 
 fn validate(profile: &Profile) -> Result<()> {
@@ -342,6 +356,23 @@ fn validate(profile: &Profile) -> Result<()> {
 }
 
 impl SelectedProvider {
+    /// Validate a draft in memory. Never look up credentials from an existing profile.
+    pub(crate) fn draft(params: &Value) -> Result<Self> {
+        let mut profile: Profile =
+            serde_json::from_value(params["profile"].clone()).context("模型配置字段不完整")?;
+        profile.credential_ref = None;
+        validate(&profile)?;
+        let key = params["apiKey"].as_str().map(str::trim).filter(|s| !s.is_empty());
+        if profile.location == "cloud" && key.is_none() {
+            bail!("请先填写 API Key");
+        }
+        if key.is_some_and(|s| s.len() > 8192 || s.contains(['\r', '\n'])) {
+            bail!("凭据格式无效");
+        }
+        validate_credential(&profile, key)?;
+        Ok(Self { profile, credential: key.map(str::to_owned) })
+    }
+
     pub fn endpoint(&self, route: &str) -> Result<String> {
         let base = if let Some(base) = self.profile.base_url.as_deref() {
             base

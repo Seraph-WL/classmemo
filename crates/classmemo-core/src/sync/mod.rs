@@ -444,7 +444,8 @@ impl Store {
             state.status = "syncing";
             state.error = None;
         }
-        let result = self.sync_once(&config);
+        let mut received = 0;
+        let result = self.sync_once(&config, &mut received);
         let mut state = self
             .sync_runtime
             .lock()
@@ -466,9 +467,11 @@ impl Store {
             }
         }
         drop(state);
-        self.sync_status()
+        let mut status = self.sync_status()?;
+        status["receivedChanges"] = serde_json::json!(received);
+        Ok(status)
     }
-    fn sync_once(&self, config: &Value) -> Result<()> {
+    fn sync_once(&self, config: &Value, received: &mut usize) -> Result<()> {
         validate_config(config)?;
         if self.prepare_destination(&namespace(config))? {
             self.sync_runtime.lock().map_err(|_| anyhow::anyhow!("Sync status lock unavailable"))?.last_synced_at = None;
@@ -512,6 +515,7 @@ impl Store {
             let tx = c.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
             ingest(&tx, &incoming)?;
             tx.commit()?;
+            *received = incoming.len();
         }
         let pending: Vec<(String, String)> = {
             let c = self.connection()?;
@@ -578,6 +582,8 @@ impl Store {
                     let c = self.connection()?;
                     attachments::insert(&c, &a, true)?;
                 }
+                // A previous run may have committed the entity but failed to fetch its file.
+                *received += 1;
             }
         }
         Ok(())

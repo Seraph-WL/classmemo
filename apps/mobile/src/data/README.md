@@ -57,7 +57,7 @@ The native UI owns microphone/camera/document-picker permission and capture. `au
 
 Validation rejects impossible dates, invalid references, nonfinite or out-of-range scores, credentials in business entities, and absolute paths in path fields. Entity JSON has the same 2 MiB UTF-8 byte limit as Rust. `figureAttachmentIds` and `summarySources` use identifier-array validation. Restored rows are validated again. Attachment copies are content-addressed SHA-256 objects with a 256 MiB limit; reading and synchronizing an attachment verifies its bytes and size.
 
-Legacy SQLite import, complete workspace backup, and explicit demo dataset management are desktop operations. Their mobile RPC calls return explanatory errors. The phone receives the resulting business entities through synchronization. It does not pretend to create a backup or install a demo dataset.
+Complete workspace backup and demo dataset management are desktop operations. Their mobile RPC calls return explanatory errors. The phone receives the resulting business entities through synchronization. It does not pretend to create a backup or install a demo dataset.
 
 ## Sync format
 

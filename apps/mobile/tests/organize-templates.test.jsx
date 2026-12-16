@@ -14,8 +14,6 @@ import { OrganizeTemplatesSheet } from "../src/screens/OrganizeTemplates";
 vi.mock("react-native", () => import("./native-controls"));
 vi.mock("lucide-react-native", () => vi.importActual("lucide-react"));
 vi.mock("expo-crypto", () => ({ randomUUID: () => "new-id" }));
-vi.mock("expo-document-picker", () => ({}));
-vi.mock("expo-file-system", () => ({}));
 vi.mock("../src/components/common", () => ({
   Sheet: ({ children, onClose, footer }) => (
     <main>

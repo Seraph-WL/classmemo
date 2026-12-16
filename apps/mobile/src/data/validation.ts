@@ -180,7 +180,7 @@ export function validateData(kind: string, value: unknown): Data {
           item.points < 0
         )
           throw new Error("题目分值无效");
-        if (item.question) validateData("question", item.question);
+        if (item.question !== undefined) validateData("question", item.question);
       }
       number("duration");
       break;

@@ -1,8 +1,8 @@
-use crate::{attachments, entities, now, private_permissions, validation, Store};
-use anyhow::{bail, Context, Result};
-use rusqlite::{Connection, DatabaseName};
+use crate::{entities, now, validation};
+use anyhow::{bail, Result};
+use rusqlite::Connection;
 use serde_json::{json, Map, Value};
-use std::{collections::BTreeSet, fs, path::PathBuf};
+use std::collections::BTreeSet;
 use uuid::Uuid;
 
 pub fn summary(c: &Connection) -> Result<Value> {
@@ -224,66 +224,4 @@ pub fn demo(c: &Connection, device: &str, p: &Value) -> Result<Value> {
         created += 1;
     }
     Ok(json!({"created":created,"summary":summary(c)?}))
-}
-
-impl Store {
-    pub(crate) fn backup(&self, p: &Value) -> Result<Value> {
-        let dest = match p.get("path").filter(|v| !v.is_null()) {
-            Some(v) => PathBuf::from(v.as_str().filter(|v| !v.is_empty()).ok_or_else(|| {
-                anyhow::anyhow!("Invalid params: path must be a non-empty string")
-            })?),
-            None => self.data_dir().join("backups").join(format!(
-                "classmemo-{}-{}",
-                chrono::Utc::now().format("%Y%m%d-%H%M%S"),
-                Uuid::new_v4()
-            )),
-        };
-        if dest.exists() {
-            bail!("Backup destination already exists; existing files are never overwritten");
-        }
-        if let Some(parent) = dest.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        fs::create_dir(&dest)?;
-        private_permissions(&dest, true)?;
-        let result = (|| -> Result<Value> {
-            let c = self.connection()?;
-            let database = dest.join("classmemo.sqlite");
-            c.backup(DatabaseName::Main, &database, None)?;
-            private_permissions(&database, false)?;
-            let copy = Connection::open(&database)?;
-            copy.execute_batch("PRAGMA secure_delete=ON; DELETE FROM meta WHERE key IN ('device_id','last_synced_at','sync_delivery_namespace'); UPDATE changes SET uploaded=0; UPDATE attachments SET uploaded=0; VACUUM;")?;
-            drop(copy);
-            let attachment_dir = dest.join("attachments");
-            fs::create_dir(&attachment_dir)?;
-            private_permissions(&attachment_dir, true)?;
-            let manifest = attachments::metadata_manifest(&c)?;
-            let mut copied = BTreeSet::new();
-            for entry in manifest.as_array().unwrap() {
-                let id = entry["id"].as_str().unwrap();
-                let hash = entry["sha256"].as_str().unwrap();
-                if copied.insert(hash.to_string()) {
-                    let src = attachments::resolve(&c, self.data_dir(), id)?;
-                    let out = attachment_dir.join(hash);
-                    fs::copy(src, &out).context("Cannot copy backup attachment")?;
-                    private_permissions(&out, false)?;
-                }
-            }
-            let manifest_path = dest.join("backup.json");
-            fs::write(
-                &manifest_path,
-                serde_json::to_vec_pretty(
-                    &json!({"schemaVersion":1,"createdAt":now(),"database":"classmemo.sqlite","attachmentCount":manifest.as_array().unwrap().len(),"credentialsIncluded":false}),
-                )?,
-            )?;
-            private_permissions(&manifest_path, false)?;
-            Ok(
-                json!({"path":dest,"createdAt":now(),"attachments":manifest.as_array().unwrap().len()}),
-            )
-        })();
-        if result.is_err() {
-            let _ = fs::remove_dir_all(&dest);
-        }
-        result
-    }
 }

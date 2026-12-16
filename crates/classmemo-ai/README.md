@@ -5,7 +5,7 @@
 ## 构建与原生打包
 
 - 默认 feature `native-audio` 使用 cpal。Linux 构建需要 ALSA 开发包，运行需要 `libasound.so.2`；macOS/Windows 使用对应系统音频后端。
-- `local-asr` 启用迁移的 sherpa-onnx 原生 ASR。完整桌面构建：`cargo build -p classmemo-worker --release --features classmemo-ai/local-asr`。
+- `local-asr` 启用 sherpa-onnx 原生 ASR。完整桌面构建：`cargo build -p classmemo-worker --release --features classmemo-ai/local-asr`。
 - sherpa-onnx 1.13.x 使用 `default-features = false`，桌面默认静态链接。`sherpa-onnx-sys` 按目标平台下载官方静态库，缓存到 `target/sherpa-onnx-prebuilt/<platform-release>/lib`。不需要额外携带 sherpa/onnx 共享库；Linux 仍依赖 libc、libstdc++、libgcc、libm 与 ALSA 系统运行库。
 - 离线/受代理影响的构建可将官方对应版本归档预先放入目录，设置 `SHERPA_ONNX_ARCHIVE_DIR`。也可提供已解包的对应版本 `SHERPA_ONNX_LIB_DIR`。不得通过关闭 TLS 验证来下载依赖。
 - FFmpeg 用于非 PCM WAV 音频，优先读取 `CLASSMEMO_FFMPEG`，随后从 PATH 查找 `ffmpeg`。桌面应随包提供 FFmpeg 并设置此变量。缺少解码器会返回可操作错误，原始文件保持可用。
@@ -18,7 +18,7 @@
 | `openai-compatible` | ASR、TTS、text、vision | 本地/云端 URL（包含 API 前缀，例如 `/v1`）、model，可选 API Key |
 | `ollama` | text、vision | 默认 `http://127.0.0.1:11434`，model；请求 `/api/chat`，图像按 base64 传递 |
 | `anthropic` | text、vision | 默认 `https://api.anthropic.com/v1`，model、API Key；`options.apiVersion` 可覆盖版本头 |
-| `doubao` | ASR | 原有 WebSocket 协议，API Key；可选 `options.resourceId`、`modelVersion`、`authMode` |
+| `doubao` | ASR | WebSocket 协议，API Key。可选 `options.resourceId`、`options.modelVersion` |
 | `sherpa-onnx` | 本地 ASR | `model` 为引擎名，`modelPath` 为实际模型目录；需 `local-asr` feature |
 | `system-tts` | 本地 TTS | macOS `say`、Windows System.Speech、Linux `espeak-ng`/`espeak`，可选 voice |
 
@@ -26,7 +26,7 @@
 
 OpenAI-compatible ASR 使用 multipart `POST /audio/transcriptions`（file、model、response_format、可选 language/prompt）；TTS 使用 `POST /audio/speech` 并要求真实 WAV。文字/视觉使用 `/chat/completions`。`options.jsonMode=true` 可启用兼容服务的 JSON 模式，默认关闭以适应不支持该选项的服务。Anthropic 和 Ollama 同样解析真实结构化返回，不以占位结果替代失败。
 
-旧版豆包凭据可以在专用 `apiKey` 参数中保存 JSON `{"appId":"…","accessToken":"…"}`，同时设置 `options.authMode="legacy"`。单一 API Key 使用 `apikey` 模式。敏感字段不能置于公开 options。
+豆包只接受在专用 `apiKey` 参数中传入的单一密钥。可省略 `options.authMode` 或设为 `apikey`。敏感字段不能置于公开 options。配置通过私有引用读取凭据，公开的配置 ID 无法作为密钥索引。
 
 `providers.test` 验证模型列表/本地可用性/豆包握手并明确注明未执行推理；不将握手成功视为完成真实识别。
 

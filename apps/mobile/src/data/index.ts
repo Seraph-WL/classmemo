@@ -130,13 +130,9 @@ export async function createMobileWorkspace(
       emit({ type: "entity.changed", entity });
       return entity as T;
     }
-    if (
-      method === "workspace.importLegacy" ||
-      method === "workspace.backup" ||
-      method === "workspace.demo"
-    )
+    if (method === "workspace.backup" || method === "workspace.demo")
       throw new Error(
-        "旧库导入、完整备份和演示数据管理请在桌面端操作；手机通过相同同步空间接收业务数据。",
+        "请在桌面端备份工作区或管理演示数据。手机通过同一同步空间接收业务数据。",
       );
     return (await models.request(method, params)) as T;
   };

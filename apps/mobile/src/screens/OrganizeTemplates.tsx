@@ -1,13 +1,10 @@
 import { useRef, useState } from "react";
 import { Text, View } from "react-native";
-import { FilePlus2, Import, Pencil } from "lucide-react-native";
+import { FilePlus2, Pencil } from "lucide-react-native";
 import { useTheme } from "../ui/theme";
 import * as Crypto from "expo-crypto";
-import * as DocumentPicker from "expo-document-picker";
-import { File } from "expo-file-system";
 import {
   defaultOrganizeTemplates,
-  importLegacyTemplates,
   isBuiltinTemplate,
   removeOrganizeTemplate,
   templateEntityId,
@@ -247,28 +244,6 @@ export function OrganizeTemplatesSheet() {
             </Card>
             <Button icon={FilePlus2} disabled={op.busy} onPress={() => edit()}>
               新建模板
-            </Button>
-            <Button
-              icon={Import}
-              disabled={op.busy}
-              onPress={() =>
-                save(source.row, async () => {
-                  const picked = await DocumentPicker.getDocumentAsync({
-                    type: "application/json",
-                    copyToCacheDirectory: true,
-                  });
-                  if (picked.canceled) return;
-                  const uri = picked.assets[0]?.uri;
-                  if (!uri) throw Error("未读取到所选文件，请重新选择。");
-                  const contents = await new File(uri).text();
-                  let imported: unknown;
-                  try { imported = JSON.parse(contents); }
-                  catch { throw Error("文件不是有效的 JSON，请选择旧版导出的配置文件。"); }
-                  return importLegacyTemplates(imported, config);
-                })
-              }
-            >
-              导入旧版整理模板
             </Button>
           </View>
         ))}

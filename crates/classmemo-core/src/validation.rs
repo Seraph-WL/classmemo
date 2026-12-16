@@ -393,7 +393,6 @@ pub fn references(c: &Connection, kind: &str, d: &Value, previous: Option<&crate
     for (key, target) in [
         ("classIds", "class"),
         ("studentIds", "student"),
-        ("wrongQuestionIds", "question"),
     ] {
         if let Some(a) = d[key].as_array() {
             for x in a {
@@ -415,6 +414,12 @@ pub fn references(c: &Connection, kind: &str, d: &Value, previous: Option<&crate
             check(sid, "student")?;
         }
     }
+    let mut wrong: std::collections::HashSet<&str> = d["wrongQuestionIds"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
     if kind == "score" {
         let a = crate::entities::get(c, d["assessmentId"].as_str().unwrap())?.unwrap();
         let max = d["maxScore"]
@@ -424,6 +429,37 @@ pub fn references(c: &Connection, kind: &str, d: &Value, previous: Option<&crate
         if d["score"].as_f64().unwrap() > max {
             bail!("Invalid params: score exceeds assessment maximum");
         }
+        // A comment edit can keep existing selections after the paper is
+        // removed. Never transfer that exception to another student or exam.
+        if let Some(old) = previous.filter(|e| {
+            e.kind == "score"
+                && e.data["assessmentId"] == d["assessmentId"]
+                && e.data["studentId"] == d["studentId"]
+        }) {
+            for id in old.data["wrongQuestionIds"].as_array().into_iter().flatten() {
+                if let Some(id) = id.as_str() {
+                    wrong.remove(id);
+                }
+            }
+        }
+        // A standalone answer key stores questions only inside its paper.
+        // Resolve through the assessment, never a paper supplied on the score.
+        if let Some(pid) = a.data["paperId"].as_str().filter(|_| !wrong.is_empty()) {
+            if let Some(paper) = crate::entities::get(c, pid)?
+                .filter(|p| p.kind == "paper" && p.deleted_at.is_none())
+            {
+                for item in paper.data["items"].as_array().into_iter().flatten() {
+                    if item["question"].is_object() {
+                        if let Some(id) = item["questionId"].as_str() {
+                            wrong.remove(id);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for id in wrong {
+        check(id, "question")?;
     }
     Ok(())
 }

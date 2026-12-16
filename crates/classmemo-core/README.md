@@ -1,7 +1,7 @@
 # ClassMemo data core
 
 This crate owns the local SQLite business database, immutable change history,
-attachments, legacy import, backup, and WebDAV/S3 synchronization. A new store
+attachments, backup, restore, and WebDAV/S3 synchronization. A new store
 contains no classes, students, records, or demo content.
 
 ## Embedding
@@ -23,7 +23,7 @@ The public methods are `open`, `dispatch`, `data_dir`, `import_attachment`, and
 
 | Group | Methods |
 | --- | --- |
-| Workspace | `system.info`, `workspace.summary`, `workspace.demo`, `workspace.importLegacy`, `workspace.backup` |
+| Workspace | `system.info`, `workspace.summary`, `workspace.demo`, `workspace.backup`, `internal.stageRestore` (trusted host only) |
 | Business entities | `entity.list`, `entity.get`, `entity.put`, `entity.delete`, `entity.restore`, `entity.batch` |
 | Attachments | `attachments.import`, `attachments.list` |
 | Review | `records.confirm` |
@@ -73,7 +73,13 @@ returns an error, preventing duplicate events after double submissions.
 
 ## Local files and backups
 
-The business database is `classmemo.sqlite`. Attachments are copied to
+A new workspace creates `classmemo.sqlite` in one transaction. Existing
+databases must contain the current tables and indexes at SQLite user version 1.
+Independent extra tables remain untouched in the original file and are excluded
+from portable copies. Opening an unsupported file fails without initializing or
+upgrading its tables.
+
+Attachments are copied to
 `attachments/<sha256>`, while the database records the stable attachment ID,
 display name, MIME type, size, hash, and creation time. Every import, download,
 and resolved file read checks the SHA-256 digest. The supported attachment size
@@ -82,54 +88,24 @@ is 256 MiB. Caller-selected source files can be removed after a successful impor
 Only explicit `workspace.demo` creates examples. `workspace.demo({remove:true})`
 tombstones the IDs recorded as demo entities, preserving unrelated user data.
 
-`workspace.backup({path?})` creates a **new directory**, never overwriting an
-existing path. It contains a consistent SQLite snapshot, verified attachment
-bytes, and `backup.json`. The backup excludes `private/`, managed model weights,
-and capture working files. It removes the local device identity, resets outgoing
-delivery flags, and starts with sync disabled when opened as a new store. To
-restore, select this directory as the data directory while no process is using
-it. Credentials must be configured again. Backup fails with a concrete error if
-a referenced attachment is missing or damaged; a partial destination is removed.
+`workspace.backup({path?})` creates a new directory with a consistent SQLite
+snapshot, verified attachment bytes, and `backup.json`. Its manifest requires
+`schemaVersion: 1`, a SHA-256 database digest in `databaseSha256`, the database
+name, creation time, attachment count and `credentialsIncluded: false`. The
+backup excludes `private/`, managed model weights and capture working files.
+Missing or damaged attachment data aborts the export and removes the partial copy.
+
+The trusted desktop host calls `internal.stageRestore({path,destination})`
+with a fresh destination. The core verifies the copied database hash, schema,
+integrity, references and attachment contents before returning preview counts.
+It removes the staged copy on failure. The host backs up the active workspace
+and switches to the verified copy after confirmation. The restored workspace
+gets a new device ID, resets outgoing delivery flags and starts with sync
+disabled. Configure credentials again on the destination device.
 
 Sync credentials and the optional passphrase live only in `private/sync.json`,
 outside business tables. On Unix, private directories use mode `0700` and files
 use `0600`. This is local file protection, not an OS keychain integration.
-
-## Legacy SQLite import
-
-The original database is opened with SQLite's read-only flag. SQLite's online
-backup API first makes a consistent local snapshot in `legacy-backups/`;
-all mapping reads then use that snapshot. No old database or configuration file
-is altered. The importer understands the original Tauri v1/v2 schema:
-
-| Legacy data | New representation |
-| --- | --- |
-| `classes` | `class` entities, including archived state and notes |
-| `students`, `student_classes` | One global `student` with every class membership |
-| `aliases` | `student.data.aliases`, with alias IDs/kinds retained in `legacyAliases` |
-| Summary columns | `summary` and `summaryAt` |
-| `raw_records` | `record`, preserving `raw_text` exactly as `data.text` |
-| `events` | `event` with remapped record/student/class IDs and candidate names |
-| `todos` | `todo` with remapped event/student/class IDs, done state, and due date |
-| `candidates` | `record.data.legacyCandidates`, preserving stable ID, name, status, class and linked student |
-
-Old status/source/creation metadata is retained in `legacyStatus`,
-`legacySource`, `legacyAsrEngine`, and `legacyCreatedAt`. Candidates remain
-unconfirmed evidence and are never silently converted into students. Old
-`discarded` records become editable drafts with the original status retained.
-
-Stable UUID-v5 IDs derive from the identified source, table, and old primary key.
-The local import ledger recognizes the same source path and identical snapshots
-copied to another path. Re-import skips previously imported rows rather than
-overwriting later teacher edits; newly added legacy rows are imported. Legacy
-databases have no global source UUID, so separately edited copies first imported
-at different paths may be treated as different sources.
-
-Referenced audio is copied only if it exists under the selected database's
-directory after canonicalization. Missing files and references outside that
-directory produce warnings and preserve the raw text and audio filename. This
-prevents a selected database from causing arbitrary embedded file paths to be
-read. The teacher can import another audio file explicitly through the file picker.
 
 ## Sync interoperability specification (desktop and React Native)
 
@@ -295,8 +271,8 @@ AI subsystem and never enter the business change log.
 ### Verification and current limits
 
 Run `cargo test -p classmemo-core --no-fail-fast`. Tests use temporary SQLite
-databases and an actual local HTTP storage service. They cover read-only repeated
-migration, backups without secrets, revision races, transaction rollback,
+databases and an actual local HTTP storage service. They cover schema rejection,
+backup and restore without secrets, revision races, transaction rollback,
 confirmation without duplicate events, tombstone restoration, attachment
 integrity, server-side list filtering, WebDAV two-device conflicts, paginated S3,
 encrypted transfers, wrong passphrases, and interrupted/unauthorized sync retry.

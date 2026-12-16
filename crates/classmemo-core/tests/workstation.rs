@@ -6,6 +6,69 @@ fn data(value: Value) -> Value {
 }
 
 #[test]
+fn score_wrong_questions_are_scoped_to_the_assessment_or_existing_feedback() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(dir.path()).unwrap();
+    let put = |id: &str, kind: &str, data: Value| {
+        store.dispatch("entity.put", json!({"id":id,"kind":kind,"data":data}))
+    };
+    for student in ["s1", "s2"] {
+        put(student, "student", json!({"name":student,"classIds":[]})).unwrap();
+    }
+    let question = json!({"stem":"题目","type":"short","answer":"答案"});
+    put("bank", "question", question.clone()).unwrap();
+    put("reference", "question", question.clone()).unwrap();
+    put("paper1", "paper", json!({"title":"答案卡","items":[
+        {"questionId":"item1","points":5,"question":question},
+        {"questionId":"item2","points":5,"question":question},
+        {"questionId":"reference","points":1}
+    ]})).unwrap();
+    put("paper2", "paper", json!({"title":"另一份卷","items":[
+        {"questionId":"foreign","points":5,"question":question}
+    ]})).unwrap();
+    assert!(put("bad", "paper", json!({"title":"无效快照","items":[
+        {"questionId":"bank","points":1,"question":null}
+    ]})).is_err());
+    let exam = json!({"title":"测验","date":"2026-12-16","maxScore":11,"paperId":"paper1"});
+    put("e1", "assessment", exam.clone()).unwrap();
+    let mut unlinked = exam;
+    unlinked.as_object_mut().unwrap().remove("paperId");
+    put("e2", "assessment", unlinked.clone()).unwrap();
+    let mut score = json!({"studentId":"s1","assessmentId":"e1","score":7,"wrongQuestionIds":["bank","item1"]});
+    put("grade", "score", score.clone()).unwrap();
+    assert!(store.dispatch("entity.get", json!({"id":"item1"})).unwrap().is_null());
+    assert!(put("todo", "todo", json!({"content":"跟进","done":false,
+        "assessmentId":"e1","wrongQuestionIds":["item1"]})).is_err());
+    assert!(put("other", "score", json!({"studentId":"s1","assessmentId":"e2",
+        "paperId":"paper1","score":8,"wrongQuestionIds":["item1"]})).is_err());
+    store.dispatch("entity.delete", json!({"id":"reference"})).unwrap();
+    for invalid in ["foreign", "unknown", "reference"] {
+        let mut bad = score.clone();
+        bad["paperId"] = json!("paper2");
+        bad["wrongQuestionIds"] = json!(["item1",invalid]);
+        assert!(put("grade", "score", bad).is_err());
+    }
+    store.dispatch("entity.delete", json!({"id":"paper1"})).unwrap();
+    assert!(put("new", "score", score.clone()).is_err());
+    put("e1", "assessment", unlinked).unwrap();
+    score["comment"] = json!("补充评语");
+    put("grade", "score", score.clone()).unwrap();
+    for (key, value) in [
+        ("studentId", json!("s2")),
+        ("assessmentId", json!("e2")),
+        ("wrongQuestionIds", json!(["item1","item2"])),
+    ] {
+        let mut bad = score.clone();
+        bad[key] = value;
+        assert!(put("grade", "score", bad).is_err());
+    }
+    score["wrongQuestionIds"] = json!(["bank"]);
+    put("grade", "score", score.clone()).unwrap();
+    score["wrongQuestionIds"] = json!(["item1"]);
+    assert!(put("grade", "score", score).is_err());
+}
+
+#[test]
 fn workstation_preserves_latex_and_answer_labels_without_interpreting_them_as_paths() {
     let dir = tempfile::tempdir().unwrap();
     let store = Store::open(dir.path()).unwrap();

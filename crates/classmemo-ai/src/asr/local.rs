@@ -250,7 +250,7 @@ pub struct LocalAsr {
     zipformer: ZipformerParams,
 }
 
-/// 逐模型 + 通用参数的一次性注入载体(由 `session.rs` 从 `AppConfig` 组装)。
+/// 本地模型的识别参数和通用参数。
 /// 只在构造 [`LocalAsr`] 时用一次,避免 `with_params` 参数列表过长。
 pub struct LocalParams {
     pub defaults: AsrDefaults,
@@ -268,13 +268,8 @@ pub struct LocalParams {
 }
 
 impl LocalAsr {
-    /// 构造。`model_dir` 为该模型解压后的目录(`models::model_dir`)。默认参数
-    /// 全部取各结构 `Default`(= registry 值);实际会话前由
-    /// [`with_params`](LocalAsr::with_params) 用 `AppConfig` 里的用户配置覆盖。
-    ///
-    /// 说明:签名原本是 `new(kind, model_dir, hotwords)`,但本仓
-    /// `AsrEngine::stream` 已在每次会话把 `hotwords` 传入,故本实现遵循 trait,
-    /// 热词随 `stream` 到达(见模块文档"移植适配"),`new` 不再收 hotwords。
+    /// `model_dir` 为模型解压后的目录。每次会话通过
+    /// [`with_params`](LocalAsr::with_params) 设置参数，热词随音频流传入。
     pub fn new(kind: ModelKind, model_dir: impl Into<PathBuf>) -> Result<Self> {
         Ok(Self {
             kind,
@@ -293,7 +288,7 @@ impl LocalAsr {
         })
     }
 
-    /// 用配置里的逐模型 + 通用参数覆盖默认值(`session.rs` 每次会话调用一次)。
+    /// 使用当前会话的模型参数和通用参数。
     pub fn with_params(mut self, p: LocalParams) -> Self {
         self.defaults = p.defaults;
         self.vad = p.vad;
@@ -1592,8 +1587,7 @@ mod tests {
 
     #[test]
     fn load_punct_processor_auto_mode_is_default() {
-        // "auto" 是 test_build 与 AsrCommon 的默认值,与旧行为(按下载状态 +
-        // 内置标点判定)保持一致,不因新增的 punctuation_mode 字段而提前短路。
+        // 默认根据下载状态和模型内置标点能力选择标点处理器。
         let tmp = tempfile::tempdir().unwrap();
         let build = test_build(ModelKind::SenseVoice, tmp.path());
         assert_eq!(build.punctuation_mode, "auto");

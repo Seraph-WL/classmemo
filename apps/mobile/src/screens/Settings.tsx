@@ -1,4 +1,5 @@
 import { OrganizeTemplatesSheet } from "./OrganizeTemplates";
+import { aiSettingsId, nameProtection, nameProtectionWrite } from "../models/privacy";
 import { useEffect, useState } from "react";
 import { Keyboard, Linking, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import Constants from "expo-constants";
@@ -113,7 +114,7 @@ function DeviceInfoSheet() {
     <Card>
       <Text style={ui.heading}>数据与备份</Text>
       <Text style={ui.text}>记录先保存在本机。开启同步后，手机和教师电脑可以从同一存储空间读取数据。</Text>
-      <Text style={ui.small}>完整备份、旧版导入和回收站在桌面工作台。模型密钥和本机路径仅保存在本设备。</Text>
+      <Text style={ui.small}>完整备份和回收站在桌面工作台。模型密钥和本机路径仅保存在本设备。</Text>
     </Card>
   </Sheet>;
 }
@@ -145,6 +146,15 @@ function ProvidersSheet() {
     message: string;
   } | null>(null);
   const op = useOperation();
+  const protection = useResource("ai-name-protection", () =>
+    app.request<Entity | null>("entity.get", {id: aiSettingsId}),
+  );
+  const changeProtection = async (enabled: boolean) => {
+    if (protection.data === undefined || op.busy || protection.loading) return;
+    const write = nameProtectionWrite(protection.data, enabled);
+    await op.run(() => app.request(write.method, write.params), "姓名保护设置已保存");
+    protection.reload();
+  };
   const remove = async (profile: ProviderProfile) => {
     if (
       !(await app.confirm({
@@ -176,6 +186,12 @@ function ProvidersSheet() {
       }
     >
       <ErrorNotice error={op.error} />
+      <Card>
+        {protection.error ? <ErrorNotice error={protection.error} /> :
+          protection.data === undefined ? <Loading /> :
+            <Toggle label="发送前隐去学生姓名" value={nameProtection(protection.data)} onChange={changeProtection} />}
+        <Text style={ui.small}>此设置随工作空间同步。开启后，发给模型的文字中，名单里的姓名和别名会换成代号，网络转写会过滤相关热词。图片和音频仍按原样发送，请先检查其中的个人信息。</Text>
+      </Card>
       <Button onPress={() => app.open(<OrganizeTemplatesSheet />)}>AI 整理模板</Button>
       {app.providers.length ? (
         app.providers.map((profile) => (

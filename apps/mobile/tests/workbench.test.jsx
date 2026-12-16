@@ -10,6 +10,7 @@ import {
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { writeFile } from "node:fs/promises";
+import { MARK_COLLECTION, WORKBENCH_NAMESPACE } from "@classmemo/shared";
 import { setup } from "./workspace-fixture";
 import App from "../App";
 import { BackHandler } from "./native-controls";
@@ -735,11 +736,19 @@ it("sees all homework assignments and switches classes or assignments using loca
   for (const [i, title] of ["课后练习", "阅读作业"].entries()) {
     const id = "hw-" + i;
     await put("workstation", {
-      namespace: "teacher-workbench-v3",
+      namespace: WORKBENCH_NAMESPACE,
       collection: "hw",
       key: id,
       classId: first.id,
-      value: { id, cid: first.id, title, date: "2026-09-10", st: { [missing.id]: "miss" } },
+      value: { id, cid: first.id, title, date: "2026-09-10" },
+    });
+    await put("workstation", {
+      namespace: WORKBENCH_NAMESPACE,
+      collection: MARK_COLLECTION,
+      key: JSON.stringify([first.id, id, missing.id]),
+      classId: first.id,
+      studentId: missing.id,
+      value: { cid: first.id, aid: id, sid: missing.id, status: "miss" },
     });
   }
   await boot();
@@ -1291,7 +1300,6 @@ it("returns from a linked wrong question and retains the selected attachment and
   await close();
   await click("放弃修改");
   await click("AI 整理模板");
-  await click("导入旧版整理模板");
   await click("编辑启用模板");
   field("整理要求", "新要求");
   await click("恢复默认内容");

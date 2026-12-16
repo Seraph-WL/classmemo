@@ -27,7 +27,7 @@ const defaults: SyncConfig = {
 type SecretField = (typeof secretFields)[number];
 type SecretRefs = Partial<Record<SecretField, string>>;
 type SavedConfig = SyncConfig & {
-  secretRefs?: SecretRefs;
+  secretRefs: SecretRefs;
   targetSecrets?: Record<string, SecretRefs>;
 };
 const manifestData = {
@@ -122,23 +122,29 @@ export class SyncEngine {
     private readonly native: NativeServices,
     private readonly emit: (event: AppEvent) => void,
   ) {}
-  private async snapshot() {
+  private async snapshot(): Promise<{
+    config: SyncConfig;
+    refs: SecretRefs;
+    history: Record<string, SecretRefs>;
+  }> {
     const raw = await this.repository.meta("sync_config");
-    const {
-      secretRefs: savedRefs,
-      targetSecrets = {},
-      ...settings
-    }: SavedConfig = raw ? JSON.parse(raw) : { ...defaults };
-    const config: SyncConfig = { ...settings },
-      refs: SecretRefs = {};
+    const saved: SavedConfig | null = raw ? JSON.parse(raw) : null;
+    // A valid anonymous destination explicitly stores an empty reference map.
+    // Never start an unencrypted sync from an incomplete configuration.
+    if (
+      !saved?.secretRefs ||
+      typeof saved.secretRefs !== "object" ||
+      Array.isArray(saved.secretRefs)
+    )
+      return { config: { ...defaults }, refs: {}, history: {} };
+    const { secretRefs: refs, targetSecrets = {}, ...settings } = saved;
+    const config: SyncConfig = { ...settings };
     for (const field of secretFields) {
-      const ref = savedRefs ? savedRefs[field] : `classmemo.sync.${field}`;
+      delete config[field];
+      const ref = refs[field];
       if (!ref) continue;
       const value = await this.native.secrets.get(ref);
-      if (value) {
-        config[field] = value;
-        refs[field] = ref;
-      } else if (savedRefs?.[field]) refs[field] = ref;
+      if (value) config[field] = value;
     }
     return { config, refs, history: targetSecrets };
   }

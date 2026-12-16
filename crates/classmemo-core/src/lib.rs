@@ -1,13 +1,13 @@
 //! Local-first business data. Entity writes and their immutable change objects
 //! commit together. Network requests never hold the SQLite mutex.
 mod attachments;
+mod backup;
 mod entities;
-mod migration;
 mod sync;
 mod validation;
 mod workspace;
 
-use anyhow::{bail, Context, Result};
+use anyhow::{bail, ensure, Context, Result};
 use chrono::{SecondsFormat, Utc};
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -69,6 +69,45 @@ pub struct SyncChange {
     pub resolved_change_ids: Vec<String>,
 }
 
+// Require the current tables and indexes exactly. Independent, unused tables
+// may exist on disk, but never allow hooks or extra indexes on business tables.
+fn check_schema(c: &Connection) -> Result<Vec<String>> {
+    const INVALID: &str = "工作空间数据库结构或版本不受支持，请选择当前版本创建的工作空间。";
+    let version: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    ensure!(version == 1, INVALID);
+    let reference = Connection::open_in_memory()?;
+    reference.execute_batch(include_str!("schema.sql"))?;
+    let mut expected = reference
+        .prepare("SELECT sql FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*'")?
+        .query_map([], |row| row.get::<_, String>(0))?
+        .collect::<rusqlite::Result<std::collections::BTreeSet<_>>>()?;
+    let mut extra_tables = Vec::new();
+    let mut stmt = c.prepare(
+        "SELECT type, tbl_name, sql FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*' ORDER BY type='table' DESC",
+    )?;
+    let mut rows = stmt.query([])?;
+    while let Some(row) = rows.next()? {
+        let sql: String = row.get(2)?;
+        if expected.remove(&sql) {
+            continue;
+        }
+        let table: String = row.get(1)?;
+        match row.get::<_, String>(0)?.as_str() {
+            "table" if sql.starts_with("CREATE TABLE ") => {
+                ensure!(
+                    !c.prepare("SELECT 1 FROM pragma_foreign_key_list(?)")?.exists([&table])?,
+                    INVALID
+                );
+                extra_tables.push(table);
+            }
+            "index" if extra_tables.contains(&table) => {}
+            _ => bail!(INVALID),
+        }
+    }
+    ensure!(expected.is_empty(), INVALID);
+    Ok(extra_tables)
+}
+
 pub struct Store {
     root: PathBuf,
     pub(crate) conn: Mutex<Connection>,
@@ -81,22 +120,27 @@ impl Store {
     pub fn open(data_dir: impl AsRef<Path>) -> Result<Self> {
         let root = data_dir.as_ref().to_path_buf();
         fs::create_dir_all(&root).context("Cannot create workspace directory")?;
+        let db = root.join("classmemo.sqlite");
+        let new_database = !db.try_exists()?;
+        let conn = Connection::open(&db).context("Cannot open workspace database")?;
+        conn.busy_timeout(Duration::from_secs(5))?;
+        conn.execute_batch("PRAGMA trusted_schema=OFF;")?;
+        if new_database {
+            let tx = conn.unchecked_transaction()?;
+            tx.execute_batch(include_str!("schema.sql"))?;
+            tx.commit()?;
+        } else {
+            // Never initialize or upgrade a different database in place.
+            check_schema(&conn)?;
+        }
         private_permissions(&root, true)?;
-        for folder in ["attachments", "private", "legacy-backups"] {
+        private_permissions(&db, false)?;
+        for folder in ["attachments", "private"] {
             let p = root.join(folder);
             fs::create_dir_all(&p)?;
             private_permissions(&p, true)?;
         }
-        let db = root.join("classmemo.sqlite");
-        let conn = Connection::open(&db).context("Cannot open workspace database")?;
-        private_permissions(&db, false)?;
-        conn.busy_timeout(Duration::from_secs(5))?;
         conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON;")?;
-        let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        if version > 1 {
-            bail!("This workspace was created by a newer ClassMemo version");
-        }
-        conn.execute_batch(include_str!("schema.sql"))?;
         let device_id = match meta(&conn, "device_id")? {
             Some(v) => v,
             None => {
@@ -167,10 +211,8 @@ impl Store {
                 let c = self.connection()?;
                 attachments::list(&c, &params)
             }
-            "workspace.importLegacy" => {
-                self.import_legacy(Path::new(validation::required_str(&params, "path")?))
-            }
             "workspace.backup" => self.backup(&params),
+            "internal.stageRestore" => backup::stage_restore(&params),
             "entity.get" => {
                 let c = self.connection()?;
                 Ok(serde_json::to_value(entities::get(
