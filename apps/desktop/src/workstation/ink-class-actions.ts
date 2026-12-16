@@ -36,8 +36,8 @@ function editBoard(u: Upstream, field: 'left' | 'right' | 'screen' = 'left') {
       '<label class="cm-field">右扇板书<input class="inp" name="right" placeholder="要点或解题步骤"></label>' +
       '<label class="cm-field">智慧屏例题<textarea class="ta" name="screen" rows="3" placeholder="写下要和全班讨论的问题"></textarea></label>' +
       '<p class="cm-hint">保存的板书会同步到课堂展示窗口。三栏留空可恢复每日内容。</p>' +
-      '<div class="cm-buttons"><button class="btn btn-dark" type="submit">保存板书</button>' +
-      '<button class="btn btn-light" type="button" data-act="modal-close">取消</button></div></form>',
+      '<div class="cm-buttons"><button class="btn btn-light" type="button" data-act="modal-close">取消</button>' +
+      '<button class="btn btn-dark" type="submit">保存板书</button></div></form>',
     mount(host: HTMLElement) {
       host.querySelector('.cm-ink-class')!.textContent = cls.name;
       const form = host.querySelector('form')!;
@@ -103,9 +103,16 @@ function englishCorner(u: Upstream) {
   }
   let listening: ReturnType<typeof mountListening> | undefined;
   let closeReader: (() => void) | undefined;
+  let savePassage: (() => void) | undefined;
   const opener = document.activeElement;
   u.UI.modal({ title: '英语角', cls: 'cm-modal cm-ink-dialog cm-corner-reader cm-english-room', noFocus: true, wide:true, foot: false,
-    onClose() { stop(); listening?.close(); closeReader?.(); if (opener instanceof HTMLElement || opener instanceof SVGElement) opener.focus({preventScroll:true}); },
+    // The passage saves on blur or close. Dialogue and audio selections are browsing controls.
+    hasUnsavedChanges: () => false,
+    onClose() {
+      savePassage?.();
+      stop(); listening?.close(); closeReader?.();
+      if (opener instanceof HTMLElement || opener instanceof SVGElement) opener.focus({preventScroll:true});
+    },
     body: cornerTabs(['情景对话', '英语阅读', '课文听读'], '英语角活动') +
       '<section class="cm-english-pane" data-conversation><div class="cm-conversation-topic"><p class="cm-ink-class"></p><label class="cm-field">选一个情境<select class="inp" data-dialogue>' +
       dialogues.map((lesson, i) => '<option value="' + i + '">' + lesson.name + '</option>').join('') +
@@ -142,13 +149,17 @@ function englishCorner(u: Upstream) {
       const custom = host.querySelector<HTMLDetailsElement>('[data-custom-reading]')!;
       const draft = custom.querySelector('textarea')!;
       draft.value = typeof cls.cmEnglishPassage === 'string' ? cls.cmEnglishPassage : '';
+      let saved = draft.value;
       const launch = action(host, 'custom-reading');
       const remember = () => {
+        if (saved === draft.value) return;
         const current = u.curCls();
-        if (current?.id !== cls.id || current.cmEnglishPassage === draft.value) return;
+        if (current?.id !== cls.id) return;
         current.cmEnglishPassage = draft.value;
+        saved = draft.value;
         u.save();
       };
+      savePassage = remember;
       draft.oninput = () => {
         launch.disabled = !draft.value.trim();
         const save = custom.querySelector<HTMLButtonElement>('[data-reading-export]');
@@ -222,7 +233,7 @@ function showHonors(u: Upstream, period: 'week' | 'month') {
     return '<li><details><summary><span>'+ (index+1) +'</span>　<b>'+escapeMarkup(item.name)+'</b><strong>+'+item.pts+
       '</strong></summary>'+entries+'</details></li>';
   }).join('');
-  u.UI.modal({title: period === 'week' ? '本周之星' : '本月之星', cls: 'cm-modal cm-ink-dialog', foot:false,
+  u.UI.modal({title: period === 'week' ? '本周之星' : '本月之星', cls: 'cm-modal cm-ink-dialog', foot: '<button type="button" class="btn btn-light" data-act="cm-dismiss-modal">完成</button>',
     body: '<p class="cm-hint">'+escapeMarkup(cls.name)+' · '+ (period === 'week' ? '本周一' : '本月一日') +'至今的课堂点评净积分</p>' +
       (rows ? '<ol class="cm-honors-list">'+rows+'</ol>' : '<p>本期还没有正积分记录。</p>')});
 }
@@ -263,19 +274,34 @@ export function installInkClassActions(u: Upstream, timerBoard?: () => { boardOp
       const birthday = u.isHr(cls.id);
       if (birthday && !preferences(u).birthdays) return;
       const list: {name:string;date:string}[] = birthday ? u.monthBirthdays(cls) : u.riseStars(cls);
-      u.UI.modal({title:birthday ? '本月寿星' : '进步之星',cls:'cm-modal cm-ink-dialog',foot:false,
-        body:'<p class="cm-hint">'+escapeMarkup(cls.name)+'</p><ul class="cm-honors-list">'+list.map(item =>
-          '<li><b>'+escapeMarkup(item.name)+'</b><strong>'+escapeMarkup(item.date)+'</strong></li>').join('')+'</ul>'});
+      const now = new Date();
+      const todayLabel = (now.getMonth() + 1) + '月' + now.getDate() + '日';
+      const students: { id?: string; name?: string }[] = Array.isArray(cls.students) ? cls.students : [];
+      const rows = list.map(item => {
+        const stu = birthday ? students.find(s => s.name === item.name && s.id) : undefined;
+        if (!stu) return '<li><b>' + escapeMarkup(item.name) + '</b><strong>' + escapeMarkup(item.date) + '</strong></li>';
+        const isToday = item.date === todayLabel;
+        return '<li><b>' + escapeMarkup(item.name) + (isToday ? ' <span class="cm-birthday-today">今天</span>' : '') + '</b>' +
+          '<span class="cm-honors-actions"><strong>' + escapeMarkup(item.date) + '</strong>' +
+          '<button type="button" class="btn btn-xs btn-light" data-act="ai-tpl" data-tpl="birthday" data-sid="' + escapeMarkup(stu.id!) + '">祝福</button></span></li>';
+      }).join('');
+      u.UI.modal({title:birthday ? '本月寿星' : '进步之星',cls:'cm-modal cm-ink-dialog',
+        foot:'<button type="button" class="btn btn-light" data-act="cm-dismiss-modal">完成</button>',
+        body:'<p class="cm-hint">'+escapeMarkup(cls.name)+'</p>' +
+          (rows ? '<ul class="cm-honors-list">' + rows + '</ul>' : '<p class="cm-empty">' + (birthday ? '本月暂无过生日的同学。' : '暂无进步记录。') + '</p>')});
     },
     'cm-board-progress': () => u.UI.go('progress'),
     'cm-board-homework': () => u.UI.go('homework', {sec:u.curCls()?.id}),
     'cm-board-reminders': () => {
       const cls = u.curCls();
       if (!cls || !u.isHr(cls.id)) return;
-      const notes: string[] = u.hrBoardData(cls).reminders;
-      u.UI.modal({title:'班级事项',cls:'cm-modal cm-ink-dialog',foot:false,
-        body:'<p class="cm-hint">'+escapeMarkup(cls.name)+'</p><ul class="cm-board-notes">'+
-          notes.map(note => '<li>'+escapeMarkup(note)+'</li>').join('')+'</ul>'});
+      const notes: string[] = (u.hrBoardData(cls).reminders ?? []).filter((n: string) => n && n.trim());
+      u.UI.modal({title:'班级事项',cls:'cm-modal cm-ink-dialog',
+        foot:'<button type="button" class="btn btn-light" data-act="go" data-page="settings" data-sec="homeroom">编辑事项</button>' +
+          '<button type="button" class="btn btn-light" data-act="go" data-page="homework">查看作业</button>' +
+          '<button type="button" class="btn btn-dark" data-act="cm-dismiss-modal">完成</button>',
+        body:'<p class="cm-hint">'+escapeMarkup(cls.name)+' · 留言与作业提醒</p>' +
+          (notes.length ? '<ul class="cm-board-notes">' + notes.map(note => '<li>' + escapeMarkup(note) + '</li>').join('') + '</ul>' : '<p class="cm-empty">暂无班级事项，可点左下角「编辑事项」补充。</p>')});
     },
     'cm-board-edit': () => editBoard(u),
     'cm-room-book': () => readingCorner(u),

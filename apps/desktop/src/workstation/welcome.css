@@ -36,7 +36,7 @@
 .cm-w-teacher { padding-inline-start: clamp(20px, 3.3vw, 34px); border-inline-start: 1px solid var(--line); }
 #welcome .cm-w-body .field { margin: 0; min-width: 0; }
 #welcome .cm-w-body .field > label { display: block; margin-bottom: 7px; font-size: 13px; font-weight: 600; color: var(--ink); }
-#welcome :is(.inp, :where(select).sel) { max-width: 100%; width: 100%; }
+#welcome :is(.inp, :where(select).sel) { max-width: 100%; width: 100%; background: var(--panel); border: 1px solid var(--line2); }
 #welcome textarea.inp { display: block; height: 64px; min-height: 60px; padding-block: 8px; line-height: 1.55; resize: vertical; }
 #welcome input::placeholder, #welcome textarea::placeholder { color: var(--ink3); opacity: 1; }
 .cm-w-class small { display: block; margin-top: 5px; color: var(--ink3); font-size: 12px; line-height: 1.55; }

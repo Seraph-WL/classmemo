@@ -38,7 +38,7 @@ export class PaneScrollMemory {
 
 const nativeSplits = {
   homework: ['.hw-layout', '作业列表', '作业详情'],
-  scores: ['.score-layout', '考试列表', '成绩录入'],
+  scores: ['.score-layout', '考试列表', '考试与成绩'],
   qpaper: ['.qp-layout', '选题区', '试卷编辑区'],
   qmark: ['.qm-layout', '批改任务列表', '批改详情'],
   qwrong: ['.qw-stu', '学生错题列表', '学生错题详情'],

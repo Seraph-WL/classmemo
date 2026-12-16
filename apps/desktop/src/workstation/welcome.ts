@@ -1,5 +1,6 @@
 import { characterSubjects } from '@classmemo/shared';
 import type { Upstream } from './runtime';
+import { errorMessage } from '../api';
 import './welcome.css';
 
 type Stage = '小学' | '初中' | '高中';
@@ -92,7 +93,7 @@ function renderWelcome(u: Upstream) {
           <div id="wDemo" hidden class="cm-w-demo">
             <h3>示例班级</h3>
             <p>使用 3 个班的示例学生、课表和作业体验工作台。</p>
-            <p>之后可从侧栏选择「开始录入我的班级」。</p>
+            <p>之后可从侧栏选择「示例班级 · 开始录入」。</p>
           </div>
           <div class="cm-w-teacher">
             <div class="field">
@@ -116,8 +117,8 @@ function renderWelcome(u: Upstream) {
         </div>
         <footer class="cm-w-footer">
           <button type="button" data-act="w-go" class="btn btn-dark">建立班级并进入</button>
-          <button type="button" class="cm-w-link" id="wRestore">恢复 JSON 备份</button>
-          <input type="file" id="wBackup" accept=".json,application/json" data-chg="restore" hidden>
+          <button type="button" class="cm-w-link" id="wRestoreFull">恢复完整备份</button>
+          <small id="wBackupStatus" role="status" hidden></small>
         </footer>
       </section>
     </div>`;
@@ -205,8 +206,25 @@ function renderWelcome(u: Upstream) {
       lastStage = '初中';
       refreshClassFields();
       stage.focus();
-    } else if (button.id === 'wRestore') {
-      find<HTMLInputElement>('#wBackup').click();
+    } else if (button.id === 'wRestoreFull') {
+      event.stopPropagation();
+      const status = find('#wBackupStatus');
+      status.hidden = false;
+      status.textContent = '选择备份文件夹后，将校验数据库和附件…';
+      go.disabled = button.disabled = true;
+      void (async () => {
+        try {
+          if (!window.classmemo?.restoreBackup) throw Error('当前无法恢复完整备份。');
+          const result = await window.classmemo.restoreBackup();
+          status.hidden = result.cancelled;
+          status.textContent = result.cancelled ? '' : '正在重启…';
+        } catch (error) {
+          status.textContent = errorMessage(error);
+        } finally {
+          go.disabled = button.disabled = false;
+          button.focus();
+        }
+      })();
     }
   });
   stage.addEventListener('change', () => {
@@ -223,37 +241,6 @@ function renderWelcome(u: Upstream) {
   return root;
 }
 
-function restoreDialogFocus(page: HTMLElement) {
-  const host = document.getElementById('modalHost');
-  if (!host) return;
-  const observer = new MutationObserver(() => {
-    if (!page.isConnected) { observer.disconnect(); return; }
-    const modal = host.querySelector<HTMLElement>('.modal');
-    if (!modal) {
-      if (page.inert) {
-        page.inert = false;
-        page.querySelector<HTMLButtonElement>('#wRestore')?.focus();
-      }
-      return;
-    }
-    const heading = modal.querySelector('.modal-title');
-    if (page.inert || heading?.textContent !== '从备份恢复') return;
-    heading.id = 'wRestoreTitle';
-    modal.setAttribute('aria-labelledby', heading.id);
-    page.inert = true;
-    modal.querySelector<HTMLButtonElement>('.modal-foot [data-act="modal-close"]')?.focus();
-    modal.addEventListener('keydown', event => {
-      if (event.key !== 'Tab') return;
-      const buttons = modal.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
-      const first = buttons[0], last = buttons[buttons.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    });
-  });
-  observer.observe(host, { childList: true });
-  observer.observe(document.body, { childList: true });
-}
-
 export function installWelcome(u: Upstream) {
   const original = u.showWelcome;
   if (!original || !u.Welcome || !u.ART) return () => {};
@@ -261,7 +248,6 @@ export function installWelcome(u: Upstream) {
   u.showWelcome = () => {
     current?.remove();
     current = renderWelcome(u);
-    restoreDialogFocus(current);
   };
   return () => { current?.remove(); u.showWelcome = original; };
 }

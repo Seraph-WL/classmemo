@@ -1,5 +1,6 @@
 import type { Upstream } from './runtime';
 import { installGradingKey } from './grading-key';
+import { protectGradingBatch } from './grading-batch';
 import './question-bank.css';
 
 type Counts = { n: number; wrong: number };
@@ -50,8 +51,13 @@ export function decorateWrongQuestions(u: Upstream, main: HTMLElement) {
       tools = entry.parentElement;
     const description = side?.querySelector('.qw-err span');
     if (description) {
-      const label = (description.textContent || '').replace(/^错误率/, '失分率');
-      description.textContent = label + ' · 历史错题率 ' + frequency(item);
+      const raw = (description.textContent || '').replace(/^错误率/, '失分率').replace(/\s*·\s*错\s*\d+\s*\/\s*\d+\s*人/, '');
+      description.replaceChildren(raw);
+      const rate = document.createElement('span');
+      rate.style.display = 'block';
+      rate.style.whiteSpace = 'nowrap';
+      rate.textContent = '历史错题率 ' + frequency(item);
+      description.append(rate);
       description.setAttribute(
         'title',
         '历史错题率 = 判错次数 / 已批作答次数。客观题未满分算错，主观题低于满分的 60% 算错。',
@@ -80,6 +86,7 @@ export function installAssessmentTools(u: Upstream) {
       target[name] = original;
     });
   }
+  protectGradingBatch(u, wrap);
   // The upstream selection actions redraw the page inside qbKeep. Restore the
   // expanded answers before it restores scroll, and keep the keyboard on the
   // same selection control when the old DOM is replaced.
@@ -115,11 +122,15 @@ export function installAssessmentTools(u: Upstream) {
     }
     for (const edit of main.querySelectorAll<HTMLElement>('[data-act="qb-edit"]')) {
       const counts = result.get(edit.dataset.id || '');
-      if (counts)
-        edit
-          .closest('.q-card')
-          ?.querySelector('.q-meta')
-          ?.append(' · 历史错题率 ' + frequency(counts));
+      const meta = edit.closest('.q-card')?.querySelector('.q-meta');
+      if (counts && meta) {
+        // Avoid duplicating an identical loss rate already shown in the upstream meta line.
+        const rate = frequency(counts);
+        if (!meta.textContent?.includes('历史错题率')) {
+          meta.innerHTML = meta.innerHTML.replace(/\s*·\s*失分率\s*[\d.]+%/, '');
+          meta.append(' · 历史错题率 ' + rate);
+        }
+      }
     }
   });
   wrap(u, 'qmApply', (prior) => (p, m, response, id) => {
@@ -140,15 +151,19 @@ export function installAssessmentTools(u: Upstream) {
     if (!pending?.length || !submit?.parentElement) return;
     const notice = document.createElement('span');
     notice.className = 'muted';
+    notice.style.marginRight = 'auto';
+    notice.style.fontSize = '12.5px';
     notice.textContent = pending.length + ' 份 AI 评分待核对';
     const review = document.createElement('button');
+    review.type = 'button';
     review.className = 'btn btn-light';
     review.textContent = '核对答卷';
     review.onclick = () => {
       u.UI.closeModal();
       u.qmReview(pending[0].id);
     };
-    submit.before(notice, review);
+    submit.parentElement.prepend(notice);
+    submit.before(review);
   });
   return () => undo.reverse().forEach((fn) => fn());
 }

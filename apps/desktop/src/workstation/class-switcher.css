@@ -30,5 +30,8 @@
 .cm-class-options small,.cm-class-options p { font-size:12px; color:var(--ink2); }
 .cm-class-options button[aria-current] { background:var(--fill); }
 .cm-class-options p { margin:14px 9px; }
-#cm-class-picker footer { display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px; padding-top:5px; border-top:1px solid var(--line); }
+#cm-class-picker footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; padding-top:6px; border-top:1px solid var(--line); }
 #cm-class-picker footer button { padding:7px 9px; color:var(--ink2); font-size:12px; border-radius:7px; }
+#cm-class-picker footer .cm-class-new { color:var(--ink); font-weight:550; }
+#cm-class-picker footer .cm-class-hr-toggle[data-hr-active="true"] { color:var(--red, #d9463e); }
+#cm-class-picker footer .cm-class-hr-toggle[data-hr-active="true"]:hover { background:var(--red-soft, #fdf0ef); }

@@ -101,13 +101,7 @@ export const curriculumReferences: BookEntry[] = references.flatMap((file) =>
 );
 export function findLocalBook(book: BookEntry, library: Extension<LibraryResource>[]) {
   if (!book.downloadId) return;
-  const current = library.find((row) => row.data.key === book.key);
-  // Earlier versions saved shared arts standards under the stage and a single teaching subject.
-  const legacyKey = book.downloadId + "-" + book.stage;
-  if (current || legacyKey === book.key) return current;
-  return library.find((row) =>
-    row.data.key === legacyKey && row.data.value.subject === book.subject,
-  );
+  return library.find((row) => row.data.key === book.key);
 }
 
 export function matchesResourceText(query: string, values: (string | undefined)[]) {

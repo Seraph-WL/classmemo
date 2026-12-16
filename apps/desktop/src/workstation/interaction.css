@@ -1,4 +1,5 @@
 @import "../motion.css";
+@import "../control-tokens.css";
 :root {
   --on-action: #fff;
   --ink3: #696b67;
@@ -130,3 +131,15 @@ body > .toast {
 .drawer .dr-tools .modal-x { position: absolute; inset: 16px 16px auto auto; }
 .drawer > .tabs { flex: none; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
 .drawer > .tabs button { flex-shrink: 0; }
+
+/* Preserve intentional compact variants and the classroom mode switch. */
+.btn { border-radius:var(--control-radius); font-size:var(--control-text); height:var(--control-height) }
+.btn.btn-sm, .btn.btn-xs { border-radius:var(--control-small-radius); font-size:var(--control-small-text) }
+.btn:where(.btn-sm) { height:28px }
+.btn:where(.btn-xs) { height:24px }
+.btn-light { background-color:var(--control-surface); box-shadow:inset 0 0 0 1px var(--control-stroke) }
+:where(select,input,textarea):is(.sel,.ta,.inp) { border-radius:var(--control-radius); border:1px solid var(--control-stroke); background-color:var(--control-surface); font-size:var(--control-text) }
+:where(select,input,textarea):is(.sel,.ta,.inp):focus { border-color:var(--control-focus); background-color:var(--control-surface); box-shadow:0 0 0 2px color-mix(in srgb, var(--control-focus) 12%, transparent) }
+.seg { border-radius:var(--segment-radius); gap:var(--segment-gap); padding:var(--segment-inset) }
+.seg button { font-size:var(--control-text); border-radius:var(--segment-radius) }
+.panel-title { font:var(--section-heading) }

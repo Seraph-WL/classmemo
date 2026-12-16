@@ -23,10 +23,39 @@ function replaceUnique(input, marker, value) {
   if (first === -1 || first !== input.lastIndexOf(marker)) throw new Error(`Missing or ambiguous upstream marker: ${marker}`);
   return input.slice(0, first) + value + input.slice(first + marker.length);
 }
-// Let the adapter refresh backup statistics without detaching a settings form in use.
-script = replaceUnique(script,
-  "function renderSetBody() {\n  var st = S.settings, h = '', el = $('#setBody');",
-  "function renderSetBody(target) {\n  var st = S.settings, h = '', el = target || $('#setBody');");
+function replaceSection(input, start, end, value = '') {
+  const from = input.indexOf(start), to = input.indexOf(end, from + start.length);
+  if (from === -1 || from !== input.lastIndexOf(start) || to === -1) throw new Error('Unexpected workbench section: ' + start);
+  return input.slice(0, from) + value + input.slice(to);
+}
+
+// The desktop mounts its SQLite adapter before boot. Omit browser storage,
+// migration and portable restore handlers from the generated script entirely.
+script = replaceSection(script, 'var STORE_KEY = ', '/* ---------- 工具 ---------- */');
+script = replaceSection(script, '/* ---------- 存储（禁用 localStorage', 'var S = null;');
+// Use the same destination name in exam creation, import and AI hints.
+script = script.replaceAll('「成绩录入', '「考试与成绩');
+script = replaceUnique(script, 'var saveTimer = null;', 'var save, load;');
+script = replaceSection(script, 'function save(now) {', '/* ---------- 常量 ---------- */');
+script = replaceUnique(script, 'lastBackup: 0, onboarded: false', 'onboarded: false');
+script = replaceSection(script, 'function migrate(s) {', '/* ---------- 示例数据：初二数学');
+script = replaceSection(script, '/* ---------- 从 v1.1（单个班主任班）迁移', '/* ---------- 示例数据：初二（3）班');
+script = replaceUnique(script, '；v1.1 数据迁移', '');
+script = replaceSection(script, '/* ---------- 题目图片：存在浏览器的 IndexedDB', '  url: function (id) { return id ? IMG.cache',
+  'var IMG = {\n  cache: {},\n');
+script = replaceSection(script, '  // 备份：只带上还在用的图片', '};\n/* 图片压缩');
+script = replaceUnique(script, '数据只保存在这台电脑的浏览器里</span><button data-act="backup">备份</button>',
+  '教学数据已保存在本机</span><button data-act="cm-data">备份</button>');
+// Keep the reset panel and its confirmation actions. The desktop renders the
+// backup, restore and example-management controls above it.
+script = replaceSection(script, '    var size = 0; try { size = (Store.get(STORE_KEY)',
+  '\'<div class="panel set-sec"><div class="panel-title">重新开始', '    h += ');
+script = replaceUnique(script, '以下操作会覆盖当前数据，建议先导出备份', '以下操作会覆盖当前数据，建议先导出完整备份');
+script = replaceUnique(script, '删除前可以先到 设置 → 数据与备份 导出一份备份。', '删除前可先到「设置 → 数据与关于 → 数据与备份」导出完整备份。');
+script = replaceSection(script, "UI.act['backup'] = function () {", "UI.act['load-demo'] = function () {");
+script = replaceSection(script, '    \'<div class="w-restore">', '\n');
+script = replaceSection(script, '  if (S.from) {', "}\nwindow.addEventListener('hashchange'");
+script = replaceUnique(script, '  // 题目图片在 IndexedDB 里，异步读出来；读完如果正停在题目相关的页面，刷新一下\n', '');
 // Changing the system preference takes effect in a live classroom, including a roll call in flight.
 script = replaceUnique(script, "var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;",
   "var motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');\nvar REDUCED = motionPreference.matches;\nmotionPreference.addEventListener('change', function(e) { REDUCED = e.matches; });");
@@ -249,6 +278,12 @@ ${palette}
 ${utilities}
 return { groupColor: groupColor, hash: hash, rng: rng };
 })();`);
+// Clear both sides in the confirmed deletion transaction. Neither cancellation
+// nor deleting a paper should alter an existing student's recorded score.
+script = replaceUnique(script, 'S.exams = S.exams.filter(function (e) { return e.id !== ex.id; }); Sc.exam = null;',
+  "S.papers.forEach(function (p) { if (p.pub.exam === ex.id) p.pub.exam = ''; }); S.exams = S.exams.filter(function (e) { return e.id !== ex.id; }); Sc.exam = null;");
+script = replaceUnique(script, 'S.papers = S.papers.filter(function (x) { return x !== p; }); S.marks =',
+  'S.exams.forEach(function (ex) { if (ex.paper === p.id) delete ex.paper; }); S.papers = S.papers.filter(function (x) { return x !== p; }); S.marks =');
 // Delegate edits to existing answer keys before the vendor can recalculate grades by position.
 const editKeyStart = "    if (p.items.length !== items.length) UI.toast('题数变了";
 const editKeyEnd = "  } else {\n    var nb = 0; if (QK.view === 'tbl'";
@@ -324,7 +359,11 @@ const notice = `/* Derived from cyberdaddyleo/workstation-teacher @ ${metadata.c
 // Use the workbench paper color for UI surfaces. Drawings and printed documents keep their own colors.
 // The vendor also uses .sel as a question-card state. Restrict its standalone
 // field selectors to actual selects while preserving their original specificity.
-const themedCss = css.replace(/(background(?:-color)?:\s*)#fff(?:fff)?(?=\s*[;}])/gi, '$1var(--panel)')
+const themedCss = replaceSection(css, '/* 升级提示 */', '/* 「教师班主任工作台」8 个字')
+  // The desktop shell removes the floating fullscreen button.
+  .replace('.page-head { padding-right: 96px; }', '')
+  .replace('.thread-head { padding-right: 128px !important; }', '')
+  .replace(/(background(?:-color)?:\s*)#fff(?:fff)?(?=\s*[;}])/gi, '$1var(--panel)')
   .replace(/(^|[\s,])\.sel\b/g, '$1:where(select).sel');
 for (const [color, token] of [['#dcebfd', 'high'], ['#eef5fe', 'above'], ['#fdf3df', 'below'], ['#fdecea', 'low']]) {
   script = replaceUnique(script, "return 'background:" + color + "';", "return 'background:var(--heat-" + token + "," + color + ")';");
@@ -354,6 +393,63 @@ script = replaceUnique(script, "S.settings.stage = stg; S.settings.periods = per
 // The welcome screen preserves class order when a teacher selects a different homeroom.
 script = replaceUnique(script, "if ($('#wHr').checked) S.settings.hr = S.classes[0].id;",
   "if ($('#wHr').checked) S.settings.hr = S.classes[Math.max(0, names.indexOf($('#wHomeroom')?.value))].id;");
+// Align outdated upstream AI / settings terminology, macOS shortcut hints, and modal UX polish.
+script = script
+  .replaceAll('设置 → AI 接口', '设置 → 模型与语音')
+  .replaceAll('设置 → 成绩线与科目', '设置 → 班主任')
+  .replaceAll('未配置 AI 接口 · 生成时可复制提示词', '未配置模型 · 生成时可复制提示词')
+  .replaceAll('title="AI 接口设置"', 'title="模型与语音设置"')
+  .replaceAll('要先配置 AI 接口', '要先配置模型服务')
+  .replaceAll('先配置 AI 接口', '先配置模型服务')
+  .replaceAll('配置好 AI 接口后', '配置好模型服务后')
+  .replaceAll('还没配置 AI 接口，会改为复制提示词', '还没配置模型服务，会改为复制提示词')
+  .replaceAll('还没有配置 AI 接口也没关系', '还没有配置模型服务也没关系')
+  .replaceAll('检查 AI 接口', '检查模型设置')
+  .replaceAll('配置 API，直接生成', '配置模型，直接生成')
+  .replaceAll('配置 API，直接识别', '配置模型，直接识别')
+  .replaceAll('「识图模型」', '「视觉识别模型」')
+  .replaceAll('换一个识图模型试试', '换一个视觉识别模型试试')
+  .replaceAll('检查一下识图模型', '检查一下视觉识别模型');
+// Platform-aware keyboard shortcut hints (⌘ on macOS, Ctrl elsewhere).
+script = replaceUnique(script, 'var REDUCED =', "var IS_MAC = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent || '');\nvar PASTE_KEY = IS_MAC ? '⌘V' : 'Ctrl+V';\nvar REDUCED =");
+script = replaceUnique(script, '改好了按「插入」（Ctrl + Enter）。', "改好了按「插入」（' + (IS_MAC ? '⌘ + Enter' : 'Ctrl + Enter') + '）。");
+script = script.replaceAll('<span class="kbd">Ctrl</span> + <span class="kbd">V</span>', "' + (IS_MAC ? '<span class=\"kbd\">⌘</span> + <span class=\"kbd\">V</span>' : '<span class=\"kbd\">Ctrl</span> + <span class=\"kbd\">V</span>') + '");
+script = replaceUnique(script, '截图后直接在这里 Ctrl+V 粘贴', "截图后直接在这里 ' + PASTE_KEY + ' 粘贴");
+script = replaceUnique(script, '也可以 Ctrl+V 粘贴截图', "也可以 ' + PASTE_KEY + ' 粘贴截图");
+script = replaceUnique(script, '截图可以 Ctrl+V 粘贴', "截图可以 ' + PASTE_KEY + ' 粘贴");
+// Compact timetable slot editor modal (avoid half-empty wide modal).
+script = replaceUnique(script, "body: body, wide: true, noFocus: true,\n    foot: '<button class=\"btn btn-light\" data-act=\"modal-close\">取消</button><button class=\"btn btn-dark\" data-act=\"tt-save\">保存</button>'",
+  "body: body, noFocus: true,\n    foot: '<button class=\"btn btn-light\" data-act=\"modal-close\">取消</button><button class=\"btn btn-dark\" data-act=\"tt-save\">保存</button>'");
+// Disable child "mark missing" option in grade import modal when "record to homework" is unchecked.
+script = replaceUnique(script,
+  `<label class="chk" style="margin-top:6px;font-size:12.5px"><input type="checkbox" data-chg="qm-imp" data-k="miss" checked> 没有答卷的同学记为「未交」</label>`,
+  `<label class="chk' + (toHw ? '' : ' cm-qm-sub-disabled') + '" id="qmImpMissWrap" style="margin-top:6px;font-size:12.5px"><input type="checkbox" id="qmImpMiss" data-chg="qm-imp" data-k="miss" checked' + (toHw ? '' : ' disabled') + '> 没有答卷的同学记为「未交」</label>`);
+script = replaceUnique(script,
+  "UI.chg['qm-imp'] = function (el) { QM.imp[el.getAttribute('data-k')] = el.checked; };",
+  "UI.chg['qm-imp'] = function (el) { var k = el.getAttribute('data-k'); QM.imp[k] = el.checked; if (k === 'hw') { var m = $('#qmImpMiss'), w = $('#qmImpMissWrap'); if (m) m.disabled = !el.checked; if (w) w.classList.toggle('cm-qm-sub-disabled', !el.checked); } };");
+// Avoid duplicate "复制提示词" + "生成（复制提示词）" buttons in AI template modal when no model is configured.
+script = replaceUnique(script,
+  `foot: '<button class="btn btn-light" data-act="tpl-copy" data-tpl="' + tpl.id + '">' + ICON.copy + '复制提示词</button><button class="btn btn-dark" data-act="tpl-go" data-tpl="' + tpl.id + '"' + (ok ? '' : ' title="还没配置模型服务，会改为复制提示词"') + '>' + ICON.spark + (ok ? '开始生成' : '生成（复制提示词）') + '</button>',`,
+  `foot: ok ? '<button class="btn btn-light" data-act="tpl-copy" data-tpl="' + tpl.id + '">' + ICON.copy + '复制提示词</button><button class="btn btn-dark" data-act="tpl-go" data-tpl="' + tpl.id + '">' + ICON.spark + '开始生成</button>' : '<button class="btn btn-light" data-act="modal-close">取消</button><button class="btn btn-dark" data-act="tpl-copy" data-tpl="' + tpl.id + '">' + ICON.copy + '复制提示词</button>',`);
+// Keep age badge, class rank, and attendance summary clean without orphan wraps.
+script = replaceUnique(script, "(nextAge ? ' · ' + nextAge + ' 岁' : '')", "(nextAge ? ' · <span style=\"white-space:nowrap\">' + nextAge + ' 岁</span>' : '')");
+script = replaceUnique(script, 'placeholder="在全部班级里搜姓名、学号、标签"', 'placeholder="搜姓名、学号、标签"');
+script = replaceUnique(script, "' · 班内第 ' + mine.crank + ' 名'", "' · <span style=\"white-space:nowrap\">班内第 ' + mine.crank + ' 名</span>'");
+script = replaceUnique(script, "'班级第 ' + cur.rank + ' 名 '", "'<span style=\"white-space:nowrap\">班级第 ' + cur.rank + ' 名</span> '");
+script = replaceUnique(script, "'班内第 ' + cur.crank + ' 名 '", "'<span style=\"white-space:nowrap\">班内第 ' + cur.crank + ' 名</span> '");
+script = replaceUnique(script,
+  `</div><div class="d muted">请假 ' + n.leave + ' · 缺勤 ' + n.absent + ' · 迟到 ' + n.late + '</div></div>'`,
+  `</div><div class="d muted">' + (n.leave + n.absent + n.late + n.present === 0 ? '本月尚无考勤登记' : '请假 ' + n.leave + ' · 缺勤 ' + n.absent + ' · 迟到 ' + n.late) + '</div></div>'`);
+// Collapse optional secondary homeroom fields (contacts + long textareas) inside student form while keeping core fields visible.
+script = replaceUnique(script,
+  "    pf(0) + pf(1) +\n    '<div class=\"field\"><label>家庭备注</label><textarea class=\"ta\" id=\"fFamNote\" maxlength=\"500\" placeholder=\"家庭氛围、监护人、沟通习惯等\">' + esc(d.familyNote || '') + '</textarea></div>' +\n    '<div class=\"field\"><label>学习情况</label><textarea class=\"ta\" id=\"fStudy\" maxlength=\"500\" placeholder=\"学习习惯、优势和薄弱学科、课堂表现\">' + esc(d.study || '') + '</textarea></div>' +\n    '<div class=\"row2\"><div class=\"field\"><label>性格与特长</label><textarea class=\"ta\" id=\"fPers\" maxlength=\"300\">' + esc(d.personality || '') + '</textarea></div>' +\n    '<div class=\"field\"><label>健康情况</label><textarea class=\"ta\" id=\"fHealth\" maxlength=\"300\" placeholder=\"过敏、视力、病史、体育课注意事项\">' + esc(d.health || '') + '</textarea></div></div>' +",
+  "    '<details class=\"cm-hr-extra\"' + ((d.parents && d.parents.length) || d.familyNote || d.study || d.personality || d.health ? ' open' : '') + '><summary>联系人与详细成长档案（选填）</summary>' +\n    pf(0) + pf(1) +\n    '<div class=\"field\"><label>家庭备注</label><textarea class=\"ta\" id=\"fFamNote\" maxlength=\"500\" placeholder=\"家庭氛围、监护人、沟通习惯等\">' + esc(d.familyNote || '') + '</textarea></div>' +\n    '<div class=\"field\"><label>学习情况</label><textarea class=\"ta\" id=\"fStudy\" maxlength=\"500\" placeholder=\"学习习惯、优势和薄弱学科、课堂表现\">' + esc(d.study || '') + '</textarea></div>' +\n    '<div class=\"row2\"><div class=\"field\"><label>性格与特长</label><textarea class=\"ta\" id=\"fPers\" maxlength=\"300\">' + esc(d.personality || '') + '</textarea></div>' +\n    '<div class=\"field\"><label>健康情况</label><textarea class=\"ta\" id=\"fHealth\" maxlength=\"300\" placeholder=\"过敏、视力、病史、体育课注意事项\">' + esc(d.health || '') + '</textarea></div></div></details>' +");
+// Explicit aria-labels on standalone settings controls without adjacent <label>.
+script = replaceUnique(script, 'data-chg="set-hr">', 'data-chg="set-hr" aria-label="班主任班">');
+script = replaceUnique(script, 'data-path="hrNote"', 'data-path="hrNote" aria-label="黑板今日事项"');
+script = replaceUnique(script, 'id="newSubFull" value="100"', 'id="newSubFull" value="100" aria-label="新增科目满分"');
+script = replaceUnique(script, 'id="newRsD" value="1"', 'id="newRsD" value="1" aria-label="点评默认分值"');
+script = replaceUnique(script, 'id="fTagNew" placeholder="+ 自定义"', 'id="fTagNew" placeholder="+ 自定义" aria-label="自定义学生标签"');
 const assets = resolve(root, 'apps/desktop/public/workstation');
 await mkdir(assets, { recursive: true });
 // Remove the obsolete generated file from incremental builds as well as new installations.

@@ -131,7 +131,7 @@ export function QuestionsPage({ reviewOnly = false }: { reviewOnly?: boolean } =
               手动录题
             </Button>}
             <Button
-              tone="primary"
+              tone={questions.data && questions.data.total === 0 && !search.trim() ? undefined : "primary"}
               icon={ScanText}
               onClick={() => setRecognize(true)}
             >
@@ -140,6 +140,7 @@ export function QuestionsPage({ reviewOnly = false }: { reviewOnly?: boolean } =
           </>
         }
       />
+      {(!!search.trim() || !questions.data || questions.data.total > 0) && (
       <div className="toolbar">
         <span className="subtle">
           {questions.data && (reviewOnly ? "待校对" : "已保存") + " " + questions.data.total + " 道习题"}
@@ -151,6 +152,7 @@ export function QuestionsPage({ reviewOnly = false }: { reviewOnly?: boolean } =
           placeholder="搜索题干、学科或知识点"
         />
       </div>
+      )}
       <InlineError error={op.error} />
       <ResourceBody resource={questions}>{({ items }) => !items.length && search.trim() ? (
         <Panel><FilteredEmpty focusTarget={searchInput} title="没有找到相关习题" onReset={() => setQuery("")} /></Panel>

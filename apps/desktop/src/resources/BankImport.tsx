@@ -91,14 +91,24 @@ export function BankImport({
         </>
       }
     >
-        <details className="mt">
-          <summary>JSON 和 CSV 文件格式</summary>
-          <p className="field-hint">使用 UTF-8 编码，每份最多 2 MiB。JSON 支持题目数组或含 questions 数组的对象。</p>
+      <div className="form-stack">
+        <div className="info-box">
+          <div>
+            <strong>支持 JSON（.json）与 CSV（.csv）题库文件</strong>
+            <p className="field-hint" style={{ marginTop: 4 }}>
+              使用 UTF-8 编码，单份不超过 2 MiB，单次最多导入并校对 500 道题。导入后可逐题核对题干、答案、解析与知识点，再确认存入题库。
+            </p>
+          </div>
+        </div>
+        <details>
+          <summary>查看 JSON 和 CSV 字段格式示例</summary>
+          <p className="field-hint">JSON 支持题目数组或含 questions 数组的对象：</p>
           <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{JSON.stringify([
             { stem: "求 $x^2=9$ 的实数解。", type: "short", answer: "$x=3$ 或 $x=-3$", knowledgePoints: ["平方根"] },
           ], null, 2)}</pre>
-          <p className="field-hint">CSV 支持题干、答案、解析、题型、学科、年级、知识点、选项和来源。选项用竖线分隔，知识点用顿号分隔。</p>
+          <p className="field-hint">CSV 第一行为表头，支持题干、答案、解析、题型、学科、年级、知识点、选项和来源。选项用竖线（|）分隔，知识点用顿号（、）分隔。</p>
         </details>
+      </div>
       <InlineError error={op.error} />
     </Dialog>
   );

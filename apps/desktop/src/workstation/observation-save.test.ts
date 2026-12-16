@@ -53,6 +53,20 @@ describe.skipIf(!process.env.CLASSMEMO_TEST_WORKER)('saving an existing growth o
       await worker.request('entity.put',{id:'r1',kind:'event',expectedRevision:saved.revision,data:{...saved.data,summary:'另一台设备的观察'}});
       await expect(next()).rejects.toThrow();
       expect((await read()).data.summary).toBe('另一台设备的观察');
+      // A different classroom entry must still save after a remote edit.
+      state.records.unshift({id:'r2',sid:'s1',cid:'c1',date:'2026-12-04',type:'提醒',text:'复习'});
+      await repo.save(state);
+      expect(batches.at(-1)?.some(op=>op.params.id==='r1')).toBe(false);
+      expect((await read()).data.summary).toBe('另一台设备的观察');
+      const reloaded = await repo.load(defaults);
+      expect(reloaded.records.map((r:WorkbenchState) => r.text)).toEqual(['复习','另一台设备的观察']);
+      const head = reloaded.records[0], edited = {...head, text:'复习第一章'};
+      await repo.observationTextUpdate(0,head,edited)!();
+      expect(batches.at(-1)?.map(op=>op.params.id)).toEqual(['r2']);
+      reloaded.records.shift();
+      await repo.save(reloaded);
+      expect(batches.at(-1)?.some(op=>op.params.id==='r1')).toBe(false);
+      expect((await repo.load(defaults)).records.map((r:WorkbenchState) => r.id)).toEqual(['r1']);
     } finally {
       await worker.stop();
       await rm(dataDir, {recursive:true,force:true});

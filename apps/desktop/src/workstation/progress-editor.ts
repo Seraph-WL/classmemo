@@ -42,7 +42,17 @@ export function installProgressEditor(u: Upstream) {
     if (instructions) instructions.textContent = '每行一个课题，课题名和计划课时用空格或 Tab 隔开。在原位置改名会沿用完成记录，可直接粘贴教学计划中的两列。';
     const status = document.querySelector<HTMLElement>('#pgInfo')!;
     status.setAttribute('role','status');
-    field.addEventListener('input', () => { status.replaceChildren(); });
+    const preview = document.createElement('div');
+    preview.className = 'muted';
+    preview.style.cssText = 'font-size:12px;margin-top:6px';
+    field.after(preview);
+    const updatePreview = () => {
+      const parsed = u.parseUnits(field.value) as Omit<Topic, 'id'>[];
+      const totalHours = parsed.reduce((sum, t) => sum + (Number.isFinite(t.hours) ? t.hours : 0), 0);
+      preview.textContent = parsed.length ? `已识别 ${parsed.length} 个课题 · 共 ${totalHours} 课时` : '尚未识别到课题，请每行填写一个课题名';
+    };
+    updatePreview();
+    field.addEventListener('input', () => { status.replaceChildren(); updatePreview(); });
   };
   actions['pg-save'] = () => {
     const field = document.querySelector<HTMLTextAreaElement>('#pgText');

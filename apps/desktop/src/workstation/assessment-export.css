@@ -1,0 +1,15 @@
+.cm-modal.modal.cm-feedback-dialog {width:min(560px,calc(100vw - 28px))}
+.cm-modal.cm-feedback-dialog .modal-body {gap:12px;grid-template-columns:minmax(0,1fr)}
+.cm-feedback-picker {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px}
+.cm-feedback-picker .inp {width:100%;min-width:0;text-overflow:ellipsis}
+.cm-feedback-pager,.cm-feedback-batch {display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--ink2);font-size:13px}
+.cm-feedback-pager span {font-variant-numeric:tabular-nums}
+.cm-feedback-dialog textarea.ta {
+  display:block;width:100%;padding:14px 16px;font-size:14px;line-height:1.75;resize:none;min-height:100px;
+  max-height:40dvh;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--fill);border-radius:12px
+}
+.cm-feedback-dialog .cm-hint {margin:0;font-size:13px;line-height:1.5;color:var(--ink2)}
+.cm-feedback-batch {border-top:1px solid var(--line);padding-top:12px;line-height:1.5;overflow-wrap:anywhere}
+.cm-feedback-batch button {flex:none}
+.cm-feedback-dialog .btn:disabled {opacity:.46;cursor:default}
+@media(max-width:470px) {.cm-feedback-picker {grid-template-columns:minmax(0,1fr)}}

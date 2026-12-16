@@ -31,6 +31,10 @@ html[data-cm-resizing-sidebar] * { cursor:col-resize!important; user-select:none
 #cm-workstation-sidebar[data-compact="true"] .cm-sidebar-toggle { margin:0; }
 #cm-workstation-sidebar[data-compact="true"] .cm-sidebar-chevron { transform:translateX(24.5px) scaleX(-1); }
 #app #cm-workstation-sidebar[data-compact="true"] :is(.nav a,.nav-gh,.me) { justify-content:center; padding-inline:0; gap:0; }
+#cm-workstation-sidebar[data-compact="true"] .cm-side-scroll {
+  mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 18px), transparent 100%);
+  padding-bottom: 14px;
+}
 #cm-workstation-sidebar[data-compact="true"] .nav-sub { margin-inline-start:0; padding-inline-start:0; border:0; }
 #app #cm-workstation-sidebar[data-compact="true"] .side-foot .nav { flex-direction:column; }
 #app #cm-workstation-sidebar[data-compact="true"] .side-foot .nav > a { flex:none; }

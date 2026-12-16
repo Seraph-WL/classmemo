@@ -378,8 +378,7 @@ function ImportResource({
         )}
       </div>
       <p className="field-hint">
-        已选 {data.attachmentIds.length} 份原件，其中独立答案{" "}
-        {data.answerIds.length} 份。保存后可离线阅读 PDF 或另存原件。
+        已选 {data.attachmentIds.length} 份原件{type === "exam" ? `，其中独立答案 ${data.answerIds.length} 份` : ""}。保存后可离线阅读 PDF 或另存原件。
       </p>
       {data.attachmentIds.map((id, i) => (
         <div className="resource-row" key={id}>
@@ -400,8 +399,10 @@ function ImportResource({
       ))}
       <InlineError error={originalFiles.error} retry={originalFiles.reload} />
       <div className="form-grid mt">
-        <Field label="资料名称">
+        <Field label="资料名称 *">
           <input
+            aria-label="资料名称"
+            required
             value={data.title}
             onChange={(e) => setData({ ...data, title: e.target.value })}
           />

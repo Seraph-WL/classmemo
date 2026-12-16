@@ -149,7 +149,9 @@ export function installParentEvidence(u: Upstream) {
   const templates = ['parent','hr-parent'].map(id => u.tplById(id));
   const originals = templates.map(t => ({build: t.build, desc: t.desc}));
   templates.forEach(t => {
-    t.desc = '按学生选择已登记的事实，准备家长消息或谈话提纲';
+    t.desc = t.id === 'hr-parent'
+      ? '结合班主任班各科成绩、考勤与已登记事实，准备家长沟通稿'
+      : '按学生选择本学科的已登记事实，准备家长消息或谈话提纲';
     t.build = (v: ParentForm) => {
       const name = u.stuNm(u.stuById(v.student));
       return {

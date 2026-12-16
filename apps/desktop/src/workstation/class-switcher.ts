@@ -34,8 +34,8 @@ export function installClassSwitcher(u: Upstream) {
         '<i class="cdot"></i><b>'+esc(current.name)+'</b>'+(u.isHr(current.id) ? '<small>班主任</small>' : '')+arrow+'</button>'+
         '<span class="cm-class-live"></span><div id="cm-class-picker" popover="auto" role="dialog" aria-label="切换班级">'+
         (classes.length >= 6 ? '<input type="search" class="inp" aria-label="搜索班级" placeholder="班名、班号或拼音首字母">' : '')+
-        '<div class="cm-class-options"></div><footer><button type="button" data-act="cls-new">＋ 新建班级</button>'+
-        '<button type="button" data-act="hr-toggle" data-cid="'+esc(current.id)+'">'+(u.isHr(current.id) ? '取消班主任身份' : '设为班主任班')+'</button></footer></div>';
+        '<div class="cm-class-options"></div><footer><button type="button" class="cm-class-new" data-act="cls-new">＋ 新建班级</button>'+
+        '<button type="button" class="cm-class-hr-toggle" data-hr-active="'+(u.isHr(current.id) ? 'true' : 'false')+'" data-act="hr-toggle" data-cid="'+esc(current.id)+'">'+(u.isHr(current.id) ? '取消班主任身份' : '设为班主任班')+'</button></footer></div>';
       const trigger = host.querySelector<HTMLButtonElement>('.cm-class-trigger')!;
       trigger.querySelector<HTMLElement>('.cdot')!.style.backgroundColor = u.clsColor(current);
       const panel = host.querySelector<HTMLElement>('[popover]')!;

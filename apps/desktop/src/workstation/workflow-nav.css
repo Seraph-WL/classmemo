@@ -1,0 +1,74 @@
+#app > .cm-sections {
+  grid-area:1 / 2; align-self:start; position:relative; z-index:2;
+  padding:5px clamp(12px,2vw,28px); background:var(--bg); border-bottom:1px solid var(--line2);
+  height:44px;
+}
+#app:has(> .cm-sections) > :is(#main,#classmemo-tools) {margin-top:44px}
+.cm-sections {display:flex;gap:4px;align-items:center;min-width:0;overflow-x:auto;scrollbar-width:thin}
+.cm-sections button {
+  border:0;background:transparent;flex:none;padding:6px 13px;font-size:13px;line-height:20px;
+  color:var(--ink2);border-radius:var(--control-radius);transition:background-color 120ms,color 120ms;
+}
+.cm-sections button:hover {background:var(--fill)}
+.cm-sections button[aria-current="page"] {
+  background:var(--ink);color:var(--panel,#fff);font-weight:600;cursor:default;
+}
+.cm-sections button[aria-current="page"]:focus-visible {outline-color:currentColor}
+.cm-sections button:focus-visible {outline:2px solid var(--ink);outline-offset:-2px}
+#setBody > .cm-sections {margin-bottom:16px;flex-wrap:wrap}
+@media (max-width:860px) {#app .set-layout {grid-template-columns:minmax(0,1fr);gap:12px} #app .set-nav {position:static;flex-direction:row;flex-wrap:wrap}}
+@media (prefers-reduced-motion:reduce) {.cm-sections button {transition:none}}
+.cm-slot-plans {padding:12px 14px;background:var(--fill);border-radius:12px;margin-bottom:16px}
+.cm-slot-plans strong {display:block;font-size:14px;overflow-wrap:anywhere}
+.cm-slot-plans p {font-size:13px;line-height:1.6;white-space:pre-wrap;max-height:6.4em;overflow:auto;overflow-wrap:anywhere;color:var(--ink2)}
+.cm-slot-plans button {margin:8px 8px 0 0}
+/* Keep the new row in the content cell. Implicit grid placement can otherwise
+   push the main view to a second, viewport-sized row and collapse the rail. */
+#app > .side {grid-area:1 / 1}
+#app > #main {grid-area:1 / 2}
+.cm-exam-tabs {margin-bottom:12px;flex-wrap:wrap}
+.cm-exam-tabs strong {min-width:0;overflow-wrap:anywhere;margin-inline-end:8px}
+.cm-exam-tabs .cm-exam-range {margin-left:auto;color:var(--ink2)}
+.cm-paper-link {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cm-paper-link p {width:100%;margin:0;line-height:1.6}
+.cm-paper-link select.inp {flex:1 1 240px;min-width:0}
+#setBody > .cm-reset-data summary {cursor:pointer;font-size:14px;font-weight:600}
+#setBody > .cm-reset-data .panel-sub {margin:10px 0}
+.score-layout .exam-list .exam-item {box-shadow:inset 0 0 0 1px var(--line)}
+.score-layout .exam-list .exam-item:hover {box-shadow:inset 0 0 0 1px var(--ink3)}
+.score-layout .exam-list .exam-item.on {box-shadow:inset 0 0 0 1.5px var(--ink)}
+#scGrid .page-head {flex-wrap:wrap}
+#scGrid .page-head > div:first-child {min-width:0;flex:1 1 230px;overflow-wrap:anywhere}
+#scGrid .page-head .grow {display:none}
+#scGrid .paste-hint svg {flex:none}
+#scGrid .paste-hint {padding:8px 12px;gap:8px}
+.an-page > .stat-row {grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.an-page > .stat-row .kpi {min-width:0;overflow-wrap:anywhere}
+#scGrid #scTabs {display:flex;flex-wrap:wrap;width:fit-content;max-width:100%}
+
+#scGrid .cm-score-tools {display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px;container:score-tools / inline-size}
+#scGrid .cm-score-tools #scTabs {margin:0 auto 0 0!important}
+#scGrid .cm-score-tools [data-act=score-import] {margin-left:auto}
+#scGrid .cm-score-tools button {flex:none}
+@container score-tools (max-width:690px) {
+  #scGrid .cm-score-tools #scTabs button {padding-inline:8px;font-size:12px}
+  #scGrid .cm-score-tools #scTabs:has(> button:nth-child(3)) button:not(.on) [data-prog] {display:none}
+}
+#scGrid .cm-feedback-panel {min-width:0;max-width:100%;padding:clamp(12px,1.4vw,20px)}
+#scGrid .cm-exam-tabs {flex-wrap:nowrap}
+#scGrid .cm-exam-tabs button {padding-inline:clamp(8px,1vw,13px)}
+.an-page .page-head {flex-wrap:wrap;row-gap:8px}
+.an-page .page-head > div:first-child {min-width:0;overflow-wrap:anywhere}
+.an-page .cm-analysis-filters {display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.an-page .cm-analysis-filters :is(.an-scope,.an-cls) {margin:0;min-width:0}
+.an-page .cm-analysis-filters .an-scope {display:flex;flex-wrap:wrap;gap:6px}
+.an-page .cm-analysis-filters .an-scope button {border-radius:10px;padding:6px 10px;gap:6px}
+.an-page .cm-analysis-filters .an-scope b {font-size:13px;font-weight:600}
+.an-page .cm-analysis-filters .an-scope :is(.hr-flag,.sub-flag) {font-size:12px;width:20px;height:20px;border-radius:6px}
+.an-page .cm-analysis-filters .an-scope button.on {background:var(--fill);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.an-page .cm-analysis-filters .an-scope button.on .sub-flag {background:var(--ink);color:var(--panel,#fff)}
+.an-page .insight ul {color:var(--ink)}
+.an-page .chart :is(.ax,.ax-cn) {fill:var(--ink3)}
+@media (prefers-color-scheme:dark) {
+  #app .tbl td {border-bottom-color:var(--line)}
+}

@@ -625,6 +625,7 @@ export function PaperPreview({
             <option value="pptx">讲评课件 PPTX</option>
             <option value="print">系统打印</option>
           </select>
+          <Button disabled={op.busy} onClick={onClose}>关闭</Button>
           <Button tone="primary" icon={format === "print" ? Printer : Download}
             busy={op.busy} onClick={() => void exportPaper()}>
             {format === "print" ? "打印" : "导出 " + format.toUpperCase()}

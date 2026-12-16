@@ -1,11 +1,13 @@
-import { useMemo } from "react";
+import { useMemo, useState, useRef } from "react";
 import { BookOpen, ChevronRight, Plus } from "lucide-react";
-import type { LessonData, RecordData, TodoData } from "@classmemo/shared";
-import { bridge, todoDeadline, displayDate, localDate, request } from "../api";
+import type { Entity, LessonData, RecordData, TodoData } from "@classmemo/shared";
+import { RecordEditor } from "./Records";
+import { TodoEditor } from "./Todos";
+import { bridge, putEntity, todoDeadline, displayDate, localDate, request } from "../api";
 import { useApp } from "../app-context";
 import { CollaborationInbox } from "../components/TeacherCollaboration";
 import { Badge, Button, CheckButton, InlineError, Loading, PageHeader, Panel, TextLink } from "../components/ui";
-import { useEntities, useMinuteClock, useOperation } from "../hooks";
+import { useDirty, useEntities, useMinuteClock, useOperation } from "../hooks";
 import { currentPeriod, currentTeachingPeriod, nextTeachingPeriod, periodChangeLabel, type DayPeriod, type TeacherAgenda } from "../workstation/teacher-agenda";
 
 function PeriodList({ periods, day, now }: { periods: DayPeriod[]; day: string; now?: Date }) {
@@ -43,7 +45,7 @@ function CourseSchedule({ agenda, date }: { agenda: TeacherAgenda; date: Date })
   const nextDate = nextDay && new Date(nextDay.date + "T12:00:00");
   return <Panel title="今日课表" action={<TextLink onClick={() => void app.navigate({ page: "lessons", action: "timetable" })}>查看课表</TextLink>}>
     <details className="today-schedule-stats">
-      <summary>今日 {todayCount} 节课{week ? " · 第 " + week + " 周" : ""}</summary>
+      <summary><span>今日 {todayCount} 节课{week ? " · 第 " + week + " 周" : ""}</span><small className="subtle" style={{ marginLeft: "auto", fontWeight: 400 }}>学期排课统计</small></summary>
       <div>{agenda.term && <span>{agenda.term}</span>}<span>每周正课 {agenda.weeklyRegular} 节</span><span>任教 {agenda.classCount} 个班</span></div>
     </details>
     {agenda.closure && <p className="today-schedule-note">{agenda.closure}</p>}
@@ -59,6 +61,14 @@ function CourseSchedule({ agenda, date }: { agenda: TeacherAgenda; date: Date })
   </Panel>;
 }
 
+export function quickDates(date: Date) {
+  const sunday = (7 - date.getDay()) % 7;
+  const offset = (days: number) => localDate(new Date(date.getFullYear(), date.getMonth(), date.getDate()+days, 12));
+  const options = [{ label:"今天", value:offset(0) },{ label:"明天", value:offset(1) }];
+  if (sunday > 1) options.push({ label:"本周日", value:offset(sunday) });
+  return options;
+}
+
 export function TodayPage({ todayAgenda }: { todayAgenda?: (now: Date) => TeacherAgenda | undefined } = {}) {
   const app = useApp();
   const date = useMinuteClock();
@@ -67,6 +77,24 @@ export function TodayPage({ todayAgenda }: { todayAgenda?: (now: Date) => Teache
   const lessons = useEntities<LessonData>("lesson", { filters: { date: today, lessonPlansOnly: true }, limit: 6 });
   const todos = useEntities<TodoData>("todo", { filters: { done: false }, orderBy: "dueAt", limit: 6 });
   const drafts = useEntities<RecordData>("record", { filters: { status: "draft" }, limit: 1 });
+  const [pending, setPending] = useState<Entity<RecordData>>();
+  const [editing, setEditing] = useState<Entity<TodoData> | "new">();
+  const [note, setNote] = useState("");
+  const [dueAt, setDueAt] = useState("");
+  const [classId, setClassId] = useState("");
+  const dates = quickDates(date);
+  const input = useRef<HTMLInputElement>(null);
+  useDirty(!!note.trim());
+  const quick = useOperation();
+  const saveQuick = async () => {
+    const content = note.trim();
+    if (!content || quick.busy) return;
+    const saved = await quick.run(() => putEntity("todo", { content, done:false, dueAt:dueAt || undefined, classId:classId || undefined }), "待办已添加");
+    if (!saved) return;
+    setNote(""); setDueAt(""); setClassId("");
+    app.refresh();
+    input.current?.focus();
+  };
   const recentDraft = drafts.data?.items[0];
   const records = useEntities<RecordData>("record", { filters: { status: "pending" }, limit: 4 });
   const op = useOperation();
@@ -84,8 +112,8 @@ export function TodayPage({ todayAgenda }: { todayAgenda?: (now: Date) => Teache
       title="今日工作台"
       description="全部任教班级"
       actions={<>
-        {bridge().openQuickNote && <Button icon={Plus} onClick={() => void op.run(() => bridge().openQuickNote!())}>随手记</Button>}
-        {hasClasses ? <Button icon={BookOpen} onClick={addPlan}>添加备课</Button> :
+        {bridge().openQuickNote && <Button tone={hasClasses ? "primary" : undefined} icon={Plus} onClick={() => void op.run(() => bridge().openQuickNote!())}>随手记</Button>}
+        {hasClasses ? <Button tone={bridge().openQuickNote ? undefined : "primary"} icon={BookOpen} onClick={addPlan}>添加备课</Button> :
         app.summary && <Button tone="primary" icon={Plus} onClick={() => void app.navigate({ page: "students" })}>建立我的班级</Button>}</>}
     />
     <InlineError error={op.error || app.classesError} retry={app.classesError ? app.refresh : undefined} />
@@ -108,7 +136,7 @@ export function TodayPage({ todayAgenda }: { todayAgenda?: (now: Date) => Teache
         {!!records.data?.items.length && <Panel title="待确认的课堂记录" action={<TextLink onClick={() => void app.navigate({ page: "records", action: "pending", classId: "" })}>查看全部</TextLink>}>
           <div className="panel-body">{records.data.items.map(record => <div className="list-row" key={record.id}>
             <div className="row-main">
-              <button className="record-title" onClick={() => void app.navigate({ page: "records", id: record.id, classId: record.data.classId || "" })}>{record.data.title || record.data.text || "课堂录音"}</button>
+              <button className="record-title" onClick={() => setPending(record)}>{record.data.title || record.data.text || "课堂录音"}</button>
               <div className="row-subtitle">{[className(record.data.classId), displayDate(record.updatedAt)].filter(Boolean).join(" · ")}</div>
             </div>
           </div>)}</div>
@@ -126,20 +154,54 @@ export function TodayPage({ todayAgenda }: { todayAgenda?: (now: Date) => Teache
       <div className="stack">
         <Panel title="待跟进" action={<TextLink onClick={() => void app.navigate({ page: "todos", classId: "" })}>全部待办</TextLink>}>
           <div className="panel-body">
+            <form className="today-quick" onSubmit={event => {
+              event.preventDefault();
+              if (note.trim()) void saveQuick();
+              else setEditing("new");
+            }}>
+              <input ref={input} aria-label="快速添加待办" placeholder="写下待办，回车保存" value={note} readOnly={quick.busy}
+                onKeyDown={e => {if (e.key === "Enter" && (e.nativeEvent.isComposing || !note.trim())) e.preventDefault();}}
+                onChange={e => setNote(e.target.value)} />
+              <Button small type="submit" icon={Plus} busy={quick.busy}>{note.trim() ? "保存" : "添加待办"}</Button>
+              <div className="today-options" data-active={!!(note || dueAt || classId)} role="group" aria-label="待办截止日期和班级">
+                {dueAt && !dates.some(day => day.value === dueAt) && <button type="button" aria-pressed="true"
+                  disabled={quick.busy} onClick={() => setDueAt("")}>{dueAt} ×</button>}
+                {dates.map(({label,value}) => <button key={value} type="button" disabled={quick.busy}
+                  title={dueAt === value ? "取消截止日期" : "截止到 " + value} aria-pressed={dueAt === value}
+                  onClick={() => { setDueAt(dueAt === value ? "" : value); input.current?.focus(); }}>{label}</button>)}
+                {app.classes.length > 0 && <select aria-label="待办关联班级" disabled={quick.busy} value={classId}
+                  onChange={event => setClassId(event.target.value)}>
+                  <option value="">{classId ? "不关联班级" : "关联班级"}</option>
+                  {app.classes.map(item => <option key={item.id} value={item.id}>{item.data.name}</option>)}
+                </select>}
+              </div>
+            </form>
+            <InlineError error={quick.error} />
             <InlineError error={todos.error} retry={todos.reload} />
-            {todos.loading && !todos.data ? <Loading /> : todos.data?.items.length ? todos.data.items.map(todo =>
+            {todos.loading && !todos.data ? <Loading /> : todos.data?.items.length ? (["已逾期", "今日到期", "后续", "未设日期"] as const).map(group => {
+              const items = todos.data!.items.filter(({data:{dueAt}}) => {
+                if (!dueAt) return group==="未设日期";
+                const day = dueAt.length===10 ? dueAt : localDate(new Date(dueAt));
+                return group === (todoDeadline(dueAt, date).overdue ? "已逾期" : day===today ? "今日到期" : "后续");
+              });
+              return items.length ? <section className="today-followup" key={group} data-urgent={group==="已逾期"}>
+                <h3>{group} · {items.length}</h3>
+                {items.map(todo =>
               <div className="list-row" key={todo.id}>
                 <CheckButton label={"完成：" + todo.data.content} checked={false} disabled={op.busy} onClick={() => void op.run(() => app.toggleTodo(todo))} />
                 <div className="row-main">
-                  <button className="record-title" onClick={() => void app.navigate({ page: "todos", id: todo.id, classId: todo.data.classId || "" })}>{todo.data.content}</button>
+                  <button className="record-title" onClick={() => setEditing(todo)}>{todo.data.content}</button>
                   <div className="row-subtitle">{[todo.data.dueAt && todoDeadline(todo.data.dueAt, date).label, className(todo.data.classId)].filter(Boolean).join(" · ")}</div>
                 </div>
-              </div>) : !todos.error && <p className="subtle">没有待跟进的事项</p>}
-            <Button small icon={Plus} onClick={() => void app.navigate({ page: "todos", action: "new", classId: "" })}>添加待办</Button>
+              </div>)}</section> : null;
+            }) : !todos.error && <p className="subtle">没有待跟进的事项</p>}
+            {!!todos.data && todos.data.total > 6 && <TextLink onClick={() => void app.navigate({page:"todos",classId:""})}>查看全部 {todos.data.total} 项待办</TextLink>}
           </div>
         </Panel>
         <CollaborationInbox allClasses />
       </div>
     </div>
+    {editing && <TodoEditor initialClassId={classId} initialDueAt={dueAt || undefined} original={editing==="new"?undefined:editing} onClose={()=>setEditing(undefined)}/>}
+    {pending && <RecordEditor original={pending} onArchived={()=>setPending(undefined)} onClose={()=>setPending(undefined)}/>}
   </>;
 }

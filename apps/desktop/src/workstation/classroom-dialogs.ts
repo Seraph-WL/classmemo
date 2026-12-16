@@ -1,5 +1,6 @@
 import { assistantSvg, characterSvg, type ClassroomSnapshot, type DesktopBridge, type WorkbenchState } from '@classmemo/shared';
 import { errorMessage } from '../api';
+import { copyPrompt, protectedPrompt } from '../model-prompts';
 import type { Upstream } from './runtime';
 import { birthdayDocument, birthdayPrompt, cardSnapshot, DraftRefinement, escapeMarkup as esc, praiseSnapshot, preferences, savePraise, studentCharacterLook, studentClass, undoPraise, type Praise } from './classroom-model';
 
@@ -86,7 +87,9 @@ export function feedbackDialog(u: Upstream, publish: Publish, sid?: string, init
   const reasons = ['认真倾听', '表达清楚', '提出问题', '协助同伴', '坚持尝试'];
   u.UI.hideCard();
   let hasDraft = () => false;
-  u.UI.modal({ title: '记录课堂表现', cls: 'cm-modal', noFocus: true, foot: false, hasUnsavedChanges: () => hasDraft(),
+  u.UI.modal({ title: '记录课堂表现', cls: 'cm-modal', noFocus: true,
+    foot: '<button type="button" class="btn btn-light" data-act="cm-dismiss-modal">完成</button>',
+    hasUnsavedChanges: () => hasDraft(),
     body: roster(u, sid) + '<div class="cm-field"><label for="cm-reason">具体表现</label><div class="cm-reasons">' +
       reasons.map(r => button('reason', r)).join('') + '</div><input class="inp" id="cm-reason" name="reason" maxlength="240" placeholder="选择一项，或写下观察到的行为" value="' + esc(initialReason) + '"></div>' +
       '<label class="cm-field">补充观察 <small>仅老师可见</small><textarea class="ta" name="detail" rows="2" maxlength="2400" placeholder="可填写当时的情境或学生的做法"></textarea></label>' +
@@ -159,15 +162,19 @@ export function birthdayDialog(u: Upstream, bridge: DesktopBridge, publish: Publ
   const drafts = new Map<string, string>();
   let version = 0;
   u.UI.hideCard();
-  u.UI.modal({ title: '生日祝福', cls: 'cm-modal', foot: false, noFocus: true,
+  u.UI.modal({ title: '生日祝福', cls: 'cm-modal', noFocus: true,
+    foot: '<button type="button" class="btn btn-light" data-act="cm-dismiss-modal">完成</button>',
     body: roster(u, sid) + '<label class="cm-field">祝福正文<textarea class="ta" name="wish" rows="3" maxlength="1200"></textarea></label>' +
-      '<div class="cm-birthday-tools">' + button('ai', 'AI 润色') + button('cancel', '停止润色') + '<span class="cm-ai-icon" aria-hidden="true"></span><span role="status" class="cm-hint"></span></div>' +
+      '<div class="cm-birthday-tools">' + button('ai', 'AI 润色') + button('cancel', '停止润色') + button('prompt', '复制脱敏提示词') +
+      '<span class="cm-ai-icon" aria-hidden="true"></span><span role="status" class="cm-hint"></span></div>' +
+      '<textarea hidden readonly class="ta" rows="4" name="prompt" aria-label="手动复制脱敏提示词"></textarea>' +
       '<button class="cm-preview-toggle" type="button" data-cm="preview" aria-expanded="true">贺卡预览</button><div class="cm-birthday-preview"></div>' +
       '<div class="cm-actions cm-export">' + button('copy', '复制正文') + button('pdf', '导出 PDF') + button('print', '打印') + button('display', '课堂展示', true) + '</div>',
     onClose: () => { version++; job.cancel(); },
     mount(host: HTMLElement) {
       const student = field(host, 'student'), wish = field(host, 'wish'), preview = host.querySelector<HTMLElement>('.cm-birthday-preview')!;
       const status = host.querySelector<HTMLElement>('[role="status"]')!;
+      const manualPrompt = field(host, 'prompt');
       const selected = () => {
         const cls = studentClass(u, student.value), s = cls?.students.find(s => s.id === student.value);
         if (!cls || !s) throw Error('找不到这位学生。');
@@ -181,23 +188,43 @@ export function birthdayDialog(u: Upstream, bridge: DesktopBridge, publish: Publ
       const renderMessage = () => { preview.querySelector('p')!.textContent = wish.value; };
       const busy = (on: boolean) => {
         action(host, 'cancel').hidden = !on;
-        for (const key of ['ai', 'copy', 'display', 'print', 'pdf']) action(host, key).disabled = on;
+        for (const key of ['ai', 'prompt', 'copy', 'display', 'print', 'pdf']) action(host, key).disabled = on;
       };
       const icon = host.querySelector<HTMLElement>('.cm-ai-icon')!;
       const stop = () => { version++; job.cancel(); busy(false); icon.replaceChildren(); };
       wish.oninput = () => {
+        manualPrompt.hidden = true;
         drafts.set(student.value, wish.value);
         if (action(host, 'ai').disabled) { stop(); status.textContent = '已保留你的修改。'; }
         renderMessage();
       };
-      student.onchange = () => { stop(); status.textContent = ''; wish.value = drafts.get(student.value) ?? defaultWish; renderRecipient(); };
+      student.onchange = () => { stop(); manualPrompt.hidden = true; status.textContent = ''; wish.value = drafts.get(student.value) ?? defaultWish; renderRecipient(); };
       action(host, 'preview').onclick = e => {
         preview.hidden = !preview.hidden;
         (e.currentTarget as HTMLElement).setAttribute('aria-expanded', String(!preview.hidden));
       };
+      action(host, 'prompt').onclick = async () => {
+        const draft = wish.value;
+        if (!draft.trim()) { status.textContent = '请先写下祝福正文。'; return; }
+        const ticket = ++version;
+        manualPrompt.hidden = true;
+        try {
+          const prompt = birthdayPrompt(u, draft).map(m => m.content).join('\n\n');
+          const material = await protectedPrompt(prompt, bridge, u.S.classes.flatMap((c: WorkbenchState) => c.students));
+          if (ticket !== version || wish.value !== draft) return;
+          const copied = await copyPrompt(material);
+          if (ticket !== version || wish.value !== draft) return;
+          if (copied) status.textContent = '已复制提示词，已隐去名单里的姓名和别名。';
+          else {
+            status.textContent = '剪贴板不可用，请选中下方提示词复制。';
+            manualPrompt.hidden = false; manualPrompt.value = material; manualPrompt.select();
+          }
+        } catch (error) { if (ticket === version) status.textContent = errorMessage(error); }
+      };
       action(host, 'ai').onclick = async () => {
+        manualPrompt.hidden = true;
         if (!wish.value.trim()) { status.textContent = '请先写下祝福正文。'; return; }
-        if (!u.AIC.ready()) { status.textContent = '尚未配置模型，可继续编辑或导出贺卡。'; return; }
+        if (!u.AIC?.ready?.()) { status.textContent = '尚未配置模型。可复制脱敏提示词，或到「设置 → 模型与语音」配置文本模型。'; return; }
         const ticket = ++version, prompt = birthdayPrompt(u, wish.value);
         busy(true); icon.innerHTML = assistantSvg(26, 'working'); status.textContent = '正在润色…';
         try {

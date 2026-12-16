@@ -6,6 +6,7 @@ import {
   type SyncStatus,
 } from '@classmemo/shared';
 import { installClassroomHomework } from './classroom-homework';
+import { installHomeworkCopy } from './homework-copy';
 import { rosterControls } from './homework-roster';
 import { homeworkSheet } from './homework-sheet';
 import type { Upstream } from './runtime';
@@ -14,7 +15,8 @@ import './homework.css';
 export function installHomework(u: Upstream, bridge: DesktopBridge, flush: () => Promise<void>) {
   const original = u.renderHwDetail;
   if (!original) return () => {};
-  const disposeClassroomHomework = installClassroomHomework(u);
+  const copy = installHomeworkCopy(u);
+  const disposeClassroomHomework = installClassroomHomework(u, copy.toolbar);
   let key = '',
     controls: ReturnType<typeof rosterControls> | undefined;
   function decorate() {
@@ -55,6 +57,15 @@ export function installHomework(u: Upstream, bridge: DesktopBridge, flush: () =>
     controls.render();
     host.querySelector('.hw-grid')?.replaceWith(controls.root);
     host.querySelector('.hw-sum .muted')?.remove();
+    host.querySelector('[data-act="hw-copy-miss"]')?.remove();
+    const summary = host.querySelector('.hw-sum');
+    if (summary) {
+      const counts = document.createElement('div');
+      counts.className = 'cm-hw-counts';
+      counts.append(...summary.childNodes);
+      summary.append(counts);
+      summary.insertAdjacentHTML('beforeend', copy.toolbar(assignment));
+    }
     host.querySelectorAll('[data-act="hw-rest-ok"],[data-act="hw-all"]').forEach((b) => b.remove());
     const deleteButton = host.querySelector('[data-act="hw-del"]');
     if (deleteButton?.parentElement) {
@@ -153,6 +164,7 @@ export function installHomework(u: Upstream, bridge: DesktopBridge, flush: () =>
   };
   return () => {
     disposeClassroomHomework();
+    copy.dispose();
     u.renderHwDetail = original;
     controls = undefined;
     if (filter) u.UI.act['hw-filter'] = filter;

@@ -11,7 +11,7 @@
   outline: none;
 }
 .classmemo-tools-content > div:last-child { max-width: 1440px; margin-inline: auto; }
-.cm-context-back { margin-bottom: 12px; }
+.cm-context-back { align-self: flex-start; width: fit-content; margin-bottom: 12px; }
 :host([data-desktop-settings]) { display: block; min-width: 0; margin-bottom: 16px; }
 :host([data-desktop-settings]) .toolbar > select {
   width: auto;
@@ -19,7 +19,11 @@
   flex: 0 1 270px;
 }
 :host([data-desktop-settings]) .settings-grid { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
-:host([data-desktop-settings]) .capability-grid { grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr)); }
+.capability-grid.model-scenes { grid-template-columns:repeat(auto-fit, minmax(min(100%, 244px), 1fr)); }
+.model-scenes .capability-card { min-width:0; padding:15px 14px; }
+.model-scenes .button-group { gap:6px; }
+.model-scenes .button.small { padding-inline:8px; }
+.model-scenes .tiny { font-size:12px; }
 .classmemo-floating-recording {
   position: fixed;
   bottom: 18px;
@@ -152,7 +156,8 @@
 .cm-reminder-options { border: 0; padding: 0; margin: 12px 0 0; min-width: 0; display: grid; gap: 16px; justify-items: start; }
 .cm-reminder-setting { width: 100%; min-width: 0; display: grid; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .cm-reminder-toggle, .cm-reminder-value { display: flex; align-items: center; gap: 10px; }
-.cm-reminder-toggle { font-weight: 600; cursor: pointer; }
+.cm-reminder-toggle { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; width: fit-content; }
+.cm-switch-label { display: inline-flex; align-items: center; gap: 10px; font-weight: 500; cursor: pointer; width: fit-content; }
 .cm-reminder-setting small { color: var(--ink2); }
 .cm-reminder-value { flex-wrap: wrap; margin-top: 4px; }
 .cm-reminder-value :is(select,input) { width: auto; min-width: 110px; max-width: 100%; }

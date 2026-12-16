@@ -32,8 +32,19 @@
 #main [data-cm-split] > :focus-visible, #rail:focus-visible {
   outline:2px solid var(--ink2); outline-offset:-2px;
 }
+@media (max-width: 1080px) {
+  #main > [data-cm-pane-frame] > [data-cm-split="settings"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(140px, 1fr);
+  }
+  #main > [data-cm-pane-frame] > [data-cm-split="settings"] > .set-nav {
+    flex-direction: row; flex-wrap: nowrap; align-items: center; align-content: center;
+    overflow-x: auto; overflow-y: hidden; height: auto; padding-bottom: 8px;
+  }
+  #main > [data-cm-pane-frame] > [data-cm-split="settings"] > .set-nav > button { flex: none; width: auto; white-space: nowrap; }
+}
 @media (max-width:800px) {
-  #main > [data-cm-pane-frame] > [data-cm-split] {
+  #main > [data-cm-pane-frame] > [data-cm-split]:not([data-cm-split="settings"]) {
     grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(72px,.38fr) minmax(115px,1fr);
     min-height:195px;
   }

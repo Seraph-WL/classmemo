@@ -1,5 +1,5 @@
 import { RangeSummary } from "../resources/RangeSummary";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   ClipboardCheck,
@@ -60,6 +60,7 @@ import {
   Pagination,
   Panel,
   SearchField,
+  Tabs,
 } from "../components/ui";
 
 export function AssessmentsPage() {
@@ -382,23 +383,63 @@ export function AssessmentDetail({
   onClose,
   feedback = false,
   graded = {},
+  embeddedClassId,
 }: {
   assessment: Entity<AssessmentData>;
   feedback?: boolean;
   graded?: Record<string, string[]>;
+  embeddedClassId?: string;
   onClose: () => void;
 }) {
   const app = useApp();
   const [page, setPage] = useState(0);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<"all" | "no-comment" | "has-wrong">("all");
   const [editor, setEditor] = useState<Entity<ScoreData> | "new" | null>(null);
+  const filterClass = embeddedClassId || (feedback && app.route.action === "feedback" ? app.route.classId : undefined);
+  const activeClassId = filterClass || assessment.data.classId;
+  const activeClassName = app.classes.find(c => c.id === activeClassId)?.data.name;
   const scores = useEntities<ScoreData>("score", {
-    studentId: feedback && app.route.action === "score-feedback" ? app.route.studentId : undefined,
-    classId: feedback && app.route.action === "feedback" && (assessment.data.classIds?.length ?? 0) > 1
-      ? app.route.classId : undefined,
+    studentId: !embeddedClassId && feedback && app.route.action === "score-feedback" ? app.route.studentId : undefined,
+    classId: filterClass,
     filters: { assessmentId: assessment.id },
-    limit: 30,
-    offset: page * 30,
+    limit: 500,
+    offset: 0,
   });
+  const roster = useEntities<StudentData>("student", {
+    classId: activeClassId || undefined,
+    limit: 500,
+  });
+  const studentMap = useMemo(() => {
+    const map = new Map<string, Entity<StudentData>>();
+    for (const s of roster.data?.items || []) map.set(s.id, s);
+    return map;
+  }, [roster.data?.items]);
+  const sortedFiltered = useMemo(() => {
+    const raw = scores.data?.items || [];
+    const sorted = [...raw].sort((a, b) => {
+      const sa = studentMap.get(a.data.studentId)?.data;
+      const sb = studentMap.get(b.data.studentId)?.data;
+      const noCmp = (sa?.number || "").localeCompare(sb?.number || "", "zh-CN", { numeric: true });
+      if (noCmp !== 0) return noCmp;
+      return (sa?.name || a.data.studentId).localeCompare(sb?.name || b.data.studentId, "zh-CN");
+    });
+    const q = query.trim().toLowerCase();
+    return sorted.filter(score => {
+      if (filter === "no-comment" && score.data.comment?.trim()) return false;
+      if (filter === "has-wrong") {
+        const wrongs = new Set([...(graded[score.data.studentId] || []), ...(score.data.wrongQuestionIds || [])]).size;
+        if (!wrongs) return false;
+      }
+      if (!q) return true;
+      const stu = studentMap.get(score.data.studentId)?.data;
+      return (stu?.name || "").toLowerCase().includes(q)
+        || (stu?.number || "").toLowerCase().includes(q)
+        || (score.data.comment || "").toLowerCase().includes(q);
+    });
+  }, [scores.data?.items, studentMap, query, filter, graded]);
+  useEffect(() => { setPage(0); }, [query, filter]);
+  const pageItems = sortedFiltered.slice(page * 30, (page + 1) * 30);
   const op = useOperation();
   const remove = async (score: Entity<ScoreData>) => {
     if (
@@ -422,28 +463,37 @@ export function AssessmentDetail({
     )
       app.refresh();
   };
-  return (
-    <Dialog
-      title={assessment.data.title}
-      subtitle={`${assessment.data.date} · 满分 ${assessment.data.maxScore} · ${scores.data?.total || 0} 份已录入成绩`}
-      wide
-      onClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>关闭</Button>
-          {!feedback && <Button tone="primary" icon={Plus} onClick={() => setEditor("new")}>
-            录入成绩 / 批改建议
-          </Button>}
-        </>
-      }
-    >
+  const content = (
+    <>
       <RangeSummary ranges={assessment.data.teachingRanges}/>
+      {(scores.data?.total || 0) > 1 && (
+        <div className="toolbar" style={{ marginBottom: 12 }}>
+          <Tabs
+            label="筛选学生成绩"
+            options={[
+              { id: "all", label: "全部" },
+              { id: "no-comment", label: "未写评语" },
+              { id: "has-wrong", label: "有错题" },
+            ]}
+            value={filter}
+            onChange={setFilter}
+          />
+          <SearchField
+            label="搜索学生或评语"
+            value={query}
+            onChange={setQuery}
+            placeholder="搜姓名、学号或评语"
+          />
+        </div>
+      )}
       <InlineError error={op.error} />
       <ResourceBody resource={scores}>{({ items }) => items.length ? (
+        pageItems.length ? (
         <div className="table-wrap">
           <table className="data-table">
             <thead>
               <tr>
+                <th style={{ width: 96, whiteSpace: "nowrap" }}>学号</th>
                 <th>学生</th>
                 <th>成绩</th>
                 <th>错题</th>
@@ -452,8 +502,11 @@ export function AssessmentDetail({
               </tr>
             </thead>
             <tbody>
-              {items.map((score) => (
+              {pageItems.map((score) => {
+                const stu = studentMap.get(score.data.studentId);
+                return (
                 <tr key={score.id}>
+                  <td className="tiny subtle" style={{ whiteSpace: "nowrap" }}>{stu?.data.number || "—"}</td>
                   <td>
                     <button
                       className="name"
@@ -464,7 +517,7 @@ export function AssessmentDetail({
                         });
                       }}
                     >
-                      <StudentName id={score.data.studentId} />
+                      {stu?.data.name || <StudentName id={score.data.studentId} />}
                     </button>
                   </td>
                   <td>
@@ -496,15 +549,20 @@ export function AssessmentDetail({
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
+        ) : (
+          <EmptyState compact icon={GraduationCap} title="没有符合条件的学生"
+            action={<Button small onClick={() => { setQuery(""); setFilter("all"); }}>重置筛选</Button>} />
+        )
       ) : (
         <EmptyState
           icon={GraduationCap}
           title={feedback ? "还没有可填写评语的成绩" : "把这次学习的结果记下来"}
-          description={feedback ? "在成绩录入页填写分数后，可在这里补充学生评语、答卷和错题。" : "选择学生后录入成绩，也可以上传答卷获取批改建议，再由你确认。"}
+          description={feedback ? "在「分数录入」里填好分数后，可在这里补充学生评语、答卷和错题。" : "选择学生后录入成绩，也可以上传答卷获取批改建议，再由你确认。"}
           action={!feedback &&
             <Button tone="primary" icon={Plus} onClick={() => setEditor("new")}>
               录入第一条成绩
@@ -515,7 +573,7 @@ export function AssessmentDetail({
       <Pagination
         page={page}
         unit="条"
-        total={scores.data?.total}
+        total={sortedFiltered.length}
         onChange={setPage}
       />
       {editor && (
@@ -527,6 +585,25 @@ export function AssessmentDetail({
           onClose={() => setEditor(null)}
         />
       )}
+    </>
+  );
+  if (embeddedClassId) return content;
+  return (
+    <Dialog
+      title={assessment.data.title}
+      subtitle={`${activeClassName ? activeClassName + " · " : ""}${assessment.data.date} · 满分 ${assessment.data.maxScore} · ${scores.data?.total || 0} 份已录入成绩`}
+      wide
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>关闭</Button>
+          {!feedback && <Button tone="primary" icon={Plus} onClick={() => setEditor("new")}>
+            录入成绩 / 批改建议
+          </Button>}
+        </>
+      }
+    >
+      {content}
     </Dialog>
   );
 }
@@ -653,7 +730,7 @@ function ScoreEditor({
   return (
     <Dialog
       title={feedback ? "编辑评语与错题" : original ? "编辑成绩与错题" : "录入成绩"}
-      subtitle={feedback ? "分数来自工作台成绩录入。可在这里补充评语、答卷和错题。" : "批改建议不会直接写入成绩，保存前请核对分数、错题和评语。"}
+      subtitle={feedback ? "在这里补充评语、答卷和错题。要调整分数，请回到「分数录入」。" : "批改建议不会直接写入成绩，保存前请核对分数、错题和评语。"}
       wide
       nested
       busy={op.busy}

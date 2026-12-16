@@ -10,6 +10,7 @@ import { Button, Dialog, InlineError, Loading } from "../components/ui";
 import { ShareObservationDialog } from "../components/TeacherCollaboration";
 import { TodayPage } from "../pages/Today";
 import { StudentProfile } from "../pages/Students";
+import type { StudentSection } from "./student-growth";
 import { request } from "../api";
 import { useResource } from "../hooks";
 import { workbenchRawId, type Entity, type PaperData, type AssessmentData } from "@classmemo/shared";
@@ -18,6 +19,7 @@ import { QuestionsPage } from "../pages/Questions";
 import { PaperPreview } from "../pages/Papers";
 import { BankImport } from "../resources/BankImport";
 import { loadResourceSelection } from "../resources/model";
+import { CoursewareLibrary } from "../pages/CoursewareLibrary";
 import { CoursewarePage } from "../pages/Courseware";
 import { LessonsPage } from "../pages/Lessons";
 import { AssessmentDetail } from "../pages/Assessments";
@@ -55,29 +57,33 @@ export function createToolsController(): ToolsController {
 type ReturnTo = WorkstationRuntime["returnTo"];
 type GetAgenda = (now: Date) => ReturnType<WorkstationRuntime["todayAgenda"]> | undefined;
 const sidebarDestinations: Partial<Record<Page, string>> = {
-  today: "cm-today", todos: "cm-todos", records: "cm-records", resources: "cm-resources", courseware: "cm-resources",
+  today: "cm-today", todos: "cm-todos", records: "cm-records", resources: "cm-resources",
   questions: "qbank", lessons: "timetable", settings: "settings",
 };
 
-function useSettingsSlot() {
+function useInlineSlot(selector: string, parentId: string) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
     const find = () => {
-      const next = document.querySelector<HTMLElement>("#setBody [data-desktop-settings]");
+      const next = document.querySelector<HTMLElement>(selector);
       if (next && !next.shadowRoot) {
         const shadow = next.attachShadow({ mode: "open" });
         const css = document.createElement("style");
         css.textContent = styles + panelStyles + selectStyles + datePickerStyles;
         shadow.append(css);
-        next.addEventListener("keydown", event => event.stopPropagation());
+        next.addEventListener("keydown", event => {
+          if (parentId === "drawerHost" && event.key === "Escape" && !shadow.querySelector('[role="dialog"]')) return;
+          event.stopPropagation();
+        });
       }
       setSlot(current => current === next ? current : next);
     };
     find();
     const observer = new MutationObserver(find);
-    observer.observe(document.getElementById("app")!, { childList: true, subtree: true });
+    const parent = document.getElementById(parentId);
+    if (parent) observer.observe(parent, { childList: true, subtree: true, attributeFilter:["data-student-timeline", "data-exam-feedback"] });
     return () => observer.disconnect();
-  }, []);
+  }, [selector, parentId]);
   useLayoutEffect(() => {
     if (slot?.shadowRoot) return installDatePicker(slot.shadowRoot);
   }, [slot]);
@@ -102,6 +108,13 @@ function SelectedDocument({ page, id, onClose, gradedQuestions }: { gradedQuesti
   return <Dialog title={title} onClose={onClose}><InlineError error={item.error || "这条记录已不存在。"} retry={item.reload} /></Dialog>;
 }
 
+function ExamFeedback({ id, classId, gradedQuestions }: {id:string; classId:string; gradedQuestions:GradedQuestions}) {
+  const item = useResource<Entity<AssessmentData> | null>("exam-feedback:" + id, () => request("entity.get", { id }));
+  if (!item.data && item.loading) return <Loading />;
+  if (!item.data || item.data.deletedAt) return <InlineError error={item.error || "这场考试已不存在。"} retry={item.reload} />;
+  return <AssessmentDetail assessment={item.data} embeddedClassId={classId} onClose={()=>{}} feedback graded={gradedQuestions(id)}/>;
+}
+
 function WorkbenchBankImport({ onClose }: { onClose: () => void }) {
   const range = useResource("bank-import-range", loadResourceSelection, { refreshOnWorkspaceChange: false });
   if (range.data) return <BankImport selection={range.data} onClose={onClose} />;
@@ -113,7 +126,9 @@ function Tools({ controller, host, onClose, gradedQuestions, todayAgenda }: { to
   const app = useApp();
   const [phase, setPhase] = useState<"open" | "returning" | "closed">("closed");
   const open = phase === "open";
-  const settingsSlot = useSettingsSlot();
+  const settingsSlot = useInlineSlot("#setBody [data-desktop-settings]", "app");
+  const examSlot = useInlineSlot("#scGrid [data-exam-feedback]", "app");
+  const studentSlot = useInlineSlot("#drawerHost [data-student-timeline]", "drawerHost");
   const behindTools = phase !== "closed";
   const sharing = app.route.page === "today" && app.route.action === "share-observation" && !!app.route.id;
   const importingBank = app.route.page === "questions" && app.route.action === "bank-import";
@@ -173,7 +188,13 @@ function Tools({ controller, host, onClose, gradedQuestions, todayAgenda }: { to
     route.current = app.route;
     const page = mainDestination(app.route);
     if (!open || page || externalRequests.current.has(app.route)) setRouteHistory([]);
-    else setRouteHistory(history => history.at(-1) === app.route ? history.slice(0, -1) : [...history, previous]);
+    else {
+      // Reopening a creation command after saving its result can duplicate the
+      // lesson. Keep the date and selected class, leave the editor closed.
+      const backTo = previous.page === "lessons" && previous.action === "new"
+        ? { ...previous, action: undefined, lessonSlot: undefined } : previous;
+      setRouteHistory(history => history.at(-1) === app.route ? history.slice(0, -1) : [...history, backTo]);
+    }
     target.current = page ? { page, classId: app.selectedClassId || undefined, section: page === "settings" ? (app.route.action === "providers" ? "ai" : app.route.action || "ai") : page === "class" && app.route.action === "teach" ? "daily" : undefined } : undefined;
     setPhase(page ? "returning" : "open");
   }, [app.route, app.selectedClassId, open]);
@@ -203,11 +224,14 @@ function Tools({ controller, host, onClose, gradedQuestions, todayAgenda }: { to
       .map(id => document.getElementById(id)).filter((el): el is HTMLElement => !!el);
     const prior = behind.map(el => el.inert);
     behind.forEach(el => { el.inert = true; });
-    const active = sidebarDestinations[app.route.page];
+    const parentPage = routeHistory.at(-1)?.page;
+    const active = app.route.page === "courseware"
+      ? (parentPage ? sidebarDestinations[parentPage] : undefined)
+      : sidebarDestinations[app.route.page];
     const links = Array.from(shell.querySelectorAll<HTMLElement>(".nav a"));
     const selected = links.filter(link => link.classList.contains("on"));
-    if (!focused) links.forEach(link => {
-      const chosen = !!active && (link.dataset.act === active || link.dataset.page === active);
+    if (!focused && active) links.forEach(link => {
+      const chosen = link.dataset.act === active || link.dataset.page === active;
       link.classList.toggle("on", chosen);
       if (chosen) link.setAttribute("aria-current", "page");
     });
@@ -219,10 +243,10 @@ function Tools({ controller, host, onClose, gradedQuestions, todayAgenda }: { to
       links.forEach(link => { link.removeAttribute("aria-current"); link.classList.toggle("on", selected.includes(link)); });
       if (priorFocus.current?.isConnected) priorFocus.current.focus({ preventScroll: true });
     };
-  }, [app.route, focused, behindTools, open, host]);
+  }, [app.route, routeHistory, focused, behindTools, open, host]);
   useEffect(() => {
     const sidebarClick = (event: MouseEvent) => {
-      const el = (event.target as HTMLElement).closest<HTMLElement>("#app .side [data-act], #app .set-nav [data-act]");
+      const el = (event.target as HTMLElement).closest<HTMLElement>("#app .side [data-act], #app .set-nav [data-act], #app .cm-sections [data-act]");
       if (!el || replaying.current) return;
       const action = el.dataset.act!;
       if (action === "cm-search" || action === "cm-tasks") {
@@ -236,7 +260,7 @@ function Tools({ controller, host, onClose, gradedQuestions, todayAgenda }: { to
         // Upstream replaces its DOM when the database projection is refreshed.
         const selector = Array.from(el.attributes).filter(attr => attr.name.startsWith("data-"))
           .map(attr => "[" + attr.name + '="' + CSS.escape(attr.value) + '"]').join("");
-        const fresh = document.querySelector<HTMLElement>("#app .side " + selector + ", #app .set-nav " + selector);
+        const fresh = document.querySelector<HTMLElement>("#app .side " + selector + ", #app .set-nav " + selector + ", #app .cm-sections " + selector);
         replaying.current = true;
         try { if (fresh) fresh.click(); else (window as unknown as { UI: { act: Record<string, (item: HTMLElement) => void> } }).UI.act[action]?.(el); } finally { replaying.current = false; }
       };
@@ -252,7 +276,7 @@ function Tools({ controller, host, onClose, gradedQuestions, todayAgenda }: { to
     };
     const shortcut = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "k" || event.altKey || event.shiftKey) return;
-      if (document.querySelector("#welcome, #modalHost .modal") || host.shadowRoot?.querySelector('[role="dialog"]') || settingsSlot?.shadowRoot?.querySelector('[role="dialog"]')) return;
+      if (document.querySelector("#welcome, #modalHost .modal") || host.shadowRoot?.querySelector('[role="dialog"]') || examSlot?.shadowRoot?.querySelector('[role="dialog"]') || settingsSlot?.shadowRoot?.querySelector('[role="dialog"]')) return;
       event.preventDefault(); setSearch(true);
     };
     const stop = (event: Event) => event.stopPropagation();
@@ -264,16 +288,17 @@ function Tools({ controller, host, onClose, gradedQuestions, todayAgenda }: { to
       document.removeEventListener("keydown", shortcut, true);
       document.removeEventListener("click", sidebarClick, true);
     };
-  }, [app.confirm, app.hasUnsavedChanges, focused, host, open, phase, settingsSlot]);
+  }, [app.confirm, app.hasUnsavedChanges, focused, host, open, phase, settingsSlot, examSlot]);
   const page = sharing ? <ShareObservationDialog sourceId={app.route.id!} onClose={() => void back()} />
     : app.route.page === "today" ? <TodayPage todayAgenda={todayAgenda} />
-    : app.route.page === "students" && app.route.id ? <StudentProfile id={app.route.id} onClose={() => void back()} />
+    : app.route.page === "students" && app.route.id ? <StudentProfile key={app.route.id} id={app.route.id} onClose={() => void back()} />
     : app.route.page === "records" ? <RecordsPage />
     : importingBank ? <WorkbenchBankImport onClose={() => setPhase("returning")} />
     : app.route.page === "questions" ? <QuestionsPage reviewOnly />
     : (app.route.page === "papers" || app.route.page === "assessments") && app.route.id
       ? <SelectedDocument gradedQuestions={gradedQuestions} page={app.route.page} id={app.route.id} onClose={() => void back()} />
     : app.route.page === "resources" ? <Suspense fallback={<Loading label="正在打开科目资源…" />}><ResourcesPage onCourseware={material => void app.navigate({page:"courseware",material})}/></Suspense>
+    : app.route.page === "courseware" && app.route.action === "library" ? <CoursewareLibrary/>
     : app.route.page === "courseware" ? <CoursewarePage/>
     : app.route.page === "lessons" ? <LessonsPage />
     : app.route.page === "todos" ? <TodosPage />
@@ -281,8 +306,17 @@ function Tools({ controller, host, onClose, gradedQuestions, todayAgenda }: { to
   const parent = routeHistory.at(-1);
   const pageNames: Partial<Record<Page, string>> = { resources: "科目资源", lessons: "按日备课", today: "今日工作台", todos: "待办与跟进", records: "课堂记录", courseware: "课件" };
   const backLabel = parent ? "返回" + (pageNames[parent.page] || "上一页") : "返回工作台";
-  const contextual = !!parent || ["questions", "lessons", "courseware"].includes(app.route.page) || !!app.route.action || !!app.route.studentId;
+  const contextual = !!parent || (app.route.action !== "library" && (["questions", "lessons", "courseware"].includes(app.route.page) || !!app.route.action || !!app.route.studentId));
   return <>
+    {examSlot?.shadowRoot && phase === "closed" && createPortal(
+      <ExamFeedback key={examSlot.dataset.examFeedback + ":" + examSlot.dataset.classId}
+        id={examSlot.dataset.examFeedback!} classId={examSlot.dataset.classId!} gradedQuestions={gradedQuestions} />,
+      examSlot.shadowRoot
+    )}
+    {studentSlot?.shadowRoot && phase === "closed" && createPortal(
+      <StudentProfile key={studentSlot.dataset.studentTimeline} id={studentSlot.dataset.studentTimeline!} section={studentSlot.dataset.studentSection as StudentSection} onClose={() => {}} />,
+      studentSlot.shadowRoot
+    )}
     {settingsSlot?.shadowRoot && phase === "closed" && createPortal(
       <SettingsSection key={settingsSlot.dataset.desktopSettings} section={settingsSlot.dataset.desktopSettings as DesktopSection} />,
       settingsSlot.shadowRoot

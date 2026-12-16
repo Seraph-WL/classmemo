@@ -211,7 +211,7 @@ it("separates publisher PDFs, publisher reader entries and regional supplements"
 });
 
 
-it("keeps each stage and subject of the shared arts standard separate and reuses matching legacy records", () => {
+it("keeps each stage and subject of the shared arts standard separate by exact resource key", () => {
   const books = [...mainlandBooks, ...pepBooks, ...curriculumReferences];
   expect(new Set(books.map((book) => book.key)).size).toBe(books.length);
   const arts = curriculumReferences.filter((book) => book.downloadId === "standard-15");
@@ -221,9 +221,9 @@ it("keeps each stage and subject of the shared arts standard separate and reuses
   const row = (key: string, subject: string) => ({
     data: { key, value: { stage: "初中", subject } },
   } as Extension<LibraryResource>);
-  const legacyMusic = row("standard-15-初中", "音乐");
+  const localMusic = row(music.key, "音乐");
   const localArt = row(art.key, "美术");
-  expect(findLocalBook(music, [legacyMusic])).toBe(legacyMusic);
-  expect(findLocalBook(art, [legacyMusic])).toBeUndefined();
-  expect(findLocalBook(art, [legacyMusic, localArt])).toBe(localArt);
+  expect(findLocalBook(music, [localMusic])).toBe(localMusic);
+  expect(findLocalBook(art, [localMusic])).toBeUndefined();
+  expect(findLocalBook(art, [localMusic, localArt])).toBe(localArt);
 });

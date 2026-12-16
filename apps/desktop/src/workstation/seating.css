@@ -1,8 +1,12 @@
 .cm-seat-fields,.cm-seat-desks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin-bottom:12px}
 .cm-seat-field{display:grid;gap:5px;min-width:0;font-size:12px;font-weight:600;color:var(--ink2)}
 .cm-seat-field :where(select).sel{width:100%;min-width:0}
-.cm-seat-mixed{margin:0 0 14px;padding:12px;border:1px solid var(--line2);border-radius:10px;min-width:0}
-.cm-seat-mixed h3{font-size:14px;color:var(--ink);margin:0 0 10px}
+.cm-seat-mixed{margin:0 0 14px;padding:12px;border:1px solid var(--line2);border-radius:10px;min-width:0;background:var(--fill)}
+.cm-seat-mixed.is-mixed{background:var(--panel);border-color:var(--ink3)}
+.cm-seat-mixed-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.cm-seat-mixed h3{font-size:14px;color:var(--ink);margin:0}
+.cm-seat-mixed-state{font-size:11.5px;color:var(--ink2);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:2px 8px}
+.cm-seat-mixed.is-mixed .cm-seat-mixed-state{color:var(--ink);border-color:var(--line2)}
 .cm-seat-mixed .hint,.cf-prev .hint{margin-top:6px;color:var(--ink3);font-size:12px;line-height:1.45}
 .cm-seat-desks{grid-template-columns:repeat(auto-fit,minmax(80px,1fr));margin:10px 0}
 .cm-seat-onboarding-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:8px 10px}

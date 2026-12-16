@@ -17,7 +17,7 @@ export function installLessonTimer(u: Upstream, changed: () => void, present: ()
         '<button class="btn btn-sm btn-light" data-act="cm-timer-present">单独投屏计时</button>'
       : '<div class="cm-timer-modes" role="group" aria-label="计时方式"><button data-act="cm-timer-mode" data-mode="countdown" aria-pressed="true">倒计时</button><button data-act="cm-timer-mode" data-mode="stopwatch" aria-pressed="false">正计时</button></div>' +
         '<div data-timer-duration><div class="chips">' + [1,3,5,10,15].map(m => '<button data-act="timer-go" data-m="' + m + '">' + m + ' 分钟</button>').join('') + '</div>' +
-        '<label class="cm-timer-minutes">自定时长<input class="inp" type="number" inputmode="decimal" min="0.1" max="120" step="0.1" value="3" aria-label="倒计时分钟数">分钟</label></div>' +
+        '<label class="cm-timer-minutes">自定义时长<input class="inp" type="number" inputmode="decimal" min="0.1" max="120" step="0.1" value="3" aria-label="倒计时分钟数">分钟</label></div>' +
         '<input class="inp" data-timer-label maxlength="100" aria-label="计时用途" placeholder="用途（可选）">' +
         '<div class="cm-buttons"><button class="btn btn-dark" data-act="timer-go" data-timer-start>开始倒计时</button>' +
         '<button class="btn btn-light" data-act="timer-go" data-project>开始并投到学生屏</button></div>') + '</div>';

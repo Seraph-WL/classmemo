@@ -1,14 +1,11 @@
 import { characterSvg, workbenchRawId, WORKBENCH_NAMESPACE, type CharacterPerson } from "@classmemo/shared";
-import { CollaborationInbox, ShareObservationDialog, isShareableObservation } from "../components/TeacherCollaboration";
-import { ObservationTagFilter } from "../components/ObservationTags";
+import type { StudentSection } from "../workstation/student-growth";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowUpRight,
-  BookOpen,
   Check,
   ChevronRight,
-  ClipboardList,
   GraduationCap,
   MoreHorizontal,
   Pencil,
@@ -21,12 +18,11 @@ import {
   Users,
 } from "lucide-react";
 import type {
+  AssessmentData,
   ClassData,
   Entity,
-  EventData,
   ScoreData,
   StudentData,
-  TodoData,
 } from "@classmemo/shared";
 import { displayDate, lines, putEntity, request, tags } from "../api";
 import { useApp } from "../app-context";
@@ -41,7 +37,6 @@ import {
 import {
   Badge,
   Button,
-  CheckButton,
   Dialog,
   EmptyState,
   FilteredEmpty,
@@ -57,7 +52,8 @@ import {
   Tabs,
   TextLink,
 } from "../components/ui";
-import { ProviderSelect } from "../components/controls";
+import { StudentTimeline } from "./StudentTimeline";
+import { AttachmentView, ProviderSelect } from "../components/controls";
 
 function StudentAvatar({ item, size }: { item: Entity<StudentData>; size: number }) {
   const row = item as unknown as Entity;
@@ -111,7 +107,7 @@ export function StudentsPage() {
       !(await app.confirm({
         title: `删除学生“${item.data.name}”？`,
         message:
-          "学生会移入回收站，已有记录和观察仍保留。可在「设置 → 数据与备份」恢复。",
+          "学生会移入回收站，已有记录和观察仍保留。可在「设置 → 数据与关于 → 数据与备份」恢复。",
         confirmLabel: "删除学生",
         danger: true,
       }))
@@ -383,7 +379,7 @@ export function StudentsPage() {
         />
       )}
       {profileId && (
-        <StudentProfile id={profileId} onClose={() => setProfileId("")} />
+        <StudentProfile key={profileId} id={profileId} onClose={() => setProfileId("")} />
       )}
     </>
   );
@@ -711,46 +707,28 @@ function RosterImport({
 
 export function StudentProfile({
   id,
+  section,
   onClose,
 }: {
   id: string;
+  section?: StudentSection;
   onClose: () => void;
 }) {
   const app = useApp();
   const student = useResource<Entity<StudentData> | null>(`student:${id}`, () =>
     request("entity.get", { id }),
   );
-  const [tab, setTab] = useState<"events" | "todos" | "scores" | "collaboration">("events");
-  const [page, setPage] = useState(0);
+  const [selected, setSelected] = useState<StudentSection>("records");
+  const tab = section ?? selected;
+  const embedded = !!section;
   const [editing, setEditing] = useState(false);
   const [providerId, setProviderId] = useState("");
   const [summaryDraft, setSummaryDraft] = useState<{
     summary: string;
     sources: string[];
   } | null>(null);
-  const [shareSource, setShareSource] = useState("");
   const [source, setSource] = useState<Entity | null>(null);
   const op = useOperation();
-  const tagInput = useRef<HTMLInputElement>(null);
-  const [tag, setTag] = useState("");
-  const observationTag = useDebounced(tag.trim());
-  useEffect(() => setPage(0), [observationTag]);
-  const events = useEntities<EventData>("event", {
-    studentId: id,
-    filters: observationTag ? { observationTag } : undefined,
-    limit: 20,
-    offset: tab === "events" ? page * 20 : 0,
-  });
-  const todos = useEntities<TodoData>("todo", {
-    studentId: id,
-    limit: 20,
-    offset: tab === "todos" ? page * 20 : 0,
-  });
-  const scores = useEntities<ScoreData>("score", {
-    studentId: id,
-    limit: 20,
-    offset: tab === "scores" ? page * 20 : 0,
-  });
   const close = useGuardedClose(!!summaryDraft, onClose);
   const item = student.data?.kind === "student" && !student.data.deletedAt ? student.data : null;
   const summarize = async () => {
@@ -790,18 +768,15 @@ export function StudentProfile({
     if (entity && !entity.deletedAt) setSource(entity);
     else if (entity !== undefined) app.toast("原始材料已删除或无法找到。", "error");
   };
-  return (
-    <Dialog
-      title={item ? `${item.data.name} · 学生档案` : "学生档案"}
-      wide
-      onClose={() => void close()}
-    >
+  const content = (
+    <>
       {student.loading && !item ? (
         <Loading />
       ) : !item ? (
         <InlineError error={student.error || "该学生不存在或已被删除。"} retry={student.error ? student.reload : undefined} />
       ) : (
         <>
+          {!embedded && <>
           <div className="student-header" style={{ padding: "0 0 23px" }}>
             <StudentAvatar item={item} size={62} />
             <div className="grow">
@@ -828,24 +803,25 @@ export function StudentProfile({
               编辑档案
             </Button>
           </div>
-          <div className="metadata-grid">
-            <div className="metadata-item">
-              <span>{observationTag ? "标签匹配观察" : "成长观察"}</span>
-              <strong>{events.data?.total ?? "—"}</strong>
-            </div>
-            <div className="metadata-item">
-              <span>跟进事项</span>
-              <strong>{todos.data?.total ?? "—"}</strong>
-            </div>
-            <div className="metadata-item">
-              <span>测评记录</span>
-              <strong>{scores.data?.total ?? "—"}</strong>
-            </div>
-          </div>
           {item.data.note && (
             <p className="student-note mt">{item.data.note}</p>
           )}
-          <div className="panel padded mt">
+          </>}
+          <InlineError error={op.error} />
+          {!embedded && <div className="mt">
+            <Tabs<StudentSection>
+              options={[
+                { id: "records", label: "成长与观察" },
+                { id: "scores", label: "成绩" },
+                { id: "comments", label: summaryDraft ? "小结草稿" : "阶段小结" },
+              ]}
+              value={tab}
+              onChange={setSelected}
+            />
+          </div>}
+          <div className={embedded ? undefined : "mt"}>
+            {tab === "comments" ? (
+          <div className="panel padded">
             <div className="row between">
               <h3>阶段小结</h3>
               <Badge tone="blue">教师确认后保存</Badge>
@@ -934,169 +910,14 @@ export function StudentProfile({
                 </div>
               </>
             )}
+              {embedded && <div className="row between wrap mt">
+                <p className="subtle">{item.data.aliases?.length ? "别名 · " + item.data.aliases.join("、") : "可添加学生别名帮助识别课堂称呼"}</p>
+                <Button small icon={Pencil} onClick={() => setEditing(true)}>编辑档案</Button>
+              </div>}
           </div>
-          <InlineError error={op.error} />
-          <div className="mt">
-            <Tabs
-              options={[
-                { id: "events", label: "成长观察" },
-                { id: "collaboration", label: "教师协作" },
-                { id: "todos", label: "跟进事项" },
-                { id: "scores", label: "测评与错题" },
-              ]}
-              value={tab}
-              onChange={(value) => {
-                setTab(value);
-                setPage(0);
-              }}
-            />
-          </div>
-          <div className="mt">
-            {tab === "collaboration" ? <CollaborationInbox studentId={id} /> : tab === "events" ? (
-              <>
-                <ObservationTagFilter inputRef={tagInput} value={tag} onChange={setTag} />
-                <ResourceBody resource={events}>{({ items }) => !items.length && observationTag ? (
-                  <FilteredEmpty focusTarget={tagInput} title="没有匹配标签的观察" resetLabel="清除标签" onReset={() => setTag("")} />
-                ) : !items.length ? (
-                  <EmptyState
-                    compact
-                    icon={BookOpen}
-                    title="还没有已确认的观察"
-                    description="在课堂记录中确认的观察会出现在这里。"
-                  />
-                ) : (
-                  <div className="timeline">
-                    {items.map((event) => (
-                      <div className="timeline-item" key={event.id}>
-                        <p className="timeline-content">{event.data.summary}</p>
-                        <div className="timeline-meta">
-                          <span>
-                            {displayDate(
-                              event.data.occurredAt || event.updatedAt,
-                              true,
-                            )}
-                          </span>
-                          {event.data.tags?.map((tag) => (
-                            <button type="button" className="timeline-tag" key={tag} aria-label={`按标签筛选：${tag}`} onClick={() => setTag(tag)}>{tag}</button>
-                          ))}
-                          {isShareableObservation(event.data) && (
-                            <TextLink onClick={() => setShareSource(event.id)}>分享给班主任</TextLink>
-                          )}
-                          {event.data.recordId && (
-                            <TextLink
-                              onClick={() =>
-                                void viewSource(event.data.recordId!)
-                              }
-                            >
-                              查看原始记录
-                            </TextLink>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}</ResourceBody>
-                <Pagination
-                  page={page}
-                  unit="条"
-                  total={events.data?.total}
-                  pageSize={20}
-                  onChange={setPage}
-                />
-              </>
-            ) : tab === "todos" ? (
-              <>
-                <ResourceBody resource={todos}>{({ items }) => items.length ? items.map((todo) => (
-                  <div
-                    className={`list-row ${todo.data.done ? "completed" : ""}`}
-                    key={todo.id}
-                  >
-                    <CheckButton
-                      label={todo.data.done ? "标记未完成" : "完成待办"}
-                      checked={todo.data.done}
-                      disabled={op.busy}
-                      onClick={() => void op.run(() => app.toggleTodo(todo))}
-                    />
-                    <span className="row-title grow">{todo.data.content}</span>
-                    {todo.data.dueAt && (
-                      <Badge>{displayDate(todo.data.dueAt)}</Badge>
-                    )}
-                  </div>
-                )) : (
-                  <EmptyState
-                    compact
-                    icon={ClipboardList}
-                    title="暂无跟进事项"
-                    description="确认观察时可一并创建待办，也可从待办页面手动添加。"
-                  />
-                )}</ResourceBody>
-                <Pagination
-                  page={page}
-                  unit="条"
-                  total={todos.data?.total}
-                  pageSize={20}
-                  onChange={setPage}
-                />
-              </>
-            ) : (
-              <>
-                <ResourceBody resource={scores}>{({ items }) => items.length ? items.map((score) => (
-                  <div className="list-row" key={score.id}>
-                    <div className="row-main">
-                      <div className="row-title">
-                        {score.data.score} / {score.data.maxScore || "—"} 分
-                      </div>
-                      <p className="row-subtitle">
-                        {score.data.comment || "暂无教师评语"} ·{" "}
-                        {displayDate(score.updatedAt)}
-                      </p>
-                      {score.data.wrongQuestionIds?.length ? (
-                        <p className="field-hint">
-                          {score.data.wrongQuestionIds.length} 道错题：
-                          {score.data.wrongQuestionIds.map(
-                            (questionId, index) => (
-                              <Button
-                                small
-                                tone="ghost"
-                                key={questionId}
-                                onClick={() => void viewSource(questionId)}
-                              >
-                                查看第 {index + 1} 题
-                              </Button>
-                            ),
-                          )}
-                        </p>
-                      ) : null}
-                    </div>
-                    <Button
-                      small
-                      onClick={() => {
-                        void app.navigate({
-                          page: "assessments",
-                          id: score.data.assessmentId,
-                        });
-                      }}
-                    >
-                      查看测评
-                    </Button>
-                  </div>
-                )) : (
-                  <EmptyState
-                    compact
-                    icon={GraduationCap}
-                    title="暂无测评记录"
-                    description="录入成绩并关联这位学生后，即可查看表现和错题。"
-                  />
-                )}</ResourceBody>
-                <Pagination
-                  page={page}
-                  unit="条"
-                  total={scores.data?.total}
-                  pageSize={20}
-                  onChange={setPage}
-                />
-              </>
-            )}
+            ) : tab === "records" ? (
+              <StudentTimeline key={id} studentId={id} viewSource={viewSource} sid={workbenchRawId(item as unknown as Entity)} />
+            ) : <StudentScoreFeedback id={id} embedded={embedded} viewSource={viewSource}/>}
           </div>
           {editing && (
             <StudentEditor
@@ -1109,7 +930,6 @@ export function StudentProfile({
               }}
             />
           )}
-          {shareSource && <ShareObservationDialog sourceId={shareSource} onClose={() => setShareSource("")} nested />}
           {source && (
             <Dialog
               title="原始材料"
@@ -1120,12 +940,14 @@ export function StudentProfile({
               <div className="source-detail">
                 {String(
                   source.data.text ||
+                    source.data.transcript ||
                     source.data.stem ||
                     source.data.summary ||
                     source.data.content ||
                     "材料没有可显示的文字。",
                 )}
               </div>
+              {typeof source.data.attachmentId === "string" && <AttachmentView id={source.data.attachmentId} />}
               {source.kind === "record" && (
                 <Button
                   className="mt"
@@ -1140,6 +962,103 @@ export function StudentProfile({
           )}
         </>
       )}
+    </>
+  );
+  return embedded ? content : (
+    <Dialog title={item ? `${item.data.name} · 学生档案` : "学生档案"} wide onClose={() => void close()}>
+      {content}
     </Dialog>
   );
+}
+
+
+function StudentScoreFeedback({id, embedded, viewSource}: {
+  id:string; embedded:boolean; viewSource:(id:string) => void;
+}) {
+  const app = useApp();
+  const [page, setPage] = useState(0);
+  // The drawer already shows the grade table. Only supplement it with
+  // actual feedback and linked questions, labelled by the matching exam.
+  const scores = useResource(JSON.stringify(["student-feedback", id, embedded, page]), async () => {
+    let offset = embedded ? 0 : page * 20;
+    let total = 0;
+    const feedback: Entity<ScoreData>[] = [];
+    do {
+      const batch = await request<{items:Entity<ScoreData>[]; total:number}>("entity.list", {
+        kind:"score", studentId:id, limit:embedded ? 100 : 20, offset,
+      });
+      total = batch.total;
+      feedback.push(...batch.items.filter(row => !embedded || row.data.comment?.trim() || row.data.wrongQuestionIds?.length));
+      offset += batch.items.length;
+      if (!batch.items.length) break;
+    } while (embedded && offset < total);
+    const rows = embedded ? feedback.slice(page * 20, page * 20 + 20) : feedback;
+    const items = await Promise.all(rows.map(async score => {
+      const exam = await request<Entity<AssessmentData> | null>("entity.get", { id:score.data.assessmentId });
+      return { score, exam:exam?.deletedAt ? null : exam?.data };
+    }));
+    return { items, total:embedded ? feedback.length : total };
+  });
+  if (embedded && scores.data?.total === 0 && !scores.error) return null;
+  return <section className="panel padded student-scores" aria-label="考试评语与错题">
+    <h3>考试评语与错题</h3>
+    <ResourceBody resource={scores}>{({ items }) => items.length ? items.map(({score, exam}) => (
+      <div className="list-row" key={score.id}>
+        <div className="row-main">
+          <div className="row-title">
+            {exam?.title || "考试记录"}
+            {!embedded && <span> · {score.data.score} / {score.data.maxScore || "—"} 分</span>}
+            {score.data.reviewed === false && <Badge>待确认</Badge>}
+          </div>
+          <p className="row-subtitle">
+            {displayDate(exam?.date || score.updatedAt)}
+            {score.data.comment && " · " + score.data.comment}
+          </p>
+          {score.data.wrongQuestionIds?.length ? (
+            <p className="field-hint">
+              {score.data.wrongQuestionIds.length} 道错题：
+              {score.data.wrongQuestionIds.map(
+                (questionId, index) => (
+                  <Button
+                    small
+                    tone="ghost"
+                    key={questionId}
+                    onClick={() => void viewSource(questionId)}
+                  >
+                    查看第 {index + 1} 题
+                  </Button>
+                ),
+              )}
+            </p>
+          ) : null}
+        </div>
+        <Button
+          small
+          disabled={!exam}
+          onClick={() => {
+            void app.navigate({
+              page: "assessments",
+              id: score.data.assessmentId,
+            });
+          }}
+        >
+          查看考试
+        </Button>
+      </div>
+    )) : (
+      <EmptyState
+        compact
+        icon={GraduationCap}
+        title="暂无测评记录"
+        description="录入成绩并关联这位学生后，即可查看表现和错题。"
+      />
+    )}</ResourceBody>
+    <Pagination
+      page={page}
+      unit="条"
+      total={scores.data?.total}
+      pageSize={20}
+      onChange={setPage}
+    />
+  </section>;
 }

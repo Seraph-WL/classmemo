@@ -35,6 +35,13 @@ export class WorkstationRepository {
     return row?.kind === kind ? workbenchRawId(row) : undefined;
   }
 
+  lessonHasSlides(rawId: string) {
+    const id = this.entityId('lesson', rawId);
+    const lesson = id && this.entities.get(id);
+    return !!lesson && lesson.kind === 'lesson' && !lesson.deletedAt &&
+      Array.isArray(lesson.data.slides) && lesson.data.slides.length > 0;
+  }
+
   confirmedWrongQuestions() {
     const rows = [];
     for (const score of this.entities.values()) {
@@ -102,7 +109,7 @@ export class WorkstationRepository {
     const prior = this.snapshot?.records?.[index];
     const metadata = projected?.data.upstream;
     if (!original || original.deletedAt || !projected || !prior || !metadata || metadata.collection !== 'records' ||
-        metadata.index !== index || stableJson(prior) !== stableJson(before)) return undefined;
+        metadata.key !== before.id || stableJson(prior) !== stableJson(before)) return undefined;
     // Only these two fields may use the shortcut; edits to dates, sharing scope,
     // ordering or linked awards still require the ordinary mapping transaction.
     const updated = clone(before);
@@ -120,6 +127,7 @@ export class WorkstationRepository {
       let saved: Entity;
       try {
         const { results } = await this.bridge.request<{ results: Entity[] }>('entity.batch', {
+          workstationWrite: true,
           operations: [{ method: 'entity.put', params: { id: original.id, kind: 'event', data, expectedRevision: original.revision } }],
           preconditions: [{ id: original.id, changeId: original.changeId }],
         });
@@ -138,12 +146,16 @@ export class WorkstationRepository {
     });
   }
 
-  save(state: WorkbenchState): Promise<void> {
+  save(state: WorkbenchState, archiveId?: string): Promise<void> {
     // Capture before scheduling or importing: upstream mutates S synchronously.
     const captured = sanitizeWorkbenchState(clone(state));
     return this.serial(async () => {
       if (!this.snapshot) throw new Error('请先载入工作台，再保存更改。');
       const prepared = await this.prepareImages(captured);
+      const archive = archiveId && prepared.termArchives?.[archiveId];
+      if (archiveId && (!archive || archive.id !== archiveId || this.snapshot.termArchives?.[archiveId])) {
+        throw Error('学期档案已改变，请重新预览。');
+      }
       const desired = await workbenchToEntities(prepared, this.snapshot, [...this.entities.values()]);
       const writes: Operation[] = [];
       const deletions: Operation[] = [];
@@ -159,13 +171,39 @@ export class WorkstationRepository {
         }
         writes.push({ method: 'entity.put', params: { ...draft, expectedRevision } });
       }
-      for (const [id] of this.projection) {
+      for (const [id, draft] of this.projection) {
         const original = this.entities.get(id);
-        if (!desired.has(id) && original && !original.deletedAt) deletions.push({ method: 'entity.delete', params: { id, expectedRevision: original.revision } });
+        if (desired.has(id) || !original || original.deletedAt) continue;
+        if (archive?.closed) {
+          if (draft.kind === 'attendance' || (draft.kind === 'lesson' && draft.data.upstream?.collection === 'changes')) {
+            const upstream = { ...draft.data.upstream, archivedTerm: archiveId };
+            writes.push({ method: 'entity.put', params: { id, kind: draft.kind, expectedRevision: original.revision, data: { ...original.data, upstream } } });
+            continue;
+          }
+          if (draft.kind !== 'workstation') throw Error('班级资料已改变，请重新载入后再结转。');
+          // A mark is read only through its assignment. Keep individual
+          // revisions without expanding a term close to one write per pupil.
+          if (draft.data.collection === MARK_COLLECTION) continue;
+        }
+        deletions.push({ method: 'entity.delete', params: { id, expectedRevision: original.revision } });
       }
       const operations = [...writes, ...deletions];
       if (operations.length) {
         const dependencies = new Set<string>();
+        if (archive) {
+          // Include unchanged source rows in the atomic revision check, especially
+          // student names, grades and independently synced homework marks.
+          const { total } = await this.bridge.request<ListResult>('entity.list', { limit: 1, includeDeleted: true });
+          if (total !== this.entities.size) throw Error('工作台有新增资料，请重新载入后再归档。');
+          for (const [id, draft] of this.projection) {
+            if (['class','student','assessment','score','attendance'].includes(draft.kind) ||
+                draft.kind === 'lesson' && draft.data.upstream?.collection === 'changes' ||
+                draft.kind === 'workstation' && ['settings','hw',MARK_COLLECTION,'tt','changes','ctt','duty',
+                  'points','units','prog','attendanceUnassigned','examScores','examSubjectScores'].includes(draft.data.collection)) {
+              if (this.entities.has(id)) dependencies.add(id);
+            }
+          }
+        }
         for (const op of writes) {
           const data = op.params.data as Record<string, any> | undefined;
           if (data?.collection !== MARK_COLLECTION) continue;
@@ -177,7 +215,9 @@ export class WorkstationRepository {
         }
         // Validate the roster and assignment in the same transaction as the edits.
         const preconditions = Array.from(dependencies, id => ({id, changeId: this.entities.get(id)?.changeId}));
-        const { results } = await this.bridge.request<{ results: Entity[] }>('entity.batch', { operations, ...(preconditions.length ? {preconditions} : {}) });
+        const { results } = await this.bridge.request<{ results: Entity[] }>('entity.batch', {
+          workstationWrite: true, operations, ...(preconditions.length ? {preconditions} : {}),
+        });
         // No snapshot, revision, or deletion bookkeeping changes before atomic success.
         for (const entity of results) this.entities.set(entity.id, clone(entity));
       }

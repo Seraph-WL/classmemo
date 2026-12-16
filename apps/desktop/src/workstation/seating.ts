@@ -49,10 +49,10 @@ function renderControls(root: HTMLElement, draft: Layout, u: Upstream, count: nu
   const sizes = active.map((size, i) => select('desk-' + i, '第 ' + (i + 1) + ' 桌列',
     choices(Math.min(3, MAX_SEAT_COLUMNS - seatColumns(active) + size), size, ' 人'))).join('');
   const groupCount = select('groups', '桌组列数', choices(active.length + MAX_SEAT_COLUMNS - seatColumns(active), active.length, ' 组'));
-  html += '<section class="cm-seat-mixed" aria-label="逐桌拼桌"><h3>逐桌拼桌</h3><div class="cm-seat-fields">' + scope + groupCount + '</div>' +
+  html += '<section class="cm-seat-mixed' + (mixed ? ' is-mixed' : '') + '" aria-label="逐桌拼桌"><div class="cm-seat-mixed-head"><h3>逐桌拼桌</h3><span class="cm-seat-mixed-state">' + (mixed ? '当前：自定义混排' : '当前：沿用上方统一拼桌') + '</span></div><div class="cm-seat-fields">' + scope + groupCount + '</div>' +
     '<div class="cm-seat-desks">' + sizes + '</div>' +
     (row !== undefined && draft.deskRows?.[row] ? '<button type="button" class="btn btn-sm btn-light" data-seat-reset-row>本排沿用默认</button>' : '') +
-    '<div class="hint">可把同一排分成单人、双人和三人桌。选择具体排可单独调整。</div></section>';
+    '<div class="hint">' + (mixed ? '可把同一排分成单人、双人和三人桌；选择上方「每张桌子」可一键恢复统一排布。' : '修改下方桌组将自动切换为自定义混排；选择具体排可单独调整。') + '</div></section>';
   if (full) {
     html += '<div class="cm-seat-fields">' +
       (!draft.auto ? select('rows', '前后排数', choices(Math.max(12, draft.rows), draft.rows, ' 排')) : '') +

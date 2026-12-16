@@ -198,14 +198,18 @@ export function RangeLinks({
         onChange={setPage}
       />
       {kind === "lesson" && (
-        <div className="button-group">
-          <input
-            aria-label="新课程日期"
-            type="date"
-            required
-            value={lessonDate}
-            onChange={(e) => setLessonDate(e.target.value)}
-          />
+        <div className="row" style={{ alignItems: "flex-end", flexWrap: "wrap", gap: 12 }}>
+          <div style={{ maxWidth: 220, flex: "0 1 220px" }}>
+            <Field label="新课程日期">
+              <input
+                aria-label="新课程日期"
+                type="date"
+                required
+                value={lessonDate}
+                onChange={(e) => setLessonDate(e.target.value)}
+              />
+            </Field>
+          </div>
           <Button onClick={() => void newLesson()} disabled={op.busy}>
             按此范围新建课程
           </Button>

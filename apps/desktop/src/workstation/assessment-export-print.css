@@ -1,0 +1,37 @@
+@page { size: A4 portrait; margin: 17mm 16mm; }
+* { box-sizing: border-box; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+body { margin: 0; color: #183a39; font: 11pt/1.6 "PingFang SC", "Microsoft YaHei", sans-serif; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+header { padding: 0 0 5mm; border-bottom: 2px solid #206e62; }
+header, .stats, section, tr, .notes { break-inside: avoid; }
+header div { display: flex; justify-content: space-between; gap: 4mm; color: #1c6b5f; font-size: 10pt; font-weight: 600; }
+h1, h2, p { margin: 0; }
+h1 { margin: 2mm 0 0; font-size: 22pt; letter-spacing: .02em; }
+h2 { margin: 7mm 0 2mm; font-size: 13pt; break-after: avoid; }
+p, small, footer, th { color: #4c6565; font-size: 10pt; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); border-radius: 2mm; background: #eaf4f1; padding: 4mm 0; margin-top: 6mm; }
+.stats div { padding-left: 5mm; }
+.stats div + div { border-left: 1px solid #ccdfda; }
+.stats b { display: block; font-size: 17pt; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+td, th { text-align: right; padding: 1.5mm 2mm; border-bottom: 1px solid #dde6e5; }
+td:first-child, th:first-child { text-align: left; padding-left: 0; width: 26%; }
+th { color: #4c6565; font-weight: 500; background-color: #f5f8f8; }
+th:first-child { padding-left: 2mm; }
+th.chart { width: 40%; }
+.bar { display: flex; align-items: center; gap: 2mm; }
+.bar span { min-width: 16mm; }
+.bar i { flex: 1; height: 2.8mm; background: #e5eeec; border-radius: 1mm; }
+.bar i b { display: block; height: 100%; background: #308779; border-radius: inherit; }
+.notes { margin-top: 6mm; padding: 3mm 4mm; border-left: 3px solid #d69939; background: #fdf6e9; }
+.notes b { margin-right: 4mm; }
+footer { margin-top: 7mm; padding-top: 3mm; border-top: 1px solid #cad9d5; }
+.slip { padding-bottom: 6mm; border-bottom: 1px dashed #809b97; }
+.slip h1 { font-size: 18pt; }
+.slip .summary { display: flex; justify-content: space-between; align-items: baseline; gap: 3mm; padding: 4mm 0; font-size: 14pt; }
+.slip .summary strong { font-size: 17pt; color: #1c6b5f; }
+.slip p { margin-top: 2mm; }
+/* A4 printable area is 178 × 263 mm. Reserve space for rounding in Chromium. */
+.class-slips .slip { width:177mm; margin-inline:auto; break-inside:avoid; }
+.class-slips .slip + .slip { break-before:page; }
+.class-slips .slip td:first-child, .class-slips .slip th:first-child { width:52%; }
+.class-slips .slip:has(tr:nth-child(14)) :is(td, th) { padding-block:.75mm; font-size:10pt; }

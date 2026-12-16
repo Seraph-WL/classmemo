@@ -109,8 +109,10 @@
 .cm-corner-reader .cm-english-pane { overflow: auto; align-content: start; overscroll-behavior: contain; min-height: 0; }
 .cm-corner-reader [data-conversation]:not([hidden]) { grid-template-columns: minmax(180px, .8fr) minmax(0, 2fr); gap: 22px; }
 @media (min-width: 681px) {
-  .cm-english-room:has([data-conversation]:not([hidden])) { height: auto; }
-  .cm-english-room:has([data-conversation]:not([hidden])) .modal-body { flex: 0 1 auto; overflow-y: auto; }
+  .cm-english-room:has([data-conversation]:not([hidden])),
+  .cm-english-room:has([data-listening]:not([hidden]) [data-book][hidden]) { height: auto; }
+  .cm-english-room:has([data-conversation]:not([hidden])) .modal-body,
+  .cm-english-room:has([data-listening]:not([hidden]) [data-book][hidden]) .modal-body { flex: 0 1 auto; overflow-y: auto; }
 }
 .cm-conversation-topic, .cm-conversation-card { display: flex; flex-direction: column; min-width: 0; align-items: stretch; gap: 14px; }
 .cm-conversation-topic .cm-ink-class, .cm-conversation-topic .cm-english-task { color: var(--ink2); }

@@ -155,7 +155,7 @@ export function installAttendance(u: Upstream) {
       body:'<div class="cm-att-meta"><strong>'+esc(cls.name)+'</strong><time>'+esc(scope.date)+'</time><span data-tally></span></div>'+
         '<input type="search" class="inp" aria-label="搜索考勤名单" placeholder="姓名、学号或拼音首字母">'+
         '<div class="cm-att-list" aria-label="考勤名单"></div><div class="cm-att-foot"><button class="btn btn-sm btn-light" data-act="att-export">导出本月</button>'+
-        '<button class="btn btn-sm btn-ghost" data-finish>全班出勤</button>'+undoButton()+'</div>',
+        undoButton()+'<button class="btn btn-sm btn-dark" data-finish>全班出勤</button><button type="button" class="btn btn-sm btn-light" data-act="cm-dismiss-modal">完成</button></div>',
       mount(host: HTMLElement) {
         const search = host.querySelector<HTMLInputElement>('input[type=search]')!;
         const list = host.querySelector<HTMLElement>('.cm-att-list')!;

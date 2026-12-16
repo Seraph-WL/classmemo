@@ -40,8 +40,8 @@ function setup() {
   } as unknown as DesktopBridge;
   const upstream: Upstream = {
     tplById: (id: string) => ({ id }),
-    STORE_KEY: "bzr-workbench-v2", Welcome: { mode: "demo" }, AIC: {},
-    IMG: { cache: {}, used: () => ({}), pack: () => ({}) },
+    Welcome: { mode: "demo" }, AIC: {},
+    IMG: { cache: {}, used: () => ({}) },
     UI: { act: {}, inp: {}, chg: {}, pages: { class: {} }, page: "class", toast: vi.fn(), confirm: vi.fn(),
       shell() { document.getElementById("app")!.innerHTML = '<aside class="side"><nav class="nav"></nav><div class="side-foot"></div></aside><main id="main"></main>'; },
       go: renderPage,
@@ -104,6 +104,17 @@ it("boots from SQLite with blank onboarding and keeps failed writes visible for 
   expect(mounted.status()).toMatchObject({ dirty: true, phase: "error" });
   expect(document.getElementById("classmemo-save-status")?.parentNode).toBe(document.body);
   expect(document.getElementById("classmemo-save-status")?.textContent).toContain("重试保存");
+  const rescue = Array.from(document.querySelectorAll<HTMLButtonElement>("#classmemo-save-status button")).find((button) => button.textContent === "导出未保存副本");
+  expect(rescue).toBeTruthy(); rescue!.click();
+  await vi.waitFor(() => expect(f.upstream.downloadFile).toHaveBeenCalledOnce());
+  const [name, contents] = f.upstream.downloadFile.mock.calls[0];
+  expect(name).toMatch(/^ClassMemo-未保存副本-.*\.json$/);
+  expect(JSON.parse(contents).changes.classes[0].name).toBe("手动修改");
+  expect(contents).not.toContain("should-not-persist");
+  expect(f.rows.get("c1")?.data.name).toBe("一班");
+  expect(mounted.status()).toMatchObject({ dirty: true, phase: "error" });
+  expect(f.upstream.UI.act.backup).toBeUndefined();
+  expect(f.upstream.UI.chg.restore).toBeUndefined();
   const reload = Array.from(document.querySelectorAll<HTMLButtonElement>("#classmemo-save-status button")).find((button) => button.textContent === "载入已保存版本");
   expect(reload).toBeTruthy(); reload!.click();
   expect(f.upstream.UI.confirm).toHaveBeenCalledWith("载入已保存版本？", expect.stringContaining("放弃本窗口"), "放弃修改并载入", expect.any(Function), true);
@@ -112,6 +123,54 @@ it("boots from SQLite with blank onboarding and keeps failed writes visible for 
   f.setFailure(false); await mounted.flush();
   expect(f.rows.get("c1")?.data.name).toBe("手动修改");
   expect(localStorage.getItem("bzr-workbench-v2")).toBe("unrelated-old-browser-data");
+});
+
+it("keeps the reading position on own saves and empty syncs but reloads other writers", async () => {
+  const f = setup();
+  mounted = await mountWorkstation(f.bridge, () => {}, f.upstream);
+  const request = vi.spyOn(f.bridge, "request");
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const main = () => document.getElementById("main");
+    const original = main();
+    f.emit({ type: "entity.changed", fromThisWindow: true, workstationWrite: true });
+    f.emit({ type: "entity.changed", receivedChanges: 0 });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(request.mock.calls.some(([method]) => method === "entity.list")).toBe(false);
+    expect(main()).toBe(original);
+    const localRender = f.nextRender();
+    f.emit({ type: "entity.changed", fromThisWindow: true });
+    await vi.advanceTimersByTimeAsync(500);
+    await localRender;
+    const refreshed = main();
+    expect(refreshed).not.toBe(original);
+    const remoteRender = f.nextRender();
+    f.emit({ type: "entity.changed", fromThisWindow: false, workstationWrite: true });
+    f.emit({ type: "entity.changed", fromThisWindow: true, workstationWrite: true });
+    await vi.advanceTimersByTimeAsync(500);
+    await remoteRender;
+    expect(main()).not.toBe(refreshed);
+  } finally { vi.useRealTimers(); }
+});
+
+it("keeps same-window changes and empty syncs quiet without losing a delayed external notice", async () => {
+  const f = setup();
+  mounted = await mountWorkstation(f.bridge, () => {}, f.upstream);
+  const input = document.createElement("input");
+  document.getElementById("main")!.append(input);
+  input.focus();
+  const status = () => document.getElementById("classmemo-save-status")?.dataset.external;
+  f.emit({ type: "entity.changed", fromThisWindow: true });
+  f.emit({ type: "entity.changed", localTask: true });
+  f.emit({ type: "entity.changed", receivedChanges: 0 });
+  await mounted.refresh();
+  expect(status()).toBe("false");
+  f.emit({ type: "entity.changed", receivedChanges: 1 });
+  f.emit({ type: "entity.changed", fromThisWindow: true });
+  expect(status()).toBe("true");
+  input.remove();
+  await mounted.refresh();
+  expect(status()).toBe("false");
 });
 
 it("defers an external refresh until unsubmitted input has been removed", async () => {
@@ -191,7 +250,7 @@ it("applies incoming data even when a live indicator keeps changing inside the w
   expect(f.upstream.S.classes[0].name).toBe("来自手机的班级名");
 });
 
-it("keeps question extensions and review flags through upstream backup normalization", async () => {
+it("keeps question extensions and review flags through paper and grading normalization", async () => {
   const f = setup();
   mounted = await mountWorkstation(f.bridge, () => {}, f.upstream);
   const paper = f.upstream.normPaper({ id: "p1", custom: { retained: true }, items: [{ id: "q1", stem: " 题目 ", custom: "原始字段" }] });

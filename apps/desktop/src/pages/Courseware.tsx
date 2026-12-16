@@ -1,3 +1,4 @@
+import { PromptActions } from "../components/PromptActions";
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
@@ -158,6 +159,25 @@ function Editor({ initial }: { initial: Initial }) {
       selectPage(i);
     } else await bridge().closeClassroom?.();
   };
+  const pagePrompt = () => [
+    {
+      role: 'system',
+      content:
+        '你帮助教师备课。根据给定学科、教学范围和本页内容，写这一张幻灯片可直接给学生阅读的正文。保留准确的题干和条件，不透露参考答案，不虚构教材引文。只输出正文，可使用 LaTeX。',
+    },
+    {
+      role: 'user',
+      content: JSON.stringify({
+        学科: lesson.subject,
+        课题: lesson.title,
+        章节: lesson.chapter,
+        范围: lesson.syllabus,
+        知识点: lesson.knowledgePoints,
+        标题: selected.title,
+        正文: selected.body,
+      }),
+    },
+  ];
   const generate = () =>
     op.run(async () => {
       const model = (
@@ -175,25 +195,7 @@ function Editor({ initial }: { initial: Initial }) {
       abort.current = controller;
       try {
         const result = await model.complete(
-          [
-            {
-              role: 'system',
-              content:
-                '你帮助教师备课。根据给定学科、教学范围和本页内容，写这一张幻灯片可直接给学生阅读的正文。保留准确的题干和条件，不透露参考答案，不虚构教材引文。只输出正文，可使用 LaTeX。',
-            },
-            {
-              role: 'user',
-              content: JSON.stringify({
-                学科: lesson.subject,
-                课题: lesson.title,
-                章节: lesson.chapter,
-                范围: lesson.syllabus,
-                知识点: lesson.knowledgePoints,
-                标题: selected.title,
-                正文: selected.body,
-              }),
-            },
-          ],
+          pagePrompt(),
           { signal: controller.signal },
         );
         if (result.length > 12000 || !result.trim())
@@ -218,17 +220,20 @@ function Editor({ initial }: { initial: Initial }) {
         }
       />
       {exportOpen && <Dialog title="导出课件" narrow busy={op.busy} onClose={() => { op.clearError(); setExportOpen(false); }}
-        footer={<Button tone="primary" icon={FileDown} busy={op.busy} onClick={() => void op.run(async () => {
-          const exportFile = bridge().exportCourseware;
-          if (!exportFile) throw Error('当前版本无法导出课件。');
-          validateDeck(lesson);
-          const studentPowerPoint = format === 'pptx' && !includeNotes;
-          const result = await exportFile({ title: lesson.title, slides: lesson.slides }, studentPowerPoint ? 'student-pptx' : format);
-          if (!result.cancelled) {
-            setExportOpen(false);
-            app.toast(format === 'pptx' && includeNotes ? '教师版课件已导出' : format.toUpperCase() + ' 学生课件已导出');
-          }
-        })}>导出 {format.toUpperCase()}</Button>}>
+        footer={<>
+          <Button disabled={op.busy} onClick={() => { op.clearError(); setExportOpen(false); }}>取消</Button>
+          <Button tone="primary" icon={FileDown} busy={op.busy} onClick={() => void op.run(async () => {
+            const exportFile = bridge().exportCourseware;
+            if (!exportFile) throw Error('当前版本无法导出课件。');
+            validateDeck(lesson);
+            const studentPowerPoint = format === 'pptx' && !includeNotes;
+            const result = await exportFile({ title: lesson.title, slides: lesson.slides }, studentPowerPoint ? 'student-pptx' : format);
+            if (!result.cancelled) {
+              setExportOpen(false);
+              app.toast(format === 'pptx' && includeNotes ? '教师版课件已导出' : format.toUpperCase() + ' 学生课件已导出');
+            }
+          })}>导出 {format.toUpperCase()}</Button>
+        </>}>
         <Field label="文件格式" hint={format === 'pptx' ? '带到教室后，用 WPS 或 PowerPoint 打开。'
           : format === 'html' ? '供学生离线浏览，公式和题图保存在同一个网页文件中。' : '供学生阅读或打印，仅含课堂展示内容。'}>
           <select value={format} disabled={op.busy} onChange={e => setFormat(e.target.value as typeof format)}>
@@ -344,9 +349,10 @@ function Editor({ initial }: { initial: Initial }) {
                 onChange={(e) => changePage({ body: e.target.value })}
               />
             </Field>
-            <Button small onClick={() => void generate()}>
-              AI 拟写本页
-            </Button>
+            <div className="button-group">
+              <Button small onClick={() => void generate()}>AI 拟写本页</Button>
+              <PromptActions disabled={op.busy} failed={!!op.error} prompt={() => pagePrompt().map(m => m.content).join('\n\n')} />
+            </div>
             {suggestion && (
               <section className="notice mt-sm">
                 <strong>待确认的 AI 草稿</strong>

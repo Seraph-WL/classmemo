@@ -1,0 +1,23 @@
+.cm-term-manager { font-size:13px; line-height:1.7; color:var(--ink); overflow-wrap:anywhere }
+.cm-term-manager > [hidden] { display:none }
+.cm-term-manager p { margin:10px 0 }
+.cm-term-manager .panel-title { margin:0 0 8px }
+.cm-term-manager [role=alert] { color:var(--red) }
+.cm-term-manager [role=alert]:empty { display:none }
+.cm-term-manager label { display:grid; gap:5px; color:var(--ink2); min-width:0 }
+.cm-term-manager .cm-term-fields,.cm-term-manager .cm-term-class {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:center; margin-bottom:10px;
+}
+.cm-term-manager .cm-term-buttons { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-top:16px }
+.cm-term-manager button[aria-pressed=true] { color:var(--bg); background:var(--ink) }
+.cm-term-manager ul { margin:6px 0; padding:0 0 0 16px }
+.cm-term-manager li { padding:3px 0 }
+.cm-term-manager details { padding:8px 0; border-top:1px solid var(--line2) }
+.cm-term-manager details details { border:0; padding:2px 0 }
+.cm-term-manager [data-term-details] { padding:10px 0 0 }
+.cm-term-manager summary { cursor:pointer; font-weight:550; padding:4px 0 }
+.cm-term-manager summary small { display:block; font-weight:400; font-size:12px; color:var(--ink2) }
+.cm-term-manager details li { white-space:pre-wrap }
+@media (max-width:680px) {
+  .cm-term-manager .cm-term-fields,.cm-term-manager .cm-term-class { grid-template-columns:minmax(0,1fr); gap:6px }
+}

@@ -12,7 +12,7 @@ export function cornerTabs(labels: string[], group: string) {
   const tabs = [...labels, filesTab].map(label => '<button type="button" class="btn btn-sm btn-light" data-corner-tab="' +
     escapeMarkup(label) + '"' + (label === filesTab ? ' data-corner-files' : '') + ' aria-pressed="false">' + escapeMarkup(label) + '</button>');
   return '<div class="cm-corner-bar"><div class="cm-shelves" role="group" aria-label="' + group + '">' + tabs.join('') +
-    '</div><button type="button" class="btn btn-sm btn-dark" data-add-corner-files>添加文件</button></div>' +
+    '</div><button type="button" class="btn btn-sm btn-light" data-add-corner-files>添加文件</button></div>' +
     '<div class="cm-corner-message" role="status"></div>';
 }
 

@@ -1,5 +1,13 @@
+import { installExamWorkflow } from './exam-workflow';
+import { installPromptCopyProtection } from '../model-prompts';
+import { installAssessmentExports } from './assessment-export';
+import { installLessonLinks } from "./lesson-links";
+import { installChapterFilters } from "./chapter-filters";
+import { mountStudentGrowthTab } from "./student-growth";
+import { mountTermManager } from "./term-manager";
+import { groupSettings, groupSidebar, syncNavigation } from "./workflow-nav";
 import { installProgressEditor } from './progress-editor';
-import { installDialogBoundary } from './dialog-boundary';
+import { installDialogBoundary, syncAccessibleLabels } from './dialog-boundary';
 import './dialog-boundary.css';
 import { classroomAgenda } from './class-agenda';
 import { teacherAgenda, teacherPeriods, type DayPeriod, type TeacherAgenda } from './teacher-agenda';
@@ -125,7 +133,7 @@ async function portableImage(bridge: DesktopBridge, url: string) {
   if (/^data:image\/(?:png|jpe?g|gif|webp);base64,/i.test(url)) return url;
   throw aiError("这张图片还没有导入本地附件，请重新选择图片。");
 }
-export async function installAIAdapter(upstream: Upstream, bridge: DesktopBridge) {
+export async function installAIAdapter(upstream: Upstream, bridge: DesktopBridge, flush?: () => Promise<void>) {
   let providers: ProviderProfile[] = [];
   const active = new Set<AbortController>();
   const refresh = async () => { providers = await bridge.request<ProviderProfile[]>("providers.list"); };
@@ -182,7 +190,7 @@ export async function installAIAdapter(upstream: Upstream, bridge: DesktopBridge
       if (controller.signal.aborted) throw aiError("已停止生成", true);
       const capability = vision ? "vision" : "text";
       const provider = choose(capability, options.providerId);
-      if (!provider) throw aiError(`请先在「模型与同步 → 模型与语音」启用${vision ? "视觉识别" : "文本理解"}模型。`);
+      if (!provider) throw aiError(`请先在「设置 → 模型与语音」启用${vision ? "视觉识别" : "文本理解"}模型。`);
       const seen = new Map<string, Task>();
       let settle: ((task: Task) => void) | undefined;
       unsubscribe = bridge.subscribe((event) => {
@@ -191,6 +199,7 @@ export async function installAIAdapter(upstream: Upstream, bridge: DesktopBridge
           if (event.task.id === taskId) settle?.(event.task);
         }
       });
+      await flush?.();
       const task = await bridge.request<Task>("ai.complete", {
         providerId: provider.id, capability, messages,
         temperature: options.temperature ?? upstream.S?.settings?.ai?.temp ?? 0.7,
@@ -246,7 +255,8 @@ export async function installAIAdapter(upstream: Upstream, bridge: DesktopBridge
       return text;
     },
   });
-  return { refresh, dispose: () => active.forEach((c) => c.abort()) };
+  const restorePromptCopy = installPromptCopyProtection(upstream, bridge);
+  return { refresh, dispose: () => { restorePromptCopy(); active.forEach((c) => c.abort()); } };
 }
 
 export function createPrintProxy(bridge: DesktopBridge, onError: (message: string) => void) {
@@ -279,6 +289,7 @@ export function createPrintProxy(bridge: DesktopBridge, onError: (message: strin
 export type MainPage = "class" | "students" | "qpaper" | "scores" | "timetable" | "settings" | "qbank";
 export type { DayPeriod } from "./teacher-agenda";
 export interface WorkstationRuntime {
+  currentTopic: (classId:string) => {id:string;name:string} | undefined;
   daySchedule: (date: string) => DayPeriod[];
   todayAgenda: (now: Date) => TeacherAgenda;
   gradedQuestions: (assessmentId: string) => Record<string, string[]>;
@@ -299,6 +310,8 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   let initial = await repository.load(upstream.defaultState());
   let disposed = false;
   let externalPending = false;
+  let externalDeferred = false;
+  let notifyOnDelay = false;
   let externalGeneration = 0;
   let activeRefresh: Promise<void> | undefined;
   let externalTimer: ReturnType<typeof setTimeout> | undefined;
@@ -316,22 +329,23 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   const renderStatus = () => {
     const status = persistStatus;
     const label = status.phase === "error" ? `保存失败：${status.error}。修改仍保留在当前窗口。`
-      : status.dirty ? "正在保存到本地…" : externalPending ? "有新数据，结束当前编辑后更新" : "已保存到本地";
+      : status.dirty ? "正在保存到本地…" : externalDeferred ? "有新数据，结束当前编辑后更新" : "已保存到本地";
     statusNode.replaceChildren();
     statusNode.title = label;
     statusNode.dataset.state = status.phase;
-    statusNode.dataset.external = String(externalPending);
+    statusNode.dataset.external = String(externalDeferred);
     const text = document.createElement("span"); text.textContent = label; statusNode.append(text);
     if (status.phase === "error") {
       document.body.append(statusNode);
       const retry = document.createElement("button"); retry.textContent = "重试保存"; retry.type = "button";
       retry.onclick = () => { void queue.retry().catch(() => {}); }; statusNode.append(retry);
-      const backup = document.createElement("button"); backup.textContent = "导出当前内容"; backup.type = "button";
-      backup.onclick = () => { void backupState(); }; statusNode.append(backup);
+      const rescue = document.createElement("button"); rescue.textContent = "导出未保存副本"; rescue.type = "button";
+      rescue.title = "保留本窗口的教学数据以便人工核对，无法用于完整备份恢复。";
+      rescue.onclick = () => { void exportUnsavedChanges(); }; statusNode.append(rescue);
       const reload = document.createElement("button"); reload.textContent = "载入已保存版本"; reload.type = "button";
       reload.onclick = () => {
         if (document.querySelector("#modalHost .modal")) { upstream.UI.toast("请先完成或关闭当前编辑窗口，再选择载入已保存版本。", 5000); return; }
-        upstream.UI.confirm("载入已保存版本？", "这会放弃本窗口未保存的修改，并从本机数据库重新载入。你可以先取消，再选择「导出当前内容」保存一份备份。", "放弃修改并载入", () => {
+        upstream.UI.confirm("载入已保存版本？", "这会放弃本窗口未保存的修改，并从本机数据库重新载入。可先取消，选择「导出未保存副本」保留内容供人工核对。", "放弃修改并载入", () => {
           queue.discard(); drafts.clear(); setWorkspaceDirty(bridge, editSource, false);
           window.location.reload();
         }, true);
@@ -393,35 +407,29 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   upstream.save = (now?: boolean) => {
     if (!upstream.S) return;
     upstream.reindex();
-    // Credentials are owned by native Provider profiles; imported old backups
-    // never reintroduce browser-side API keys into the active business state.
+    // Only native provider profiles may store credentials.
     sanitizeAISettings(upstream.S);
     upstream.S.qimg ||= {}; upstream.IMG.cache = upstream.S.qimg;
     queue.enqueue(upstream.S, !!now);
-  };
-  upstream.Store = {
-    ok: () => true,
-    get: (key: string) => key === upstream.STORE_KEY ? JSON.stringify(upstream.S || initial) : null,
-    set: (key: string, value: string) => {
-      if (key !== upstream.STORE_KEY) return false;
-      queue.enqueue(JSON.parse(value)); return true;
-    },
-    del: () => { /* Native data is changed only by an explicit upstream save. */ },
   };
   sanitizeAISettings(initial);
   // boot() resets to defaultState for a genuinely empty workspace; choosing
   // the blank onboarding mode keeps sample data opt-in.
   if (upstream.Welcome) upstream.Welcome.mode = "blank";
   upstream.S = initial;
-  ai = await installAIAdapter(upstream, bridge);
+  ai = await installAIAdapter(upstream, bridge, () => queue.flush());
+  if (upstream.UI.chg) upstream.UI.chg["ai-mask"] = (el: HTMLInputElement) => {
+    upstream.S.settings.ai.mask = el.checked;
+    upstream.save(true);
+  };
   window.open = ((url?: string | URL) => {
     if (url && String(url) !== "about:blank") return null;
     return createPrintProxy(bridge, (message) => upstream.UI.toast(message, 6000)) as unknown as Window;
   }) as typeof window.open;
   const originalDefault = upstream.defaultState;
   upstream.defaultState = () => { const state = originalDefault(); sanitizeAISettings(state); return state; };
-  // The original backup importer normalizes into fresh objects. Preserve the
-  // extension fields the SQLite mapper carries, including review provenance.
+  // Editing questions, assembling papers and grading create fresh objects.
+  // Keep the extra SQLite fields, including review provenance.
   for (const key of ["normQ", "normPaper", "normMark"]) {
     const normalize = upstream[key];
     if (typeof normalize !== "function") continue;
@@ -435,6 +443,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     };
   }
   // A delayed bank search otherwise navigates back after the teacher has already opened a paper.
+  const restoreLessonLinks = installLessonLinks(upstream,repository,openTools);
   const restoreProgressEditor = installProgressEditor(upstream);
   const restoreDialogBoundary = installDialogBoundary(upstream.UI);
   const restoreNotices = installNotices(upstream.UI);
@@ -454,11 +463,14 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     }
     visiblePage = key;
     const changedPage = page !== upstream.UI.page;
+    if (changedPage && (upstream.UI.page === "scores" || upstream.UI.page === "qmark")) exams?.leave(upstream.UI.page);
     if (changedPage) {
       if (upstream.UI.page === "qbank") clearTimeout(upstream.QB?.t);
       if (upstream.UI.page === "qpaper") clearTimeout(upstream.QP?.t);
     }
     const result = navigate.call(this, page, ...options);
+    syncNavigation(page);
+    syncAccessibleLabels(document.getElementById("main"));
     panes.refresh();
     const viewport = document.querySelector<HTMLElement>("#main > .page");
     if (viewport && positions.has(key)) cancelRestore = restoreReadingPosition(viewport, positions.get(key)!);
@@ -545,11 +557,13 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       foot.querySelector("nav")?.append(tasks);
     }
     document.getElementById("fsBtn")?.remove();
+    if (nav) groupSidebar(nav);
     document.querySelectorAll<HTMLElement>("#app .side .nav a, #app .nav-gh").forEach(link => {
       const label = link.querySelector(".t")?.textContent;
       if (label) { link.title = label; link.setAttribute("aria-label", label); }
     });
     sidebar.mount();
+    syncNavigation(upstream.UI.page);
     renderStatus();
   };
   upstream.UI.act["cm-records"] = () => openTools({ page:"records", classId:"" });
@@ -585,11 +599,6 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     rail?.querySelectorAll<HTMLInputElement>('.todo [data-chg="todo-done"]').forEach(input => {
       if (otherClassTodos.has(input.dataset.id)) input.closest(".todo")?.remove();
     });
-    const privacy = rail?.querySelector(".privacy");
-    const storage = privacy?.querySelector("span");
-    if (storage) storage.textContent = "教学数据已保存在本机";
-    const backup = privacy?.querySelector<HTMLElement>('[data-act="backup"]');
-    if (backup) backup.dataset.act = "cm-data";
     const heading = rail?.querySelector("#todoNew")?.closest(".rail-sec")?.querySelector(".rail-k");
     if (!heading || heading.querySelector('[data-act="cm-todos"]')) return;
     const manage = document.createElement("button");
@@ -600,27 +609,11 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   };
   function addTool(parent: Element, action: string, label: string) {
     const button = document.createElement("button");
-    button.type = "button"; button.className = "btn btn-light btn-sm";
-    button.dataset.act = action; button.textContent = label; parent.append(button);
-  }
-  for (const [page, action, label] of [
-    ["qbank", "cm-resources", "科目资源"],
-    ["qpaper", "cm-resources", "题库与教材"],
-    ["progress", "cm-courseware", "制作课件"],
-    ["scores", "cm-feedback", "成绩评语与错题"],
-    ["scores", "cm-exam-range", "考试科目与范围"],
-    ["timetable", "cm-lessons", "按日备课"],
-    ["progress", "cm-lessons", "按日备课"],
-  ]) {
-    const entry = upstream.UI.pages[page];
-    if (!entry) continue;
-    const render = entry.render;
-    entry.render = function (main: HTMLElement, options?: unknown) {
-      render.call(this, main, options);
-      const header = main.querySelector(".page-head");
-      if (!header || (page === "scores" && !upstream.Sc.exam)) return;
-      addTool(header, action, label);
-    };
+    button.type = "button";
+    button.className = "btn btn-light btn-sm";
+    button.dataset.act = action;
+    button.textContent = label;
+    parent.append(button);
   }
   // Use the existing import dialog and current paper's print menu.
   upstream.UI.cmImportQuestion = (question: { stem: string; opts: string[] }) => {
@@ -651,18 +644,24 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   if (printMenu) upstream.UI.act["qp-print-menu"] = function (button: HTMLElement) {
     printMenu.call(this, button);
     const menu = document.querySelector('[data-act="qp-print"]')?.parentElement;
-    if (menu) addTool(menu, "cm-export", "预览与导出");
+    if (!menu) return;
+    const title = menu.previousElementSibling;
+    if (title?.classList.contains("pop-title")) title.textContent = "打印与导出";
+    const item = document.createElement("button");
+    item.type = "button";
+    item.dataset.act = "cm-export";
+    item.innerHTML = `${upstream.ICON?.down || ""}预览与导出`;
+    menu.append(item);
   };
   upstream.UI.act["cm-resources"] = () => open("resources");
-  upstream.UI.act["cm-courseware"] = () => open("courseware");
-  upstream.UI.act["cm-lessons"] = () => open("lessons");
+  upstream.UI.act["cm-courseware"] = () => openTools({ page:"courseware", action:"library", classId:"" });
+  upstream.UI.act["cm-lessons"] = () => openTools({page:"lessons", classId:""});
   upstream.UI.act["cm-export"] = () => {
     const paper = upstream.curPaper(false);
     upstream.UI.closePop();
     if (paper) { upstream.save(true); open("papers", "preview", paper.id); }
   };
-  upstream.UI.act["cm-exam-range"] = () => openTools({ ...context(), page: "resources", action:"exam-range", id:repository.entityId("assessment",upstream.Sc.exam) });
-  upstream.UI.act["cm-feedback"] = () => open("assessments", "feedback", upstream.Sc.exam, upstream.Sc.cid);
+  upstream.UI.act["cm-exam-range"] = () => openTools({ classId:repository.entityId("class",upstream.Sc.cid), page: "resources", action:"exam-range", id:repository.entityId("assessment",upstream.Sc.exam) });
   upstream.UI.act["cm-share-observation"] = async (el: HTMLElement) => {
     try {
       // A newly saved classroom record can still be in the debounce queue.
@@ -671,7 +670,6 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       if (id) showTools({ page: "today", action: "share-observation", id });
     } catch (error) { upstream.UI.toast(errorMessage(error), 5000); }
   };
-  upstream.UI.act["cm-student"] = () => open("students", "profile", upstream.UI.drawerSid);
   upstream.UI.act["cm-data"] = () => open("settings", "data");
   const wrongPage = upstream.UI.pages.qwrong;
   if (wrongPage) {
@@ -705,13 +703,17 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     };
   }
   const originalStudent = upstream.openStudent;
-  if (originalStudent) upstream.openStudent = function () {
+  if (originalStudent) upstream.openStudent = function (sid: string, tab?: string) {
+    const requested = tab || (upstream.UI.drawerSid === sid ? upstream.Stu.tab : undefined);
     originalStudent.apply(this, arguments);
+    mountStudentGrowthTab(upstream, sid, requested, async () => {
+      await queue.flush();
+      return repository.entityId("student", sid);
+    });
     const actions = document.querySelector("#drawerHost .dr-tools");
     if (actions && !actions.querySelector('[data-act="cm-record-new"]')) {
       const button = document.createElement("button"); button.type = "button"; button.className = "btn btn-sm btn-light";
-      button.dataset.act = "cm-record-new"; button.dataset.sid = upstream.UI.drawerSid; button.textContent = "课堂记录"; actions.prepend(button);
-      addTool(actions, "cm-student", "观察与跟进");
+      button.dataset.act = "cm-record-new"; button.dataset.sid = upstream.UI.drawerSid; button.textContent = "课堂记录"; button.title = "为这位同学新建课堂记录"; actions.prepend(button);
     }
   };
   const settingsMenu: string[][] = upstream.SET_SECS;
@@ -733,12 +735,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     const sec = upstream.SetP.sec;
     if (!target || !slot || slot.dataset.desktopSettings !== (sec === "ai" ? "providers" : sec)) return false;
     // The React panels subscribe to their own data. Keep their focus, feedback and pending operations.
-    if (sec === "data") {
-      const fresh = document.createElement("div");
-      renderSettings(fresh);
-      const statistics = fresh.querySelector(".info-grid");
-      if (statistics) target.querySelector(".info-grid")?.replaceChildren(...statistics.childNodes);
-    } else if (sec === "ai") {
+    if (sec === "ai") {
       const mask = target.querySelector<HTMLInputElement>('[data-chg="ai-mask"]');
       const temperature = target.querySelector<HTMLInputElement>('[data-path="ai.temp"]');
       if (mask) mask.checked = upstream.S.settings.ai.mask !== false;
@@ -747,7 +744,11 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     return true;
   }
   upstream.renderSetBody = () => {
-    if (refreshMountedSettings()) return;
+    if (refreshMountedSettings()) {
+      const existing = document.getElementById('setBody');
+      if(existing) groupSettings(upstream.SetP.sec, existing);
+      return;
+    }
     renderSettings();
     const target = document.getElementById("setBody");
     if (!target) return;
@@ -761,10 +762,10 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       if (sec === "ai") {
         const preferences = document.createElement("details");
         preferences.className = "panel set-sec cm-ai-preferences";
-        preferences.innerHTML = '<summary>助手隐私与生成偏好</summary><label class="chk"><input type="checkbox" data-chg="ai-mask">发送前隐去学生姓名</label><label class="field">创造性（temperature）<input class="inp" type="number" data-inp="set" data-path="ai.temp" min="0" max="1.5" step="0.1"></label>';
+        preferences.innerHTML = '<summary>学生姓名保护与生成偏好</summary><label class="chk"><input type="checkbox" data-chg="ai-mask">发送文字前隐去学生姓名</label><p class="hint">根据学生名单替换姓名和别名。照片、音频和名单外的人名仍可能包含个人信息，请先核对。</p><label class="field">创造性（temperature）<input class="inp" type="number" data-inp="set" data-path="ai.temp" min="0" max="1.5" step="0.1"></label>';
         preferences.querySelector<HTMLInputElement>('[type="checkbox"]')!.checked = upstream.S.settings.ai.mask !== false;
         preferences.querySelector<HTMLInputElement>('[type="number"]')!.value = String(upstream.S.settings.ai.temp ?? 0.7);
-        target.append(preferences);
+        target.prepend(preferences);
       }
     }
     const classRoleHint = target.querySelector('[data-chg="set-hr"]')?.closest('.field')?.querySelector('.hint');
@@ -773,16 +774,15 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     if (wallNote) wallNote.textContent = '每行一条，点黑板上的「班级事项」可以查看留言和作业提醒。';
     if (sec === "view") target.querySelector('input[data-chg="set-anim"]')?.closest(".set-sec")?.remove();
     if (sec === "data") {
-      target.querySelector(".upgrade-tip")?.remove();
-      const exportButton = target.querySelector<HTMLElement>('[data-act="backup"]');
-      const portable = exportButton?.closest(".panel");
-      if (exportButton && portable) {
-        exportButton.textContent = "导出工作台 JSON";
-        const title = portable.querySelector(".panel-title"), description = portable.querySelector(".panel-sub");
-        if (title) title.textContent = "工作台 JSON 交换";
-        if (description) description.textContent = "可与原教师工作台交换教学数据和题目图片。课堂录音、原始记录及其他附件保存在桌面工作空间备份中。";
-        const restore = portable.querySelector('[data-chg="restore"]')?.parentElement;
-        if (restore) for (const child of restore.childNodes) if (child.nodeType === Node.TEXT_NODE) child.textContent = "从工作台 JSON 恢复";
+      const reset = target.querySelector('[data-act="wipe"]')?.closest(".panel");
+      if (reset) {
+        const advanced = document.createElement("details");
+        advanced.className = "panel set-sec cm-reset-data";
+        const heading = document.createElement("summary");
+        heading.textContent = "重置工作台数据";
+        reset.querySelector(".panel-title")?.remove();
+        reset.replaceWith(advanced);
+        advanced.append(heading, ...reset.childNodes);
       }
     }
     if (sec === "about") {
@@ -795,18 +795,20 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
         '<button type="button" class="btn btn-light btn-sm" data-act="cm-product-feedback">反馈问题</button></div>';
       target.replaceChildren(panel);
     }
+    if (sec === 'terms') mountTermManager(target, upstream, queue, repository);
+    groupSettings(sec, target);
+    syncAccessibleLabels(target);
   };
-  async function backupState() {
+  async function exportUnsavedChanges() {
     try {
-      const snapshot = await repository.exportState(upstream.S);
-      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-      upstream.downloadFile(`ClassMemo-备份-${stamp}.json`, JSON.stringify(snapshot, null, 1), "application/json");
-      upstream.S.settings.lastBackup = Date.now(); upstream.save(true);
-      upstream.UI.toast("备份已导出，包含当前内容与题目图片");
-      if (upstream.UI.page === "settings") upstream.renderSetBody();
-    } catch (error) { upstream.UI.toast(`备份失败：${errorMessage(error)}`, 7000); }
+      // A complete backup can only capture committed rows. Keep a separate
+      // failure-only copy of edits that the teacher may otherwise lose.
+      const createdAt = new Date().toISOString();
+      const changes = await repository.exportState(upstream.S);
+      const copy = { createdAt, note: "未保存的教学数据，仅供人工核对，无法用于完整备份恢复。", changes };
+      upstream.downloadFile(`ClassMemo-未保存副本-${createdAt.replace(/[:.]/g, "-")}.json`, JSON.stringify(copy, null, 2), "application/json");
+    } catch (error) { upstream.UI.toast(errorMessage(error), 6000); }
   }
-  upstream.UI.act.backup = backupState;
   const cleanDrafts = () => {
     for (const node of drafts) if (!node.isConnected) drafts.delete(node);
     setWorkspaceDirty(bridge, editSource, drafts.size > 0);
@@ -817,8 +819,8 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     return !disposed && performance.now() >= scrollIdleAt && !queue.status.dirty && !hasWorkspaceDirty(bridge) &&
       // In a customizable native select, Chromium gives focus to the open option.
       !focus?.closest("input,textarea,select,[contenteditable=true]") &&
-      !document.querySelector("[data-desktop-settings]")?.shadowRoot?.querySelector('[role="dialog"]') &&
-      !document.querySelector('[data-class-picker-open], .cm-search-key[aria-expanded="true"], .cm-date-picker[popover], .cm-role-options[open], #modalHost .modal, #drawerHost .drawer, #welcome, #stage.picking, html[data-cm-resizing-sidebar]') &&
+      !document.querySelector("[data-desktop-settings], [data-exam-feedback]")?.shadowRoot?.querySelector('[role="dialog"]') &&
+      !document.querySelector('.cm-hw-copy-menu:popover-open, [data-class-picker-open], .cm-search-key[aria-expanded="true"], .cm-date-picker[popover], .cm-role-options[open], #modalHost .modal, #drawerHost .drawer, #welcome, #stage.picking, html[data-cm-resizing-sidebar]') &&
       !document.querySelector("#classmemo-tools[data-open=true]") &&
       !upstream.Cls?.down && !upstream.QM?.run && !upstream.AI?.busy;
   };
@@ -826,7 +828,10 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     if (activeRefresh) return activeRefresh;
     if (!externalPending || disposed) return;
     if (!safeToRefresh()) {
-      if (statusNode.dataset.external !== "true") renderStatus();
+      if (notifyOnDelay && !queue.status.dirty) {
+        externalDeferred = true;
+        if (statusNode.dataset.external !== "true") renderStatus();
+      }
       scheduleRefresh();
       return;
     }
@@ -844,11 +849,19 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       sanitizeAISettings(loaded);
       initial = loaded; upstream.S = loaded; upstream.reindex(); await loadImages();
       externalPending = generation !== externalGeneration;
+      if (!externalPending) externalDeferred = notifyOnDelay = false;
       const page = upstream.UI.page, options = upstream.UI.opts;
       const restoreSidebar = sidebar.rememberReadingState();
+      const modeButton = document.querySelector<HTMLElement>('#dock button[data-act][data-mode]:focus');
       if (refreshMountedSettings()) upstream.UI.refreshSide();
       else { upstream.UI.shell(); upstream.UI.go(page, options); }
       restoreSidebar();
+      if (modeButton && !modeButton.isConnected && document.activeElement === document.body) {
+        const { act, mode } = modeButton.dataset;
+        const sameMode = Array.from(document.querySelectorAll<HTMLButtonElement>('#dock button[data-act][data-mode]'))
+          .find(el => el.dataset.act === act && el.dataset.mode === mode);
+        sameMode?.focus({ preventScroll: true });
+      }
     } catch (error) {
       // A newer database change can invalidate pagination during the read.
       if (generation === externalGeneration) throw error;
@@ -874,7 +887,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     if (externalPending) scheduleRefresh();
   };
   // View-only selections live in the page controller. They survive refreshing workspace data.
-  const viewChanges = new Set(['an-cmp','att-date','cls-hw','grade-exam','qb-kp','qb-sort','qm-ans-mode','qp-f','qp-fresh','qw-paper']);
+  const viewChanges = new Set(['cm-chapter-filter','an-cmp','att-date','cls-hw','grade-exam','qb-kp','qb-sort','qm-ans-mode','qp-f','qp-fresh','qw-paper']);
   const changedInput = (event: Event) => {
     const element = event.target;
     if (!(element instanceof HTMLElement) || element.getRootNode() !== document ||
@@ -892,9 +905,16 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   document.addEventListener("change", changedInput, true);
   document.addEventListener("focusout", scheduleRefresh);
   document.addEventListener("scroll", scrolling, { capture: true, passive: true });
-  const mutations = new MutationObserver(() => { cleanDrafts(); if (externalPending) scheduleRefresh(); });
+  const mutations = new MutationObserver((records) => {
+    cleanDrafts();
+    if (records.some(r=>r.attributeName==="data-workspace-page")) syncNavigation(upstream.UI.page);
+    for (const r of records) {
+      if (r.addedNodes.length && r.target instanceof Element) syncAccessibleLabels(r.target);
+    }
+    if (externalPending) scheduleRefresh();
+  });
   for (const id of ["app", "modalHost", "drawerHost"]) {
-    const node = document.getElementById(id); if (node) mutations.observe(node, { childList: true, subtree: true, attributeFilter: ["data-class-picker-open"] });
+    const node = document.getElementById(id); if (node) mutations.observe(node, { childList: true, subtree: true, attributeFilter: ["data-class-picker-open","data-workspace-page"] });
   }
   const beforeUnload = (event: BeforeUnloadEvent) => {
     cleanDrafts();
@@ -903,8 +923,15 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   window.addEventListener("beforeunload", beforeUnload);
   const unsubscribe = bridge.subscribe((event) => {
     if (event.type === "desktop.update-version" && typeof event.version === "string") { receivedUpdateEvent = true; updateVersion = event.version; showUpdateVersion(); }
-    if (event.type === "entity.changed" || event.type === "legacy.imported" || event.type === "sync.completed") {
-      externalGeneration++; externalPending = true; scheduleRefresh(); renderStatus();
+    if (event.type === "entity.changed") {
+      // The repository already applies its own committed batch. Reloading it here
+      // replaces the active page, losing focus, open answers and scroll position.
+      if (event.receivedChanges === 0 || (event.fromThisWindow && event.workstationWrite)) return;
+      // React edits in this window need a silent refresh. Preserve any remote notice.
+      notifyOnDelay ||= !event.fromThisWindow && !event.localTask;
+      externalGeneration++; externalPending = true;
+      if (notifyOnDelay && !queue.status.dirty && !safeToRefresh()) { externalDeferred = true; renderStatus(); }
+      scheduleRefresh();
     }
     if (event.type === 'reminders.open') {
       if (hasWorkspaceDirty(bridge) || document.querySelector('#modalHost .modal, #drawerHost .drawer')) {
@@ -942,6 +969,15 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   const restoreCharacterControls = installCharacterControls(upstream);
   const restorePagination = installWorkstationPagination(upstream);
   const restoreAssessment = installAssessmentTools(upstream);
+  const analysis = upstream.UI.pages.analysis;
+  const renderAnalysis = analysis?.render;
+  if (analysis) analysis.render = function (main: HTMLElement, options?: unknown) {
+    renderAnalysis.call(this, main, options);
+    installAssessmentExports(upstream, bridge, main);
+  };
+  const exams = analysis && upstream.UI.pages.qmark && upstream.Sc
+    ? installExamWorkflow(upstream, repository, () => queue.flush()) : undefined;
+  const restoreChapters = installChapterFilters(upstream, repository);
   const restoreHomework = installHomework(upstream, bridge, () => queue.flush());
   const restoreRosterImport = installRosterImport(upstream);
   const restoreClassroom = installClassroom(upstream, bridge, async (index, before, after) => {
@@ -976,6 +1012,10 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   }));
   return {
     flush: () => queue.flush(), context, status: () => queue.status, refresh,
+    currentTopic: classId => {
+      const cid=repository.rawKey("class",classId);
+      return cid ? upstream.progOf(cid)?.cur : undefined;
+    },
     daySchedule, todayAgenda: now => teacherAgenda(upstream, now, daySchedule),
     gradedQuestions: (assessmentId) => {
       const eid = repository.rawKey("assessment", assessmentId);
@@ -1023,8 +1063,8 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       agenda.dispose();
       disposeCalendar();
       restoreRosterImport();
-      restoreProgressEditor();
-      disposed = true; cancelRestore(); panes.dispose(); sidebar.dispose(); restoreCharacterControls(); restoreNotices(); restoreSeating(); restoreParentEvidence(); restoreGrades(); restoreAttendance(); restoreWelcome(); restorePagination(); restoreAssessment(); restoreHomework(); restoreClassroom(); restoreDialogBoundary(); upstream.UI.go = navigate; restoreBrand(); clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
+      exams?.dispose(); if (analysis) analysis.render = renderAnalysis; restoreLessonLinks(); restoreProgressEditor();
+      disposed = true; cancelRestore(); panes.dispose(); sidebar.dispose(); restoreCharacterControls(); restoreNotices(); restoreSeating(); restoreParentEvidence(); restoreGrades(); restoreAttendance(); restoreWelcome(); restoreChapters(); restorePagination(); restoreAssessment(); restoreHomework(); restoreClassroom(); restoreDialogBoundary(); upstream.UI.go = navigate; restoreBrand(); clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
       window.open = oldOpen; window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("input", changedInput, true); document.removeEventListener("change", changedInput, true); document.removeEventListener("focusout", scheduleRefresh);
       document.removeEventListener("scroll", scrolling, true);

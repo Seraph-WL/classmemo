@@ -7,7 +7,7 @@ import {
   Save,
   Trash2,
 } from "lucide-react";
-import type { Entity, TodoData } from "@classmemo/shared";
+import type { Entity, TodoData, EventData } from "@classmemo/shared";
 import { displayDate, todoDeadline, localDate, putEntity, request } from "../api";
 import { useApp } from "../app-context";
 import {
@@ -70,12 +70,12 @@ export function TodosPage() {
     setPage(0);
   }, [tab, search, classFilter]);
   useEffect(() => { if (app.route.action === "new") setEditor("new"); }, [app.route]);
-  useLinkedEntity<TodoData>(app.route.id, setEditor, ["todo"]);
+  useLinkedEntity<TodoData>(app.route.id, item => setEditor(current => current ?? item), ["todo"]);
   const remove = async (todo: Entity<TodoData>) => {
     if (
       !(await app.confirm({
         title: "删除这项待办？",
-        message: "待办将移入回收站，可在「设置 → 数据与备份」恢复。",
+        message: "待办将移入回收站，可在「设置 → 数据与关于 → 数据与备份」恢复。",
         confirmLabel: "删除待办",
         danger: true,
       }))
@@ -152,7 +152,13 @@ export function TodosPage() {
                     onClick={() => void op.run(() => app.toggleTodo(todo))}
                   />
                   <div className="row-main">
-                    <p className="row-title">{todo.data.content}</p>
+                    <button
+                      type="button"
+                      className="record-title"
+                      onClick={() => setEditor(todo)}
+                    >
+                      {todo.data.content}
+                    </button>
                     <p className="row-subtitle">
                       {todo.data.classId
                         ? app.classes.find(
@@ -216,6 +222,7 @@ export function TodosPage() {
       </Panel>
       {editor && (
         <TodoEditor
+          key={editor === "new" ? "new" : editor.id}
           initialClassId={classFilter || app.selectedClassId}
           original={editor === "new" ? undefined : editor}
           onClose={() => setEditor(null)}
@@ -226,11 +233,15 @@ export function TodosPage() {
 }
 
 export function TodoEditor({
+  linkedObservation,
   initialClassId,
+  initialDueAt,
   original,
   onClose,
 }: {
   initialClassId: string;
+  initialDueAt?: string;
+  linkedObservation?: Entity<EventData>;
   original?: Entity<TodoData>;
   onClose: () => void;
 }) {
@@ -240,6 +251,8 @@ export function TodoEditor({
       content: "",
       done: false,
       classId: initialClassId || undefined,
+      dueAt: initialDueAt,
+      ...(linkedObservation ? {studentId:linkedObservation.data.studentId, eventId:linkedObservation.id} : {}),
     },
   );
   const [data, setData] = useState(initial);
@@ -291,6 +304,7 @@ export function TodoEditor({
             placeholder="希望进一步了解什么？准备做哪件小事？"
           />
         </Field>
+        {linkedObservation ? <p className="subtle">关联观察 · {linkedObservation.data.summary}</p> : <>
         <ClassSelect
           value={data.classId || ""}
           onChange={(classId) =>
@@ -308,6 +322,7 @@ export function TodoEditor({
             setData({ ...data, studentId: studentId || undefined })
           }
         />
+        </>}
         <Field label="计划跟进日期">
           <input
             type="date"
