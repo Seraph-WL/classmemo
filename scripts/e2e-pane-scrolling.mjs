@@ -1,3 +1,4 @@
+import { openPage } from './fixtures/workstation-navigation.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -216,7 +217,8 @@ try {
   await page.evaluate(()=>window.UI.act['cm-today']());
   const dashboard=page.locator('[data-cm-split="today"]');
   await isolate('嵌入今日工作台',750,dashboard);
-  await page.evaluate(()=>window.UI.act['cm-courseware']());
+  await openPage(page,'courseware');
+  await page.getByRole('button',{name:'新建课件',exact:true}).click();
   const deck=page.locator('[data-cm-split="courseware"]');
   await deck.waitFor();
   const add=deck.getByRole('button',{name:'添加一页'});

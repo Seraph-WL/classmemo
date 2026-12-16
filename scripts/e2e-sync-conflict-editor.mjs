@@ -1,4 +1,5 @@
 // Seed conflicts only in this disposable SQLite database. Resolution goes through the actual UI and worker.
+import { openSettings } from './fixtures/workstation-navigation.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -26,8 +27,7 @@ try {
   try {
     db.prepare('INSERT INTO conflicts VALUES (?,?,?,?,?,?)').run(randomUUID(),local.id,JSON.stringify(local),JSON.stringify(remote),remote.changeId,new Date().toISOString());
   } finally { db.close(); }
-  await page.locator('#app .side [data-page=settings]').first().click();
-  await page.locator('[data-act=set-sec][data-s=sync]').click();
+  await openSettings(page, 'sync');
   const open = button(page,'比较与处理');
   await open.click();
   const editor = page.getByRole('dialog',{name:'比较冲突版本'});

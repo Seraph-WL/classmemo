@@ -1,4 +1,5 @@
 // Live verification of published exam PDFs. Run separately from the offline suite.
+import { openPage } from './fixtures/workstation-navigation.mjs';
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -40,7 +41,7 @@ async function replayPublisher() {
   }, resources);
 }
 async function resources() {
-  await page.locator('[data-act="cm-resources"]').first().click();
+  await openPage(page, 'resources');
   await page.getByRole("tab", { name: "资源目录" }).click();
 }
 const field = (name) => page.getByRole("combobox", { name, exact: true });

@@ -1,5 +1,6 @@
 // Usage: node scripts/e2e-mac-update.mjs /path/to/prior.app release [--verify-reminder] [--verify-archive] [--verify-delta]
 // Runs the prior packaged release against a loopback copy of GitHub's stable release endpoints.
+import { openSettings } from './fixtures/workstation-navigation.mjs';
 import assert from 'node:assert/strict';
 import { createReadStream } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
@@ -135,8 +136,7 @@ try {
     await teacher.getByRole('link', {name:'今日工作台', exact:true}).click();
     await teacher.getByRole('heading', {name:'今日工作台',exact:true}).waitFor();
     assert.equal(await teacher.getByRole('button', {name:'查看更新',exact:true}).count(), 0);
-    await teacher.locator('#app .side [data-page="settings"]').first().click();
-    await teacher.locator('[data-act="set-sec"][data-s="update"]').click();
+    await openSettings(teacher, 'update');
     await teacher.getByRole('button', {name:'检查更新',exact:true}).click();
     await teacher.getByText(status.preview ? '暂时没有比此体验版更新的正式版。' : '已是最新版本。', {exact:true}).waitFor();
     assert.equal(zipRequests, 0);

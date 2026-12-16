@@ -1,3 +1,4 @@
+import { openPage, openSettings } from './fixtures/workstation-navigation.mjs';
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -17,7 +18,7 @@ async function launch() {
 async function openResources() {
   const drawer = page.locator('#drawerHost .mask[data-act="drawer-close"]');
   if (await drawer.isVisible()) await drawer.evaluate(el => el.click());
-  await page.locator('[data-act="cm-resources"]').first().click();
+  await openPage(page, 'resources');
   await page.getByRole("heading", { name: "学科资源中心" }).waitFor();
 }
 const filter = name => page.getByRole("combobox", { name, exact: true });
@@ -49,8 +50,7 @@ async function bounds(name, width) {
   await page.screenshot({ path: join(evidence, name + "-" + width + ".png"), animations: "disabled" });
 }
 async function settings() {
-  await page.locator('[data-act="go"][data-page="settings"]').first().click();
-  await page.locator('[data-act="set-sec"][data-s="profile"]').click();
+  await openSettings(page, 'profile');
 }
 try {
   await launch();

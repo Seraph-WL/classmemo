@@ -1,3 +1,4 @@
+import { openPage, openSettings } from './fixtures/workstation-navigation.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -18,7 +19,7 @@ try {
   await page.locator('[data-act="w-go"]').click();
   await page.locator('#stage .scene-svg').waitFor();
   await page.evaluate(() => window.classmemoWorkbench.flush());
-  await page.locator('#app .side [data-act="cm-todos"]').click();
+  await openPage(page, 'todos');
   const title='下周给家长回电话';
   await button(page,'添加待办').click();
   const editor=page.getByRole('dialog',{name:'添加待办'});
@@ -56,17 +57,14 @@ try {
   await button(confirm,'删除待办').click();
   await changed.waitFor({state:'hidden'});
 
-  const enterSettings = async section => {
-    await page.locator('#app .side [data-act="go"][data-page="settings"]').first().click();
-    await page.locator('[data-act="set-sec"][data-s="'+section+'"]').click();
-  };
-  await enterSettings('data');
+  await openSettings(page, 'data');
   await button(page,'查看已删除内容').click();
   await page.getByRole('combobox',{name:'回收站数据类型'}).selectOption('todo');
   await button(page.locator('.list-row').filter({hasText:title}),'恢复').click();
-  await page.locator('#app .side [data-act="cm-todos"]').click();
+  await openPage(page, 'todos');
   await changed.waitFor();
-  await enterSettings('ai');
+  await openSettings(page, 'ai');
+  await page.locator('details.model-management:not([open]) summary').click();
   await page.getByRole('tab',{name:'云端服务'}).click();
   await page.getByLabel('从云端预设添加服务').selectOption('kimi');
   let provider=page.getByRole('dialog',{name:'添加模型服务'});
@@ -110,8 +108,7 @@ try {
   await button(removeService,'移除配置').click();
   await card.waitFor({state:'hidden'});
 
-  await page.locator('#app .side [data-act="go"][data-page="timetable"]').click();
-  await page.locator('[data-act="cm-lessons"]').click();
+  await openPage(page, 'lessons');
   for (const label of ['上一周','下一周','本周']) await button(page,label).click();
   await button(page,'安排课程').click();
   const lesson=page.getByRole('dialog',{name:'安排课程'});
@@ -152,7 +149,7 @@ try {
     return earlier.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
   });
   await page.locator('#app .side [data-act="cm-today"]').click();
-  await page.locator('#app .side [data-act="cm-todos"]').click();
+  await openPage(page, 'todos');
   const late=page.locator('.list-row').filter({hasText:'一分钟前到期'});
   await late.getByText(/已逾期/).waitFor();
   assert.ok((await late.innerText()).includes(pastTime));

@@ -1,3 +1,4 @@
+import { openPage, openSettings } from './fixtures/workstation-navigation.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -31,7 +32,7 @@ try {
   await page.locator('#setBody [data-desktop-settings="update"]').waitFor();
   await update('');
   await notice.waitFor({state:'detached'});
-  await page.locator('[data-act="set-sec"][data-s="about"]').click();
+  await openSettings(page, 'about');
   await page.getByRole('heading',{name:'ClassMemo',exact:true}).waitFor();
   await page.getByText('记录课堂观察，整理教学资料，跟进每个学生。').waitFor();
   const feedback = application.evaluate(({shell}) => {
@@ -67,7 +68,7 @@ try {
     const editor = page.getByRole('dialog', {name:'新建文字记录'});
     await editor.getByRole('button', {name:'关闭面板'}).click();
   }
-  await page.getByRole('link', {name:'待办与跟进', exact:true}).click();
+  await openPage(page, 'todos');
   await page.getByRole('tab', {name:'已完成'}).click();
   const field = page.getByLabel('搜索待办', {exact:true});
   await field.fill('没有这条事项');

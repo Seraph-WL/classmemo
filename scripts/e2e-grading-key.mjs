@@ -1,3 +1,4 @@
+import { openPage } from './fixtures/workstation-navigation.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -16,7 +17,7 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   const button = name => page.getByRole('button', { name, exact: true });
   const action = name => page.locator('[data-act="' + name + '"]');
-  const go = () => page.locator('#app .nav a[data-page="qmark"]').click();
+  const go = () => openPage(page, 'qmark');
   const cell = (sid, i) => page.locator('.qm-in[data-sid="' + sid + '"][data-i="' + i + '"]');
   const pickClass = (pid, cid) => page.locator('.qm-list [data-act="qm-pick"][data-p="' + pid + '"][data-c="' + cid + '"]').click();
   const originalState = id => page.evaluate(id => {

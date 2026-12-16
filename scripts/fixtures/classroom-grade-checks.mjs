@@ -75,6 +75,9 @@ export async function verifyClassroomGrades(page, application, chooser) {
   await page.keyboard.press('Enter');
   assert.equal(await ranks.getAttribute('aria-pressed'), 'true');
   assert(await ranks.evaluate(button => button === document.activeElement));
+  // A refresh deferred while the picker was open may complete after switching modes.
+  await page.evaluate(() => window.classmemoWorkbench.refresh());
+  assert(await ranks.evaluate(button => button === document.activeElement), 'refresh keeps the current grade mode focused');
   assert.equal(await label(0), '第1名');
   assert.equal(await label(1), '第1名');
   assert.match(await seat(0).locator('.cm-grade-trend').textContent(), /↑\s*6/);

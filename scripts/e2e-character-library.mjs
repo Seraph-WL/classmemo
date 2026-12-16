@@ -111,8 +111,9 @@ try {
   await page.bringToFront();
   await page.locator('#stage .seat[data-sid]').first().hover();
   await page.locator('#hcard.on [data-act="open-stu"]').click();
-  await page.locator('#drawerHost [data-act="cm-student"]').click();
-  const profilePortrait = page.locator('.student-header .avatar image');
+  await page.getByRole('button', {name:'成长与观察'}).click();
+  await page.locator('#drawerHost').getByRole('region', {name:'成长时间线'}).waitFor();
+  const profilePortrait = page.locator('#drawerHost .dr-hero .ava image');
   await profilePortrait.waitFor();
   assert.equal(await profilePortrait.getAttribute('href'), role.frontImage);
   assert.deepEqual(errors, []);

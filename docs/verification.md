@@ -1,6 +1,6 @@
 # 工作台重写验证记录
 
-> 此文保留原 Electron/RN 重写阶段的验证记录。本轮原工作台直接整合的最新测试、截图和边界见 [原工作台整合验收](workstation-integration-verification.md)；旧安装产物不代表本轮新界面。
+> 本文保留早期 Electron/RN 重写阶段的验证记录。后续整合时的测试与截图见[原工作台整合验收](workstation-integration-verification.md)。当前导航、备份恢复、离线协作及回归脚本见[桌面版操作指南](teaching-workflows.md)。
 
 本记录对应 `rewrite/electron-workbench` 分支的 Electron + Rust 桌面与 React Native 手机重写。基线为原 Tauri 项目 `afaf0fc`。日期：2026-11-29。
 
@@ -25,7 +25,7 @@
 
 ## 端到端覆盖了什么
 
-实际启动 Electron，先验证新安装没有演示记录、renderer 没有 Node.js 接口、非法原生 RPC 被拒绝，然后通过界面主动建立示例工作空间并打开全部十个工作区。
+实际启动 Electron，先验证新安装没有演示记录、renderer 没有 Node.js 接口、非法原生 RPC 被拒绝，然后通过界面主动建立示例工作空间并打开当时的全部十个工作区。
 
 远端验收还发现首次窗口可能已加载但未收到首帧显示通知。主进程现在用 ready-to-show / did-finish-load 的一次性保障显示窗口，已显示或被教师隐藏的窗口不会因后到事件再次弹出。E2E 可通过 `CLASSMEMO_TEST_SKIP_READY_TO_SHOW=1` 故意跳过首帧通知；本地已先重现失败，再以相同真实 Electron 工作流验证修复。CI 使用该回归模式，保留正常单实例锁和全部业务断言。
 
@@ -41,7 +41,7 @@
 
 ## 数据保留与跨设备检查
 
-- 旧 SQLite 只读导入、重复导入幂等、多班级与别名、原文、候选、事件和待办迁移。丢失或不在授权目录的音频进入明确的迁移警告，界面持续保留报告与备份位置。
+- 当时验证了旧 SQLite 只读导入、重复导入幂等、数据迁移与缺失音频警告。现版已移除此入口，换机请使用[完整备份与恢复](backup.md)。
 - 不可变附件按内容 hash 校验。备份和同步不复制模型密钥。损坏的模型 / 同步配置不会阻止普通离线记录访问，也不会被自动覆盖为默认配置。
 - 实际 Rust worker 与移动 SQLite 通过真实 HTTP WebDAV 服务交换加密实体和附件，包含并发编辑、编辑与删除冲突、人工解决后双端收敛、附件延后恢复。
 - S3 实际签名 HTTP、超过 1,000 个对象的分页、条件写入和官方签名参考向量；AES-GCM 加密格式另与独立标准加密实现互验，错误口令、错误路径、篡改和明文降级均拒绝。
@@ -89,10 +89,10 @@ npm test
 EXPO_OFFLINE=1 npm run export
 ```
 
-原生模型验收命令与官方下载约束见 [AI 服务说明](../crates/classmemo-ai/README.md)。迁移 / 备份步骤见 [migration.md](migration.md)。手机完整开发构建与模型路径见 [NATIVE_MODELS.md](../apps/mobile/NATIVE_MODELS.md)。
+原生模型验收命令与官方下载约束见 [AI 服务说明](../crates/classmemo-ai/README.md)。备份与恢复步骤见 [备份与恢复说明](backup.md)。手机完整开发构建与模型路径见 [NATIVE_MODELS.md](../apps/mobile/NATIVE_MODELS.md)。
 
 ## 发布前的平台验收
 
 对应平台的负责人需要用真实设备检查安装启动、麦克风权限、录音中断恢复、关闭 / 退出、快捷键、音频播放、打印和一次真实云端模型请求。手机还需要检查相机、退后台与系统中断、照片重启恢复以及从另一台设备同步来的附件。代码签名、公证、商店发布与自动更新服务需要单独配置。
 
-当前交付保留独立重写分支与完整旧版源码归档，便于评审和真实设备验证。
+当时的交付保留了独立重写分支与旧版源码归档。

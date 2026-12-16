@@ -1,4 +1,5 @@
 // Run after building the desktop renderer and debug worker.
+import { sidebarLink } from './fixtures/workstation-navigation.mjs';
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -16,7 +17,7 @@ try {
   page.on("pageerror", e => errors.push(String(e)));
   await page.locator('[data-act="w-mode"][data-m="demo"]').click();
   await page.locator('[data-act="w-go"]').click();
-  await page.locator('[data-act="cm-resources"]').first().waitFor();
+  await sidebarLink(page, 'qbank').waitFor();
   await page.evaluate(async () => {
     await window.classmemoWorkbench.flush();
     window.UI.closeDrawer();

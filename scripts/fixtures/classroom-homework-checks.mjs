@@ -5,9 +5,17 @@ async function verifyDockPicker(page, application, chooser, title) {
   const win = await application.browserWindow(page);
   const [w, h] = await win.evaluate(win => win.getContentSize());
   try {
-    for (const width of [1280, 1000, 720]) {
+    for (const width of [1280, 1000, 900, 720]) {
       await win.evaluate((win, w) => win.setContentSize(w, 720), width);
       await page.waitForFunction(w => innerWidth === w, width);
+      const dock = page.locator('#dock .cm-hw-check');
+      if (await dock.count()) {
+        const size = await dock.evaluate(el => ({
+          h: el.offsetHeight, w: el.offsetWidth,
+          overflow: [...el.children].some(row => row.scrollWidth > row.clientWidth + 1)
+        }));
+        assert(size.h <= 104 && !size.overflow, JSON.stringify({width,...size}));
+      }
       const box = await chooser.evaluate(select => {
         const label = select.querySelector('selectedcontent');
         const icon = getComputedStyle(select, '::picker-icon');
@@ -90,13 +98,38 @@ export async function verifyClassroomHomework(page, application, scope) {
     const copy = window.copyText;
     let text;
     window.copyText = value => { text = value; };
-    return () => { window.copyText = copy; return text; };
+    return (done = false) => { if (done) window.copyText = copy; return text; };
   });
-  await dock.getByRole('button', { name: '复制未交名单' }).click();
+  const trigger = view => view.getByRole('button', {name:'复制名单', exact:true});
+  const openCopy = async view => {
+    await trigger(view).click();
+    const menu = view.locator('.cm-hw-copy-menu:popover-open');
+    await menu.waitFor();
+    assert(await menu.evaluate(panel => {
+      const {x, y, right, bottom} = panel.getBoundingClientRect();
+      const anchor = panel.previousElementSibling.getBoundingClientRect();
+      return x >= 0 && y >= 0 && right <= innerWidth && bottom <= innerHeight &&
+        anchor.right > x && anchor.left < right &&
+        Math.min(Math.abs(anchor.top - bottom), Math.abs(anchor.bottom - y)) < 12;
+    }), 'the list menu must stay next to the trigger and fit inside the viewport');
+    return menu;
+  };
+  const activeFormat = view => view.locator('[data-format][aria-pressed=true]').getAttribute('data-format');
+  const chooseFormat = (view, fmt) => view.locator('[data-format="'+fmt+'"]').click();
+  const redo = view => view.getByRole('button', { name: '复制需订正名单' });
+  const firstMenu = await openCopy(dock);
+  assert.equal(await activeFormat(firstMenu), 'number');
+  await firstMenu.getByRole('button', {name:'复制未交名单'}).click();
+  assert(await firstMenu.isHidden());
   const message = await copied.evaluate(read => read());
-  await copied.dispose();
   assert.match(message, /还没登记|未登记/);
-  assert.doesNotMatch(message, /全部已交/);
+  assert.doesNotMatch(message, /全部已交|需订正/);
+  const students = await page.evaluate(ids => ids.map(id => window.stuById(id)), sids);
+  await redo(await openCopy(dock)).click();
+  const numbered = await copied.evaluate(read => read());
+  assert(numbered.includes('需订正（1 人）') && !numbered.includes(students[0].name));
+  await chooseFormat(await openCopy(dock), 'surname');
+  await page.keyboard.press('Escape');
   await chooser.selectOption(assignmentId);
   assert.deepEqual(await readMarks(assignmentId), [null, null, null]);
   assert(await undo.isDisabled(), 'a different assignment cannot undo marks on this one');
@@ -105,6 +138,25 @@ export async function verifyClassroomHomework(page, application, scope) {
   const roster = page.locator('.cm-hw-roster:visible');
   const member = sid => roster.locator('[data-sid="' + sid + '"]');
   assert.match(await member(sids[0]).innerText(), /需订正/);
+  const modal = page.locator('.cm-hw-check-dialog');
+  assert(await modal.locator('.modal-body').evaluate(body => body.scrollHeight <= body.clientHeight + 1),
+    'only the student grid should scroll inside the roster');
+  assert(await trigger(modal.locator('.modal-foot')).isVisible());
+  assert.equal(await activeFormat(await openCopy(modal)), 'surname');
+  await page.keyboard.press('Escape');
+  await modal.waitFor();
+  assert(await trigger(modal).evaluate(el => document.activeElement === el), 'Escape returns to the copy trigger inside the roster');
+  const keyboardMenu = await openCopy(modal);
+  await redo(keyboardMenu).focus();
+  await page.keyboard.press('Tab');
+  await keyboardMenu.waitFor({state:'hidden'});
+  assert(await modal.locator('[data-act="cm-dismiss-modal"]').evaluate(el => document.activeElement === el),
+    'Tab closes the list menu and moves to the next control');
+  await redo(await openCopy(modal)).click();
+  const abbreviated = await copied.evaluate(read => read());
+  assert(abbreviated.includes(students[0].name.slice(0,1)) && !abbreviated.includes(students[0].name));
+  await chooseFormat(await openCopy(modal), 'name');
+  await page.keyboard.press('Escape');
   await member(sids[1]).click(); await member(sids[2]).click();
   await roster.locator('[data-set]').getByRole('button', { name: '优秀', exact: true }).click();
   assert.deepEqual(await readMarks(longId), ['redo', 'good', 'good']);
@@ -121,6 +173,15 @@ export async function verifyClassroomHomework(page, application, scope) {
   await page.evaluate(() => window.classmemoWorkbench.flush());
   await page.locator('.side [data-page="homework"]').click();
   await page.locator('[data-act="hw-pick"][data-id="' + longId + '"]').click();
+  const detail = page.locator('#hwDetail');
+  assert(await trigger(detail.locator('.hw-sum')).isVisible());
+  const menu = await openCopy(detail);
+  assert.equal(await activeFormat(menu), 'surname', 'full names do not become a saved preference');
+  await chooseFormat(menu, 'name');
+  await redo(menu).click();
+  const named = await copied.evaluate(read => read(true));
+  await copied.dispose();
+  assert(named.includes(students[0].name) && !named.includes(students[1].name) && !named.includes(students[2].name));
   for (const [idx, label] of ['需订正', '优秀', '优秀'].entries())
     assert((await member(sids[idx]).innerText()).includes(label), 'the homework page reads the classroom marks');
   await page.locator('[data-act="hw-pick"][data-id="' + assignmentId + '"]').click();

@@ -1,4 +1,5 @@
 // Run against a built desktop renderer and worker with an isolated, temporary teacher profile.
+import { openPage, sidebarLink } from './fixtures/workstation-navigation.mjs';
 import assert from "node:assert/strict";
 import { copyFile, mkdtemp, mkdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -49,11 +50,10 @@ async function boot() {
   page.setDefaultTimeout(15000);
 }
 async function openResources() {
-  const entry = page.locator('[data-act="cm-resources"]').first();
-  await entry.waitFor();
+  await sidebarLink(page, 'qbank').waitFor();
   const mask = page.locator('#drawerHost .mask[data-act="drawer-close"]');
   if (await mask.isVisible()) await mask.evaluate(el => el.click());
-  await entry.click();
+  await openPage(page, 'resources');
   await page.getByRole("heading", {name: "学科资源中心"}).waitFor();
 }
 const get = id => page.evaluate(id => window.classmemo.request("entity.get", {id}), id);
@@ -76,7 +76,7 @@ try {
   await page.locator("#wStage").selectOption("小学");
   await page.locator("#wClass").fill("四年级一班");
   await page.locator('[data-act="w-go"]').click();
-  await page.locator('[data-act="cm-resources"]').first().waitFor();
+  await sidebarLink(page, 'qbank').waitFor();
   await page.evaluate(async operations => {
     await window.classmemoWorkbench.flush();
     await window.classmemo.request("entity.batch", {operations});

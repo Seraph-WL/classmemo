@@ -78,8 +78,24 @@ try {
   // A record without an associated class can refer to a student outside the roster's initial class.
   await page.locator('#stuQ').fill(rosterStudent.name);
   await page.locator(`tr[data-act="open-stu"][data-sid="${rosterStudent.id}"]`).first().click();
-  await page.getByRole('button', {name:'观察与跟进'}).click();
-  const studentProfile = page.getByRole('dialog', {name:/学生档案/});
+  await page.getByRole('button', {name:'成长与观察'}).click();
+  const studentProfile = page.locator('#drawerHost .drawer');
+  await studentProfile.getByRole('region', {name:'成长时间线'}).waitFor();
+  assert.equal(await page.getByRole('dialog', {name:/学生档案/}).count(), 1);
+  await studentProfile.getByText('同学主动说明了计算过程。', {exact:true}).waitFor();
+  const eventRow = studentProfile.locator('.timeline-item').filter({hasText:'说明计算过程'});
+  await eventRow.getByRole('button',{name:'添加跟进'}).click();
+  const followup = page.getByRole('dialog',{name:'添加待办'});
+  await followup.getByLabel('跟进内容').fill('复核课后演算过程');
+  await followup.getByRole('button',{name:'保存待办'}).click();
+  const todoRow = studentProfile.locator('.timeline-item').filter({hasText:'复核课后演算过程'});
+  await todoRow.getByRole('button',{name:'完成待办'}).click();
+  await todoRow.getByText('已完成',{exact:true}).waitFor();
+  const linked = await page.evaluate(studentId => window.classmemo.request('entity.list', {
+    kind:'todo', studentId, query:'复核课后演算过程',
+  }), studentId);
+  assert.equal(linked.items[0].data.eventId, saved.items[0].id);
+  assert.equal(linked.items[0].data.done, true);
   await studentProfile.getByRole('button', {name:'按标签筛选：演算习惯'}).click();
   assert.equal(await studentProfile.getByLabel('观察标签', {exact:true}).inputValue(), '演算习惯');
   await studentProfile.getByText('标签匹配观察').waitFor();

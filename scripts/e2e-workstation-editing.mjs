@@ -1,3 +1,4 @@
+import { openPage, openSettings } from './fixtures/workstation-navigation.mjs';
 import assert from 'node:assert/strict';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
@@ -17,7 +18,7 @@ try {
   await page.locator('[data-act="w-go"]').click();
   await page.locator('#stage .scene-svg').waitFor();
   await page.evaluate(() => window.classmemoWorkbench.flush());
-  const go = id => page.locator('#app .nav [data-act=go][data-page="'+id+'"]').click();
+  const go = id => openPage(page, id);
   await go('progress');
   const open = page.getByRole('button',{name:'编辑课题',exact:true});
   await open.click();
@@ -76,9 +77,7 @@ try {
   await cell.focus(); await cell.press('Space');
   await page.locator('#modalHost .modal').waitFor();
   await page.keyboard.press('Escape');
-  const bank = page.locator('#app .nav [data-act=go][data-page=qbank]');
-  if (!await bank.isVisible()) await page.locator('#app .nav [data-act="nav-grp"]').first().click();
-  await bank.click();
+  await go('qbank');
   await page.locator('#main [data-act="qb-new"]').click();
   const stem = page.locator('#qeStem');
   const formula = page.locator('[data-act="mx-open"][data-for="#qeStem"]');
@@ -102,9 +101,9 @@ try {
   await page.keyboard.press('Escape');
   await page.getByRole('button',{name:'放弃修改'}).click();
   await verifyWorkstationChat(page);
-  await page.evaluate(() => window.UI.go('settings'));
+  await go('settings');
   for (const section of ['reminders', 'shortcuts', 'sync', 'update', 'ai', 'data']) {
-    await page.locator('[data-act="set-sec"][data-s="' + section + '"]').click();
+    await openSettings(page, section);
     const slot = page.locator('#setBody [data-desktop-settings]');
     const control = slot.locator('button:not(:disabled),input:not(:disabled)').first();
     if (section === 'ai') await page.locator('details.cm-ai-preferences summary').click();
@@ -115,7 +114,12 @@ try {
     });
     assert(keptFocus, 'A workspace refresh preserves the control in ' + section);
     if (section === 'ai') assert(await page.locator('details.cm-ai-preferences').evaluate(node => node.open));
-    if (section === 'data') assert(await page.locator('#setBody .info-grid').first().innerText());
+    if (section === 'data') {
+      const summary = slot.getByRole('group', { name: '本机数据概况' });
+      assert.match(await summary.innerText(), /\d/);
+      assert(await slot.getByRole('button', { name: '导出完整备份' }).isVisible());
+      assert(await page.locator('#setBody .cm-reset-data summary').isVisible());
+    }
   }
   console.log('Verified stopping, retrying and saving AI replies, nested image/formula dismissal, keyboard roster/timetable, focus containment and restoration, draft dismissal, topic rename and deletion protection.');
 } finally {

@@ -1,4 +1,5 @@
 // Live publisher smoke test. Run after building the desktop renderer and debug worker.
+import { openPage, sidebarLink } from './fixtures/workstation-navigation.mjs';
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -25,12 +26,11 @@ async function launch(offline = false) {
     await page.locator('[data-act="w-mode"][data-m="demo"]').click();
     await page.locator('[data-act="w-go"]').click();
   }
-  const entry = page.locator('[data-act="cm-resources"]').first();
-  await entry.waitFor();
+  await sidebarLink(page, 'qbank').waitFor();
   if (offline) await page.waitForTimeout(1000);
   const scrim = page.locator('#drawerHost .mask[data-act="drawer-close"]');
   if (await scrim.isVisible()) await scrim.evaluate((el) => el.click());
-  await entry.click();
+  await openPage(page, 'resources');
   await page.getByRole("tab", { name: "教材书架" }).click();
 }
 async function showAcrossSubjects() {

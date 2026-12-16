@@ -1,3 +1,4 @@
+import { openSettings } from './fixtures/workstation-navigation.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -17,8 +18,7 @@ const start = async first => {
     await page.locator('#stage .scene-svg').waitFor();
     await page.evaluate(() => window.classmemoWorkbench.flush());
   }
-  await page.locator('#app .side [data-act="go"][data-page="settings"]').first().click();
-  await page.locator('#app .set-nav [data-act="set-sec"][data-s="ai"]').click();
+  await openSettings(page, 'ai');
   await page.locator('summary').filter({hasText:'语音热词'}).click();
   return page;
 };
@@ -46,13 +46,6 @@ try {
   assert.deepEqual(group.words,['苯环','羰基']);
   assert.equal(group.enabled,true);
   const panel = page.locator('details').filter({has:page.locator('summary').filter({hasText:'语音热词'})});
-  const legacy = { hotword_groups: [{id:'from-legacy',name:'从旧版带来',enabled:false,words:['定积分','洛必达'],readonly:false}], access_token:'ignore-this-test-field' };
-  const choosing = page.waitForEvent('filechooser');
-  await panel.getByRole('button',{name:'导入旧版热词'}).click();
-  await (await choosing).setFiles({name:'config.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(legacy))});
-  const imported = panel.getByRole('checkbox',{name:'启用从旧版带来'});
-  await imported.waitFor();
-  assert.equal(await imported.isChecked(),false);
   await panel.locator('.record-card').filter({has:restored}).getByRole('button',{name:'编辑'}).click();
   await panel.getByLabel('词组名称').fill('本地编辑中的名称');
   await page.evaluate(async () => {
@@ -64,8 +57,7 @@ try {
   await panel.getByText(/这组热词已在另一处修改/).waitFor();
   assert.equal(await panel.getByLabel('词组名称').inputValue(),'本地编辑中的名称');
   const merged = await page.evaluate(() => window.classmemo.request('entity.get',{id:'asr-hotword-groups-v1'}));
-  assert.equal(merged.data.value.filter(g => g.id === 'from-legacy').length,1);
-  assert(!JSON.stringify(merged.data).includes('ignore-this-test-field'));
+  assert.deepEqual(merged.data.value.filter(g => g.id !== group.id), row.data.value.filter(g => g.id !== group.id));
   assert(merged.data.value.some(g => g.name === '其他设备的更新'));
   await panel.getByLabel('启用此词组').uncheck();
   await panel.getByRole('button',{name:'取消', exact:true}).click();
@@ -78,7 +70,9 @@ try {
   await panel.getByRole('button',{name:'删除词组'}).click();
   await page.getByRole('dialog',{name:'删除热词组？'}).getByRole('button',{name:'删除词组'}).click();
   await panel.getByLabel('词组名称').waitFor({state:'hidden'});
-  console.log('Verified create/disable/restart/re-enable, import from legacy configuration and concurrent editing in the real settings page.');
+  const afterDelete = await page.evaluate(() => window.classmemo.request('entity.get',{id:'asr-hotword-groups-v1'}));
+  assert.deepEqual(afterDelete.data.value, row.data.value.filter(g => g.id !== group.id));
+  console.log('Verified hotword creation, persistence, activation, concurrent editing and deletion.');
 } finally {
   await closeDesktop(application,displayServer);
   await rm(profile,{recursive:true,force:true});

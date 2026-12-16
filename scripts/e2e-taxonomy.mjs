@@ -1,4 +1,5 @@
 // Opt-in live upstream smoke test. Build the desktop app and debug worker first.
+import { openPage, sidebarLink } from './fixtures/workstation-navigation.mjs';
 import assert from "node:assert/strict";
 import { mkdtemp, rm, mkdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -20,12 +21,11 @@ async function boot(offline = false) {
     await page.locator('[data-act="w-mode"][data-m="demo"]').click();
     await page.locator('[data-act="w-go"]').click();
   }
-  const entry = page.locator('[data-act="cm-resources"]').first();
-  await entry.waitFor();
+  await sidebarLink(page, 'qbank').waitFor();
   if (offline) await page.waitForTimeout(1200);
   const mask = page.locator('#drawerHost .mask[data-act="drawer-close"]');
   if (await mask.isVisible()) await mask.evaluate(el => el.click());
-  await entry.click();
+  await openPage(page, 'resources');
   await page.getByRole("button", { name: "浏览知识点与诊断练习" }).click();
 }
 const paper = async title => page.evaluate(async name =>

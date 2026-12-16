@@ -1,3 +1,4 @@
+import { openPage } from './fixtures/workstation-navigation.mjs';
 import { launchDesktop, closeDesktop } from './fixtures/desktop-session.mjs';
 import { mkdtemp, readFile, writeFile, rm, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -20,7 +21,7 @@ try {
   page.on('pageerror', (error) => errors.push(error.message));
   await page.locator('[data-act="w-mode"][data-m="demo"]').click();
   await page.locator('[data-act="w-go"]').click();
-  await page.locator('[data-act="cm-resources"]').click();
+  await openPage(page, 'resources');
   await page.getByRole('heading', { name: '学科资源中心' }).waitFor();
   await page
     .locator('.field-control')
@@ -134,12 +135,13 @@ try {
   await page.screenshot({ path: join(evidence, 'courseware-editor.png'), animations: 'disabled' });
   await page.getByRole('button', { name: '返回科目资源', exact:true }).click();
   await page.getByRole('heading', { name: '学科资源中心' }).waitFor();
-  await page.locator('#app .nav a[data-page="class"]').click();
+  await openPage(page, 'class');
   await page.locator('#classmemo-tools[data-open=false]').waitFor({ state: 'attached' });
+  await page.locator('#stage .scene-svg').waitFor();
+  await page.evaluate(() => window.classmemoWorkbench.flush());
   await page.reload();
   await page.locator('#stage .scene-svg').waitFor();
-  await page.evaluate(() => window.UI.go('timetable'));
-  await page.locator('[data-act="cm-lessons"]').click();
+  await openPage(page, 'lessons');
   await page.getByRole('tab', { name: '课程列表', exact: true }).click();
   await page
     .locator('.record-card')

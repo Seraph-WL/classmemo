@@ -376,8 +376,13 @@ try {
   assert.equal(alternate.isClosed(), true);
   await click('birthday');
   const wish = panel.locator('[name="wish"]'); await wish.fill('愿你的新一岁充满新的发现。');
-  await click('ai'); await panel.getByText('尚未配置模型，可继续编辑或导出贺卡。').waitFor();
+  await click('ai'); await panel.getByText(/可复制脱敏提示词/).waitFor();
   assert.equal(await wish.inputValue(), '愿你的新一岁充满新的发现。');
+  await wish.fill(initial.name + '，愿你和' + initial.peerName + '一同勇敢探索。');
+  await click('prompt'); await panel.getByText(/已复制提示词/).waitFor();
+  const anonymousWish = await application.evaluate(({ clipboard }) => clipboard.readText());
+  assert(anonymousWish.includes('一同勇敢探索'));
+  assert(!anonymousWish.includes(initial.name) && !anonymousWish.includes(initial.peerName));
   await close();
   await api('providers.save', { profile: { id: 'birthday-local', name: '生日测试', location: 'local', protocol: 'openai-compatible', capabilities: ['text'], defaults: ['text'], enabled: true, baseUrl: 'http://127.0.0.1:' + service.address().port + '/v1', model: 'fixture' } });
   await page.evaluate(() => window.classmemoWorkbench.refresh());

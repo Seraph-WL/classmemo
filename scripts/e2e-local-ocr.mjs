@@ -1,4 +1,5 @@
 // Live, optional model download. Uses an isolated profile and synthetic classroom material.
+import { openSettings } from './fixtures/workstation-navigation.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -26,8 +27,7 @@ try {
   const read = () => page.evaluate(id => window.classmemo.request('questions.recognize',
     { recognitionMode: 'local', attachmentId: id }), attachment.id);
   assert.equal((await read()).requiresOcrPack, true);
-  await page.locator('#app .side [data-page="settings"]').first().click();
-  await page.locator('[data-act="set-sec"][data-s="ai"]').click();
+  await openSettings(page, 'ai');
   await page.getByRole('button', { name: '下载识别包', exact: true }).click();
   const remove = page.getByRole('button', { name: '移除识别包', exact: true });
   try {

@@ -179,6 +179,12 @@ try {
   await screenshot('英语角-深色');
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await closeCorner();
+  await openCorner('英语角');
+  await dialog.getByText('用自己的英文领读').click();
+  assert.equal(await dialog.getByLabel('领读正文').inputValue(), 'Good morning!\nRead together.');
+  await dialog.getByLabel('领读正文').fill('Read this again.');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden'});
 
   await switchClass(page);
   await openCorner('图书角');
@@ -212,6 +218,8 @@ try {
   await closeCorner();
   await resize(1100, 800);
   await openCorner('英语角');
+  await dialog.getByText('用自己的英文领读').click();
+  assert.equal(await dialog.getByLabel('领读正文').inputValue(), 'Read this again.');
   await dialog.getByRole('button', { name: '我的资料', exact: true }).click();
   await dialog.locator('[data-file-detail] img').waitFor();
   await closeCorner();

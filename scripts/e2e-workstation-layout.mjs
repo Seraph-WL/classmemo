@@ -1,3 +1,4 @@
+import { openSettings, settingsSections } from './fixtures/workstation-navigation.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -79,10 +80,9 @@ try {
         results.push({ colorScheme, width, route, ...await page.evaluate(measurePage) });
       }
       await page.evaluate(() => window.UI.go('settings'));
-      const sections = page.locator('#app .set-nav [data-s]');
-      for (const section of await sections.all()) {
-        const key = await section.getAttribute('data-s');
-        await section.click();
+      assert.equal(await page.locator('#main .set-nav [data-s]').count(), 6);
+      for (const key of settingsSections) {
+        await openSettings(page, key);
         if (['shortcuts', 'update'].includes(key)) {
           await page.locator('.cm-preferences').waitFor();
           if (key === 'update') {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +7,34 @@ import { closeDesktop, launchDesktop } from './fixtures/desktop-session.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const workspaces = await mkdtemp(join(tmpdir(), 'classmemo-teachers-'));
+const offline = process.argv.includes('--offline');
 const sessions = [];
+const file = name => join(workspaces, name + '.cmteacher');
+async function fileDialogs(application, input, output) {
+  await application.evaluate(({ dialog }, { input, output }) => {
+    dialog.showSaveDialog = async () => ({ canceled: !output, filePath: output });
+    dialog.showOpenDialog = async () => ({ canceled: !input, filePaths: [input] });
+    dialog.showMessageBox = async (_window, choices) => ({ response: choices.defaultId === 0 && choices.buttons[1] === '确认导入' ? 1 : 0 });
+  }, { input: input && file(input), output: output && file(output) });
+}
+async function exportPackage(application, view, label, output) {
+  await fileDialogs(application, undefined, output);
+  const button = view.getByRole('button', { name: label, exact:true });
+  await button.click();
+  for (let i = 0; i < 100; i++) {
+    const content = await readFile(file(output), 'utf8').catch(() => '');
+    if (content) {
+      for (const marker of [text, privateNote, feedback, '林安', '张敏', '陈燕']) assert(!content.includes(marker));
+      return;
+    }
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  throw Error('Missing exported ' + label);
+}
+async function importPackage(application, view, input, output) {
+  await fileDialogs(application, input, output);
+  await view.getByRole('button', { name:'导入协作包', exact:true }).click();
+}
 const errors = [];
 const term = '协作测试学期';
 const text = '今天主动向同桌解释了第二种解法';
@@ -50,7 +77,7 @@ const connections = async page => {
 const closePanel = view => view.getByRole('button', { name: '关闭面板' }).click();
 
 try {
-  const { page: host, cid: hostClass } = await teacher('host', '张敏', '语文');
+  const { page: host, cid: hostClass, application: hostApplication } = await teacher('host', '张敏', '语文');
   const { page: sender, cid: localClass, application: senderApplication } = await teacher('sender', '陈燕', '数学');
   assert.notEqual(hostClass, localClass);
 
@@ -61,6 +88,7 @@ try {
   await issue.getByLabel('任教学科').fill('数学');
   assert.equal(await issue.getByLabel('任教学期').inputValue(), term);
   await issue.getByLabel('授权截止日期').fill(expiry);
+  if (offline) await issue.getByLabel('仅通过文件协作').check();
   await issue.getByRole('button', { name: '生成一次性邀请' }).click();
   await issue.getByLabel('一次性邀请码').waitFor();
   const code = await issue.getByLabel('一次性邀请码').inputValue();
@@ -75,6 +103,12 @@ try {
   await joinPanel.getByRole('button', { name: '核对邀请' }).click();
   await joinPanel.getByText('陈燕 · 数学').waitFor();
   await joinPanel.getByRole('button', { name: '确认绑定班级' }).click();
+  if (offline) {
+    await exportPackage(senderApplication, joinPanel, '导出绑定申请', 'request');
+    await importPackage(hostApplication, host, 'request', 'connected');
+    await host.getByText(/请把回执私下交给任课老师导入/).waitFor();
+    await importPackage(senderApplication, joinPanel, 'connected');
+  }
   await joinPanel.getByText('已连接', { exact: true }).waitFor();
   await closePanel(joinPanel);
 
@@ -101,6 +135,14 @@ try {
   await sharing.getByLabel('分享目的').selectOption('follow');
   await sharing.getByLabel('希望班主任跟进什么（选填）').fill('请在下次小组活动中再观察一次。');
   await sharing.getByRole('button', { name: '确认发送给 张敏' }).click();
+  if (offline) {
+    await sharing.getByText('待发送', { exact:true }).waitFor();
+    await exportPackage(senderApplication, sharing, '导出观察包', 'observation');
+    await sharing.getByText('已导出，待回执', {exact:true}).waitFor();
+    await importPackage(hostApplication, host, 'observation', 'delivered');
+    await host.getByRole('button', { name: new RegExp(text) }).waitFor();
+    await importPackage(senderApplication, sharing, 'delivered');
+  }
   await sharing.getByText('已送达', { exact: true }).waitFor();
   await closePanel(sharing);
 
@@ -120,6 +162,7 @@ try {
   await detail.getByRole('button', { name: '提交反馈' }).click();
   await detail.getByText(feedback).waitFor();
   todos = await hostTodos(); assert.equal(todos.length, 1); assert.equal(todos[0].data.done, true);
+  if (offline) await exportPackage(hostApplication, detail, '导出回执', 'reply');
   await closePanel(detail);
   await host.getByRole('tab', { name: '已处理' }).click();
   await host.getByRole('button', { name: new RegExp(text) }).waitFor();
@@ -129,15 +172,31 @@ try {
   await entry.locator('[data-act="modal-close"]').click();
   await sender.locator('#stage .seat[data-sid="sender-s1"]').hover();
   await sender.locator('#hcard.on [data-act="open-stu"]').click();
+  await sender.locator('#drawerHost [data-tab="records"]').click();
+  const feed = sender.getByRole('region', { name: '成长时间线' });
+  await feed.getByRole('button', { name: '协作', exact: true }).click();
+  await feed.getByText(text, { exact: true }).waitFor();
+  assert(!(await feed.innerText()).includes(privateNote));
+  await feed.getByRole('button', { name: '查看协作' }).click();
+  await sharing.getByText(text, { exact: true }).waitFor();
+  assert(!(await sharing.innerText()).includes(privateNote));
+  await closePanel(sharing);
   await sender.locator('#drawerHost [data-tab="points"]').click();
   await sender.locator('#drawerHost .cm-profile-history').getByRole('button', { name: '分享给班主任' }).click();
-  await sharing.getByRole('button', { name: '刷新送达与反馈' }).click();
+  if (offline) await importPackage(senderApplication, sharing, 'reply');
+  else await sharing.getByRole('button', { name: '刷新送达与反馈' }).click();
   await sharing.getByText(feedback).waitFor();
   assert.equal(await sharing.getByRole('button', { name: /确认发送给/ }).count(), 0);
   await sharing.getByRole('button', { name: '标记作废' }).click();
   const withdraw = sender.getByRole('dialog', { name: '将已送达的观察标记作废？' });
   await withdraw.getByText(/已阅读或导出/).waitFor();
   await withdraw.getByRole('button', { name: '标记作废' }).click();
+  if (offline) {
+    await exportPackage(senderApplication, sharing, '导出作废包', 'withdraw');
+    await importPackage(hostApplication, host, 'withdraw', 'withdrawn');
+    await host.getByRole('button', { name: /已作废的课堂观察/ }).waitFor();
+    await importPackage(senderApplication, sharing, 'withdrawn');
+  }
   await sharing.getByText('已作废', { exact: true }).waitFor();
   await host.getByRole('button', { name: '刷新', exact: true }).click();
   const invalid = host.getByRole('button', { name: /已作废的课堂观察/ });
@@ -145,6 +204,18 @@ try {
   const shell = host.getByRole('dialog', { name: '已作废的课堂观察' });
   assert(!(await shell.innerText()).includes(text)); assert(!(await shell.innerText()).includes(feedback));
   assert.equal(await shell.getByRole('button', { name: '转为待办' }).count(), 0);
+  await closePanel(shell);
+  await host.locator('#app .nav [data-page="class"]').click();
+  await host.locator('#stage .seat[data-sid="host-s1"]').hover();
+  await host.locator('#hcard.on [data-act="open-stu"]').click();
+  await host.locator('#drawerHost [data-tab="records"]').click();
+  const received = host.getByRole('region', { name: '成长时间线' });
+  await received.getByRole('button', { name: '协作', exact: true }).click();
+  await received.getByText('协作 · 已作废', { exact: true }).waitFor();
+  assert(!(await received.innerText()).includes(text));
+  assert(!(await received.innerText()).includes(feedback));
+  await received.getByRole('button', { name: '查看协作' }).click();
+  await shell.waitFor();
   const event = await sender.evaluate(async () => {
     const rows = await window.classmemo.request('entity.list', { kind: 'event' });
     return rows.items.find(row => row.data.studentId === 'sender-s1');
@@ -154,7 +225,7 @@ try {
   const frames = await projector.evaluate(() => JSON.stringify(window.observedFrames));
   for (const marker of [text, privateNote, feedback, '请在下次小组活动中再观察一次。']) assert(!frames.includes(marker));
   assert.deepEqual(errors, []);
-  console.log('Two isolated teacher workspaces passed invitation, preview, send, follow-up, and source feedback.');
+  console.log('Two isolated teacher workspaces passed invitation, preview, send, follow-up, and source feedback.', offline ? 'Offline files' : 'LAN');
 } finally {
   for (const session of sessions.reverse()) await closeDesktop(session.application, session.displayServer);
   await rm(workspaces, { recursive: true, force: true });

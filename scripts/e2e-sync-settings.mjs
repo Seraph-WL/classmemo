@@ -1,3 +1,4 @@
+import { openSettings } from './fixtures/workstation-navigation.mjs';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
@@ -41,8 +42,7 @@ try {
   await page.locator('#stage .scene-svg').waitFor();
   await page.evaluate(() => window.classmemoWorkbench.flush());
   const note = await rpc('entity.put', {kind:'todo', data:{content:'带回练习册', done:false}});
-  await page.locator('#app .side [data-page="settings"]').first().click();
-  await page.locator('[data-act="set-sec"][data-s="sync"]').click();
+  await openSettings(page, 'sync');
   const enabled = page.getByRole('checkbox', {name:'启用多设备同步'});
   await enabled.waitFor();
   assert.equal(await page.getByLabel('远端地址').count(), 0);

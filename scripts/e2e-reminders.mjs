@@ -1,5 +1,6 @@
 // Exercise the real packaged settings, scheduler, SQLite, and notification click route.
 // Capture OS delivery and settings launches so the suite leaves the user's notification settings alone.
+import { openSettings } from './fixtures/workstation-navigation.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -31,9 +32,8 @@ async function launch() {
   page = await app.firstWindow();
   page.setDefaultTimeout(12000);
 }
-async function openSettings() {
-  await page.evaluate(() => window.UI.go('settings'));
-  await page.locator('[data-act="set-sec"][data-s="reminders"]').click();
+async function openReminderPreferences() {
+  await openSettings(page, 'reminders');
   await page.getByRole('checkbox', { name: '待办到期提醒' }).waitFor();
 }
 async function waitForNotice(title) {
@@ -50,7 +50,7 @@ try {
   await page.locator('[data-act="w-go"]').click();
   await page.locator('#stage .scene-svg').waitFor();
   await page.evaluate(() => window.classmemoWorkbench.flush());
-  await openSettings();
+  await openReminderPreferences();
   if (!(await page.evaluate(() => window.classmemo.getReminders())).supported) {
     assert(await page.getByText('此设备当前无法使用系统通知。').isVisible());
     console.log('System notification support is unavailable on this OS. Disabled settings verified.');
@@ -125,7 +125,7 @@ try {
     await closeDesktop(app, display); app = undefined; display = undefined;
     await launch();
     await page.locator('#stage .scene-svg').waitFor();
-    await openSettings();
+    await openReminderPreferences();
     assert(await page.getByRole('checkbox', { name: '课前提醒' }).isChecked());
     await app.evaluate(({ powerMonitor }) => powerMonitor.emit('resume'));
     const state = await page.evaluate(() => window.classmemo.getReminders());

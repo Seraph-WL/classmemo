@@ -82,7 +82,6 @@ try {
   });
   assert.deepEqual(saved, { teacher:{name:'沈老师',gender:'M',subject:'物理'}, stage:'高中', grade:'高二',
     classNames:['高二甲班','高二乙班'], homeroom:'高二乙班' });
-  const portable = await page.evaluate(() => JSON.stringify(window.S));
   await close(); await open('teacher'); await classroom();
   assert.equal(await page.locator('#welcome').count(),0);
   assert.equal(await api('entity.list',{kind:'class'}).then(result=>result.total),2);
@@ -95,20 +94,25 @@ try {
   await button('体验示例').click(); await button('进入示例工作台').click(); await classroom();
   assert.equal((await api('entity.list',{kind:'student'})).total,134);
   await close(); await open('restore');
-  const chooser = page.waitForEvent('filechooser');
-  await button('恢复 JSON 备份').focus(); await page.keyboard.press('Enter');
-  await (await chooser).setFiles({name:'教师工作台.json',mimeType:'application/json',buffer:Buffer.from(portable)});
-  const modal = page.locator('#modalHost .modal');
-  await modal.getByText('从备份恢复',{exact:true}).waitFor();
-  assert.equal(await modal.getByRole('button',{name:'取消'}).evaluate(node => node === document.activeElement), true);
-  await page.keyboard.press('Escape');
-  assert.equal(await button('恢复 JSON 备份').evaluate(node => node === document.activeElement), true);
+  await button('恢复完整备份').waitFor();
+  assert.equal(await page.locator('#welcome input[type=file]').count(), 0);
+  await app.evaluate(({ dialog }) => {
+    globalThis.restorePickers = [];
+    dialog.showOpenDialog = async (_window, options) => {
+      globalThis.restorePickers.push(options.properties);
+      return { canceled: true, filePaths: [] };
+    };
+  });
+  await page.getByLabel('任教班级').fill('初一（2）班');
+  await button('恢复完整备份').focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.id === 'wRestoreFull' && !document.activeElement.disabled);
+  const pickers = await app.evaluate(() => globalThis.restorePickers);
+  assert.equal(pickers.length, 1);
+  assert(pickers[0].includes('openDirectory'));
+  assert.equal(await page.getByLabel('任教班级').inputValue(), '初一（2）班');
   assert.equal(await api('entity.list',{kind:'class'}).then(result=>result.total),0);
-  await page.locator('#wBackup').setInputFiles({name:'教师工作台.json',mimeType:'application/json',buffer:Buffer.from(portable)});
-  await modal.getByRole('button',{name:'恢复',exact:true}).click(); await classroom();
-  assert.equal((await api('entity.list',{kind:'class'})).total,2);
-  assert.equal(await page.evaluate(()=>window.S.settings.teacher.name),'沈老师');
-  console.log('PASS actual welcome layouts, keyboard, inference and override, teacher role, later homeroom, persisted classes, opt-in sample and portable backup restore.', evidence);
+  console.log('PASS actual welcome layouts, keyboard, inference and override, teacher role, later homeroom, persisted classes, opt-in sample and cancellation of full restore.', evidence);
 } finally {
   await close(); await rm(folder, {recursive:true,force:true});
 }

@@ -1,4 +1,5 @@
 // Extract one question across two PDF pages and a separate answer image, without OCR.
+import { openPage } from './fixtures/workstation-navigation.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -53,7 +54,7 @@ try {
   await page.locator('#wSub').fill('数学');
   await page.locator('#wClass').fill('七一班');
   await page.locator('[data-act="w-go"]').click();
-  await page.locator('[data-act="cm-resources"]').first().click();
+  await openPage(page, 'resources');
   await page.getByRole('tab', { name: '本地资料' }).click();
   await click('导入整卷与答案');
   await choose(pdf); await click('选择试卷正文');

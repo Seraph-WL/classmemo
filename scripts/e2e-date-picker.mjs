@@ -1,3 +1,4 @@
+import { openPage } from './fixtures/workstation-navigation.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -73,7 +74,7 @@ try {
 
   await size(720, 660);
   await page.emulateMedia({colorScheme: 'dark'});
-  await page.locator('#app .side').getByRole('link', {name: '待办与跟进', exact: true}).click();
+  await openPage(page, 'todos');
   await page.getByRole('button', {name: '添加待办', exact: true}).click();
   const editor = page.getByRole('dialog', {name: '添加待办', exact: true});
   const notes = editor.getByRole('textbox', {name: '跟进内容'});

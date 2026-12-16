@@ -1,4 +1,5 @@
 // Exercise the actual desktop sidebar with a separate Electron profile and scratch classroom.
+import { openPage } from './fixtures/workstation-navigation.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -125,7 +126,7 @@ async function verifyDailyRail() {
   await verifyTwoColumns('today', true);
   await side.locator('[data-page="students"]').click();
   await verifyTwoColumns('students');
-  await side.getByRole('link', {name:'科目资源', exact:true}).click();
+  await openPage(page, 'resources');
   await verifyTwoColumns('resources', true);
   await side.locator('[data-page="homework"]').click();
   await verifyTwoColumns('homework');
@@ -135,7 +136,7 @@ async function verifyDailyRail() {
   assert.equal(await overview(true).getAttribute('aria-expanded'), 'true');
   assert.equal((await visibleBox(stage)).width, stageWidth);
   await overview(true).click();
-  await side.getByRole('link', {name:'待办与跟进', exact:true}).click();
+  await openPage(page, 'todos');
   await verifyTwoColumns('todos', true);
   await side.locator('[data-page="class"]').click();
   assert.equal(await overview(false).getAttribute('aria-expanded'), 'false');
@@ -234,7 +235,7 @@ try {
   await toggle('展开导航栏'); await widthIs(228,'narrow manual expand'); await labelsVisible(true);
   await separator.focus(); await page.keyboard.press('End'); await widthIs(228,'narrow maximum retains 480px');
   assert.equal((await visibleBox(page.locator('#main'))).width, 480);
-  await side.getByRole('link',{name:'成绩录入',exact:true}).click();
+  await openPage(page, 'scores');
   await verifyTwoColumns('scores');
   assert.equal(await separator.getAttribute('aria-valuemax'), '270', 'only the classroom reserves its overview strip');
   const cell=page.locator('input.sc-in').first(); await cell.fill('74');

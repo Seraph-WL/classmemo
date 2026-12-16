@@ -1,3 +1,4 @@
+import { openPage, openSettings, settingsGroup, sidebarDestinations } from './fixtures/workstation-navigation.mjs';
 import JSZip from "jszip";
 import { pinyin } from "pinyin-pro";
 import { launchDesktop, closeDesktop } from './fixtures/desktop-session.mjs';
@@ -48,7 +49,13 @@ try {
       let result;
       if (prompt.includes('E2E原工作台对话')) { genericRequests++; result = '本地模型已接入原工作台。'; }
       else if (prompt.includes('逐步解释这道题')) result = '先观察等号两边的数量，再逐步计算并验算。';
-      else if (prompt.includes('observations')) result = { observations: [{ candidateName: fixtureStudentName, studentId: fixtureStudentId, summary: '主动解释分数比较的方法', tags: ['课堂参与'], sentiment: 'positive', todos: ['下次课跟进应用题思路'] }] };
+      else if (prompt.includes('observations')) {
+        const original = JSON.parse(input.messages[1].content).originalRecord;
+        assert(!prompt.includes(fixtureStudentName));
+        const candidateName = original.split('今天')[0];
+        assert.match(candidateName, /^【CM[^】]+】$/);
+        result = { observations: [{ candidateName, studentId: 'ignored-model-id', summary: '主动解释分数比较的方法', tags: ['课堂参与'], sentiment: 'positive', todos: ['下次课跟进应用题思路'] }] };
+      }
       else {
         if (prompt.includes('data:image/png;base64,')) visionRequests++;
         result = { questions: [{ stem: '计算 $2+3$。', type: 'short', answer: '5', knowledgePoints: ['加法'], difficulty: 'easy' }] };
@@ -72,8 +79,7 @@ try {
   assert(visible, 'the real BrowserWindow must be shown before UI capture');
   await page.evaluate(() => new Promise(resolveFrame => requestAnimationFrame(() => requestAnimationFrame(resolveFrame))));
   const api = (method, params = {}) => page.evaluate(({ method, params }) => window.classmemo.request(method, params), { method, params });
-  const go = name => page.locator('#app .nav a[data-page="' + name + '"]').click();
-  const primary = label => page.locator('#app .side').getByRole('link', { name: label, exact: true });
+  const go = name => openPage(page, name);
   const flush = () => page.evaluate(() => window.classmemoWorkbench.flush());
   await page.locator('#welcome').waitFor();
   assert.doesNotMatch(await page.locator('#welcome').innerText(), oldByline);
@@ -91,7 +97,8 @@ try {
   assert.equal((await api('entity.list', { kind: 'class' })).total, 3);
   assert.equal((await api('entity.list', { kind: 'student' })).total, 134);
   assert((await api('entity.list', { kind: 'workstation' })).total > 0, 'original extra workflows are stored per entity');
-  assert.equal(await page.evaluate(() => localStorage.getItem(window.STORE_KEY)), null, 'business state never falls back to localStorage');
+  assert.equal(await page.evaluate(() => localStorage.getItem('bzr-workbench-v2')), null, 'business state never falls back to localStorage');
+  assert.equal(await page.evaluate(() => !!(window.UI.act.backup || window.UI.chg.restore || window.migrate)), false);
   const selected = await page.evaluate(() => ({ classId: window.curCls().id, className: window.curCls().name, student: window.curCls().students[0], second: window.curCls().students[1] }));
   fixtureStudentId = selected.student.id; fixtureStudentName = selected.student.name;
   assert.equal((await api('entity.get', { id: fixtureStudentId })).data.name, fixtureStudentName);
@@ -128,9 +135,9 @@ try {
   await page.locator('#drawerHost .drawer').waitFor();
   await screenshot('workstation-student-profile.png');
   assert.equal(await page.locator('#drawerHost [data-act="cm-record-new"]').count(), 1, 'student record entry is attached to original profile');
-  await page.getByRole('button', { name: '观察与跟进' }).click();
-  const profile = page.getByRole('dialog', {name: fixtureStudentName + ' · 学生档案'});
-  await profile.getByRole('button', {name: '关闭面板', exact: true}).first().click();
+  await page.getByRole('button', { name: '成长与观察' }).click();
+  await page.locator('#drawerHost').getByRole('region', {name:'成长时间线'}).waitFor();
+  assert.equal(await page.getByRole('dialog', {name:/学生档案/}).count(), 1);
   await page.locator('#drawerHost .dr-tools [data-act="drawer-close"]').click();
   await page.getByRole('button', { name: '考勤', exact: true }).click();
   const statusOf = () => page.evaluate(sid => window.attOf(window.Cls.attDate)[sid], fixtureStudentId);
@@ -196,21 +203,22 @@ try {
   await rail.getByRole('button', { name: '查看全部待办' }).click();
   await completeRailTask.waitFor();
   await go('class');
+  assert.deepEqual(await page.locator('#app .side [data-destination]').evaluateAll(links => links.map(a => a.dataset.destination)), sidebarDestinations);
   for (const destination of ['timetable', 'progress', 'homework', 'scores', 'analysis', 'qbank', 'qpaper', 'qmark', 'qwrong', 'students', 'ai', 'settings', 'class']) {
-    await page.locator(`#app .nav a[data-page="${destination}"]`).click();
+    await go(destination);
     await page.waitForFunction(destination => window.UI.page === destination && document.getElementById('main').innerHTML.length > 100, destination);
   }
   console.log('E2E: all thirteen original workbench pages render in Electron');
   await api('providers.save', { profile: { id: 'local-protocol-fixture', name: '本地协议验收服务', location: 'local', protocol: 'openai-compatible', capabilities: ['text', 'vision'], defaults: ['text', 'vision'], enabled: true, baseUrl: `http://127.0.0.1:${service.address().port}/v1`, model: 'protocol-fixture' } });
   await page.evaluate(() => window.classmemoWorkbench.refresh());
-  await page.locator('#app .nav a[data-page="ai"]').click();
+  await go('ai');
   await page.locator('#aiInput').fill('E2E原工作台对话：请确认模型连接。');
   await page.locator('[data-act="ai-send"]').click();
   await page.getByText('本地模型已接入原工作台。', { exact: false }).first().waitFor();
   await flush();
   assert.equal(genericRequests, 1, 'original chat calls the configured Rust provider');
   await screenshot('workstation-ai-assistant.png');
-  await page.locator('#app .nav [data-act="cm-records"]').click();
+  await go('records');
   await page.getByRole('heading', { name: '课堂记录', exact: true }).waitFor();
   assert.equal(await page.locator('#main').evaluate(node => node.inert), true);
   assert.equal(await page.locator('#app .side').evaluate(node => !!node.closest('[inert]')), false);
@@ -221,11 +229,11 @@ try {
   const ink = await page.locator('#app').evaluate(node => getComputedStyle(node).color);
   assert.equal(await page.getByRole('button', { name: '新建文字记录', exact: true }).evaluate(node => getComputedStyle(node).backgroundColor), ink);
   assert.equal(await page.locator('.classmemo-tools-content h1').evaluate(node => getComputedStyle(node).color), ink);
-  const destinations = [['待办与跟进', '待办与跟进'], ['今日工作台', '今日工作台'], ['课堂记录', '课堂记录']];
+  const destinations = [['todos', '待办与跟进'], ['today', '今日工作台'], ['records', '课堂记录']];
   assert.equal(await page.locator('.classmemo-tools-nav').count(), 0);
   assert(await page.locator('#app .side a[data-act="cm-today"] svg path').count());
-  for (const [label, heading] of destinations) {
-    await primary(label).click();
+  for (const [id, heading] of destinations) {
+    await go(id);
     await page.getByRole('heading', { name: heading, exact: true }).waitFor();
   }
   console.log('E2E: supplementary navigation has no second classroom, roster, gradebook or paper builder');
@@ -249,7 +257,7 @@ try {
   await page.getByRole('button', { name: '关闭', exact: true }).click();
   console.log('E2E: teacher confirmation preserved raw text and linked student events/todos');
   await screenshot('workstation-records-tools.png');
-  await primary('待办与跟进').click();
+  await go('todos');
   await todoClassFilter.selectOption(selected.classId);
   await page.getByRole('button', { name: '完成：下次课跟进应用题思路', exact: true }).click();
   await page.getByRole('tab', { name: '已完成', exact: true }).click();
@@ -265,7 +273,7 @@ try {
     return bounds;
   });
   await page.waitForFunction(() => window.innerWidth <= 1024);
-  await primary('今日工作台').click();
+  await go('today');
   await page.getByRole('heading', { name: '今日工作台', exact: true }).waitFor();
   for (const width of [1024, 810, 720]) {
     await application.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0].setSize(w, 700), width);
@@ -310,7 +318,7 @@ try {
   assert.equal(await workspaceSearch.getByText('工作台扩展', {exact:true}).count(), 0);
   await page.keyboard.press('Escape');
   await workspaceSearch.waitFor({state:'hidden'});
-  await primary('今日工作台').click();
+  await go('today');
   await application.evaluate(({ BrowserWindow }, bounds) => BrowserWindow.getAllWindows()[0].setBounds(bounds), originalBounds);
 
   // Create a dated lesson so the cross-class handoff also runs on weekends.
@@ -322,13 +330,13 @@ try {
     return { classId: c.id, label: p.name + '，进入' + c.name + '课堂' };
   });
   await flush();
-  await primary('今日工作台').click();
+  await go('today');
   await page.getByRole('button', {name:course.label, exact:true}).click();
   await page.waitForFunction(cid => !document.getElementById('app').dataset.workspacePage && window.S.settings.cur === cid, course.classId);
   assert.equal(await page.locator('#rail .rail-date').count(), 0);
   assert.equal(await page.evaluate(() => window.Cls.mode), 'daily', 'selecting a dated lesson enters teaching mode');
   await page.locator('#stage .scene-svg').waitFor();
-  await page.locator('#app .nav [data-act="cm-today"]').click();
+  await go('today');
   await page.getByRole('button', { name: '查看课表', exact: true }).click();
   await page.locator('#main .page-title').filter({ hasText: '课表' }).waitFor();
   await page.getByRole('button', { name: '按日备课', exact: true }).click();
@@ -336,19 +344,30 @@ try {
   await page.getByRole('button', { name: '返回工作台', exact: true }).click();
   await go('scores');
   const exam = await page.evaluate(() => window.examById(window.Sc.exam).name);
-  await page.getByRole('button', { name: '成绩评语与错题' }).click();
-  await page.getByRole('dialog', { name: exam, exact: true }).getByRole('button', { name: '关闭', exact: true }).click();
+  const feedback = page.locator('#scGrid [data-exam-feedback]');
+  const openFeedback = async title => {
+    await page.locator('#scGrid [data-exam-tab="feedback"]').click();
+    await feedback.waitFor();
+    assert.equal(await feedback.getAttribute('aria-label'), title + ' · 评语与错题');
+    assert.equal(await page.getByRole('dialog').count(), 0);
+  };
+  const returnToEntry = async () => {
+    await page.locator('#scGrid [data-exam-tab="entry"]').click();
+    await feedback.waitFor({ state: 'detached' });
+  };
+  await openFeedback(exam);
+  await returnToEntry();
   await go('settings');
-  await page.locator('[data-act="set-sec"][data-s="data"]').click();
+  await openSettings(page, 'data');
   assert.equal(await page.getByRole('dialog').count(), 0);
   await page.getByText('回收站', {exact: true}).last().waitFor();
-  await page.locator('[data-act="set-sec"][data-s="shortcuts"]').click();
+  await openSettings(page, 'shortcuts');
   await page.getByRole('button', { name: '修改打开课堂记录快捷键' }).waitFor();
   await page.getByRole('button', { name: '修改打开课堂记录快捷键' }).click();
   await page.keyboard.press('Alt+Shift+F8');
   await page.waitForFunction(async () => (await window.classmemo.getShortcuts()).records.accelerator === 'Alt+Shift+F8');
   await page.getByRole('button', { name: '恢复默认' }).first().click();
-  await page.locator('[data-act="set-sec"][data-s="sync"]').click();
+  await openSettings(page, 'sync');
   await page.getByRole('checkbox', {name:'启用多设备同步'}).check();
   const endpoint = page.getByLabel('远端地址', {exact:true});
   await endpoint.fill('https://example.test/classroom');
@@ -356,8 +375,9 @@ try {
   const leaveSettings = page.getByRole('dialog', {name:'还有未保存的设置'});
   await leaveSettings.getByRole('button', {name:'继续编辑'}).click();
   assert.equal(await endpoint.inputValue(), 'https://example.test/classroom');
-  await page.locator('[data-act="set-sec"][data-s="about"]').click();
+  await settingsGroup(page, 'about').click();
   await leaveSettings.getByRole('button', {name:'放弃修改并离开'}).click();
+  await openSettings(page, 'about');
   const about = page.locator('#setBody');
   await about.getByRole('heading', {name:'ClassMemo', exact:true}).waitFor();
   await about.getByText('桌面版 ' + desktopVersion, {exact:true}).waitFor();
@@ -451,13 +471,14 @@ try {
   const score = await api('entity.put', {kind:'score', data:{assessmentId:assessment.id, studentId:fixtureStudentId, classId:selected.classId, score:6, maxScore:10, reviewed:true}});
   await page.evaluate(() => window.classmemoWorkbench.refresh());
   await page.locator('[data-act="exam-pick"][data-id="' + assessment.id + '"]').click();
-  await page.getByRole('button', {name:'成绩评语与错题'}).click();
-  await page.getByRole('button', {name:'编辑评语与错题'}).click();
+  await openFeedback(assessment.data.title);
+  await feedback.getByRole('button', {name:'编辑评语与错题'}).click();
   await page.locator('.question-pick input').check();
   await page.getByLabel('教师评语', {exact:true}).fill('留意进位');
   assert(await page.getByLabel('得分', {exact:true}).evaluate(input => input.readOnly));
   await page.getByRole('button', {name:'保存评语与错题'}).click();
-  await page.getByRole('dialog', {name:assessment.data.title, exact:true}).getByRole('button', {name:'关闭', exact:true}).click();
+  await feedback.getByText('留意进位', { exact: true }).waitFor();
+  await returnToEntry();
   const updatedScore = await api('entity.get', {id:score.id});
   assert.equal(updatedScore.data.score, 6);
   assert.equal(updatedScore.data.comment, '留意进位');
@@ -482,15 +503,14 @@ try {
   await flush();
   await go('scores');
   await page.locator('[data-act="exam-pick"][data-id="' + assessment.id + '"]').click();
-  await page.getByRole('button', {name:'成绩评语与错题'}).click();
-  const feedback = page.getByRole('dialog', {name:assessment.data.title, exact:true});
+  await openFeedback(assessment.data.title);
   await feedback.getByRole('cell', {name:'1 道', exact:true}).waitFor();
   await feedback.getByRole('button', {name:'编辑评语与错题'}).click();
   await page.getByText('批改已判错', {exact:true}).waitFor();
   await page.locator('.question-pick input').check();
   await page.getByRole('button', {name:'保存评语与错题'}).click();
   await feedback.getByRole('cell', {name:'1 道', exact:true}).waitFor();
-  await feedback.getByRole('button', {name:'关闭', exact:true}).click();
+  await returnToEntry();
   await go('qwrong');
   assert.equal(await manual.count(), 0, 'a graded wrong is already listed by the workbench');
   assert(await page.evaluate(({paperId, sid}) => window.qStats({pid:paperId}).stus.find(s => s.sid === sid).wrong.length === 1, {paperId:paper.id, sid:fixtureStudentId}));
@@ -502,7 +522,7 @@ try {
   await page.getByRole('button', {name:'AI 讲解这道题'}).click();
   await page.getByText('先观察等号两边的数量，再逐步计算并验算。', {exact:true}).waitFor();
   await page.waitForFunction(() => !window.AIP.busy);
-  await page.locator('#app .nav a[data-page="class"]').click();
+  await go('class');
   await flush();
   await page.reload();
   await page.locator('#stage .scene-svg').waitFor();
