@@ -1,4 +1,4 @@
-dialog.cm-science {width:860px}
+dialog.cm-tool-dialog.cm-science {width:860px}
 .cm-science .science-options {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .cm-science .science-options .inp {width:auto;max-width:100%;min-width:0;padding:6px 10px;min-height:var(--control-height);background:var(--control-surface);color:var(--ink);border:1px solid var(--control-stroke);border-radius:var(--control-radius);font:inherit}
 .cm-science .science-options select.inp {padding-right:30px}

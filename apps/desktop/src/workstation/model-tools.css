@@ -25,7 +25,7 @@ dialog.cm-tool-dialog {
 .cm-tool-dialog button.cm-primary { background:var(--ink); color:var(--panel); }
 .cm-tool-dialog footer { margin-top:20px; }
 .cm-tool-dialog code { margin-right:auto; font-size:12px; color:var(--ink2); }
-dialog.cm-mask { width:920px; }
+dialog.cm-tool-dialog.cm-mask { width:920px; }
 .cm-mask strong { color:var(--ink); font-size:17px; }
 .cm-mask-stage { margin:12px 0; display:grid; place-items:center; height:min(65dvh,700px); background:var(--bg); border-radius:var(--control-radius); }
 .cm-mask canvas { max-width:100%; max-height:min(65dvh,700px); min-width:0; touch-action:none; cursor:crosshair; }

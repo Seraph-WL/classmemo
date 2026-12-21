@@ -48,6 +48,15 @@ try {
   assert.equal((await paper()).data.items[0].question.stem,'原始试题');
   await b('双向细目表').click();
   const sheet=page.getByRole('dialog',{name:'双向细目表'});
+  await sheet.waitFor({state:'visible'});
+  for (const size of [[1440,900],[900,720]]) {
+    await win.evaluate((w,size)=>w.setContentSize(...size),size);
+    await page.waitForFunction(([w,h])=>innerWidth===w && innerHeight===h,size);
+    const box=await sheet.boundingBox();
+    console.log(`双向细目表 ${size.join('×')} · 弹窗 ${box.width}px`);
+    assert(box.width>=720,`双向细目表宽度 ${box.width}px < 720px`);
+    assert(box.x>=20 && box.x+box.width<=size[0]-20,'双向细目表应保留两侧各 20px 的视口边距');
+  }
   await sheet.getByText('复制到 Excel').click();
   await sheet.getByText('已复制，可直接粘贴到表格。').waitFor();
   const text = await application.evaluate(({clipboard})=>clipboard.readText());

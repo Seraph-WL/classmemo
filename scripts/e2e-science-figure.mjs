@@ -45,6 +45,16 @@ try {
   await dialog.locator('summary').click();
   const input=dialog.getByLabel('绘图 JSON');
   assert.match(await input.inputValue(),/sin\(x\)/);
+  await input.waitFor({state:'visible'});
+  for (const size of [[1440,900],[900,720]]) {
+    await browserWindow.evaluate((w,size)=>w.setContentSize(...size),size);
+    await page.waitForFunction(([w,h])=>innerWidth===w && innerHeight===h,size);
+    const box=await dialog.boundingBox(), editor=await input.boundingBox();
+    console.log(`数理化作图 ${size.join('×')} · 弹窗 ${box.width}px · 绘图 JSON ${editor.width}px`);
+    assert(box.width>=720,`数理化作图宽度 ${box.width}px < 720px`);
+    assert(editor.width>=300,`绘图 JSON 宽度 ${editor.width}px < 300px`);
+    assert(box.x>=20 && box.x+box.width<=size[0]-20,'数理化作图应保留两侧各 20px 的视口边距');
+  }
   await input.fill('{"objects":[{"kind":"point","at":[0,0],"onclick":"forbidden"}]}');
   assert(await dialog.locator('[data-apply]').isDisabled());
   assert.match(await dialog.getByRole('status').innerText(),/越权属性/);

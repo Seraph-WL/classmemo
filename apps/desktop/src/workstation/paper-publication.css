@@ -1,4 +1,4 @@
-dialog.cm-blueprint { width:760px; }
+dialog.cm-tool-dialog.cm-blueprint { width:760px; }
 .cm-blueprint .cm-grid-scroll { margin:14px 0; max-height:52vh; overflow:auto; border:1px solid var(--line); border-radius:var(--control-radius); }
 .cm-blueprint table { width:100%; font-variant-numeric:tabular-nums; border-spacing:0; font-size:13px; }
 .cm-blueprint :is(th,td) { padding:9px; text-align:right; overflow-wrap:anywhere; }
