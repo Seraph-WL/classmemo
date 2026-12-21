@@ -16,7 +16,7 @@ use uuid::Uuid;
 const DB: &str = "classmemo.sqlite";
 const BACKUP_VERSION: u64 = 1;
 const RESET_SYNC: &str = "PRAGMA secure_delete=ON;
-    DELETE FROM meta WHERE key IN ('device_id','last_synced_at','sync_delivery_namespace');
+    DELETE FROM meta WHERE key IN ('device_id','last_synced_at','sync_delivery_namespace','model_token_usage');
     UPDATE changes SET uploaded=0;
     UPDATE attachments SET uploaded=0;";
 
@@ -46,12 +46,22 @@ fn copy_attachments(c: &Connection, src: &Path, dest: &Path) -> Result<usize> {
     );
     // A sync without blobs may have delivered the record before its attachment
     // metadata. A matching manifest count alone cannot detect this situation.
+    // Lesson slides and frozen paper questions may be the only remaining
+    // references to a figure after the teacher edits the original bank item.
     let missing = c.prepare(
         "WITH refs(id) AS (
             SELECT f.value FROM entities e, json_each(e.data,'$.attachmentId') f
             UNION ALL SELECT f.value FROM entities e, json_each(e.data,'$.attachmentIds') f
             UNION ALL SELECT f.value FROM entities e, json_each(e.data,'$.figureAttachmentIds') f
             UNION ALL SELECT f.value FROM entities e, json_each(e.data,'$.answerFigureAttachmentIds') f
+            UNION ALL SELECT f.value FROM entities e, json_each(e.data,'$.slides') s,
+                json_each(s.value,'$.figureIds') f WHERE e.kind='lesson' AND s.type='object'
+            UNION ALL SELECT f.value FROM entities e, json_each(e.data,'$.slides') s,
+                json_each(s.value,'$.teacherFigureIds') f WHERE e.kind='lesson' AND s.type='object'
+            UNION ALL SELECT f.value FROM entities e, json_each(e.data,'$.items') i,
+                json_each(i.value,'$.question.figureAttachmentIds') f WHERE e.kind='paper' AND i.type='object'
+            UNION ALL SELECT f.value FROM entities e, json_each(e.data,'$.items') i,
+                json_each(i.value,'$.question.answerFigureAttachmentIds') f WHERE e.kind='paper' AND i.type='object'
         ) SELECT 1 FROM refs WHERE id IS NOT NULL AND NOT EXISTS
           (SELECT 1 FROM attachments a WHERE a.id=refs.id) LIMIT 1",
     )?.exists([])?;

@@ -1,6 +1,7 @@
 mod asr;
 mod capture;
 mod completion;
+mod diagnostics;
 mod hotwords;
 mod media;
 mod models;
@@ -112,7 +113,10 @@ impl AiService {
                     std::time::Duration::from_secs(12), self.test_provider(draft)
                 ).await {
                     Ok(Ok(value)) if value["ok"] == true => return Ok(value),
-                    Err(_) => "连接超时，请检查网络或稍后重试。",
+                    Err(_) => {
+                        (self.inner.emit)(diagnostics::ModelFault::timeout().event());
+                        "连接超时，请检查网络或稍后重试。"
+                    }
                     _ if local => "无法连接本机服务，请检查 Ollama 是否已启动。",
                     _ => "连接失败，请检查网络、API Key 和服务访问权限。",
                 };
@@ -146,6 +150,7 @@ impl AiService {
             }
             "tasks.list" => self.inner.tasks.list(),
             "tasks.cancel" => self.inner.tasks.cancel(required(&params, "id")?),
+            "ai.usage" => Ok(json!(self.inner.store.model_usage()?)),
             "ai.complete" => {
                 let mut request = completion::Request::parse(params)?;
                 let provider = self.select(request.capability(), request.provider_id.as_deref())?;
@@ -153,7 +158,7 @@ impl AiService {
                 self.spawn("ai.complete", json!({}), move |control| async move {
                     let mut mask = service.name_mask()?;
                     request.protect(&mut mask)?;
-                    let text = completion::complete(&service.inner.client, &provider, &request).await?;
+                    let text = completion::complete(&service, &provider, &request).await?;
                     control.check()?;
                     Ok(json!({"text":mask.restore(&text)}))
                 })
@@ -234,7 +239,17 @@ impl AiService {
             .map_err(|_| anyhow!("模型配置锁不可用"))?
             .select(capability, id)
     }
+    fn diagnose(&self, error: &anyhow::Error) {
+        if let Some(fault) = error.downcast_ref::<diagnostics::ModelFault>() {
+            (self.inner.emit)(fault.event());
+        }
+    }
+
     fn sanitize_result(&self, result: Result<Value>) -> Result<Value> {
+        // The event redactor also takes the registry lock.
+        if let Err(error) = &result {
+            self.diagnose(error);
+        }
         let registry = self
             .inner
             .registry
@@ -685,7 +700,10 @@ impl AiService {
         }}.await;
         match result {
             Ok(message) => Ok(json!({"ok":true,"message":message})),
-            Err(error) => Ok(json!({"ok":false,"message":error.to_string()})),
+            Err(error) => {
+                self.diagnose(&error);
+                Ok(json!({"ok":false,"message":error.to_string()}))
+            }
         }
     }
     fn entity(&self, id: &str, kind: &str) -> Result<Value> {

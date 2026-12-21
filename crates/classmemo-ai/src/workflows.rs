@@ -64,7 +64,7 @@ impl AiService {
         mask.protect_data(&mut input);
         let protected_source = required(&input, "originalRecord")?;
         let mut result = transport::complete(
-            &self.inner.client,
+            self,
             &provider,
             &instruction,
             &input.to_string(),
@@ -142,7 +142,7 @@ impl AiService {
         let mut mask = self.name_mask()?;
         let protected = mask.protect(text);
         let mut result = transport::complete(
-            &self.inner.client,
+            self,
             &provider,
             &instruction,
             if text.is_empty() {
@@ -234,7 +234,14 @@ impl AiService {
         let mut mask = self.name_mask()?;
         let mut input = json!({"paperTitle":paper["data"]["title"],"maxScore":max_score,"questions":questions});
         mask.protect_data(&mut input);
-        let mut result = transport::complete(&self.inner.client, &provider, &instruction, &input.to_string(), Some(&image)).await?;
+        let mut result = transport::complete(
+            self,
+            &provider,
+            &instruction,
+            &input.to_string(),
+            Some(&image),
+        )
+        .await?;
         control.check()?;
         mask.restore_data(&mut result);
         let score = result["score"]
@@ -275,7 +282,7 @@ impl AiService {
         let mut input = json!({"studentName":student["data"]["name"],"evidence":evidence});
         mask.protect_data(&mut input);
         let mut result = transport::complete(
-            &self.inner.client,
+            self,
             &provider,
             &instruction,
             &input.to_string(),

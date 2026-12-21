@@ -449,7 +449,9 @@ pub fn references(c: &Connection, kind: &str, d: &Value, previous: Option<&crate
                 .filter(|p| p.kind == "paper" && p.deleted_at.is_none())
             {
                 for item in paper.data["items"].as_array().into_iter().flatten() {
-                    if item["question"].is_object() {
+                    // A copied bank reference must not acquire standalone
+                    // answer-key privileges after the source is deleted.
+                    if item["question"].is_object() && item["bankSnapshot"] != true {
                         if let Some(id) = item["questionId"].as_str() {
                             wrong.remove(id);
                         }

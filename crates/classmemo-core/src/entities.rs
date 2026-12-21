@@ -281,7 +281,7 @@ pub fn expected(p: &Value, current: Option<&Entity>) -> Result<()> {
 }
 pub fn put(c: &Connection, device: &str, p: &Value) -> Result<Entity> {
     let kind = validation::required_str(p, "kind")?;
-    let data = p
+    let mut data = p
         .get("data")
         .ok_or_else(|| anyhow::anyhow!("Invalid params: data is required"))?
         .clone();
@@ -305,6 +305,19 @@ pub fn put(c: &Connection, device: &str, p: &Value) -> Result<Entity> {
         }
     }
     validation::references(c, kind, &data, previous.as_ref())?;
+    // Take the snapshot in the same transaction as the paper. Clients that
+    // supply their own edited snapshots never get overwritten by the bank.
+    if kind == "paper" {
+        for item in data["items"].as_array_mut().into_iter().flatten() {
+            if item.get("question").is_none() {
+                let id = validation::required_str(item, "questionId")?;
+                let source = get(c, id)?.ok_or_else(|| anyhow::anyhow!("题库原题不存在"))?;
+                item["question"] = source.data;
+                item["bankSnapshot"] = Value::Bool(true);
+            }
+        }
+        validation::entity(kind, &data)?;
+    }
     create_change(c, device, &id, kind, data, None, previous.as_ref(), vec![])
 }
 pub fn create_change(

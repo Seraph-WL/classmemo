@@ -17,6 +17,7 @@ pub(crate) struct Request {
     messages: Vec<Message>,
     temperature: Option<f64>,
     max_tokens: Option<u64>,
+    deep_thinking: Option<bool>,
 }
 
 #[derive(Deserialize, PartialEq)]
@@ -253,7 +254,7 @@ impl Content {
 }
 
 pub(crate) async fn complete(
-    client: &reqwest::Client,
+    service: &crate::AiService,
     provider: &SelectedProvider,
     request: &Request,
 ) -> Result<String> {
@@ -268,7 +269,7 @@ pub(crate) async fn complete(
             .unwrap_or(4096)
             .clamp(256, 16384)
     });
-    let (route, body) = match provider.profile.protocol.as_str() {
+    let (route, mut body) = match provider.profile.protocol.as_str() {
         "openai-compatible" => {
             let token_field = if provider.profile.options.get("useMaxCompletionTokens").and_then(Value::as_bool) == Some(true) {
                 "max_completion_tokens"
@@ -319,5 +320,34 @@ pub(crate) async fn complete(
         }
         _ => bail!("此协议不支持文本或视觉任务"),
     };
-    transport::completion_text(client, provider, route, body).await
+    if let Some(enabled) = request.deep_thinking {
+        crate::diagnostics::thinking(&mut body, &provider.profile.protocol, model, enabled)?;
+    }
+    transport::completion_text(service, provider, route, body).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn vision_protocols_only_receive_the_flattened_pixels() {
+        // A one-pixel opaque black PNG. The renderer handles masking and the
+        // worker must not accept or resolve a second, original source field.
+        let pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+        let url = format!("data:image/png;base64,{pixel}");
+        let mut params = json!({"capability":"vision","messages":[{"role":"user","content":[
+            {"type":"image_url","image_url":{"url":url}}
+        ]}]});
+        let request = Request::parse(params.clone()).unwrap();
+        let body = &request.messages[0].content;
+        assert_eq!(body.images().unwrap(), vec![pixel]);
+        assert_eq!(body.anthropic().unwrap()[0]["source"]["data"], pixel);
+        assert_eq!(json!(body)[0]["image_url"]["url"], url);
+        params["messages"][0]["content"][0]["image_url"]["original"] = json!("private");
+        assert!(Request::parse(params.clone()).is_err());
+        params["messages"][0]["content"][0]["image_url"] =
+            json!({"url":"https://example.invalid/raw.png"});
+        assert!(Request::parse(params).is_err());
+    }
 }

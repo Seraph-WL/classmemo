@@ -4,6 +4,8 @@ mod attachments;
 mod backup;
 mod entities;
 mod sync;
+mod token_usage;
+pub use token_usage::TokenUsage;
 mod validation;
 mod workspace;
 

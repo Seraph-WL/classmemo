@@ -11,7 +11,7 @@ pub struct ImageInput {
 
 pub fn request_error(error: reqwest::Error) -> anyhow::Error {
     if error.is_timeout() {
-        anyhow!("模型服务请求超时，请检查服务后重试")
+        crate::diagnostics::ModelFault::timeout().into()
     } else if error.is_connect() {
         anyhow!("无法连接模型服务，请检查服务地址和网络")
     } else {
@@ -22,6 +22,18 @@ pub fn request_error(error: reqwest::Error) -> anyhow::Error {
 pub async fn bytes(response: reqwest::Response, limit: usize) -> Result<Vec<u8>> {
     let status = response.status();
     if !status.is_success() {
+        let mut response = response;
+        let mut envelope = Vec::new();
+        while let Ok(Some(chunk)) = response.chunk().await {
+            if envelope.len() + chunk.len() > 16_384 {
+                break;
+            }
+            envelope.extend_from_slice(&chunk);
+        }
+        let data = serde_json::from_slice(&envelope).unwrap_or(Value::Null);
+        if let Some(fault) = crate::diagnostics::ModelFault::classify(status.as_u16(), &data) {
+            return Err(fault.into());
+        }
         let message = match status.as_u16() {
             401 | 403 => "模型服务鉴权失败，请检查凭据和权限",
             404 => "模型服务接口或模型不存在，请检查 URL 和模型 ID",
@@ -52,12 +64,19 @@ pub async fn bytes(response: reqwest::Response, limit: usize) -> Result<Vec<u8>>
 }
 
 async fn json_response(response: reqwest::Response) -> Result<Value> {
-    serde_json::from_slice(&bytes(response, 4 * 1024 * 1024).await?)
-        .context("模型服务未返回有效 JSON")
+    let value: Value = serde_json::from_slice(&bytes(response, 4 * 1024 * 1024).await?)
+        .context("模型服务未返回有效 JSON")?;
+    if !value["error"].is_null() {
+        if let Some(fault) = crate::diagnostics::ModelFault::classify(200, &value) {
+            return Err(fault.into());
+        }
+        bail!("模型服务返回错误，请检查服务配置和输入");
+    }
+    Ok(value)
 }
 
 pub async fn complete(
-    client: &reqwest::Client,
+    service: &crate::AiService,
     provider: &SelectedProvider,
     instruction: &str,
     content: &str,
@@ -116,11 +135,11 @@ pub async fn complete(
         }
         _ => bail!("此协议不支持文本或视觉任务"),
     };
-    parse_structured(&completion_text(client, provider, route, body).await?)
+    parse_structured(&completion_text(service, provider, route, body).await?)
 }
 
 pub(crate) async fn completion_text(
-    client: &reqwest::Client,
+    service: &crate::AiService,
     provider: &SelectedProvider,
     route: &str,
     mut body: Value,
@@ -132,12 +151,19 @@ pub(crate) async fn completion_text(
         }
     }
     let response = provider
-        .authorize(client.post(provider.endpoint(route)?))
+        .authorize(service.inner.client.post(provider.endpoint(route)?))
         .json(&body)
         .send()
         .await
         .map_err(request_error)?;
     let response = json_response(response).await?;
+    if let Ok(usage) = service
+        .inner
+        .store
+        .count_model_tokens(crate::diagnostics::usage(&response))
+    {
+        (service.inner.emit)(json!({"type":"model.usage","usage":usage}));
+    }
     let text = match provider.profile.protocol.as_str() {
         "openai-compatible" => response
             .pointer("/choices/0/message/content")
