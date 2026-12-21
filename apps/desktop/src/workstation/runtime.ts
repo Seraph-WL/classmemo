@@ -1,3 +1,6 @@
+import { installScienceTools } from './science-tools';
+import { installPublication } from './paper-publication';
+import { installModelTools } from './model-tools';
 import { installExamWorkflow } from './exam-workflow';
 import { installPromptCopyProtection } from '../model-prompts';
 import { installAssessmentExports } from './assessment-export';
@@ -115,10 +118,10 @@ export class SaveQueue {
 }
 
 type ChatMessage = { role: "user" | "assistant" | "system"; content: string | Record<string, any>[] };
-type AIOptions = { signal?: AbortSignal | null; capability?: "text" | "vision"; providerId?: string; maxTokens?: number; temperature?: number };
+type AIOptions = { deepThinking?: boolean; signal?: AbortSignal | null; capability?: "text" | "vision"; providerId?: string; maxTokens?: number; temperature?: number };
 const visionModel = "__classmemo_vision__";
 function aiError(message: string, abort = false) {
-  return Object.assign(new Error(message), { isAI: true, ...(abort ? { abort: true, name: "AbortError" } : {}) });
+  return Object.assign(new Error(message), { isAI: true, ...(/^\[AI_/.test(message) ? { status: 400 } : {}), ...(abort ? { abort: true, name: "AbortError" } : {}) });
 }
 function managedAttachmentId(url: string): string | undefined {
   try {
@@ -133,7 +136,7 @@ async function portableImage(bridge: DesktopBridge, url: string) {
   if (/^data:image\/(?:png|jpe?g|gif|webp);base64,/i.test(url)) return url;
   throw aiError("这张图片还没有导入本地附件，请重新选择图片。");
 }
-export async function installAIAdapter(upstream: Upstream, bridge: DesktopBridge, flush?: () => Promise<void>) {
+export async function installAIAdapter(upstream: Upstream, bridge: DesktopBridge, flush?: () => Promise<void>, deep?: () => boolean) {
   let providers: ProviderProfile[] = [];
   const active = new Set<AbortController>();
   const refresh = async () => { providers = await bridge.request<ProviderProfile[]>("providers.list"); };
@@ -202,6 +205,7 @@ export async function installAIAdapter(upstream: Upstream, bridge: DesktopBridge
       await flush?.();
       const task = await bridge.request<Task>("ai.complete", {
         providerId: provider.id, capability, messages,
+        ...(options.deepThinking !== undefined && !vision ? {deepThinking:options.deepThinking} : {}),
         temperature: options.temperature ?? upstream.S?.settings?.ai?.temp ?? 0.7,
         ...(options.maxTokens ? { maxTokens: Math.min(16384, Math.max(1, options.maxTokens)) } : {}),
       });
@@ -249,7 +253,8 @@ export async function installAIAdapter(upstream: Upstream, bridge: DesktopBridge
     complete,
     abort: () => active.forEach((c) => c.abort()),
     stream: async (messages: ChatMessage[], onDelta?: (delta: string, full: string) => void, signal?: AbortSignal, maxTokens?: number, model?: string, temperature?: number, info?: Record<string, unknown>) => {
-      const text = await complete(messages, { signal, maxTokens, temperature, capability: model === visionModel ? "vision" : undefined });
+      const text = await complete(messages, { signal, maxTokens, temperature, capability: model === visionModel ? "vision" : undefined,
+        deepThinking: !info && upstream.UI?.page === "ai" ? deep?.() ?? false : undefined });
       if (info) info.finish = "stop";
       onDelta?.(text, text);
       return text;
@@ -417,7 +422,8 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   // the blank onboarding mode keeps sample data opt-in.
   if (upstream.Welcome) upstream.Welcome.mode = "blank";
   upstream.S = initial;
-  ai = await installAIAdapter(upstream, bridge, () => queue.flush());
+  const modelTools = installModelTools(upstream, bridge);
+  ai = await installAIAdapter(upstream, bridge, () => queue.flush(), modelTools.deep);
   if (upstream.UI.chg) upstream.UI.chg["ai-mask"] = (el: HTMLInputElement) => {
     upstream.S.settings.ai.mask = el.checked;
     upstream.save(true);
@@ -909,7 +915,10 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
     cleanDrafts();
     if (records.some(r=>r.attributeName==="data-workspace-page")) syncNavigation(upstream.UI.page);
     for (const r of records) {
-      if (r.addedNodes.length && r.target instanceof Element) syncAccessibleLabels(r.target);
+      if (r.addedNodes.length && r.target instanceof Element) {
+        syncAccessibleLabels(r.target);
+        modelTools.inserted(r.addedNodes);
+      }
     }
     if (externalPending) scheduleRefresh();
   });
@@ -978,6 +987,8 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
   const exams = analysis && upstream.UI.pages.qmark && upstream.Sc
     ? installExamWorkflow(upstream, repository, () => queue.flush()) : undefined;
   const restoreChapters = installChapterFilters(upstream, repository);
+  const restorePublication = installPublication(upstream);
+  const restoreScience = installScienceTools(upstream, bridge);
   const restoreHomework = installHomework(upstream, bridge, () => queue.flush());
   const restoreRosterImport = installRosterImport(upstream);
   const restoreClassroom = installClassroom(upstream, bridge, async (index, before, after) => {
@@ -1064,7 +1075,7 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       disposeCalendar();
       restoreRosterImport();
       exams?.dispose(); if (analysis) analysis.render = renderAnalysis; restoreLessonLinks(); restoreProgressEditor();
-      disposed = true; cancelRestore(); panes.dispose(); sidebar.dispose(); restoreCharacterControls(); restoreNotices(); restoreSeating(); restoreParentEvidence(); restoreGrades(); restoreAttendance(); restoreWelcome(); restoreChapters(); restorePagination(); restoreAssessment(); restoreHomework(); restoreClassroom(); restoreDialogBoundary(); upstream.UI.go = navigate; restoreBrand(); clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); unsubscribe(); mutations.disconnect();
+      disposed = true; cancelRestore(); panes.dispose(); sidebar.dispose(); restoreCharacterControls(); restoreNotices(); restoreSeating(); restoreParentEvidence(); restoreGrades(); restoreAttendance(); restoreWelcome(); restoreScience(); restorePublication(); restoreChapters(); restorePagination(); restoreAssessment(); restoreHomework(); restoreClassroom(); restoreDialogBoundary(); upstream.UI.go = navigate; restoreBrand(); clearTimeout(externalTimer); queue.dispose(); ai?.dispose(); modelTools.dispose(); unsubscribe(); mutations.disconnect();
       window.open = oldOpen; window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("input", changedInput, true); document.removeEventListener("change", changedInput, true); document.removeEventListener("focusout", scheduleRefresh);
       document.removeEventListener("scroll", scrolling, true);

@@ -1,6 +1,9 @@
 import { PaperCrop, isCropSource, type CropLocation } from "../resources/PaperCrop";
 import { RangeSummary } from "../resources/RangeSummary";
 import { PackProgress, packSize, usePaddlePack } from "../components/PaddleOcrPack";
+import { cleanQuestion, cleanRadicals } from "@classmemo/shared";
+import { openScienceEditor } from "../components/science-editor";
+import { maskedCopy } from "../components/image-mask";
 import { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
@@ -311,7 +314,7 @@ export function QuestionFields({
 }) {
   const [preview, setPreview] = useState(false);
   const set = (patch: Partial<QuestionData>) =>
-    onChange({ ...value, ...patch });
+    onChange({ ...value, ...cleanQuestion(patch) });
   return (
     <>
       <div className="form-grid">
@@ -356,6 +359,13 @@ export function QuestionFields({
             placeholder="输入完整题干，或粘贴识别结果"
           />
         </Field>
+        <div className="full"><Button small onClick={() => openScienceEditor(bridge(), (student, teacher) => {
+          set({
+            attachmentIds:[...new Set([...(value.attachmentIds || []), student, ...(teacher ? [teacher] : [])])],
+            figureAttachmentIds:[...new Set([...(value.figureAttachmentIds || []),student])],
+            ...(teacher ? {answerFigureAttachmentIds:[...new Set([...(value.answerFigureAttachmentIds || []),teacher])]} : {}),
+          });
+        })}>数理化作图</Button></div>
         {value.figureAttachmentIds?.some(id => !value.answerFigureAttachmentIds?.includes(id)) && <div className="full field-crop-images">
           {value.figureAttachmentIds.filter(id => !value.answerFigureAttachmentIds?.includes(id)).map((id, i) =>
             <img key={id} src={bridge().attachmentUrl(id)} alt={`学生卷题图 ${i + 1}`} />)}
@@ -487,7 +497,7 @@ function reviewedText(question: QuestionData): QuestionData {
   const stem = question.stem.trim() || (visibleFigures?.length ? "原题见图" : "");
   const answer = question.answer.trim() || (question.answerFigureAttachmentIds?.length ? "见参考答案图" : "");
   if (!stem || !answer) throw Error("请为每道题补全题干和参考答案，可填写文字或截取原图。");
-  return { ...question, stem, answer, ...(visibleFigures ? { figureAttachmentIds: visibleFigures } : {}) };
+  return cleanQuestion({ ...question, stem, answer, ...(visibleFigures ? { figureAttachmentIds: visibleFigures } : {}) });
 }
 
 function QuestionEditor({
@@ -621,6 +631,15 @@ export function QuestionRecognition({ onClose, inbox, resource }: { onClose: () 
     if (files?.length) setAttachments((all) => [...all, ...files]);
   };
   const [remaining, setRemaining] = useState<{ files: Attachment[]; text: string }>();
+  const originalIds = useRef(new Map<string,string>());
+  async function obscure(file: Attachment) {
+    const copy = await op.run(() => maskedCopy(bridge(),file));
+    if (!copy) return;
+    originalIds.current.set(copy.id,originalIds.current.get(file.id) || file.id);
+    const replace = (item: Attachment) => item.id === file.id ? copy : item;
+    setAttachments(items => items.map(replace));
+    setRemaining(current => current && { ...current, files:current.files.map(replace) });
+  }
   const [recognizedIds, setRecognizedIds] = useState<string[]>([]);
   const recognize = async (retry = false) => {
     const inputs = retry && remaining ? remaining : { files: attachments, text: text.trim() };
@@ -652,7 +671,7 @@ export function QuestionRecognition({ onClose, inbox, resource }: { onClose: () 
           notices.push(...(response.warnings || []));
           if (!response.questions.length) throw Error("未识别到完整题目");
           for (const question of response.questions) {
-            const draft = { ...question, ...(file ? { attachmentIds: [...new Set([...(question.attachmentIds || []), file.id])] } : {}) };
+            const draft = { ...cleanQuestion({ ...question }), ...(file ? { attachmentIds: [...new Set([...(question.attachmentIds || []), file.id])] } : {}) };
             if (inbox?.data.subject) draft.subject = inbox.data.subject;
             if (inbox?.data.grade) draft.grade = inbox.data.grade;
             if (inbox?.data.teachingRange) draft.teachingRange = inbox.data.teachingRange;
@@ -662,7 +681,7 @@ export function QuestionRecognition({ onClose, inbox, resource }: { onClose: () 
               attachmentIds: [...new Set([...(draft.attachmentIds || []), ...resource.answerIds])],
             } : draft);
           }
-          if (file) ids.push(file.id);
+          if (file) ids.push(originalIds.current.get(file.id) || file.id);
         } catch (error) {
           notices.push(name + "：" + errorMessage(error));
           if (file) pending.files.push(file); else pending.text = inputs.text;
@@ -823,6 +842,7 @@ export function QuestionRecognition({ onClose, inbox, resource }: { onClose: () 
             <div className="list-row" key={`${attachment.id}-${index}`}>
               <FileImage size={18} color="var(--muted)" />
               <span className="row-title grow">{attachment.name}</span>
+              {attachment.mimeType.startsWith("image/") && <Button small disabled={op.busy} onClick={() => void obscure(attachment)}>涂抹遮挡</Button>}
               {isCropSource(attachment) && <Button small icon={Crop} disabled={op.busy} onClick={() => startCrop(attachment.id)}>从原页截题</Button>}
               <IconButton
                 icon={Trash2}
@@ -839,7 +859,7 @@ export function QuestionRecognition({ onClose, inbox, resource }: { onClose: () 
               <textarea
                 value={text}
                 disabled={op.busy}
-                onChange={(e) => setText(e.target.value)}
+                onChange={(e) => setText(cleanRadicals(e.target.value))}
                 placeholder="粘贴一题或多题，包含答案时请一并粘贴。"
                 style={{ minHeight: 160 }}
               />

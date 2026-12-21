@@ -1,6 +1,7 @@
 export * from './courseware';
 export * from './corner-files';
 export * from './domain';
+export * from './publication';
 export * from './sync-status';
 export * from './webdav-handoff';
 export * from './protocol';
@@ -8,6 +9,9 @@ export * from './workstation';
 export * from './character-catalog';
 export * from './characters';
 export * from './classroom';
+export * from './class-board';
+export * from './science-figure';
+export * from './activity';
 export * from './lesson-timer';
 export * from './seating';
 

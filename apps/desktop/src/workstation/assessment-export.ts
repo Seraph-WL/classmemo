@@ -1,6 +1,7 @@
 import type { DesktopBridge } from '@classmemo/shared';
 import { searchTerm, studentMatch } from '../student-search';
 import './assessment-export.css';
+import { defaultGreeting, drawGreeting, greetingCardData } from './greeting-card';
 import { errorMessage } from '../api';
 import { copyFromClick } from '../copy';
 import { escapeMarkup as esc } from './classroom-model';
@@ -110,7 +111,7 @@ function feedback(test: Assessment, { row, name, className }: Recipient) {
     '<table><thead><tr><th>' + (test.homeroom ? '科目' : '项目') + '</th><th>得分</th><th>满分</th></tr></thead><tbody>' +
     scores.map(p => '<tr><td>' + esc(p.name) + '</td><td>' + p.text + '</td><td>' + fmt(p.full, 2) + '</td></tr>').join('') +
     '</tbody></table><p>' + note + '</p><p>请仅与学生本人和家长分享。</p></article>';
-  return { text, article };
+  return { text, article, total, scores };
 }
 
 async function output(u: Upstream, bridge: DesktopBridge, button: HTMLButtonElement, html: string, title: string, format: 'pdf' | 'print') {
@@ -153,6 +154,11 @@ function chooseRecipient(u: Upstream, bridge: DesktopBridge, test: Assessment) {
       '<span role="status"></span><button class="btn btn-light btn-sm" type="button" data-step="1" aria-keyshortcuts="Alt+ArrowRight" title="下一位（Alt + →）">下一位</button></div>' +
       '<textarea readonly class="ta" rows="9" aria-label="反馈条预览"></textarea>' +
       '<p class="cm-hint">仅含当前学生的成绩。分享前请核对姓名和班级。</p>' +
+      '<details class="cm-greeting"><summary>寄语卡 · PNG 图片</summary>' +
+      '<label class="cm-field">给这位学生的寄语<input class="inp" name="greeting" maxlength="60"></label>' +
+      '<div><button type="button" class="btn btn-sm btn-light" data-feedback="png-batch">导出全班寄语卡</button>' +
+      '<button type="button" class="btn btn-sm btn-dark" data-feedback="png">导出此人寄语卡</button></div>' +
+      '<p class="cm-hint">每人一张，以姓名命名。未单独填写的学生使用默认寄语。</p></details>' +
       '<div class="cm-feedback-batch"><span></span><button type="button" class="btn btn-sm btn-light" data-feedback="batch">导出全班 PDF</button></div>',
     foot: '<button class="btn btn-light" data-act="modal-close">关闭</button>' +
       '<button class="btn btn-light" data-feedback="copy">复制反馈条</button>' +
@@ -167,6 +173,10 @@ function chooseRecipient(u: Upstream, bridge: DesktopBridge, test: Assessment) {
       const next = host.querySelector<HTMLButtonElement>('[data-step="1"]')!;
       const actions = host.querySelectorAll<HTMLButtonElement>('[data-feedback]');
       const batch = host.querySelector<HTMLElement>('.cm-feedback-batch span')!;
+      const greeting = host.querySelector<HTMLInputElement>('[name=greeting]')!;
+      const messages = new Map<string,string>();
+      greeting.placeholder = defaultGreeting;
+      greeting.oninput = () => { if (selected()) messages.set(selected().row.sid, greeting.value); };
       let matches: Recipient[] = [];
       let busy = false;
       const selected = () => matches[select.selectedIndex];
@@ -174,6 +184,8 @@ function chooseRecipient(u: Upstream, bridge: DesktopBridge, test: Assessment) {
       function update() {
         const student = selected();
         search.disabled = busy;
+        greeting.disabled = busy || !student;
+        greeting.value = student ? messages.get(student.row.sid) || '' : '';
         select.disabled = busy || !student;
         prev.disabled = busy || select.selectedIndex < 1;
         next.disabled = busy || !student || select.selectedIndex + 1 >= matches.length;
@@ -207,7 +219,7 @@ function chooseRecipient(u: Upstream, bridge: DesktopBridge, test: Assessment) {
       dialog.onkeydown = event => {
         if (event.isComposing || event.ctrlKey || event.metaKey || event.shiftKey || busy) return;
         const arrow = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
-        const editing = [search, preview, select].includes(event.target as HTMLInputElement);
+        const editing = [search, preview, select, greeting].includes(event.target as HTMLInputElement);
         const fromSearch = event.target === search && (event.key === 'ArrowUp' || event.key === 'ArrowDown');
         if (!fromSearch && !(arrow && (event.altKey || !editing))) return;
         event.preventDefault();
@@ -224,6 +236,29 @@ function chooseRecipient(u: Upstream, bridge: DesktopBridge, test: Assessment) {
           if (mode === 'copy') {
             if (copyFromClick(text)) u.UI.toast('已复制这位学生的反馈条');
             else { preview.select(); u.UI.toast('请按 Ctrl/Cmd + C 复制选中的反馈条'); }
+            return;
+          }
+          if ((mode === 'png' || mode === 'png-batch') && bridge.exportGreetings) {
+            busy = true;
+            update();
+            const allCards = mode === 'png-batch';
+            const recipients = allCards ? roster(student) : [student];
+            try {
+              const cards = [];
+              for (const item of recipients) {
+                if (!button.isConnected) return;
+                const values = greetingCardData(test, item, feedback(test,item), messages.get(item.row.sid) || '');
+                cards.push(drawGreeting(values));
+                if (cards.length % 3 === 0) {
+                  status.textContent = '正在绘制 ' + cards.length + ' / ' + recipients.length;
+                  await new Promise(resolve => setTimeout(resolve, 0));
+                }
+              }
+              if (!button.isConnected) return;
+              const result = await bridge.exportGreetings(student.className, cards, allCards);
+              if (!result.cancelled) u.UI.toast('已导出 ' + recipients.length + ' 张寄语卡');
+            } catch (error) { u.UI.toast(errorMessage(error)); }
+            finally { busy = false; update(); }
             return;
           }
           const all = mode === 'batch';

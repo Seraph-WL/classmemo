@@ -120,7 +120,7 @@ function questionData(q: JsonObject, existing: JsonObject, state: WorkbenchState
   return { ...existing, stem: text(q.stem) || '（图片题目）', type: questionType[text(q.type)] || 'short', answer: text(q.ans),
     options: array(q.opts), explanation: text(q.ana), subject: text(q.sub), knowledgePoints: array(q.kp),
     ...(q.teachingRange ? { teachingRange: q.teachingRange } : {}), ...(typeof q.grade === 'string' ? {grade: q.grade} : {}),
-    difficulty: difficulty[Math.max(0, Math.min(2, numberOr(q.diff, 2) - 1))], source: text(q.src), reviewed: true,
+    difficulty: difficulty[Math.max(0, Math.min(2, numberOr(q.diff, 2) - 1))], source: text(q.src), reviewed: q.reviewed !== false,
     ...(attachmentIds.length || has(existing, 'attachmentIds') ? { attachmentIds } : {}),
     ...(answerFigureAttachmentIds.length || has(existing, 'answerFigureAttachmentIds') ? { answerFigureAttachmentIds } : {}),
     ...(figureAttachmentIds.length || has(existing, 'figureAttachmentIds') ? { figureAttachmentIds } : {}) };
@@ -139,6 +139,10 @@ function readQuestion(data: JsonObject, fallback: JsonObject, id: string, state:
     if (data[standard] !== undefined && (!hasRaw || has(raw, upstream) || (Array.isArray(data[standard]) ? data[standard].length : data[standard]))) result[upstream] = copy(data[standard]);
   }
   if (data.difficulty && (!hasRaw || has(raw, 'diff'))) result.diff = difficulty.indexOf(data.difficulty) + 1 || 2;
+  // A projected paper can contain a draft, even though drafts are never
+  // included in the editable bank. Preserve its review gate on a round trip.
+  if (data.reviewed === false) result.reviewed = false;
+  else if (data.reviewed === true && result.reviewed === false) delete result.reviewed;
   // Source PDFs/photos can contain answers. Only explicitly confirmed figures enter papers.
   const answers = array(data.answerFigureAttachmentIds).filter(validId);
   const figures = array(data.figureAttachmentIds).filter(id => validId(id) && !answers.includes(id));
@@ -472,7 +476,8 @@ export async function workbenchToEntities(state: WorkbenchState, previous: Workb
       const q = object(value), questionId = await resolve('question', q.qid || q.id, `${p.id}-item-${itemIndex}`);
       const oldItem = object(array(base.items).find(item => item.question?.upstream?.value?.id === q.id)
         || array(base.items).find(item => item.questionId === questionId));
-      items.push({ questionId, points: Math.max(0, numberOr(q.score, 5)), question: { ...questionData(q, object(oldItem.question || existing.get(questionId)?.data), state), upstream: metadata('paperItems', String(q.id || itemIndex), q, itemIndex) } });
+      items.push({ questionId, points: Math.max(0, numberOr(q.score, 5)),
+        ...(oldItem.bankSnapshot ? {bankSnapshot:true} : {}), ...(oldItem.sourceStamp ? {sourceStamp:oldItem.sourceStamp} : {}), question: { ...questionData(q, object(oldItem.question || existing.get(questionId)?.data), state), upstream: metadata('paperItems', String(q.id || itemIndex), q, itemIndex) } });
     }
     const cids = array(p.cids).map(cid => classIds.get(String(cid))).filter(Boolean);
     add(id, 'paper', { ...base, title: text(p.title, '未命名试卷'), subject: text(p.sub), instructions: text(p.note), items,

@@ -1,4 +1,6 @@
 @import "./control-tokens.css";
+@import "./pages/lesson-segments.css";
+@import "./pages/presenter.css";
 @import "./components/pagination.css";
 @import "./components/entity-search.css";
 @import "./resources/paper-crop.css";
@@ -1712,6 +1714,18 @@ input[type="checkbox"] {
   border: 1px solid var(--line);
   font-family: "Noto Sans SC", sans-serif;
 }
+.cm-print-options { align-items:center; justify-content:center; flex-wrap:wrap; }
+.cm-print-options label { display:flex; gap:8px; align-items:center; }
+.cm-print-options label select { width:auto; }
+.paper-preview[data-seal=true] { position:relative; padding-left:54px; min-height:230px; }
+.paper-preview[data-seal=true]::before { content:"密封线　线内请勿答题"; writing-mode:vertical-rl; white-space:nowrap; text-align:center; letter-spacing:3px; position:absolute; inset:12px auto 12px 10px; border-right:1px dashed var(--muted); padding-right:5px; color:var(--muted); font-size:11px; }
+.paper-preview:is([data-layout=A3],[data-layout="8K"]) { columns:2; column-gap:24px; column-rule:1px dashed var(--line2); }
+.paper-preview:is([data-layout=A3],[data-layout="8K"]) h2 { font-size:17px; }
+.paper-preview-heading { break-inside:avoid; break-after:avoid; }
+.paper-preview:has(> .paper-preview-heading + .paper-item:last-child) { column-fill:auto; }
+.paper-preview .paper-item { break-inside:avoid; overflow-wrap:anywhere; }
+.paper-preview .paper-item-title { color:var(--ink); font-size:14px; line-height:1.75; }
+.paper-preview .paper-preview-meta { gap:8px; flex-wrap:wrap; }
 .paper-preview h2 {
   text-align: center;
   font-size: 23px;

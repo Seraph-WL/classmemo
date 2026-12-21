@@ -1,0 +1,39 @@
+/* Shared by the in-app proof and the offline file. All measurements refer to the frame. */
+.cm-wall {--paper:#143b34;--text:#fffdf0;--accent:#f4d392;--quiet:#c6dfd8;--trim:#558078;
+  width:100%;height:100%;background:var(--paper);color:var(--text);container-type:size;overflow:hidden;
+  font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;line-height:1.5;text-align:left}
+.cm-wall.wall-ink {--paper:#faf6eb;--text:#203a34;--accent:#a13926;--quiet:#4f6056;--trim:#d3cbb5;font-family:"Songti SC",SimSun,serif}
+.cm-wall.wall-night {--paper:#11243d;--text:#f3f6ff;--accent:#acddff;--quiet:#bdd0ed;--trim:#475b7e}
+.cm-wall .wall-page {height:100%;padding:4cqh 5cqw;display:grid;grid-template-rows:auto 1fr auto;box-sizing:border-box;position:relative}
+.cm-wall .wall-meta,.cm-wall .wall-note {font-size:min(2cqw,3.4cqh);font-weight:500;color:var(--quiet);font-variant-numeric:tabular-nums}
+.cm-wall .wall-meta {display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--trim);padding-bottom:2cqh;gap:2cqw}
+.cm-wall .wall-meta span {min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.cm-wall .wall-meta time {flex:none}
+.cm-wall .wall-meta span:before {content:"";display:inline-block;vertical-align:.07em;width:.5em;height:.5em;border-radius:50%;background:var(--accent);margin-right:.6em}
+.cm-wall .wall-content {align-self:center;min-width:0;text-align:center}
+.cm-wall .wall-title {font-size:min(5cqw,8cqh);font-weight:650;letter-spacing:.09em;line-height:1.3;margin-bottom:5cqh}
+.cm-wall .wall-content p {color:var(--quiet);font-size:min(3cqw,5cqh);margin:0}
+.cm-wall .wall-note {padding-top:2cqh;border-top:1px solid var(--trim);text-align:center;font-size:min(1.75cqw,3.1cqh);overflow-wrap:anywhere}
+.cm-wall .wall-note time {font-weight:700;color:var(--accent);font-size:min(3cqw,5.3cqh)}
+.cm-wall .wall-names {display:flex;flex-wrap:wrap;justify-content:center;gap:2.4cqh 1.5cqw;color:var(--accent);font-size:min(2.8cqw,4.8cqh);font-weight:600}
+.cm-wall .wall-names span {flex:0 1 23%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cm-wall .wall-names small {display:block;color:var(--quiet);font-weight:450;font-size:.61em}
+.cm-wall .wall-stats,.cm-wall .wall-day {display:flex;justify-content:space-evenly;gap:2cqw;color:var(--quiet);font-size:min(2cqw,3.5cqh)}
+.cm-wall .wall-stats>div,.cm-wall .wall-day>div {min-width:0;flex:1 1 0}
+.cm-wall .wall-stats b,.cm-wall .wall-day b {display:block;color:var(--accent);font-weight:650}
+.cm-wall .wall-stats b {font-size:min(7cqw,12cqh);font-variant-numeric:tabular-nums}
+.cm-wall .wall-stats small {font-size:inherit}
+.cm-wall .wall-day {text-align:left;font-size:min(1.95cqw,3.45cqh)}
+.cm-wall .wall-day b {font-size:1.15em;margin-bottom:1.8cqh}
+.cm-wall .wall-day span {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm-wall .wall-day>div>div {line-height:1.85;overflow-wrap:anywhere;max-height:30cqh;overflow:auto}
+.cm-wall .wall-day>div+div {border-left:1px solid var(--trim);padding-left:2cqw}
+@container (aspect-ratio < 1/1) {
+  .cm-wall .wall-names {font-size:4cqw;gap:1cqh}
+  .cm-wall .wall-names span {flex-basis:46%}
+  .cm-wall .wall-note,.cm-wall .wall-meta {font-size:3cqw}
+  .cm-wall .wall-title {font-size:6.5cqw}
+  .cm-wall .wall-day {display:grid;grid-template-columns:1fr 1fr;font-size:3.2cqw}
+  .cm-wall .wall-day>div:last-child {grid-column:1/-1;border:none;padding-left:0}
+  .cm-wall .wall-stats {display:grid;grid-template-columns:1fr 1fr;font-size:3.4cqw;gap:5cqh}
+}

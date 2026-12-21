@@ -1,4 +1,5 @@
 import katex from 'katex';
+import { mountSlideTools, newScores } from './slide-tools';
 import { readAloudPlayer } from './read-aloud-player';
 import { publicDutyNames, publicRoomScene } from './public-room';
 import swallowUrl from '../../../../assets/brand/tray.svg';
@@ -144,25 +145,42 @@ function timer(snapshot: ClassroomSnapshot) {
   return section;
 }
 
+function slideText(tag: string, source: string) {
+  const block = element(tag, '');
+  for (const part of splitMath(source)) {
+    if (!part.math) { block.append(document.createTextNode(part.text)); continue; }
+    const formula = element('span', '');
+    katex.render(part.text, formula, { displayMode: part.display, trust: false, throwOnError: false, maxExpand: 1000 });
+    block.append(formula);
+  }
+  return block;
+}
+
+function showSlideAnswer(page: HTMLElement, text?: string) {
+  page.querySelector('.revealed-answer')?.remove();
+  if (!text) return;
+  const answer = element('div', 'revealed-answer');
+  answer.append(element('strong', '', '参考答案'), slideText('div', text));
+  page.insertBefore(answer, page.querySelector('.slide-ink'));
+  answer.scrollIntoView?.({block:'nearest'});
+}
+
 function slidePage(snapshot: ClassroomSnapshot) {
   const page = element('section', 'lesson-slide');
-  const format = (tag: string, source: string) => {
-    const block = element(tag, '');
-    for (const part of splitMath(source)) {
-      if (!part.math) { block.append(document.createTextNode(part.text)); continue; }
-      const formula = element('span', '');
-      katex.render(part.text, formula, { displayMode: part.display, trust: false, throwOnError: false, maxExpand: 1000 });
-      block.append(formula);
-    }
-    return block;
-  };
-  page.append(format('h1', snapshot.title), format('div', snapshot.message || ''));
+  page.append(slideText('h1', snapshot.title), slideText('div', snapshot.message || ''));
   for (const figure of snapshot.figures || []) {
     const image = document.createElement('img'); image.alt = '课堂题图'; image.src = figure; page.append(image);
+  }
+  if (snapshot.activitySlot) {
+    const slot = element('div','projected-activity');
+    slot.dataset.activitySlot = snapshot.activitySlot;
+    slot.append(element('span','','互动页加载中…'));
+    page.append(slot);
   }
   return page;
 }
 
+const slideSessions = new WeakMap<HTMLElement, { scores: ReturnType<typeof newScores>; dispose: () => void }>();
 const lastPresentation = new WeakMap<HTMLElement, ClassroomSnapshot>();
 
 // Published material can change while someone is reading the student's display.
@@ -210,8 +228,18 @@ export function renderPresentation(root: HTMLElement, snapshot: ClassroomSnapsho
       root.querySelector('.clock')!.textContent = formatTimer(snapshot.timer ? timerSeconds(snapshot.timer) : snapshot.secondsRemaining ?? 0);
     return;
   }
+  // Keep the same canvas, captured pointers and frozen interactive image while
+  // revealing an answer. Replacing the page here would interrupt a live stroke.
+  if (previous?.kind === 'slide' && snapshot.kind === 'slide' && samePresentationContent(
+      { ...previous, revealedAnswer: undefined }, { ...snapshot, revealedAnswer: undefined })) {
+    const slide = root.querySelector<HTMLElement>('.lesson-slide');
+    if (slide) { showSlideAnswer(slide, snapshot.revealedAnswer); return; }
+  }
   const restore = previous?.kind === 'classroom' && snapshot.kind === 'classroom' &&
     previous.className === snapshot.className && previous.view === snapshot.view ? roomReadingPosition(root) : undefined;
+  const old = slideSessions.get(root);
+  old?.dispose();
+  slideSessions.delete(root);
   activeReading.get(root)?.();
   activeReading.delete(root);
   root.dataset.mode = snapshot.kind;
@@ -225,5 +253,11 @@ export function renderPresentation(root: HTMLElement, snapshot: ClassroomSnapsho
   const content = snapshot.kind === 'slide' ? slidePage(snapshot) : snapshot.kind === 'classroom' ? room(snapshot) : snapshot.kind === 'timer' ? timer(snapshot) : card(snapshot);
   if (previous && previous.kind !== snapshot.kind && snapshot.kind !== 'classroom') content.classList.add('mode-changed');
   root.replaceChildren(header(snapshot), content);
+  if (snapshot.kind === 'slide') {
+    const scores = old?.scores || newScores();
+    slideSessions.set(root, {scores, dispose:mountSlideTools(root,content,scores)});
+    if (snapshot.revealedAnswer) showSlideAnswer(content,snapshot.revealedAnswer);
+    else if (root.isConnected) window.scrollTo(0,0);
+  }
   restore?.();
 }

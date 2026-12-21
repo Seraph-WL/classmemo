@@ -1,3 +1,4 @@
+import { compileActivity } from './activity';
 import type { LessonTimer } from './lesson-timer';
 import { validDeskRows, validDeskSizes, type RoomSeating } from './seating';
 import { sanitizeCharacterLook, type CharacterLook } from './character-catalog';
@@ -15,6 +16,9 @@ export interface ClassroomSnapshot {
   studentSeed?: string;
   studentLook?: CharacterLook;
   figures?: string[];
+  revealedAnswer?: string;
+  interactiveHtml?: string;
+  activitySlot?: string;
   sentences?: string[];
   students?: Array<{ id: string; name: string; seat: string; lookIndex?: number }>;
   looks?: CharacterLook[];
@@ -54,7 +58,7 @@ export function samePresentationContent(a: ClassroomSnapshot, b: ClassroomSnapsh
     });
   if (a.kind === 'read-aloud') return a.sentences?.length === b.sentences?.length &&
     (a.sentences ?? []).every((sentence, i) => sentence === b.sentences?.[i]);
-  if (a.kind === 'slide') return a.figures?.length === b.figures?.length && (a.figures ?? []).every((figure, i) => figure === b.figures![i]);
+  if (a.kind === 'slide') return a.interactiveHtml === b.interactiveHtml && a.activitySlot === b.activitySlot && a.revealedAnswer === b.revealedAnswer && a.figures?.length === b.figures?.length && (a.figures ?? []).every((figure, i) => figure === b.figures![i]);
   return a.studentName === b.studentName && a.studentSeed === b.studentSeed && a.celebrating === b.celebrating &&
     sameCharacterLook(a.studentLook, b.studentLook);
 }
@@ -93,6 +97,12 @@ export function sanitizeClassroomSnapshot(input: unknown): ClassroomSnapshot {
     return result;
   }
   if (source.message !== undefined) result.message = text(source.message, kind === 'slide' ? 12000 : 1200);
+  if (kind === 'slide' && source.interactiveHtml !== undefined) {
+    if (typeof source.interactiveHtml !== 'string') throw Error('互动页内容无效。');
+    compileActivity(source.interactiveHtml);
+    result.interactiveHtml = source.interactiveHtml;
+  }
+  if (kind === 'slide' && source.revealedAnswer !== undefined) result.revealedAnswer = text(source.revealedAnswer, 12000);
   if (kind === 'slide' && source.figures !== undefined) {
     if (!Array.isArray(source.figures) || source.figures.length > 4 || !source.figures.every(value =>
         typeof value === 'string' && value.length <= 12 * 1024 * 1024 && /^data:image\/(?:png|jpe?g|webp|gif);base64,[a-zA-Z0-9+/]+=*$/.test(value))) throw Error('课件题图无效或过大，请缩小后重试。');

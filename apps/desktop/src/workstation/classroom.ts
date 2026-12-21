@@ -1,3 +1,4 @@
+import { openClassBoard } from './class-board';
 import { installLessonTimer } from './class-timer';
 import { classroomGuide } from './classroom-guide';
 import { installClassSwitcher } from './class-switcher';
@@ -292,7 +293,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge, saveObserva
         '<p>镜像时要连续翻页，可提前导出学生版课件，直接在浏览器或课件软件中翻页。</p>' +
         '<p>使用教室电脑：通过学校允许的渠道传递学生版课件或离线领读文件，如获准使用的 U 盘或校内文件平台。在教室直接打开即可。</p></details></section>' +
         boardTools + cornerTools + '</div><div class="cm-controls-col"><section class="cm-group"><h3>课堂计时</h3>' + timers.fields() + '</section>' +
-        '<section class="cm-group"><h3>互动工具</h3><div class="cm-buttons">' + button('feedback', '记录课堂表现') + button('birthday', '制作生日贺卡') + '</div></section>' +
+        '<section class="cm-group"><h3>互动工具</h3><div class="cm-buttons">' + button('feedback', '记录课堂表现') + button('birthday', '制作生日贺卡') + (cls ? button('class-board', '班级大屏') : '') + '</div></section>' +
         '<section class="cm-group"><h3>课堂偏好</h3><div class="cm-prefs">' + pref('birthdays', '显示生日提醒') + pref('pointByDefault', '记录表现时默认加 1 分') + pref('motion', '展示贺卡时使用轻动效') + '</div></section></div></div>',
       mount(host: HTMLElement) {
         const bind = (key: string, fn: () => void | Promise<void>) => { action(host, key).onclick = async () => { try { await fn(); } catch (e) { ui.toast(errorMessage(e)); } }; };
@@ -309,6 +310,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge, saveObserva
         };
         if (cls) {
           guide.bindControls(host);
+          bind('class-board', () => openClassBoard(u, bridge, cls));
           bind('book-corner', () => ui.act['cm-room-book']());
           bind('english-corner', () => ui.act['cm-room-english']());
           if (u.isHr(cls.id)) bind('duty-roster', () => ui.act['duty-open']());

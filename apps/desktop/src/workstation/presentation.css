@@ -226,3 +226,38 @@ body:has(#projection-fullscreen:not([hidden])) .scene-header { padding-right: 96
 
 .projected-timer-line { display: flex; align-items: baseline; gap: .6em; flex-wrap: wrap; justify-content: center; }
 .projected-timer-line output { font-size: 1.5em; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+/* No inputs are synchronized back to the teacher workspace. */
+#presentation[data-mode="slide"] .lesson-slide {position:relative;min-height:240px}
+.lesson-slide .revealed-answer {scroll-margin-bottom:80px;border-top:1px solid var(--line);margin-top:.7em;padding-top:.6em}
+#presentation:has(.projection-teams:not([hidden])) .revealed-answer {scroll-margin-bottom:135px}
+.lesson-slide .revealed-answer strong {font-size:.7em;color:#286553}
+.slide-ink {position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;border-radius:inherit}
+.slide-ink.active {pointer-events:auto;touch-action:none;cursor:crosshair}
+.projection-tools {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;position:sticky;bottom:8px;margin:0 auto;z-index:1;max-width:100%;background:Canvas;color:CanvasText;border:1px solid var(--line);border-radius:14px;padding:6px 8px;box-shadow:0 2px 8px #0000000d}
+.projection-tools button,.projection-tools select {font:inherit;font-size:15px;font-weight:550;min-height:42px;padding:0 14px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer;border-radius:8px}
+.projection-tools [hidden] {display:none}
+.projection-tools button[aria-pressed=true],.projection-tools button[aria-expanded=true] {background:CanvasText;color:Canvas}
+.projection-tools button:disabled {opacity:.35;cursor:default}
+.projection-tools button:active:not(:disabled) {opacity:.7}
+.projection-teams {display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:center;font-size:14px}
+.projection-teams>div {display:flex;gap:5px;align-items:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+.projection-teams output {min-width:2em;text-align:center;font-size:1.15em;font-weight:650}
+.projection-teams button {padding:0;min-width:38px;font-size:21px}
+@media (min-width:885px) and (max-width:1080px) {
+  .projection-teams:not([hidden]):has(>div:nth-child(6)) {display:grid;flex:1 0 100%;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;font-size:13px}
+  .projection-teams:has(>div:nth-child(6))>div {gap:2px;justify-content:center}
+  .projection-teams:has(>div:nth-child(6)) button {min-width:34px}
+  .projection-teams:has(>div:nth-child(6)) output {min-width:30px}
+}
+@media (min-width:620px) and (max-width:884px) {
+  .projection-teams:not([hidden]):has(>div:nth-child(6)) {display:grid;grid-template-columns:repeat(3,max-content)}
+}
+@media (max-width:760px) {.projection-tools{gap:5px}.projection-tools button,.projection-tools select {font-size:14px;padding:0 9px}}
+@media (prefers-color-scheme:dark) {.projection-tools{color-scheme:dark}.lesson-slide .revealed-answer strong{color:#9bd7b5}}
+
+.projected-activity {display:grid;place-items:center;height:clamp(290px,52vh,720px);font-size:16px;overflow:hidden;background:Canvas;color:CanvasText}
+.lesson-slide .projected-activity img {width:100%;height:100%;max-width:none;max-height:100%;object-fit:contain;margin:0}
+.lesson-slide:has(.projected-activity) {padding:14px 22px;font-size:clamp(18px,2.2vw,36px)}
+.lesson-slide:has(.projected-activity) h1 {margin-bottom:.25em;font-size:1.15em}
+.lesson-slide:has(.projected-activity) .slide-ink {z-index:1}

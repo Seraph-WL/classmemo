@@ -1,5 +1,6 @@
 import type { HomeworkScope } from './homework';
 import type { AppEvent, Attachment } from './domain';
+import type { PublicBoard, GreetingPng } from './class-board';
 import type { ClassroomSnapshot } from './classroom';
 
 export const RPC_METHODS = [
@@ -9,7 +10,7 @@ export const RPC_METHODS = [
   'providers.list', 'providers.save', 'providers.delete', 'providers.test', 'providers.models',
   'models.catalog', 'models.install', 'models.remove',
   'audio.start', 'audio.stop', 'audio.status', 'audio.import', 'tts.speak', 'tts.stop',
-  'ai.complete', 'records.organize', 'records.confirm', 'questions.recognize', 'assessments.review', 'students.summarize',
+  'ai.complete', 'ai.usage', 'records.organize', 'records.confirm', 'questions.recognize', 'assessments.review', 'students.summarize',
   'tasks.list', 'tasks.cancel', 'sync.status', 'sync.configure', 'sync.run', 'sync.conflicts', 'sync.resolve',
 ] as const;
 export type RpcMethod = typeof RPC_METHODS[number];
@@ -67,7 +68,7 @@ export interface DesktopBridge {
   setShortcut?(action: import('./shortcuts').ShortcutAction, key: string): Promise<import('./shortcuts').ShortcutState>;
   updateDesktop?(action: import('./courseware').UpdateAction): Promise<import('./courseware').DesktopUpdate>;
   exportCourseware?(document: import('./courseware').CoursewareDocument, format?: CoursewareFormat): Promise<{ cancelled: boolean; path?: string }>;
-  exportPaper(paperId: string, format: 'pdf' | 'print' | 'pptx', answers?: boolean): Promise<{ cancelled: boolean; path?: string }>;
+  exportPaper(paperId: string, format: 'pdf' | 'print' | 'pptx', answers?: boolean, layout?: import('./publication').PaperLayout): Promise<{ cancelled: boolean; path?: string }>;
   homeworkGrantStatus?(scope: HomeworkScope): Promise<{listening: boolean; grants: number}>;
   homeworkGrant?(action: 'issue' | 'revoke', scope: HomeworkScope): Promise<{cancelled: boolean}>;
   attachmentUrl(id: string): string;
@@ -75,6 +76,11 @@ export interface DesktopBridge {
   setUnsavedChanges?(dirty: boolean): void;
   setClassroomShield?(enabled: boolean): Promise<void>;
   classroomDisplays?(): Promise<{ shielded?: boolean; extended: boolean; viewer: 'closed' | 'local' | 'extended' }>;
+  activityPreview?(source:string): Promise<string>;
+  closeActivityPreview?(url:string): Promise<void>;
+  exportScienceFigure?(json: string, role: 'student'|'solution'): Promise<{cancelled: boolean}>;
+  exportBoard?(board: PublicBoard): Promise<{cancelled: boolean}>;
+  exportGreetings?(className: string, cards: GreetingPng[], batch: boolean): Promise<{cancelled: boolean}>;
   exportReading?(title: string, sentences: string[]): Promise<{cancelled: boolean}>;
   presentClassroom?(snapshot: ClassroomSnapshot, mode?: 'windowed' | 'fullscreen'): Promise<void>;
   updateClassroom?(snapshot: ClassroomSnapshot): Promise<boolean>;

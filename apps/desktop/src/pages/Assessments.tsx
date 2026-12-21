@@ -1,4 +1,5 @@
 import { RangeSummary } from "../resources/RangeSummary";
+import { maskedCopy } from "../components/image-mask";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
@@ -859,6 +860,14 @@ function ScoreEditor({
             </Button>
           </div>
           {data.attachmentId && <AttachmentView id={data.attachmentId} />}
+          {data.attachmentId && (!attachment || attachment.mimeType.startsWith("image/")) &&
+            <Button small disabled={op.busy} onClick={async () => {
+              const copy = await op.run(() => maskedCopy(bridge(), {id:data.attachmentId!}));
+              if (!copy) return;
+              setSuggestion(null);
+              setAttachment(copy);
+              setData(current => ({ ...current, attachmentId:copy.id }));
+            }}>涂抹遮挡</Button>}
           <div className="split-fields mt">
             <ProviderSelect
               capability="vision"

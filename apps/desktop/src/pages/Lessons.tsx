@@ -1,3 +1,5 @@
+import { LessonSegments } from './LessonSegments';
+import { lessonPlan } from './lesson-segments';
 import { lessonAgenda, planContext } from "../workstation/lesson-links";
 import { RangeSummary } from "../resources/RangeSummary";
 import { flushSync } from "react-dom";
@@ -400,21 +402,24 @@ function LessonEditor({
     onClose,
   );
   const op = useOperation();
-  const save = async (courseware = false) => {
+  const save = async (courseware: boolean | 'timed' = false) => {
     const result = await op.run(async () => {
       if (!data.title.trim() || !data.date)
         throw new Error("请填写课程标题和日期。");
       if (data.startTime && data.endTime && data.endTime <= data.startTime)
         throw new Error("结束时间应晚于开始时间。");
+      const segments = data.segments ?? (courseware === 'timed' ? lessonPlan(data, planContext().subject) : undefined);
+      if (segments?.some(r => !r.name.trim() || !Number.isInteger(r.minutes) || r.minutes < 1 || r.minutes > 1440))
+        throw Error("请填写各环节名称，时长用整分钟表示，至少 1 分钟。");
       const moved = data.date !== initial.date || data.classId !== initial.classId
         || data.startTime !== initial.startTime || data.endTime !== initial.endTime;
-      return putEntity("lesson", {...data,periodId:moved?undefined:data.periodId,
+      return putEntity("lesson", {...data,segments,periodId:moved?undefined:data.periodId,
         progressCompletion: !moved && data.status===initial.status && data.unitId===initial.unitId ? data.progressCompletion : undefined}, original);
     }, "课程计划已保存");
     if (result) {
       app.refresh();
       flushSync(onClose);
-      if (courseware) void app.navigate({page:"courseware",id:result.id});
+      if (courseware) void app.navigate({page:"courseware",id:result.id,action:courseware==='timed'?'timed':undefined});
     }
   };
   const remove = async () => {
@@ -471,6 +476,7 @@ function LessonEditor({
     >
       <div className="form-grid">
         {data.teachingRange && <div className="full"><RangeSummary ranges={[data.teachingRange]}/></div>}
+        <LessonSegments data={data} defaultSubject={planContext().subject} change={setData} busy={op.busy} start={()=>void save("timed")} />
         <Field label="课程标题" className="full">
           <input
             value={data.title}
@@ -549,6 +555,14 @@ function LessonEditor({
             placeholder="教学步骤、重点难点、课堂活动，以及课后的反思。"
           />
         </Field>
+        <details className="full lesson-supplement">
+          <summary>教学要点、讲义与课后反思{[data.keyPoints,data.handout,data.reflection].some(Boolean) ? ' · 已记录' : ''}</summary>
+          {([["keyPoints","教学要点"],["handout","课堂讲义"],["reflection","课后反思"]] as const).map(([key,label]) =>
+            <Field label={label} key={key}>
+              <textarea value={data[key] || ""} onChange={e=>setData({...data,[key]:e.target.value})} />
+            </Field>
+          )}
+        </details>
       </div>
       <InlineError error={op.error} />
     </Dialog>

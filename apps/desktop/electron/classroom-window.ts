@@ -1,8 +1,10 @@
 import { BrowserWindow, session, nativeTheme, screen, type IpcMainEvent, type Rectangle } from 'electron';
+import { ActivityView } from './activity-view';
 import { join } from 'node:path';
 import { sanitizeClassroomSnapshot, type ClassroomSnapshot } from '@classmemo/shared';
 
 interface Viewer {
+  activity?: ActivityView;
   window: BrowserWindow;
   snapshot: ClassroomSnapshot;
   ready: Promise<void>;
@@ -109,6 +111,7 @@ export class ClassroomWindow {
     });
     contents.on('render-process-gone', () => this.closeViewer(viewer));
     window.on('closed', () => {
+      viewer.activity?.dispose();
       viewer.snapshot = { kind: 'blank', view: 'student', className: '', title: '' };
       if (this.current !== viewer) return;
       this.current = undefined;
@@ -218,8 +221,21 @@ export class ClassroomWindow {
     viewer.window.setFullScreen(fullscreen);
   }
 
+  positionActivity(event: IpcMainEvent, bounds: unknown) {
+    this.senderViewer(event)?.activity?.position(bounds);
+  }
+
   private send(viewer: Viewer) {
-    viewer.window.webContents.send('classmemo:classroom-snapshot', viewer.snapshot);
+    const { interactiveHtml, ...visible } = viewer.snapshot;
+    if (viewer.activity && viewer.activity.source !== interactiveHtml) {
+      viewer.activity.dispose();
+      viewer.activity = undefined;
+    }
+    if (interactiveHtml) {
+      viewer.activity ??= new ActivityView(viewer.window,interactiveHtml);
+      visible.activitySlot = viewer.activity.id;
+    }
+    viewer.window.webContents.send('classmemo:classroom-snapshot', visible);
   }
 
   private closeViewer(viewer: Viewer) {

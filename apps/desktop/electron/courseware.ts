@@ -9,7 +9,7 @@ import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { writeStudentCourseware } from './courseware-html';
-import { splitMath, validateDeck, type CoursewareFormat, type CoursewareDocument } from '@classmemo/shared';
+import { coursewareEdition, splitMath, validateDeck, type CoursewareFormat, type CoursewareDocument } from '@classmemo/shared';
 
 // Older viewers can show linear notation in the same editable text run.
 function linearMath(mathml: string, tex: string) {
@@ -144,7 +144,11 @@ export async function createCourseware(
       fontSize: 11,
       color: '617068',
     });
-    if (includeTeacherNotes && page.notes) slide.addNotes(page.notes);
+    if (includeTeacherNotes) {
+      const answer = page.revealText?.trim();
+      const notes = [page.notes, answer && !page.notes.includes(answer) ? '参考答案　' + answer : ''].filter(Boolean).join('\n');
+      if (notes) slide.addNotes(notes);
+    }
   }
   const content = (await presentation.write({ outputType: 'nodebuffer', compression: true })) as Buffer;
   if (!formulas.size) return content;
@@ -189,6 +193,9 @@ export async function saveCourseware(
   format: CoursewareFormat = 'pptx',
   maxSlides = 100,
 ) {
+  // Other native callers can bypass the editor. Reproject at the file boundary.
+  validateDeck(deck, maxSlides);
+  deck = { title: deck.title, slides: deck.slides.map(page=>coursewareEdition(page,format)) };
   const temporary = path + '.' + randomUUID() + '.tmp';
   try {
     if (format === 'html') {

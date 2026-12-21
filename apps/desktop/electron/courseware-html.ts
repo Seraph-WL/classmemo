@@ -2,6 +2,7 @@ import { open, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import katex from 'katex';
 import { splitMath, validateDeck, type CoursewareDocument } from '@classmemo/shared';
+import { activityScriptPolicy, offlineActivityFrame } from './activity-file';
 import { studentFigureDataUrl } from './student-photo';
 
 function escapeText(text: string) {
@@ -46,6 +47,7 @@ h1{white-space:pre-wrap;overflow-wrap:anywhere;font-size:clamp(26px,3.5vw,48px);
 nav{display:flex;gap:1.4em;margin-top:2em}a{color:#175849;text-underline-offset:.2em}
 .katex{font-size:1.06em;white-space:normal}.katex-display{overflow-x:auto;overflow-y:hidden;padding:.15em 0}
 @media screen and (max-width:680px){main{padding:10px}.illustrated{display:block}.figures{margin-top:1em}}
+iframe{width:100%;height:clamp(430px,62vh,690px);border:none;border-radius:12px;grid-column:1/-1}
 @page{size:320mm 180mm;margin:12mm 15mm}
 @media print{
   html,body,main{background:white;width:auto;margin:0;padding:0}
@@ -60,6 +62,7 @@ nav{display:flex;gap:1.4em;margin-top:2em}a{color:#175849;text-underline-offset:
 // Write pages progressively. The HTML contains only student-visible fields and raster images.
 export async function writeStudentCourseware(path: string, deck: CoursewareDocument, readFigure: (id: string) => Promise<string>) {
   validateDeck(deck);
+  const livePolicy = deck.slides.some(page => page.interactiveHtml) ? "; frame-src 'self'; " + activityScriptPolicy : '';
   const hasMath = deck.slides.some(page => [page.title, page.body].some(text => splitMath(text).some(part => part.math)));
   if (hasMath && !mathStyle) {
     mathStyle = embeddedMathStyle().catch(error => { mathStyle = undefined; throw error; });
@@ -69,7 +72,7 @@ export async function writeStudentCourseware(path: string, deck: CoursewareDocum
   try {
     await file.writeFile(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'${livePolicy}">
 <title>${escapeText(deck.title)}</title><style>${style}\n${layout}</style></head><body><main>`);
     for (const [i, slide] of deck.slides.entries()) {
       const ids = slide.figureIds || [];
@@ -83,6 +86,7 @@ export async function writeStudentCourseware(path: string, deck: CoursewareDocum
         }
         await file.writeFile('</div>');
       }
+      if (slide.interactiveHtml) await file.writeFile(offlineActivityFrame(slide.interactiveHtml));
       const prev = i ? `<a href="#slide-${i}">上一页</a>` : '';
       const next = i + 1 < deck.slides.length ? `<a href="#slide-${i + 2}">下一页</a>` : '';
       await file.writeFile('</div>' + (prev || next ? '<nav aria-label="幻灯片导航">' + prev + next + '</nav>' : '') + '</article>');

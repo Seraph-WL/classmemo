@@ -1,0 +1,13 @@
+dialog.cm-blueprint { width:760px; }
+.cm-blueprint .cm-grid-scroll { margin:14px 0; max-height:52vh; overflow:auto; border:1px solid var(--line); border-radius:var(--control-radius); }
+.cm-blueprint table { width:100%; font-variant-numeric:tabular-nums; border-spacing:0; font-size:13px; }
+.cm-blueprint :is(th,td) { padding:9px; text-align:right; overflow-wrap:anywhere; }
+.cm-blueprint tr :is(th,td):is(:first-child,:nth-child(2)) { max-width:160px; text-align:left; }
+.cm-blueprint tbody th { font-weight:500; }
+.cm-blueprint tbody tr+tr :is(th,td) { border-top:1px solid var(--line); }
+.cm-blueprint :is(thead,tfoot) { position:sticky; background:var(--bg); font-weight:600; }
+.cm-blueprint thead { top:0; }
+.cm-blueprint tfoot { bottom:0; }
+.cm-blueprint [role=status] { margin-right:auto; color:var(--ink2); font-size:13px; }
+.qp-stat .cm-blueprint-open { margin-left:auto; }
+.qp-q .cm-sync-question { margin-top:6px; color:var(--ink); }

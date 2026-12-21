@@ -1,13 +1,43 @@
+import { compileActivity } from './activity';
+import type { CoursewareFormat } from './protocol';
+
 export interface CoursewareSlide {
+  id?: string;
   title: string;
   body: string;
   notes: string;
+  /** Independent, opt-in public answer. Teacher notes are never a fallback. */
+  revealText?: string;
+  interactiveHtml?: string;
   figureIds?: string[];
+  /** Local controller only. Never send these identifiers to a student window or export. */
+  teacherFigureIds?: string[];
 }
 export interface CoursewareDocument {
   title: string;
   slides: CoursewareSlide[];
 }
+export function studentFigureIds(page: CoursewareSlide) {
+  const privateIds = new Set(page.teacherFigureIds);
+  return (page.figureIds || []).filter(id => !privateIds.has(id));
+}
+
+/** Project before IPC. Only the explicitly selected teacher edition receives
+ * notes. Printable formats receive worked values instead of an empty iframe. */
+export function coursewareEdition(page: CoursewareSlide, format: CoursewareFormat): CoursewareSlide {
+  const figures = studentFigureIds(page);
+  const live = format === 'html';
+  const teacher = format === 'pptx';
+  const handout = !live && page.interactiveHtml ? compileActivity(page.interactiveHtml).handout() : '';
+  return {
+    title: page.title, body: [page.body, handout].filter(Boolean).join('\n\n'),
+    notes: teacher ? page.notes : '',
+    ...(teacher && page.revealText ? { revealText: page.revealText } : {}),
+    ...(live && page.interactiveHtml ? { interactiveHtml: page.interactiveHtml } : {}),
+    ...(figures.length ? {figureIds:figures} : {}),
+  };
+}
+
 export function validateDeck(deck: CoursewareDocument, maxSlides = 100) {
   if (
     !deck ||
@@ -27,9 +57,11 @@ export function validateDeck(deck: CoursewareDocument, maxSlides = 100) {
       typeof page.body !== 'string' ||
       page.body.length > 12000 ||
       typeof page.notes !== 'string' ||
-      page.notes.length > 12000
+      page.notes.length > 12000 ||
+      (page.revealText !== undefined && (typeof page.revealText !== 'string' || page.revealText.length > 12000))
     )
       throw Error('幻灯片标题或正文过长。');
+    if (page.interactiveHtml !== undefined) compileActivity(page.interactiveHtml);
     if (
       page.figureIds !== undefined &&
       (!Array.isArray(page.figureIds) ||
@@ -37,6 +69,10 @@ export function validateDeck(deck: CoursewareDocument, maxSlides = 100) {
         !page.figureIds.every((id) => typeof id === 'string' && /^[\w-]{1,100}$/.test(id)))
     )
       throw Error('题图引用无效。');
+    if (page.teacherFigureIds !== undefined && (
+      !Array.isArray(page.teacherFigureIds) || page.teacherFigureIds.length > 64 ||
+      !page.teacherFigureIds.every(id => typeof id === 'string' && /^[\w-]{1,100}$/.test(id) && !page.figureIds?.includes(id))
+    )) throw Error('解析图无效，或与学生题图重复。');
   }
 }
 export function splitMath(text: string) {

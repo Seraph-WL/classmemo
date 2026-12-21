@@ -1,4 +1,4 @@
-import type { QuestionData } from "@classmemo/shared";
+import { cleanRadicals, type QuestionData } from "@classmemo/shared";
 import type { ResourceSelection } from "./model";
 
 const types: Record<string, QuestionData["type"]> = {
@@ -74,10 +74,10 @@ function parseCsv(text: string): Record<string, string>[] {
   });
 }
 const toText = (v: unknown) =>
-  typeof v === "number" || typeof v === "string" ? String(v) : "";
+  typeof v === "number" || typeof v === "string" ? cleanRadicals(String(v)) : "";
 function toList(value: unknown, split: RegExp): string[] {
   if (typeof value === "string")
-    return value
+    return cleanRadicals(value)
       .split(split)
       .map((v) => v.trim())
       .filter(Boolean);
@@ -93,7 +93,7 @@ export function parseBank(
   filename: string,
   selection: ResourceSelection,
 ): QuestionData[] {
-  const clean = text.replace(/^\uFEFF/, "");
+  const clean = cleanRadicals(text).replace(/^\uFEFF/, "");
   let rows: unknown;
   if (/\.csv$/i.test(filename)) rows = parseCsv(clean);
   else {

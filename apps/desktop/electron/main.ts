@@ -10,6 +10,7 @@ import { enrollmentFilename } from './homework-service';
 import { DesktopTeacherCollaboration } from './teacher-collaboration';
 import { teacherFileDialogs } from './teacher-file-dialogs';
 import { enrollmentPath, openHomeworkTerminal, terminalIPC } from './homework-terminal';
+import { registerPreview, releasePreview, activityResponse } from './activity-file';
 import { ClassroomWindow } from './classroom-window';
 import { WorkerClient } from './worker-client';
 import { activeWorkspace, restoreWorkspace } from './restore-workspace';
@@ -24,7 +25,7 @@ import { DesktopUpdates, restartBlocker } from './desktop-update';
 import { DesktopReminders, openReminderSettings } from './desktop-reminders';
 import type { SyncStatus, Task } from '@classmemo/shared';
 import { assertExternalUrl, assertRendererRequest, isAttachmentId, isTrustedSender } from './security';
-import { cornerExtensions, cornerFileFormat, validateDeck } from '@classmemo/shared';
+import { cornerExtensions, cornerFileFormat, validateDeck, renderScienceFigures } from '@classmemo/shared';
 import { manageTaxonomy } from './taxonomy-store';
 import { readExamDataset, openPublisherBook } from './resource-reading';
 import { downloadOfficialPaper, exportResourceFile } from './resource-files';
@@ -188,7 +189,7 @@ function bootWindow() {
   void window.loadURL(appUrl);
 }
 
-async function exportPaper(paperId: string, format: 'pdf' | 'print' | 'pptx', answers: boolean) {
+async function exportPaper(paperId: string, format: 'pdf' | 'print' | 'pptx', answers: boolean, layout: unknown) {
   const paper = await worker.request<Entity<PaperData> | null>('entity.get', { id: paperId });
   if (!paper || paper.kind !== 'paper') throw new Error('试卷不存在。');
   if (!paper.data.items.length) throw new Error('请先加入题目。');
@@ -223,7 +224,8 @@ async function exportPaper(paperId: string, format: 'pdf' | 'print' | 'pptx', an
     });
   } catch { /* system math fallback remains legible if a distribution omits fonts */ }
   const { createPaperHtml } = await import('./paper');
-  const html = createPaperHtml(paper, questions, answers, mathCss);
+  const { paperUnicode } = await import('./paper-unicode');
+  const html = createPaperHtml(paper, questions, answers, mathCss, layout);
   const printWindow = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
   printWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   try {
@@ -235,7 +237,7 @@ async function exportPaper(paperId: string, format: 'pdf' | 'print' | 'pptx', an
     const target = await dialog.showSaveDialog(window!, { title: '导出试卷', defaultPath: `${paper.data.title.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')}${answers ? '-参考答案' : ''}.pdf`, filters: [{ name: 'PDF 文档', extensions: ['pdf'] }] });
     if (target.canceled || !target.filePath) return { cancelled: true };
     const pdf = await printWindow.webContents.printToPDF({ printBackground: true, pageSize: 'A4', preferCSSPageSize: true });
-    await writeFile(target.filePath, pdf); return { cancelled: false, path: target.filePath };
+    await writeFile(target.filePath, paperUnicode(pdf)); return { cancelled: false, path: target.filePath };
   } finally { printWindow.destroy(); }
 }
 
@@ -390,9 +392,12 @@ async function ready() {
     send({ ...change, fromThisWindow: sourceWindow !== undefined && sourceWindow === window?.webContents.id });
     if (!syncPromise) scheduleSync();
   });
+  ipcMain.handle('classmemo:activity-preview', (event,source) => { trusted(event); return registerPreview(source); });
+  ipcMain.handle('classmemo:activity-close', (event,url) => { trusted(event); releasePreview(url); });
   protocol.handle('classmemo', async request => {
     try {
       const url = new URL(request.url), id = decodeURIComponent(url.pathname.slice(1));
+      if (url.hostname === 'activity') return activityResponse(request);
       if (!['GET', 'HEAD'].includes(request.method) || url.hostname !== 'attachment' || !isAttachmentId(id)) return new Response('Not found', { status: 404 });
       const [path, entries] = await Promise.all([worker.request<string>('internal.attachmentPath', { id }), worker.request<Attachment[]>('attachments.list', { ids: [id] })]);
       const response = await net.fetch(pathToFileURL(path).href, { headers: request.headers });
@@ -533,10 +538,10 @@ async function ready() {
     await saveCourseware(selected.filePath, data, readAttachmentDataUrl, format);
     return { cancelled: false, path: selected.filePath };
   });
-  ipcMain.handle('classmemo:export-paper', async (event, paperId, format, answers) => {
+  ipcMain.handle('classmemo:export-paper', async (event, paperId, format, answers, layout) => {
     trusted(event);
     if (typeof paperId !== 'string' || !['pdf', 'print', 'pptx'].includes(format) || typeof answers !== 'boolean') throw new Error('导出参数无效。');
-    return exportPaper(paperId, format, answers);
+    return exportPaper(paperId, format, answers, layout);
   });
   ipcMain.handle('classmemo:import-image', async (event, dataUrl, name) => { trusted(event); return importImage(dataUrl, name); });
   ipcMain.handle('classmemo:read-image', async (event, id) => { trusted(event); return readAttachmentDataUrl(id); });
@@ -565,6 +570,30 @@ async function ready() {
       for (const win of BrowserWindow.getAllWindows()) if (win.webContents.getURL() === quickUrl) win.hide();
     }
   });
+  ipcMain.handle('classmemo:science-figure', async (event, json, role) => {
+    trusted(event);
+    if (role !== 'student' && role !== 'solution') throw Error('请选择题图或解析图。');
+    // Regenerate on the trusted side. Never write an arbitrary renderer-provided SVG.
+    const figure = renderScienceFigures(json);
+    const svg = role === 'solution' ? figure.solution : figure.student;
+    if (!svg) throw Error('请先添加解析图元。');
+    const target = await dialog.showSaveDialog(window!, {
+      title: '导出 SVG 矢量图', defaultPath: role === 'solution' ? '解析图-仅教师.svg' : '学生题图.svg',
+      filters: [{name:'SVG 矢量图', extensions:['svg']}],
+    });
+    if (!target.canceled && target.filePath) await writeFile(target.filePath, svg, {mode:0o600});
+    return {cancelled:target.canceled || !target.filePath};
+  });
+  ipcMain.handle('classmemo:export-board', async (event, board) => {
+    trusted(event);
+    const { exportBoard } = await import('./class-exports');
+    return exportBoard(window!, board);
+  });
+  ipcMain.handle('classmemo:export-greetings', async (event, className, cards, batch) => {
+    trusted(event);
+    const { exportGreetings } = await import('./class-exports');
+    return exportGreetings(window!, className, cards, batch);
+  });
   ipcMain.handle('classmemo:export-reading', async (event, title, sentences) => {
     trusted(event);
     const { exportReading } = await import('./offline-reading-file');
@@ -577,6 +606,7 @@ async function ready() {
   });
   ipcMain.handle('classmemo:update-classroom', (event, snapshot) => { trusted(event); return classroom!.update(snapshot); });
   ipcMain.handle('classmemo:close-classroom', event => { trusted(event); classroom!.close(); });
+  ipcMain.on('classmemo:activity-position', (event,bounds) => classroom!.positionActivity(event,bounds));
   ipcMain.on('classmemo:classroom-initial', event => classroom!.requestSnapshot(event));
   ipcMain.on('classmemo:classroom-fullscreen-request', (event, enabled) => {
     if (typeof enabled === 'boolean') classroom!.setFullscreen(event, enabled);

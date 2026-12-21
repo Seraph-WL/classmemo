@@ -9,6 +9,7 @@ export const emptyPage = (): CoursewareSlide => ({
   notes: '',
 });
 export function exercisePages(q: QuestionData, number: number): CoursewareSlide[] {
+  if (q.reviewed === false || q.source === 'photo-inbox') throw Error('第 ' + number + ' 题尚未校对，请先确认题目。');
   const figures = [...new Set(q.figureAttachmentIds)].filter(id => !q.answerFigureAttachmentIds?.includes(id));
   const pages: CoursewareSlide[] = [{
     title: '课堂练习 ' + number,
@@ -16,7 +17,9 @@ export function exercisePages(q: QuestionData, number: number): CoursewareSlide[
       '\n',
     ),
     notes: [q.answer && '参考答案　' + q.answer, q.explanation, q.source].filter(Boolean).join('\n'),
+    ...(q.answer ? { revealText: q.answer } : {}),
     figureIds: figures.slice(0, 4),
+    ...(q.answerFigureAttachmentIds?.length ? {teacherFigureIds:[...new Set(q.answerFigureAttachmentIds)]} : {}),
   }];
   for (let i = 4; i < figures.length; i += 4) {
     pages.push({ title: '课堂练习 ' + number + ' · 续图', body: '', notes: '', figureIds: figures.slice(i, i + 4) });

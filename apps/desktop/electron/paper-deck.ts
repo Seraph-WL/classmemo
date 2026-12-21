@@ -2,7 +2,7 @@ import {
   splitMath, taxonomyLicense, taxonomyRepo, validateDeck,
   type CoursewareDocument, type CoursewareSlide, type Entity, type PaperData, type QuestionData,
 } from '@classmemo/shared';
-import { exportablePaperQuestions } from './paper';
+import { exportablePaperQuestions, publication } from './paper';
 
 // A full paper can contain up to 1,000 questions, each with an answer page.
 export const MAX_PAPER_SLIDES = 2200;
@@ -53,26 +53,27 @@ function addQuestionPages(slides: CoursewareSlide[], title: string, body: string
 
 export function createPaperDeck(paper: Entity<PaperData>, questions: Entity<QuestionData>[], answers: boolean): CoursewareDocument {
   const slides: CoursewareSlide[] = [];
-  const versions = new Set<string>();
-  for (const [index, { question, points }] of exportablePaperQuestions(paper, questions).entries()) {
+  const { data, credits: versions } = publication(paper,questions);
+  const solutions = answers ? exportablePaperQuestions(paper, questions) : undefined;
+  for (const [index, { question, points }] of data.items.entries()) {
     const title = '第 ' + (index + 1) + ' 题';
-    const answerIds = new Set(question.answerFigureAttachmentIds ?? []);
-    const figureIds = [...new Set(question.figureAttachmentIds)].filter(id => !answerIds.has(id));
+    const figureIds = question.figureAttachmentIds;
     const stem = [question.stem, ...(question.options ?? []).map((s, i) => String.fromCharCode(65 + i) + '. ' + s)].join('\n');
     addQuestionPages(slides, title + ' · ' + points + ' 分', stem, figureIds);
-    if (answers) {
-      const solution = [question.answer, question.explanation && '解析\n' + question.explanation].filter(Boolean).join('\n\n');
+    if (solutions) {
+      const key = solutions[index].question;
+      const answerIds = new Set(key.answerFigureAttachmentIds ?? []);
+      const solution = [key.answer, key.explanation && '解析\n' + key.explanation].filter(Boolean).join('\n\n');
       if (solution || answerIds.size) addQuestionPages(slides, title + ' · 参考答案', solution, [...answerIds]);
     }
-    if (question.externalSource?.repository === taxonomyRepo) versions.add(question.externalSource.version);
   }
-  if (versions.size) {
+  if (versions.length) {
     slides.push({ title: '题目来源', body: [
       '部分诊断练习来源于 xiaoyang111222/cn-math-taxonomy（' + [...versions].join('、') + '），已排为讲评课件。',
       taxonomyRepo, 'CC BY-NC 4.0', taxonomyLicense,
     ].join('\n'), notes: '' });
   }
-  const deck = { title: paper.data.title, slides };
+  const deck = { title: data.title, slides };
   validateDeck(deck, MAX_PAPER_SLIDES);
   return deck;
 }

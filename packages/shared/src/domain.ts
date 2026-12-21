@@ -13,9 +13,21 @@ export interface EventData { recordId?: string; studentId?: string; classId?: st
 export interface TodoData { content: string; studentId?: string; classId?: string; eventId?: string; done: boolean; dueAt?: string; }
 export interface CurriculumRange { stage: '小学' | '初中' | '高中'; subject: string; grade: string; edition: string; volume: string; chapter: string; syllabus: string; knowledgePoints: string[]; resourceIds?: string[]; questionIds?: string[]; }
 export interface QuestionData { externalSource?: { repository: string; version: string; commit: string; recordId: string; topicId: string }; teachingRange?: CurriculumRange; title?: string; stem: string; type: 'single' | 'multiple' | 'fill' | 'short' | 'essay'; options?: string[]; answer: string; explanation?: string; subject?: string; grade?: string; knowledgePoints?: string[]; difficulty?: 'easy' | 'medium' | 'hard'; attachmentIds?: string[]; figureAttachmentIds?: string[]; answerFigureAttachmentIds?: string[]; source?: string; reviewed?: boolean; }
-export interface PaperItem { questionId: string; points: number; question?: QuestionData; }
+export interface PaperItem { questionId: string; sourceStamp?: string; bankSnapshot?: boolean; points: number; question?: QuestionData; }
 export interface PaperData { title: string; subject?: string; classId?: string; duration?: number; instructions?: string; items: PaperItem[]; }
-export interface LessonData { periodId?:string; unitId?:string; progressCompletion?:boolean; teachingRange?: CurriculumRange; slides?: import('./courseware').CoursewareSlide[]; teachingResourceIds?: string[]; teachingQuestionIds?: string[]; syllabus?: string; knowledgePoints?: string[]; chapter?: string; title: string; classId?: string; subject?: string; date: string; startTime?: string; endTime?: string; objectives?: string; content?: string; status: 'planned' | 'completed'; }
+export interface LessonSegment {
+  name: string;
+  minutes: number;
+  /** Stable binding even when the teacher rearranges the deck. */
+  slideId?: string;
+}
+export interface LessonData {
+  segments?: LessonSegment[];
+  lessonType?: '新授课' | '复习课' | '实验课' | '讲评课';
+  keyPoints?: string;
+  handout?: string;
+  reflection?: string;
+  periodId?:string; unitId?:string; progressCompletion?:boolean; teachingRange?: CurriculumRange; slides?: import('./courseware').CoursewareSlide[]; teachingResourceIds?: string[]; teachingQuestionIds?: string[]; syllabus?: string; knowledgePoints?: string[]; chapter?: string; title: string; classId?: string; subject?: string; date: string; startTime?: string; endTime?: string; objectives?: string; content?: string; status: 'planned' | 'completed'; }
 export interface AssessmentData { teachingRanges?: CurriculumRange[]; title: string; classId?: string; classIds?: string[]; paperId?: string; date: string; maxScore: number; }
 export interface ScoreData { assessmentId: string; studentId: string; classId?: string; score: number; maxScore?: number; comment?: string; wrongQuestionIds?: string[]; attachmentId?: string; reviewed?: boolean; }
 export interface AttendanceData { classId: string; date: string; students: Record<string, 'present' | 'absent' | 'late' | 'leave'>; }
@@ -23,7 +35,8 @@ export type JsonValue = null | boolean | number | string | JsonValue[] | { [key:
 export interface WorkstationData { namespace: 'teacher-workbench-v3'; collection: string; key: string; value: JsonValue; classId?: string; studentId?: string; attachmentIds?: string[]; }
 export type CompletionBlock = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
 export interface CompletionMessage { role: 'system' | 'user' | 'assistant'; content: string | CompletionBlock[]; }
-export interface CompletionParams { providerId?: string; capability: 'text' | 'vision'; messages: CompletionMessage[]; temperature?: number; maxTokens?: number; }
+export interface TokenUsage { requests: number; unreported: number; input: number; output: number; cached: number; cacheWrite: number; }
+export interface CompletionParams { providerId?: string; deepThinking?: boolean; capability: 'text' | 'vision'; messages: CompletionMessage[]; temperature?: number; maxTokens?: number; }
 export interface CompletionResult { text: string; }
 export type Capability = 'asr' | 'tts' | 'text' | 'vision';
 export type ProviderProtocol = 'openai-compatible' | 'ollama' | 'anthropic' | 'doubao' | 'sherpa-onnx' | 'system-tts';

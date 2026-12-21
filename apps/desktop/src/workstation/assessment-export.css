@@ -13,3 +13,9 @@
 .cm-feedback-batch button {flex:none}
 .cm-feedback-dialog .btn:disabled {opacity:.46;cursor:default}
 @media(max-width:470px) {.cm-feedback-picker {grid-template-columns:minmax(0,1fr)}}
+.cm-greeting {border-radius:var(--control-radius);background:var(--fill);padding:10px 12px;font-size:var(--control-text)}
+.cm-greeting summary {font-weight:600;cursor:pointer}
+.cm-greeting[open]>*+* {margin-top:10px}
+.cm-greeting .inp {border:1px solid var(--control-stroke);border-radius:var(--control-radius);background:var(--control-surface);font-size:var(--control-text)}
+.cm-greeting div {display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.cm-feedback-dialog:has(.cm-greeting[open]) textarea.ta {max-height:18dvh}

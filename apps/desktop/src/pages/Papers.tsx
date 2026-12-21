@@ -1,3 +1,5 @@
+import { showBlueprint } from '../workstation/paper-publication';
+import { paperSizes, snapshotQuestion, studentPaper, sourceChanged, type PaperLayout, type StudentPaper } from "@classmemo/shared";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
@@ -273,6 +275,27 @@ function PaperEditor({
   );
   const [data, setData] = useState(initial);
   const [picker, setPicker] = useState(false);
+  const [sources,setSources] = useState(new Map<string,QuestionData>());
+  const [readError,setReadError] = useState("");
+  useEffect(()=>{
+    let closed = false;
+    const ids = [...new Set(initial.items.filter(row=>row.question).map(row=>row.questionId))];
+    async function loadSources() {
+      const bank = new Map<string,QuestionData>();
+      for (let i=0;!closed && i<ids.length;i+=8) {
+        const batch = await Promise.all(ids.slice(i,i+8).map(id=>request<Entity<QuestionData>|null>("entity.get",{id})));
+        for (const q of batch) if (q?.kind==="question" && !q.deletedAt && q.data.reviewed!==false && q.data.source!=="photo-inbox") bank.set(q.id,q.data);
+      }
+      if (!closed) setSources(bank);
+    }
+    void loadSources().catch(()=>{ if (!closed) setReadError("暂时无法比较原题，仍可使用本卷快照。"); });
+    return ()=>{ closed=true; };
+  },[initial]);
+  async function syncItem(index:number) {
+    const item=data.items[index], source=sources.get(item.questionId);
+    if (!source || !await app.confirm({title:"同步题库原题？",message:"将替换本卷第 "+(index+1)+" 题，保留原定分值。保存试卷后生效。",confirmLabel:"同步此题"})) return;
+    setData(current=>({...current,items:current.items.map(row=>row===item ? snapshotQuestion(row.questionId,source,row.points) : row)}));
+  }
   const op = useOperation();
   const close = useGuardedClose(
     JSON.stringify(data) !== JSON.stringify(initial),
@@ -303,7 +326,7 @@ function PaperEditor({
             { id: item.questionId },
           );
           if (!question) throw new Error("有题目已被删除，请重新选题。");
-          return { ...item, question: question.data };
+          return snapshotQuestion(item.questionId,question.data,item.points);
         }),
       );
       return putEntity(
@@ -399,10 +422,12 @@ function PaperEditor({
       </div>
       <div className="row between mt">
         <h3>题目编排</h3>
+        {!!data.items.length && <Button small onClick={()=>showBlueprint(data.items)}>双向细目表</Button>}
         <Button icon={Plus} onClick={() => setPicker(true)}>
           添加题目
         </Button>
       </div>
+      {readError && <p className="subtle">{readError}</p>}
       {data.items.length ? (
         data.items.map((item, index) => (
           <div className="paper-item" key={`${item.questionId}-${index}`}>
@@ -415,6 +440,8 @@ function PaperEditor({
                   text={item.question?.stem || "题目快照将在保存时读取"}
                 />
               </div>
+              {sources.has(item.questionId) && sourceChanged(item,sources.get(item.questionId)!) &&
+                <Button small onClick={()=>void syncItem(index)}>原题已改 · 同步此题</Button>}
               <div className="paper-item-controls">
                 <Badge tone="blue">
                   {item.question ? questionTypes[item.question.type] : "习题"}
@@ -515,7 +542,7 @@ function QuestionPicker({
     else
       onChange([
         ...items,
-        { questionId: question.id, points: 5, question: question.data },
+        snapshotQuestion(question.id,question.data,5),
       ]);
   };
   return (
@@ -589,13 +616,16 @@ export function PaperPreview({
   onClose: () => void;
 }) {
   const [answers, setAnswers] = useState(false);
+  const [layout,setLayout] = useState<PaperLayout>({size:"A4",seal:false});
+  let publication: StudentPaper | undefined, error = "";
+  try { publication=studentPaper(paper.data); } catch(e) { error=(e as Error).message; }
   const [format, setFormat] = useState<"pdf" | "pptx" | "print">("pdf");
   const op = useOperation();
   const app = useApp();
   const total = paper.data.items.reduce((sum, item) => sum + item.points, 0);
   const exportPaper = async () => {
     const result = await op.run(() =>
-      bridge().exportPaper(paper.id, format, answers),
+      bridge().exportPaper(paper.id, format, answers,layout),
     );
     if (result && !result.cancelled)
       app.toast(format === "pptx" ? "讲评课件已导出" : format === "pdf" ? "PDF 已导出" : "已打开系统打印");
@@ -627,29 +657,45 @@ export function PaperPreview({
           </select>
           <Button disabled={op.busy} onClick={onClose}>关闭</Button>
           <Button tone="primary" icon={format === "print" ? Printer : Download}
-            busy={op.busy} onClick={() => void exportPaper()}>
+            disabled={!publication} busy={op.busy} onClick={() => void exportPaper()}>
             {format === "print" ? "打印" : "导出 " + format.toUpperCase()}
           </Button>
         </>
       }
     >
-      <div className="paper-preview">
-        <h2>
-          {paper.data.title}
-          {answers ? " · 参考答案" : ""}
-        </h2>
-        <div className="paper-preview-meta">
-          <span>共 {paper.data.items.length} 题</span>
-          <span>满分 {total} 分</span>
-          {paper.data.duration && (
-            <span>建议用时 {paper.data.duration} 分钟</span>
+      <div className="button-group mb cm-print-options">
+        {format!=="pptx" && <>
+          <label>版式 <select aria-label="试卷版式" value={layout.size} disabled={op.busy}
+            onChange={event=>setLayout({...layout,size:event.target.value as PaperLayout['size']})}>
+            <SelectValue />
+            {Object.entries(paperSizes).map(([id,name])=><option key={id} value={id}>{name}</option>)}
+          </select></label>
+          {!answers && <Button small aria-pressed={layout.seal} disabled={op.busy}
+            onClick={()=>setLayout({...layout,seal:!layout.seal})}>{layout.seal?'移除密封线':'添加密封线'}</Button>}
+        </>}
+        <Button small onClick={()=>showBlueprint(paper.data.items)}>双向细目表</Button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <div className="paper-preview" data-layout={format!=="pptx"?layout.size:"A4"} data-seal={format!=="pptx" && layout.seal && !answers}>
+        <div className="paper-preview-heading">
+          <h2>
+            {paper.data.title}
+            {answers ? " · 参考答案" : ""}
+          </h2>
+          <div className="paper-preview-meta">
+            <span>共 {paper.data.items.length} 题</span>
+            <span>满分 {total} 分</span>
+            {paper.data.duration && (
+              <span>建议用时 {paper.data.duration} 分钟</span>
+            )}
+          </div>
+          {paper.data.instructions && (
+            <p className="subtle mb">{paper.data.instructions}</p>
           )}
         </div>
-        {paper.data.instructions && (
-          <p className="subtle mb">{paper.data.instructions}</p>
-        )}
-        {paper.data.items.map((item, index) => (
-          <div className="paper-item" key={`${item.questionId}-${index}`}>
+        {publication?.items.map((item, index) => {
+          const solution=answers ? paper.data.items[index].question : undefined;
+          return <div className="paper-item" key={index}>
             <span className="paper-item-index">{index + 1}.</span>
             <div className="grow">
               <div className="paper-item-title">
@@ -661,7 +707,7 @@ export function PaperPreview({
                 />
               </div>
               <p className="field-hint">（{item.points} 分）</p>
-              {item.question?.figureAttachmentIds?.filter(id => !item.question?.answerFigureAttachmentIds?.includes(id)).map(id => <img key={id} className="attachment-preview mt-sm" src={bridge().attachmentUrl(id)} alt="已确认的题目附图" />)}
+              {item.question.figureAttachmentIds.map(id => <img key={id} className="attachment-preview mt-sm" src={bridge().attachmentUrl(id)} alt="已确认的题目附图" />)}
               {item.question?.options?.map((option, i) => (
                 <div className="subtle mt-sm" key={i}>
                   <MathText
@@ -669,20 +715,20 @@ export function PaperPreview({
                   />
                 </div>
               ))}
-              {answers && item.question && (
+              {solution && (
                 <div className="question-answer">
-                  {item.question.answer && <MathText text={`答案：${item.question.answer}`} />}
-                  {item.question.answerFigureAttachmentIds?.map(id => <img key={id} className="attachment-preview mt-sm" src={bridge().attachmentUrl(id)} alt="参考答案图" />)}
-                  {item.question.explanation && (
+                  {solution.answer && <MathText text={`答案：${solution.answer}`} />}
+                  {solution.answerFigureAttachmentIds?.map(id => <img key={id} className="attachment-preview mt-sm" src={bridge().attachmentUrl(id)} alt="参考答案图" />)}
+                  {solution.explanation && (
                     <div className="subtle mt-sm">
-                      <MathText text={`解析：${item.question.explanation}`} />
+                      <MathText text={`解析：${solution.explanation}`} />
                     </div>
                   )}
                 </div>
               )}
             </div>
           </div>
-        ))}
+        })}
       </div>
       <InlineError error={op.error} />
     </Dialog>

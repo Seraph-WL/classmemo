@@ -1,0 +1,14 @@
+.modal.cm-class-board.wide {width:min(1080px,calc(100vw - 40px))}
+.cm-class-board .modal-body {grid-template-columns:minmax(0,1fr)}
+.cm-wall-setup {display:grid;grid-template-columns:222px minmax(0,1fr);align-items:center;gap:20px}
+.cm-wall-options,.cm-wall-proof {display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.cm-wall-options .inp {width:100%;min-width:0;border-radius:var(--control-radius);font-size:var(--control-text);min-height:var(--control-height)}
+.cm-wall-options .chk {font-size:var(--control-text);line-height:1.6}
+.cm-wall-options [hidden] {display:none}
+.cm-wall-options fieldset {display:grid;gap:6px;margin:0;padding:0;border:0;min-width:0}
+.cm-wall-options legend {font-weight:600;font-size:var(--control-text);margin-bottom:6px}
+.cm-wall-pages {display:flex;align-items:center;justify-content:center;gap:18px;font-size:var(--control-text);font-variant-numeric:tabular-nums}
+.cm-wall-proof [data-board-preview] {display:grid;place-items:center;aspect-ratio:16/9;width:100%;background:var(--fill);border-radius:12px;overflow:hidden}
+.cm-wall-proof .cm-hint {margin:0;font-size:var(--control-text)}
+.cm-wall-proof .cm-hint.has-scores {font-weight:600;color:var(--red)}
+@media (max-width:720px) {.cm-wall-setup{grid-template-columns:minmax(0,1fr)}.cm-wall-options fieldset{grid-template-columns:1fr 1fr}}

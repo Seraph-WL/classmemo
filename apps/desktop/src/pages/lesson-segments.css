@@ -1,0 +1,30 @@
+.lesson-plan, .lesson-clock { min-width:0; padding:12px 14px; background:var(--control-surface); border:1px solid var(--line); border-radius:var(--radius); font-size:var(--control-text); }
+.lesson-plan-summary,.lesson-clock,.lesson-plan-tools,.lesson-plan-tools label { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; }
+.lesson-plan-summary strong,.lesson-plan-tools > span { margin-right:auto; }
+.lesson-plan-summary strong { font-variant-numeric:tabular-nums; }
+.lesson-plan .over,.lesson-clock .over { color:var(--error-ink); }
+.lesson-timebar { display:flex; gap:2px; height:7px; margin:10px 0; border-radius:var(--segment-radius); overflow:hidden; }
+.lesson-timebar > * { flex:0 1 0; background:var(--fill2); }
+.lesson-timebar span { background:#408877; transition:flex-grow var(--motion-fast) var(--ease-workbench); }
+.lesson-timebar span:nth-child(3n+2) { background:#6088bc; }
+.lesson-timebar span:nth-child(3n) { background:#bf9042; }
+.lesson-timebar.over span { background:var(--error-ink); }
+.lesson-timebar.over span:nth-child(even) { opacity:.65; }
+.lesson-plan-steps summary,.lesson-supplement summary { cursor:pointer; color:var(--ink2); }
+.lesson-plan-steps summary { display:flex; align-items:center; gap:16px; }
+.lesson-plan-steps summary span { flex:1; min-width:0; text-overflow:ellipsis; white-space:nowrap; overflow:hidden; }
+.lesson-plan-steps summary b { font-weight:550; color:var(--ink); }
+.lesson-plan-steps summary b::after { content:' ▾'; }
+.lesson-plan-steps[open] summary b::after { content:' ▴'; }
+.lesson-plan-tools { margin-top:12px; }
+.lesson-plan-tools span,.lesson-step span,.lesson-clock [role="status"] { color:var(--ink2); font-size:var(--control-small-text); }
+.lesson-step { display:grid; grid-template-columns:18px minmax(80px,1fr) 78px auto 32px; gap:8px; align-items:center; margin-top:8px; }
+.lesson-step:has(select) { grid-template-columns:18px minmax(80px,1fr) 78px auto minmax(105px,1fr) 32px; }
+.lesson-step :is(input,select),.lesson-clock select,.lesson-plan-tools select { min-width:0; max-width:100%; width:100%; height:var(--control-height); padding:4px 8px; background-color:var(--control-surface); border:1px solid var(--control-stroke); border-radius:var(--control-radius); }
+.lesson-plan-tools select { width:auto; }
+.lesson-supplement > label { margin-top:10px; }
+.lesson-clock { position:sticky; top:0; z-index:3; margin-bottom:14px; box-shadow:var(--shadow); }
+.lesson-clock select { flex:1; min-width:104px; }
+.lesson-clock time { font-variant-numeric:tabular-nums; font-size:20px; font-weight:650; }
+.lesson-clock [role="status"]:empty {display:none;}
+@media (prefers-reduced-motion: reduce) { .lesson-timebar span { transition:none; } }
