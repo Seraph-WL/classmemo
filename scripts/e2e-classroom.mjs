@@ -1,8 +1,11 @@
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { exportBoardHtml } from './fixtures/offline-board.mjs';
+import { checkOfflineHtml } from './fixtures/offline-html.mjs';
 import { switchClass } from './fixtures/class-switcher.mjs';
 import assert from 'node:assert/strict';
 import { verifyClassroomDuty } from './fixtures/classroom-duty-checks.mjs';
 import { verifyClassroomContexts } from './fixtures/classroom-context-checks.mjs';
-import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +14,7 @@ import { launchDesktop, closeDesktop } from './fixtures/desktop-session.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const data = await mkdtemp(join(tmpdir(), 'classmemo-classroom-'));
-const artifacts = process.env.CLASSMEMO_CLASSROOM_EVIDENCE || join(root, '.superpowers/evidence/classroom');
+const artifacts = process.env.CLASSMEMO_CLASSROOM_EVIDENCE || join(root, 'apps/desktop/test-results/classroom');
 await mkdir(artifacts, { recursive: true });
 const family = 'FAMILY-PRIVATE-794121', rank = 'RANK-PRIVATE-83920', detail = 'OBSERVATION-PRIVATE-38319';
 let application, displayServer, page;
@@ -63,21 +66,11 @@ try {
   }, { family, rank });
   await flush();
   const teacherBounds = await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBounds());
-  async function sceneSignature(target) {
-    return target.evaluate(() => {
-      const svg = document.querySelector('.scene-svg');
-      const seats = [...svg.querySelectorAll('[data-seat]')].map(seat => [
-        seat.dataset.seat, seat.querySelector('.desk-g')?.innerHTML,
-        seat.querySelector('.stu')?.getAttribute('transform'), seat.querySelector('.stu-in')?.innerHTML,
-      ]);
-      return { viewBox: svg.getAttribute('viewBox'), seats, teacher: svg.querySelector('.t-in')?.innerHTML };
-    });
-  }
-  async function verifyCorners(target, privateRoom, flipped) {
-    const result = await target.evaluate(({ privateRoom }) => {
-      const svg = document.querySelector(privateRoom ? '#stage .scene-svg' : '.room-plan');
+  async function verifyCorners(flipped) {
+    const result = await page.evaluate(() => {
+      const svg = document.querySelector('#stage .scene-svg');
       const bounds = svg.getBoundingClientRect();
-      const frame = (privateRoom ? document.querySelector('#stage') : document.querySelector('.room-floor')).getBoundingClientRect();
+      const frame = document.querySelector('#stage').getBoundingClientRect();
       const inside = box => box.left >= frame.left - 1 && box.right <= frame.right + 1 &&
         box.top >= frame.top - 1 && box.bottom <= frame.bottom + 1;
       const seats = [...svg.querySelectorAll('[data-seat]')].map(group => ({
@@ -93,7 +86,7 @@ try {
             box.left < seat.right && box.right > seat.left && box.top < seat.bottom && box.bottom > seat.top) };
       });
       return { regions, seatCount: seats.length, coveredNames: covered.map(seat => seat.key), clippedSeats: seats.filter(seat => !inside(seat.box)).map(seat => seat.key) };
-    }, { privateRoom });
+    });
     assert(result.seatCount > 0);
     assert.deepEqual(result.coveredNames, [], 'pupils nearer the camera leave the other rows’ names readable');
     assert.deepEqual(result.clippedSeats, [], 'the fitted classroom contains every seat');
@@ -119,78 +112,52 @@ try {
   await page.locator('.cm-fixed-panels [data-sact="cm-todos"]').click();
   await page.locator('#app[data-workspace-page="todos"]').waitFor();
   await classroomNav.click();
-  await verifyCorners(page, true, false);
+  await verifyCorners(false);
   await capture(page, 'workbench-compact-corners');
   await page.locator('[data-act="view-flip"]').click();
-  await verifyCorners(page, true, true);
+  await verifyCorners(true);
   await page.locator('[data-act="view-flip"]').click();
-  assert.equal(await page.locator('.top-tools [data-act="cm-fullscreen-room"]').count(), 0);
-  assert.equal(await page.getByRole('button', {name:'结束展示',exact:true}).count(), 0);
   await page.locator('[data-act="cls-mode"][data-mode="seat"]').click();
-  const openedFull = application.waitForEvent('window');
-  await page.getByRole('button', {name:'展示座位表',exact:true}).click();
-  const fullscreen = await openedFull;
-  const leaveFull = fullscreen.getByRole('button', { name: '退出全屏', exact: true });
-  await leaveFull.waitFor();
-  const nativeMode = () => application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()
-    .map(w => ({ public: /\/classroom\.html$/.test(w.webContents.getURL()), full: w.isFullScreen() })));
-  assert.deepEqual((await nativeMode()).filter(w => w.full), [{ public: true, full: true }]);
-  if (await application.evaluate(({screen}) => screen.getAllDisplays().length === 1)) {
-    await assert.rejects(() => page.evaluate(() => window.classmemo.openQuickNote()), /当前屏幕正在全屏向学生展示/);
-    assert.equal(application.windows().length, 2, 'private capture stays off the student screen');
-  }
-  await verifyCorners(fullscreen, false, false);
-  assert.deepEqual(await sceneSignature(fullscreen), await sceneSignature(page), 'public and private views draw the same room, desks and figures');
-  await capture(fullscreen, 'classroom-fullscreen-corners');
-  await leaveFull.click();
-  await leaveFull.waitFor({ state: 'hidden' });
-  assert((await nativeMode()).every(w => !w.full));
+  await verifyCorners(false);
+  assert.equal(application.windows().length,1);
+  assert.equal(await application.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].isFullScreen()),false);
   await page.locator('[data-act="cls-mode"][data-mode="daily"]').click();
-  await verifyClassroomDuty({ page, viewer: fullscreen, capture });
+  await verifyClassroomDuty({ page, application, capture });
   await page.locator('[data-act="view-flip"]').click();
-  await fullscreen.getByText('老师视角').waitFor();
-  await verifyCorners(fullscreen, false, true);
-  assert.deepEqual(await sceneSignature(fullscreen), await sceneSignature(page), 'teacher viewpoint uses the same scene rotation on both displays');
+  await verifyCorners(true);
   await capture(page, 'workbench-compact-teacher');
-  await capture(fullscreen, 'classroom-compact-teacher');
-  for (const target of [page, fullscreen]) await target.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await capture(page, 'workbench-compact-dark');
-  await capture(fullscreen, 'classroom-compact-dark');
-  for (const target of [page, fullscreen]) await target.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
-  await page.locator('[data-act="cm-classroom"]').click();
-  await page.getByRole('button', { name: '全屏展示座位表', exact: true }).click();
-  await leaveFull.waitFor();
-  assert.equal(application.windows().length, 2);
-  await fullscreen.keyboard.press('Escape');
-  await leaveFull.waitFor({ state: 'hidden' });
-  await fullscreen.close();
-  await page.locator('[data-act="cm-classroom"][data-open="false"]').waitFor();
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await controls();
+  await panel.getByRole('button', {name:'班级大屏'}).waitFor();
+  assert(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  await page.keyboard.press('Escape');
+  await panel.waitFor({state:'hidden'});
+  assert.equal(application.windows().length,1);
   await page.locator('[data-act="view-flip"]').click();
   await application.evaluate(({ BrowserWindow }, bounds) => BrowserWindow.getAllWindows()[0].setBounds(bounds), teacherBounds);
   await capture(page, 'workbench');
-  await controls();
-  await panel.locator('[name="topic"]').fill('合作讨论');
-  const opening = application.waitForEvent('window');
-  await click('room'); const viewer = await opening;
-  viewer.on('pageerror', error => errors.push(error.message));
-  await viewer.getByRole('heading', { name: '合作讨论' }).waitFor();
-  await viewer.evaluate(() => { window.publicSnapshots = []; window.classmemoPresentation.subscribe(s => window.publicSnapshots.push(s)); });
-  await viewer.waitForFunction(() => window.publicSnapshots.length);
-  const snapshot = () => viewer.evaluate(() => window.publicSnapshots.at(-1));
-  assert.deepEqual(await sceneSignature(viewer), await sceneSignature(page));
-  assert.deepEqual(await viewer.evaluate(() => [typeof window.classmemo, typeof window.require, typeof window.S, typeof window.UI, typeof window.ClassMemoRoomDrawing, Object.keys(window.classmemoPresentation)]), ['undefined', 'undefined', 'undefined', 'undefined', 'undefined', ['subscribe']]);
   const url = await page.evaluate(async () => {
     const a = await window.classmemo.importImage('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==', '测试图片');
     const url = window.classmemo.attachmentUrl(a.id), image = new Image(); image.src = url; await image.decode(); return url;
   });
-  assert.equal(await viewer.evaluate(async url => { const i = new Image(); i.src = url; try { await i.decode(); return true; } catch { return false; } }, url), false);
-  assert.equal(await application.evaluate(async ({ BrowserWindow }) => {
-    const w = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().endsWith('/classroom.html'));
-    return w.webContents.session.protocol.isProtocolHandled('classmemo');
-  }), false);
-  for (const marker of [family, rank]) assert(!(await viewer.locator('body').textContent()).includes(marker));
-  // Change the board through the teacher UI while the independent viewer stays open.
-  await close();
+  const boardPath = join(data,'班级大屏.html');
+  const boardFile = await exportBoardHtml(application,page);
+  await writeFile(boardPath,boardFile);
+  await checkOfflineHtml(application,boardPath,async offline=>{
+    assert.deepEqual(await offline.evaluate(()=>[typeof window.S, typeof window.UI, typeof window.ClassMemoRoomDrawing]),
+      ['undefined','undefined','undefined']);
+    assert.equal(await offline.evaluate(async url => {
+      const image = new Image(); image.src = url;
+      try { await image.decode(); return true; } catch { return false; }
+    }, url),false);
+    const target = await application.browserWindow(offline);
+    assert.equal(await target.evaluate(w => w.webContents.session.protocol.isProtocolHandled('classmemo')),false);
+    await target.dispose();
+    assert.equal(await offline.locator('[data-sact], [data-act]').count(),0);
+    for (const marker of [family, rank]) assert(!boardFile.includes(marker));
+  });
   await page.locator('#stage [data-sact="cm-board-edit"]').focus();
   await page.keyboard.press('Enter');
   const editor = page.locator('#modalHost .cm-ink-editor');
@@ -199,39 +166,29 @@ try {
     await editor.locator('[name="' + field + '"]').fill(chalkboard[field]);
   }
   await editor.getByRole('button', { name: '保存板书' }).click();
-  await viewer.waitForFunction(left => document.querySelector('.room-plan')?.textContent.includes(left), chalkboard.left);
-  assert.deepEqual((await snapshot()).chalkboard, chalkboard);
-  await capture(viewer, 'classroom-board-closed');
-  assert.equal(await viewer.locator('.room-plan [data-sact], .room-plan [data-act]').count(), 0);
+  const localBoard = () => page.evaluate(() => window.curCls().cmChalkboard);
+  assert.deepEqual(await localBoard(), chalkboard);
+  assert((await page.locator('#stage .cm-ink-board').textContent()).includes(chalkboard.left));
   await page.locator('#stage [data-sact="cm-board-toggle"]').focus();
   await page.keyboard.press('Enter');
-  await viewer.waitForFunction(screen => document.querySelector('.room-plan')?.textContent.includes(screen) &&
-    window.publicSnapshots.at(-1).chalkboard?.open, chalkboard.screen);
-  await capture(viewer, 'classroom-board-open');
+  await page.waitForFunction(() => window.curCls().cmChalkboard.open);
+  assert((await page.locator('#stage .cm-ink-board').textContent()).includes(chalkboard.screen));
   await capture(page, 'workbench-board-open');
   await page.evaluate(() => {
     delete window.curCls().cmChalkboard; window.save(); window.drawScene();
   });
-  await viewer.waitForFunction(() => !window.publicSnapshots.at(-1).chalkboard && document.querySelector('.room-plan')?.textContent.includes('合作讨论'));
+  assert.equal(await localBoard(),undefined);
   await controls();
   await capture(page, 'classroom-controls');
-  await capture(viewer, 'classroom-public');
-  const multiline = Array(40).fill('课题').join('\n');
-  await panel.locator('[name="topic"]').fill('多行标题');
-  await page.evaluate(({ snapshot, multiline }) => window.classmemo.presentClassroom({ ...snapshot, title: multiline }), { snapshot: await snapshot(), multiline });
-  await viewer.getByRole('heading', { name: multiline }).waitFor();
-  assert(await viewer.evaluate(() => document.querySelector('.room-plan').getBoundingClientRect().height > innerHeight * .4), 'seating remains visible with a multiline title');
-  await panel.locator('[name="topic"]').fill('合作讨论'); await click('room'); await close();
+  await close();
   await page.locator('[data-act="view-flip"]').click();
-  await viewer.getByText('老师视角').waitFor();
   assert.equal(await page.locator('#stage .cm-board-assembly').count(), 0);
-  assert.equal(await viewer.locator('.room-plan .cm-board-assembly').count(), 0);
   await controls();
   await click('slide-board');
   await click('edit-board');
   await editor.locator('[name=left]').fill('验根');
   await editor.getByRole('button', { name: '保存板书' }).click();
-  await viewer.locator('.chalkboard').getByText('验根').waitFor();
+  assert.equal((await localBoard()).left,'验根');
   await capture(page, 'workbench-teacher');
   const otherId = await page.evaluate(() => window.S.classes.find(c => c.id !== window.curCls().id).id);
   const largeId = await page.evaluate(({ initial, otherId }) => {
@@ -244,12 +201,13 @@ try {
   }, { initial: initial.cid, otherId });
   const switchTo = cid => switchClass(page,cid);
   await switchTo(largeId);
-  await page.locator('.toast').filter({ hasText: '最多支持 200 人' }).waitFor();
-  await viewer.waitForFunction(() => window.publicSnapshots.at(-1).kind === 'blank');
-  assert.equal(await viewer.locator('main').textContent(), '', 'unsupported class clears every prior name and topic');
-  await switchTo(initial.cid); assert.equal((await snapshot()).kind, 'blank');
-  await controls(); await click('room'); await close(); await switchTo(otherId);
-  await viewer.waitForFunction(name => window.publicSnapshots.at(-1).className !== name, initial.className);
+  assert((await page.evaluate(() => window.curCls().students.length)) > 200);
+  assert.equal(application.windows().length,1);
+  assert(!(await page.locator('#stage').textContent()).includes('验根'));
+  await switchTo(initial.cid);
+  assert.equal((await localBoard()).left,'验根');
+  await switchTo(otherId);
+  assert.notEqual(await page.evaluate(() => window.curCls().name),initial.className);
   await controls(); await click('feedback');
   const otherSid = await panel.locator('[name="student"]').inputValue();
   await panel.locator('[name="reason"]').fill('转换单位时说明了依据');
@@ -271,7 +229,7 @@ try {
   await page.locator('#hcard.on [data-act="open-stu"]').click();
   await page.locator('#drawerHost .dr-tools [data-act="drawer-close"]').click();
   await switchTo(initial.cid);
-  await viewer.waitForFunction(name => window.publicSnapshots.at(-1).className === name, initial.className);
+  assert.equal(await page.evaluate(() => window.curCls().name), initial.className);
   assert(otherId !== initial.cid);
   const seat = page.locator('#stage .seat[data-sid="' + initial.sid + '"]');
   await seat.hover(); await page.locator('#hcard.on [data-act="pt-quick"]').click();
@@ -284,16 +242,18 @@ try {
   assert.equal(native.kind, 'event'); assert.equal(native.data.classId, initial.cid); assert.equal(native.data.studentId, initial.sid);
   assert(native.data.summary.includes(detail));
   assert.equal(await page.evaluate(() => window.S.points.length), initial.points);
-  assert.equal((await snapshot()).kind, 'classroom', 'saving never changes the public screen');
-  await click('display'); await viewer.getByText('主动说明了解题步骤').waitFor();
-  assert.equal((await snapshot()).message, '主动说明了解题步骤');
-  assert(!(await viewer.locator('body').textContent()).includes(detail));
+  assert.equal(application.windows().length, 1);
+  await panel.locator('[data-history]').getByText('主动说明了解题步骤',{exact:true}).waitFor();
+  assert.equal(record.reason,'主动说明了解题步骤');
   await panel.locator('[name="reason"]').fill('协助同伴'); await panel.locator('[name="point"]').check(); await click('save'); await flush();
   const linked = await page.evaluate(() => window.S.records[0]); assert(linked.pointId);
   await click('undo'); await flush();
   assert.deepEqual(await page.evaluate(id => [window.S.records.some(r => r.pointId === id), window.S.points.some(p => p.id === id)], linked.pointId), [false,false]);
   assert.equal(await page.evaluate(() => window.S.records[0].id), record.id);
   await close();
+  const afterPraise = await exportBoardHtml(application,page);
+  assert(afterPraise.includes(initial.name));
+  for (const marker of [family, rank, detail, record.reason]) assert(!afterPraise.includes(marker));
   await seat.hover(); await page.locator('#hcard.on [data-act="open-stu"]').click();
   await page.locator('#drawerHost [data-act="cm-praise"]').click();
   await panel.locator('[name="reason"]').fill('回答问题'); await panel.locator('[name="point"]').check(); await click('save'); await close();
@@ -310,70 +270,42 @@ try {
   assert.equal(await panel.locator('[name="reason"]').inputValue(), '回答问题'); await close();
   assert.equal(await page.evaluate(() => window.S.points.length), initial.points);
   await page.locator('#app .nav [data-page="qbank"]').click();
-  assert.equal((await snapshot()).kind, 'praise');
+  assert.equal(application.windows().length,1);
   await page.locator('#app .nav [data-page="class"]').click();
   await controls();
   await panel.locator('[data-pref="birthdays"]').uncheck();
   await panel.locator('[data-pref="pointByDefault"]').check();
-  await panel.locator('[data-pref="motion"]').uncheck();
   assert.equal(await page.locator('#rail [data-tpl="birthday"]').count(), 0);
   assert(!(await page.locator('#stage').textContent()).includes('本月寿星'));
   await panel.getByRole('spinbutton', { name: '倒计时分钟数' }).fill('0.2');
   await panel.getByRole('textbox', { name: '计时用途' }).fill('独立思考');
-  assert.equal((await snapshot()).kind, 'praise');
-  await panel.getByRole('button', { name: '开始并投到学生屏' }).click();
-  await viewer.getByRole('heading', { name: '独立思考' }).waitFor();
+  await panel.getByRole('button', { name: '开始倒计时' }).click();
+  await panel.getByText(/独立思考/).waitFor();
   await panel.getByRole('button', { name: '暂停' }).click();
-  await viewer.getByText('倒计时 · 已暂停', { exact: true }).waitFor();
-  const paused = await viewer.getByRole('timer').textContent();
-  await viewer.getByRole('button', { name: '全屏显示', exact: true }).click();
-  const leaveTimerFullscreen = viewer.getByRole('button', { name: '退出全屏', exact: true });
-  await leaveTimerFullscreen.waitFor();
-  assert.equal((await snapshot()).kind, 'timer');
-  assert.equal(await viewer.getByRole('timer').textContent(), paused);
-  await leaveTimerFullscreen.click();
-  await viewer.getByRole('button', { name: '全屏显示', exact: true }).waitFor();
+  await panel.getByText(/倒计时 · 已暂停/).waitFor();
+  const paused = await panel.getByRole('timer').textContent();
+  await close();
+  await controls();
+  assert.equal(await panel.getByRole('timer').textContent(), paused);
   await panel.getByRole('button', { name: '继续' }).click();
-  await viewer.waitForFunction(t => document.querySelector('[role="timer"]').textContent !== t, paused);
+  await page.waitForFunction(t => document.querySelector('.cm-timer-panel [role="timer"]').textContent !== t, paused);
   await page.evaluate(() => {
     window.timerAudioStarts = 0;
     const Audio = window.AudioContext;
     window.AudioContext = class extends Audio { constructor(...args) { super(...args); window.timerAudioStarts++; } };
   });
-  await viewer.getByText('时间到', { exact: true }).waitFor({ timeout: 15_000 });
-  await viewer.getByRole('timer').getByText('00:00').waitFor();
+  await panel.getByText(/时间到/).waitFor({timeout:15000});
+  await panel.getByRole('timer').getByText('00:00').waitFor();
   assert.equal(await page.evaluate(() => window.timerAudioStarts), 0, 'natural timer completion stays silent');
-  await click('blank'); await viewer.waitForFunction(() => document.querySelector('main').textContent === '');
   await close(); await page.locator('[data-act="view-flip"]').click();
   await controls(); await panel.getByRole('button', { name: '结束', exact:true }).click();
-  assert.equal((await snapshot()).kind, 'blank');
-  const publicLog = await viewer.evaluate(() => JSON.stringify(window.publicSnapshots));
-  for (const value of [family, rank, detail]) assert(!publicLog.includes(value));
-  await click('room'); await viewer.waitForFunction(() => window.publicSnapshots.at(-1).kind === 'classroom');
-  // Hold just the actual native-close notification. This puts the teacher in
-  // the real interval between destruction and delivery of the lifecycle event.
-  await application.evaluate(({ BrowserWindow }) => {
-    const teacher = BrowserWindow.getAllWindows().find(w => new URL(w.webContents.getURL()).pathname.endsWith('/index.html')).webContents;
-    const send = teacher.send;
-    teacher.send = function(channel, ...args) {
-      if (channel === 'classmemo:classroom-open' && args[0] === false) {
-        globalThis.releaseClassroomClose = () => { teacher.send = send; send.call(teacher, channel, ...args); };
-        return;
-      }
-      return send.call(this, channel, ...args);
-    };
-  });
-  await viewer.close(); assert(await panel.locator('[data-cm="blank"]').isEnabled());
-  await click('blank');
-  assert.equal(await page.evaluate(() => window.classmemo.updateClassroom({ kind: 'blank', view: 'student' })), false, 'clear cannot recreate a natively closed window');
-  await application.evaluate(() => { globalThis.releaseClassroomClose(); delete globalThis.releaseClassroomClose; });
-  await panel.getByText('展示窗口已关闭').waitFor();
+  assert.equal(await panel.getByRole('timer').count(), 0);
+  assert.equal(await page.locator('#stage [data-timer-reading]').count(), 0);
   await close(); await switchTo(largeId); assert.equal(application.windows().length, 1);
   await switchTo(initial.cid); await controls();
   await panel.getByRole('button', { name: '开始倒计时' }).click(); await page.waitForTimeout(650); assert.equal(application.windows().length, 1);
-  const temporary = application.waitForEvent('window'); await click('room'); const alternate = await temporary;
-  await alternate.getByRole('heading').waitFor(); await click('close'); await panel.getByText('展示窗口已关闭').waitFor();
-  assert.equal(alternate.isClosed(), true);
+  await panel.getByRole('timer').waitFor();
+  await panel.getByRole('button',{name:'结束',exact:true}).click();
   await click('birthday');
   const wish = panel.locator('[name="wish"]'); await wish.fill('愿你的新一岁充满新的发现。');
   await click('ai'); await panel.getByText(/可复制脱敏提示词/).waitFor();
@@ -406,19 +338,21 @@ try {
   assert.equal((await readFile(pdf)).subarray(0, 5).toString(), '%PDF-');
   await application.evaluate(({ dialog }) => { dialog.showSaveDialog = async () => ({ canceled: true }); });
   await click('pdf'); await panel.getByText('已取消。').waitFor();
-  const nextWindow = application.waitForEvent('window'); await click('display'); const card = await nextWindow;
-  await card.getByText(visible).waitFor();
-  assert.equal(await card.locator('.celebrating').count(), 0);
-  await capture(card, 'classroom-public-card');
-  const cardSnapshot = await card.evaluate(() => new Promise(resolve => { const off = window.classmemoPresentation.subscribe(s => { off(); resolve(s); }); }));
-  for (const privateText of [family, rank, detail]) {
-    assert(!JSON.stringify(cardSnapshot).includes(privateText));
-    assert(!(await card.locator('body').innerText()).includes(privateText));
-  }
+  const pdfDoc = await getDocument({data:new Uint8Array(await readFile(pdf))}).promise;
+  try {
+    assert.equal(pdfDoc.numPages, 1);
+    const printed = (await (await pdfDoc.getPage(1)).getTextContent()).items.map(item=>item.str).join('').replace(/\s/g,'');
+    const preview = await panel.locator('.cm-birthday-preview').innerText();
+    // macOS can encode 一 and 里 as their Kangxi radical equivalents in a PDF text layer.
+    const normalized = printed.normalize('NFKC');
+    assert(normalized.includes(visible.replace(/\s/g,'').normalize('NFKC')));
+    assert(preview.includes(visible));
+    for (const marker of [family, rank, detail]) assert(!printed.includes(marker) && !preview.includes(marker));
+  } finally { await pdfDoc.destroy(); }
   await close(); await flush();
-  const closed = card.waitForEvent('close'); await page.reload(); await closed;
+  await page.reload();
   await page.locator('#stage .scene-svg').waitFor();
-  assert.deepEqual(await page.evaluate(() => window.S.settings.classroom), { birthdays: false, pointByDefault: true, motion: false });
+  assert.deepEqual(await page.evaluate(() => window.S.settings.classroom), { birthdays: false, pointByDefault: true });
   assert.equal(await page.evaluate(id => window.S.records.find(r => r.id === id)?.detail, record.id), detail);
   await controls(); await click('feedback');
   assert.equal(await panel.locator('[name="point"]').isChecked(), true);
@@ -431,7 +365,7 @@ try {
   await capture(page, 'classroom-feedback');
   await verifyClassroomContexts({ application, page, panel, controls, click, close, switchTo, flush, firstClass: initial.cid, secondClass: otherId, largeClass: largeId });
   assert.deepEqual(errors, []);
-  console.log('PASS teacher controls, canonical SQLite event/reload/undo, both cameras/class change, isolated viewer, private navigation, silent timer expiry/oversized class/blank-close race, scoped subject comments and birthday AI/cancellation, clipboard, PDF, preferences. Evidence: ' + artifacts);
+  console.log('PASS teacher controls, SQLite event/reload/undo, both cameras and class changes, offline board privacy, silent timer expiry, oversized class, scoped comments and birthday AI/cancellation, clipboard, PDF, preferences.');
 } catch (error) {
   if (page) await page.screenshot({ path: join(artifacts, 'failure.png') }).catch(() => {});
   throw error;

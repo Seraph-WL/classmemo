@@ -55,18 +55,12 @@ try {
   await seat('0-1').click(); await seat('1-4').click();
   assert.equal(await seat('1-4').getAttribute('data-sid'), ids[1]);
   assert.equal(await seat('0-1').getAttribute('data-sid'), null);
-  const publicOpen = application.waitForEvent('window');
-  await act('cm-classroom');
-  await page.locator('[data-cm="room"]').click();
-  const viewer = await publicOpen;
-  viewer.setDefaultTimeout(7000);
-  await viewer.locator('.room-plan [data-seat="1-4"] title').waitFor({state:'attached'});
-  assert.equal(await viewer.locator('.room-plan [data-seat="1-4"] title').textContent(), '林二');
-  assert.equal(await viewer.locator('.room-plan .vacant-seat').count(), 8);
-  await page.locator('#modalHost [data-act="modal-close"]').click();
+  assert.equal(application.windows().length,1);
+  assert.match(await seat('1-4').textContent(), /林二/);
+  assert.equal(await stage.locator('.seat:not([data-sid])').count(), 8);
   const x = () => page.evaluate(() => ['0-0','0-1','0-2','0-3','0-4'].map(k => window.Cls.L.pos(k).cx));
-  async function verifyJoins(target, row, groups) {
-    const tops = await target.locator('.scene-svg').evaluate((svg, row) => {
+  async function verifyJoins(row, groups) {
+    const tops = await stage.locator('.scene-svg').evaluate((svg, row) => {
       return Array.from(svg.querySelectorAll('[data-seat^="' + row + '-"]')).map(seat => {
         const points = seat.querySelector('.ink-desk-top').points;
         return { column: Number(seat.dataset.seat.split('-')[1]), edges: Array.from(points, p => [p.x, p.y]) };
@@ -85,13 +79,12 @@ try {
     }
   }
   const before = await x();
-  for (const target of [page, viewer]) await verifyJoins(target, 0, [1,3,1]);
+  await verifyJoins(0, [1,3,1]);
   assert(before[1]-before[0] > before[2]-before[1]);
   assert(Math.abs((before[2]-before[1]) - (before[3]-before[2])) < 0.001);
   assert(before[4]-before[3] > before[3]-before[2]);
   if (process.env.CLASSMEMO_SEATING_EVIDENCE) {
     await page.screenshot({path:join(process.env.CLASSMEMO_SEATING_EVIDENCE, 'seating-workbench.png')});
-    await viewer.screenshot({path:join(process.env.CLASSMEMO_SEATING_EVIDENCE, 'seating-projector.png')});
   }
   const editSeats = () => page.getByRole('button', {name:'拼桌与列数',exact:true}).click();
   const editForm = page.locator('#cmSeatLayout');
@@ -104,9 +97,8 @@ try {
   assert.equal(await stage.locator('.seat').count(), 12);
   assert.equal(await seat('0-5').count(), 0, 'shorter first row has no phantom chair');
   assert.equal(await seat('1-5').getAttribute('data-sid'), ids[1], 'keeps the pupil at the unchanged third desk');
-  await viewer.locator('.room-plan [data-seat="1-5"] title').waitFor({state:'attached'});
-  assert.equal(await viewer.locator('.room-plan [data-seat="1-5"] title').textContent(), '林二');
-  assert.equal(await viewer.locator('.room-plan [data-seat="0-5"]').count(), 0);
+  assert.match(await seat('1-5').textContent(), /林二/);
+  await verifyJoins(1, [2,3,1]);
   if (process.env.CLASSMEMO_SEATING_EVIDENCE) {
     await editSeats();
     await editForm.getByLabel('调整范围').selectOption('1');
@@ -121,19 +113,16 @@ try {
     await main.evaluate((win, size) => win.setSize(size[0], size[1]), initial);
     await main.dispose();
     await act('cm-seat-save');
-    await viewer.screenshot({path:join(process.env.CLASSMEMO_SEATING_EVIDENCE,'seating-individual-projection.png')});
   }
   await act('view-flip');
   assert.equal(await stage.locator('.seat').count(),12);
   assert.equal(await seat('0-5').count(),0);
   assert.equal(await seat('1-5').getAttribute('data-sid'), ids[1]);
-  await viewer.getByText('老师视角').waitFor();
-  for (const target of [page, viewer]) await verifyJoins(target, 1, [2,3,1]);
+  await verifyJoins(1, [2,3,1]);
   await act('seat-undo');
   assert.equal(await seat('1-4').getAttribute('data-sid'), ids[1]);
 
   assert((await x())[1] < (await x())[0]);
-  await viewer.getByText('老师视角').waitFor();
   assert.equal(await seat('1-4').getAttribute('data-sid'),ids[1]);
   const openClassSettings = async () => {
     await page.locator('#app .nav a[data-page="students"]').click();
@@ -149,7 +138,7 @@ try {
   assert.equal(await seat('0-0').getAttribute('data-sid'), ids[0]);
   assert.equal(await seat('0-2').getAttribute('data-sid'), ids[2]);
   assert.equal(await seat('0-1').getAttribute('data-sid'), ids[1]);
-  await viewer.locator('.room-plan [data-seat="1-4"]').waitFor({state:'detached'});
+  assert.equal(await seat('1-4').count(),0);
   const historySize = () => page.evaluate(() => window.seatUndo(window.curCls()).length);
   const changes = await historySize();
   await openClassSettings(); await saveClassSettings();
@@ -224,7 +213,7 @@ try {
   assert.equal(await stage.locator('.seat.has').count(), 3, 'new rows absorb the roster after shrinking capacity');
   assert.equal(await page.evaluate(() => window.curCls().layout.rows),3);
   assert.deepEqual(errors, []);
-  console.log('Verified independent rows and desk capacities, desk-column changes and reset, retained seat assignments, empty seats, capacity growth, both classroom views and projection, undo, enrollment, transfer, removal and SQLite reload.');
+  console.log('Verified independent rows and desk capacities, desk-column changes and reset, retained seat assignments, empty seats, capacity growth, both local classroom views, undo, enrollment, transfer, removal and SQLite reload.');
 } finally {
   await closeDesktop(application,displayServer);
   await rm(data,{recursive:true,force:true});

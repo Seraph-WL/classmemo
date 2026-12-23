@@ -1,3 +1,4 @@
+import { exportBoardHtml } from './fixtures/offline-board.mjs';
 import assert from 'node:assert/strict';
 import {mkdir, mkdtemp, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -6,7 +7,7 @@ import {closeDesktop, launchDesktop} from './fixtures/desktop-session.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const profile = await mkdtemp(join(tmpdir(), 'classmemo-agenda-'));
-const evidence = join(root, '.superpowers/evidence/agenda');
+const evidence = join(root, 'apps/desktop/test-results/agenda');
 await mkdir(evidence, {recursive: true});
 let app, server, page;
 try {
@@ -77,16 +78,10 @@ try {
   await toggle.click();
   await list.waitFor({state:'hidden'});
 
-  const opening = app.waitForEvent('window');
-  await page.locator('[data-act="cm-classroom"]').click();
-  await page.getByRole('button', {name:'全屏展示座位表', exact:true}).click();
-  const viewer = await opening;
-  await viewer.getByRole('button', {name:'退出全屏', exact:true}).waitFor();
-  assert.equal(await viewer.locator('[data-agenda-next], [data-agenda-list]').count(), 0);
-  assert(!(await viewer.locator('body').textContent()).includes('杏园 305'));
+  const html = await exportBoardHtml(app,page);
+  assert.doesNotMatch(html, /data-agenda-next|data-agenda-list|杏园 305/);
   assert(!(await page.locator('#stage .scene-svg').textContent()).includes('杏园 305'));
-  await viewer.getByRole('button', {name:'退出全屏', exact:true}).click();
-  await viewer.close();
+  assert.equal(app.windows().length,1);
 
   await page.locator('#dock [data-mode="seat"]').click();
   const draft = page.locator('#rail #todoNew');
@@ -189,7 +184,7 @@ try {
   assert.equal(await draft.inputValue(), '明天早读前提醒课代表');
   assert(await draft.evaluate(input => input === document.activeElement));
   assert.deepEqual(errors, []);
-  console.log('Verified teacher agenda, private projection, classroom handoff, changed and cancelled courses, preserved mode and 14-day planning horizon.');
+  console.log('Verified teacher agenda, offline class schedule privacy, classroom handoff, changed and cancelled courses, preserved mode and 14-day planning horizon.');
 } catch (error) {
   await page?.screenshot({path:join(evidence,'failure.png'), animations:'disabled'}).catch(() => {});
   throw error;

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { exportBoardHtml } from './offline-board.mjs';
 
 export async function verifyClassroomGrades(page, application, chooser) {
   const { current, previous, ids } = await page.evaluate(() => {
@@ -59,17 +60,10 @@ export async function verifyClassroomGrades(page, application, chooser) {
   assert.equal(await seat(9).locator('.cm-grade-track').count(), 0);
   await grayscale.evaluate(style => style.remove());
 
-  const opening = application.waitForEvent('window');
-  await page.locator('[data-act="cm-classroom"]').click();
-  await page.getByRole('button', { name: '全屏展示座位表', exact: true }).click();
-  const viewer = await opening;
-  const leave = viewer.getByRole('button', { name: '退出全屏', exact: true });
-  await leave.waitFor();
-  await viewer.locator('.room-plan .seat.has').first().waitFor();
-  assert.equal(await viewer.locator('.cm-seat-grade').count(), 0);
-  assert.doesNotMatch(await viewer.locator('body').textContent(), /115\.5分|课堂成绩显示验证/);
-  await leave.click();
-  await viewer.close();
+  const html = await exportBoardHtml(application, page, { scenes: ['honors', 'day', 'month'] });
+  assert.doesNotMatch(html, /cm-seat-grade|115\.5|课堂成绩显示验证/);
+  assert.equal(await label(0), '115.5分');
+  assert.equal(application.windows().length, 1);
 
   await ranks.focus();
   await page.keyboard.press('Enter');

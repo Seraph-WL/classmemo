@@ -3,10 +3,9 @@ import { join } from 'node:path';
 import type { Entity, RecordData } from '@classmemo/shared';
 import type { WorkerClient } from './worker-client';
 
-export function createQuickNote(worker: Pick<WorkerClient, 'request'>, pageUrl: string, canSave: () => boolean, canShow: (teacher:BrowserWindow) => void) {
+export function createQuickNote(worker: Pick<WorkerClient, 'request'>, pageUrl: string, canSave: () => boolean) {
   let panel: BrowserWindow | undefined;
   return async (teacher: BrowserWindow) => {
-    canShow(teacher);
     const display = screen.getDisplayMatching(teacher.getBounds());
     if (panel && !panel.isDestroyed()) {
       if (screen.getDisplayMatching(panel.getBounds()).id !== display.id) {
@@ -46,7 +45,7 @@ export function createQuickNote(worker: Pick<WorkerClient, 'request'>, pageUrl: 
     note.on('closed', () => { if (panel === note) panel = undefined; });
     try {
       await note.loadURL(pageUrl);
-      if (!note.isDestroyed()) { canShow(note); note.show(); note.focus(); }
+      if (!note.isDestroyed()) { note.show(); note.focus(); }
     } catch (error) {
       if (!note.isDestroyed()) note.destroy();
       throw error;

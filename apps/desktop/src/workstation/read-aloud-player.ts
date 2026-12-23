@@ -4,7 +4,7 @@ export function localEnglishVoice(voices: SpeechSynthesisVoice[]) {
   return english.find(v => v.default) ?? english.find(v => /Samantha|Daniel|Microsoft (?:David|Zira|Mark)|Karen/i.test(v.name)) ?? english[0];
 }
 
-// All playback lives on the display. Only the teacher-selected English sentences reach this window.
+// The offline file plays just the English sentences selected for this lesson.
 export function readAloudPlayer(title: string, sentences: string[]) {
   const panel = document.createElement('section');
   panel.className = 'read-aloud-board';

@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { sanitizeClassroomSnapshot } from '@classmemo/shared';
 import { englishSentences } from './read-aloud-material';
-import { renderPresentation } from './presentation';
+import { readAloudPlayer } from './read-aloud-player';
 
 afterEach(() => { window.dispatchEvent(new Event('pagehide')); vi.useRealTimers(); vi.unstubAllGlobals(); });
 const safe = sanitizeClassroomSnapshot({kind:'read-aloud',view:'student',title:'Morning',className:'一班',
@@ -19,21 +19,20 @@ function run(voices: SpeechSynthesisVoice[]) {
     speak: (u: Utterance) => { spoken.push(u); }});
   vi.stubGlobal('SpeechSynthesisUtterance', Utterance);
   vi.stubGlobal('speechSynthesis', speech);
-  const root = document.createElement('div');
-  renderPresentation(root,safe);
+  const { panel: root, dispose } = readAloudPlayer(safe.title, safe.sentences!);
   const button = (key: string) => root.querySelector<HTMLButtonElement>('[data-' + key + ']')!;
   const text = () => root.querySelector('[data-line]')?.textContent;
-  return {root,button,text,spoken,speech};
+  return {root,button,text,spoken,speech,dispose};
 }
 const voice = {lang:'en-US',localService:true} as SpeechSynthesisVoice;
 
-it('splits real sentences and projects just the selected public material', () => {
+it('splits real sentences and exports just the selected public material', () => {
   expect(englishSentences(['Hello, class! Nice to see you.','Ready?'])).toEqual(['Hello, class!','Nice to see you.','Ready?']);
   expect(safe).not.toHaveProperty('students'); expect(safe).not.toHaveProperty('message');
   expect(() => sanitizeClassroomSnapshot({...safe, sentences:['A'.repeat(601)]})).toThrow();
 });
 it('leaves time for pupils to repeat and ignores late speech after pause or replacement', () => {
-  const {root,button,spoken,speech,text} = run([voice]);
+  const {root,button,spoken,speech,text,dispose} = run([voice]);
   expect(spoken[0].text).toBe('Good morning.');
   spoken[0].onend!();
   expect(root.querySelector('[data-phase]')!.textContent).toContain('跟读');
@@ -45,10 +44,13 @@ it('leaves time for pupils to repeat and ignores late speech after pause or repl
   button('play').click(); late(); vi.advanceTimersByTime(15000);
   expect(button('play').textContent).toBe('继续领读');
   button('play').click(); expect(spoken.at(-1)?.text).toBe('Welcome back.');
-  renderPresentation(root, safe); expect(spoken).toHaveLength(3);
-  renderPresentation(root,{kind:'blank',view:'student',title:'',className:''});
+  expect(spoken).toHaveLength(3);
+  const last = spoken.at(-1)!.onend!;
+  dispose();
+  last();
   vi.advanceTimersByTime(15000);
-  expect(speech.cancel).toHaveBeenCalled(); expect(root.textContent).toBe('');
+  expect(speech.cancel).toHaveBeenCalled();
+  expect(text()).toBe('Welcome back.');
   expect(spoken).toHaveLength(3);
 });
 it('runs timed reading offline with only remote voices and can stop, restart and skip', () => {
@@ -60,7 +62,7 @@ it('runs timed reading offline with only remote voices and can stop, restart and
   button('next').click(); expect(text()).toBe('Welcome back.');
   button('prev').click(); expect(text()).toBe('Good morning.');
 });
-it('recovers from autoplay restrictions with a tap on the classroom display', () => {
+it('recovers from autoplay restrictions with a tap in the offline player', () => {
   const {button,spoken} = run([voice]); spoken[0].onerror!({error:'not-allowed'});
   expect(button('play').textContent).toBe('开始领读');
   button('next').click();

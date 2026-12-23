@@ -1,7 +1,7 @@
 import { formatTimer, timerCaption, timerMillis, timerSeconds, type LessonTimer } from '@classmemo/shared';
 import type { Upstream } from './runtime';
 
-export function installLessonTimer(u: Upstream, changed: () => void, present: () => void) {
+export function installLessonTimer(u: Upstream) {
   type Session = { clock: LessonTimer; label: string; boardOpen: boolean; classId: string };
   const sessions = new Map<string, Session>();
   const classId = (): string => u.curCls?.()?.id ?? '';
@@ -13,14 +13,12 @@ export function installLessonTimer(u: Upstream, changed: () => void, present: ()
       ? '<div class="cm-time-line"><b data-timer-caption></b><output role="timer" data-timer-reading></output></div>' +
         '<div class="cm-buttons"><button class="btn btn-sm btn-dark" data-act="cm-timer-pause"></button>' +
         (timer()?.mode === 'countdown' ? '<button class="btn btn-sm btn-light" data-act="timer-add">+1 分钟</button>' : '') +
-        '<button class="btn btn-sm btn-light" data-act="timer-stop">结束</button></div>' +
-        '<button class="btn btn-sm btn-light" data-act="cm-timer-present">单独投屏计时</button>'
+        '<button class="btn btn-sm btn-light" data-act="timer-stop">结束</button></div>'
       : '<div class="cm-timer-modes" role="group" aria-label="计时方式"><button data-act="cm-timer-mode" data-mode="countdown" aria-pressed="true">倒计时</button><button data-act="cm-timer-mode" data-mode="stopwatch" aria-pressed="false">正计时</button></div>' +
         '<div data-timer-duration><div class="chips">' + [1,3,5,10,15].map(m => '<button data-act="timer-go" data-m="' + m + '">' + m + ' 分钟</button>').join('') + '</div>' +
         '<label class="cm-timer-minutes">自定义时长<input class="inp" type="number" inputmode="decimal" min="0.1" max="120" step="0.1" value="3" aria-label="倒计时分钟数">分钟</label></div>' +
         '<input class="inp" data-timer-label maxlength="100" aria-label="计时用途" placeholder="用途（可选）">' +
-        '<div class="cm-buttons"><button class="btn btn-dark" data-act="timer-go" data-timer-start>开始倒计时</button>' +
-        '<button class="btn btn-light" data-act="timer-go" data-project>开始并投到学生屏</button></div>') + '</div>';
+        '<div class="cm-buttons"><button class="btn btn-dark" data-act="timer-go" data-timer-start>开始倒计时</button></div>') + '</div>';
   }
   function sync() {
     const clock = timer();
@@ -59,7 +57,7 @@ export function installLessonTimer(u: Upstream, changed: () => void, present: ()
   function refresh(close = false) {
     if (close) u.UI.closePop();
     if (u.UI.page === 'class') u.drawScene();
-    sync(); changed();
+    sync();
   }
   const actions: Record<string, (el: HTMLElement) => void> = {
     timer(el) {
@@ -90,7 +88,6 @@ export function installLessonTimer(u: Upstream, changed: () => void, present: ()
       sessions.set(classId(), { label, boardOpen: true, classId: classId(),
         clock: { mode: countUp ? 'stopwatch' : 'countdown', milliseconds: countUp ? 0 : Math.round(minutes * 60000), runningSince: Date.now() } });
       refresh(true);
-      if (el.hasAttribute('data-project')) present();
       const board = revealBoard && document.querySelector<SVGElement>('#stage .cm-ink-board');
       if (board && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
         // Begin at the visible position before the redraw, then use the same transition as a manual slide.
@@ -114,13 +111,11 @@ export function installLessonTimer(u: Upstream, changed: () => void, present: ()
       refresh();
     },
     'timer-stop'() { sessions.delete(classId()); refresh(true); },
-    'cm-timer-present'() { if (timer()) present(); },
   };
   const previous = Object.fromEntries(Object.keys(actions).map(key => [key, u.UI.act[key]]));
   Object.assign(u.UI.act, actions);
   return {
     current, timer, fields, sync,
-    has: (session: Session) => sessions.get(session.classId) === session,
     tick() {
       let completed = false;
       for (const session of sessions.values()) {

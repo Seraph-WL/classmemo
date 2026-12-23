@@ -562,7 +562,6 @@ export async function mountWorkstation(bridge: DesktopBridge, showTools: (reques
       tasks.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 1.5 1.5L7 4m3 2h11M3 13l1.5 1.5L7 11m3 2h11M4 20h2m4 0h11"/></svg>';
       foot.querySelector("nav")?.append(tasks);
     }
-    document.getElementById("fsBtn")?.remove();
     if (nav) groupSidebar(nav);
     document.querySelectorAll<HTMLElement>("#app .side .nav a, #app .nav-gh").forEach(link => {
       const label = link.querySelector(".t")?.textContent;

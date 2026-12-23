@@ -1,28 +1,5 @@
 import assert from 'node:assert/strict';
 
-async function holdPublicLoad(application) {
-  await application.evaluate(({ BrowserWindow }) => {
-    const original = BrowserWindow.prototype.loadURL;
-    let entered, release;
-    const started = new Promise(done => { entered = done; });
-    const gate = new Promise(done => { release = done; });
-    const snapshots = [];
-    globalThis.classroomLoadTest = { started, release, snapshots };
-    BrowserWindow.prototype.loadURL = async function(url, ...args) {
-      if (!new URL(url).pathname.endsWith('/classroom.html')) return original.call(this, url, ...args);
-      BrowserWindow.prototype.loadURL = original;
-      const send = this.webContents.send;
-      this.webContents.send = function(channel, ...payload) {
-        if (channel === 'classmemo:classroom-snapshot') snapshots.push(payload[0]);
-        return send.call(this, channel, ...payload);
-      };
-      entered();
-      await gate;
-      if (!this.isDestroyed()) return original.call(this, url, ...args);
-    };
-  });
-}
-
 export async function verifyClassroomContexts({ application, page, panel, controls, click, close, switchTo, flush, firstClass, secondClass, largeClass }) {
   await close();
   await panel.getByRole('alertdialog').getByRole('button',{name:'放弃修改'}).click();
@@ -51,13 +28,12 @@ export async function verifyClassroomContexts({ application, page, panel, contro
   const linked = await page.evaluate(() => window.S.records[0]);
   assert.equal(linked.cid, firstClass); assert.equal(linked.sid, shared); assert(linked.pointId);
   await close(); await controls(); await click('birthday'); await selectRecipient(1, sibling);
-  const created = application.waitForEvent('window'); await click('display'); const birthday = await created;
-  const published = await birthday.evaluate(() => new Promise(done => {
-    const off = window.classmemoPresentation.subscribe(snapshot => { off(); done(snapshot); });
-  }));
-  assert.equal(published.studentSeed, sibling); assert.equal(published.studentName, name);
-  assert(!JSON.stringify(published).includes('902号'));
-  await birthday.close(); await close(); await switchTo(secondClass);
+  assert.equal(await panel.locator('[name="student"]').inputValue(), sibling);
+  const preview = panel.locator('.cm-birthday-preview');
+  assert.equal(await preview.locator('strong').textContent(), name);
+  assert(!((await preview.innerText()).includes('902号')));
+  assert.equal(application.windows().length, 1);
+  await close(); await switchTo(secondClass);
   await controls(); await click('feedback'); await panel.locator('[name="student"]').selectOption(shared);
   await panel.locator('[name="reason"]').fill(reasonB); await panel.locator('[name="point"]').uncheck(); await click('save'); await close();
   for (const cid of [firstClass, secondClass]) {
@@ -78,29 +54,20 @@ export async function verifyClassroomContexts({ application, page, panel, contro
   assert(!profile.includes(profileClass === firstClass ? reasonB : reasonA), 'profile observations match the class in the drawer');
   await page.locator('#drawerHost .dr-tools [data-act="drawer-close"]').click();
 
-  for (const transition of ['class-and-camera', 'over-limit', 'close']) {
-    await switchTo(firstClass); await controls(); await holdPublicLoad(application);
-    const created = transition === 'close' ? undefined : application.waitForEvent('window');
-    await click('room'); await application.evaluate(() => globalThis.classroomLoadTest.started);
-    await close(); await switchTo(transition === 'over-limit' ? largeClass : secondClass);
+  for (const cid of [firstClass, largeClass, secondClass]) {
+    await switchTo(cid);
+    const before = await page.evaluate(() => window.viewFlip());
     await page.locator('[data-act="view-flip"]').click();
-    const expected = await page.evaluate(() => ({ className: window.curCls().name, view: window.viewFlip() ? 'teacher' : 'student' }));
-    if (transition === 'close') await page.evaluate(() => window.classmemo.closeClassroom());
-    await application.evaluate(() => globalThis.classroomLoadTest.release());
-    if (created) {
-      const viewer = await created;
-      await viewer.waitForFunction(() => document.querySelector('main').hasAttribute('data-mode'));
-      const first = await application.evaluate(() => globalThis.classroomLoadTest.snapshots[0]);
-      if (transition === 'over-limit') {
-        assert.equal(first.kind, 'blank'); assert.equal(await viewer.locator('main').innerText(), '');
-      } else {
-        assert.equal(first.kind, 'classroom'); assert.equal(first.className, expected.className); assert.equal(first.view, expected.view);
-      }
-      await viewer.close();
-    }
-    await page.waitForFunction(() => document.querySelector('[data-act="cm-classroom"]').dataset.open === 'false');
-    assert.equal(await page.evaluate(() => window.classmemo.updateClassroom({ kind: 'blank', view: 'student' })), false);
-    assert.equal(application.windows().length, 1, 'late pending updates never open a new viewer');
+    const state = await page.evaluate(() => ({
+      cid: window.curCls().id, flipped: window.viewFlip(), members: window.curCls().students.length,
+      seats: [...document.querySelectorAll('#stage .seat[data-sid]')].map(el => el.dataset.sid),
+      ids: window.curCls().students.map(student => student.id),
+    }));
+    assert.equal(state.cid, cid);
+    assert.equal(state.flipped, !before);
+    assert(state.seats.length > 0 && state.seats.every(id => state.ids.includes(id)));
+    if (cid === largeClass) assert(state.members > 200);
+    assert.equal(application.windows().length, 1);
   }
   await flush();
 }

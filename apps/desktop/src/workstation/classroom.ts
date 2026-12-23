@@ -2,53 +2,21 @@ import { openClassBoard } from './class-board';
 import { installLessonTimer } from './class-timer';
 import { classroomGuide } from './classroom-guide';
 import { installClassSwitcher } from './class-switcher';
-import { registerSlideProjector } from './slide-projector';
 import { classroomHonors } from './ink-honors';
 import { classroomDailyRail, refreshClassroomRail } from './daily-rail';
 import { inkLayout, inkScene } from './ink-room';
 import { installInkClassActions, readInkBoard } from './ink-class-actions';
-import { maxClassroomSideSpace, samePresentationContent, sanitizeClassroomSnapshot, type ClassroomSnapshot, type DesktopBridge } from '@classmemo/shared';
+import { maxClassroomSideSpace, type DesktopBridge } from '@classmemo/shared';
 import { errorMessage } from '../api';
 import type { Upstream } from './runtime';
 import { action, birthdayDialog, button, feedbackDialog, history, historyRow, refreshPrivate, shareObservationButton, editObservation, type SaveObservationText } from './classroom-dialogs';
-import { classroomView, escapeMarkup as esc, preferences, roomSnapshot, studentClass, subjectPraiseContext, undoPraise, type Praise } from './classroom-model';
+import { escapeMarkup as esc, preferences, studentClass, subjectPraiseContext, undoPraise, type Praise } from './classroom-model';
 
-const labels = { 'read-aloud': '英语领读', slide: '教学课件', classroom: '班级座位', birthday: '生日祝福', praise: '课堂表扬', timer: '课堂计时', blank: '空白屏' };
 const toolsIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 8h9m4 0h3M4 16h3m4 0h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg>';
-const displayIcon = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg>';
 
 export function installClassroom(u: Upstream, bridge: DesktopBridge, saveObservation?: SaveObservationText): () => void {
   const ui = u.UI, restore: (() => void)[] = [];
-  let protectMirroredDesktop = false;
-  let curtain: HTMLDialogElement | undefined;
-  function shieldTeacher() {
-    if (curtain?.isConnected) return;
-    const dialog = document.createElement('dialog');
-    dialog.className = 'cm-teacher-curtain';
-    dialog.setAttribute('aria-labelledby', 'cm-curtain-title');
-    dialog.innerHTML = '<h2 id="cm-curtain-title" tabindex="-1">教师工作台已遮住</h2><p>先停止整屏镜像或切换教室信号源，再返回查看私人记录。</p><button class="btn btn-dark">已停止镜像，返回工作台</button><small role="status"></small>';
-    dialog.addEventListener('cancel', event => event.preventDefault());
-    dialog.querySelector('button')!.onclick = async () => {
-      ++revision;
-      try {
-        await bridge.closeClassroom?.();
-        await bridge.setClassroomShield?.(false);
-        dialog.remove(); curtain = undefined;
-      } catch { dialog.querySelector('small')!.textContent = '未能返回工作台，请确认已停止镜像后重试。'; }
-    };
-    document.body.append(dialog);
-    dialog.showModal(); curtain = dialog;
-    dialog.querySelector('h2')!.focus();
-  }
-  void bridge.classroomDisplays?.().then(info => {
-    if (info.shielded) { protectMirroredDesktop = true; shieldTeacher(); }
-  }).catch(() => {});
-  restore.push(() => curtain?.remove());
-  const timers = installLessonTimer(u, syncProjectedTimer, () => {
-    const current = timers.current();
-    if (current) void publish({ kind: 'timer', title: current.label || '课堂计时', view: classroomView(u),
-      className: u.curCls()?.name ?? '', timer: current.clock }).catch(e => ui.toast(errorMessage(e)));
-  });
+  const timers = installLessonTimer(u);
   restore.push(timers.dispose);
   function activeBoard() {
     const board = readInkBoard(u.curCls()), current = timers.current();
@@ -71,20 +39,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge, saveObserva
   restore.push(installInkClassActions(u, timers.current));
   const guide = classroomGuide(u);
   restore.push(guide.dispose);
-  let open = false, revision = 0, publicClassId: string | undefined;
-  let dutyClassId: string | undefined, date = new Date().toDateString();
-  function currentRoom(title?: string) {
-    const room = roomSnapshot(u, title, !!dutyClassId && u.curCls()?.id === dutyClassId);
-    const timer = timers.timer();
-    if (timer) {
-      room.timer = { ...timer };
-      // While the clock occupies the smartboard, keep its underlying lesson text private.
-      room.chalkboard = { ...activeBoard(), screen: '' };
-    }
-    return room;
-  }
-  let pendingOpen: symbol | undefined;
-  let selected: ClassroomSnapshot | undefined, publishedTimer: ReturnType<typeof timers.current>;
+  let date = new Date().toDateString();
   function hook(target: Upstream, key: string, wrap: (old: (...args: any[]) => any) => (...args: any[]) => any) {
     const old = target?.[key];
     if (typeof old !== 'function') return;
@@ -157,105 +112,6 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge, saveObserva
     }
     return result;
   });
-  function status() {
-    const label = open ? '学生窗口已打开 · ' + (selected ? labels[selected.kind] : '课堂展示') : '展示窗口已关闭';
-    const tool = document.querySelector<HTMLButtonElement>('[data-act="cm-classroom"]');
-    if (tool) { tool.dataset.open = String(open); tool.title = '课堂工具 · ' + label; tool.setAttribute('aria-label', tool.title); }
-    const stop = document.querySelector<HTMLButtonElement>('#app .top-tools [data-act="cm-stop-display"]');
-    if (stop) { stop.hidden = !open; stop.title = label; }
-    const foot = document.querySelector('#app .side-foot');
-    let indicator = foot?.querySelector<HTMLButtonElement>('.cm-live');
-    if (open && foot) {
-      if (!indicator) {
-        indicator = document.createElement('button');
-        indicator.className = 'cm-live';
-        indicator.dataset.act = 'cm-live';
-        indicator.innerHTML = displayIcon + '<span></span>';
-        foot.prepend(indicator);
-      }
-      if (indicator.title !== label) {
-        indicator.title = label;
-        indicator.setAttribute('aria-label', label);
-        indicator.querySelector('span')!.textContent = label;
-      }
-    } else indicator?.remove();
-    const panel = document.querySelector('.cm-controls');
-    if (panel) {
-      const out = panel.querySelector<HTMLElement>('[data-status]')!;
-      if (out.textContent !== label) out.textContent = label;
-      out.dataset.open = String(open);
-      action(panel, 'blank').disabled = !open; action(panel, 'close').disabled = !open;
-    }
-  }
-  const unsubscribe = bridge.subscribeClassroom?.(value => {
-    open = value;
-    if (!open) { dutyClassId = undefined; revision++; pendingOpen = undefined; selected = undefined; publishedTimer = undefined; }
-    status();
-  });
-  async function publish(input: ClassroomSnapshot, mode?: 'fullscreen' | 'windowed') {
-    const previous = selected, previousTimer = publishedTimer, previousClassId = publicClassId;
-    const ticket = ++revision, attempt = Symbol();
-    const opening = !open && !pendingOpen;
-    if (!open) pendingOpen = attempt;
-    try {
-      if (protectMirroredDesktop) {
-        shieldTeacher();
-        if (!bridge.setClassroomShield) throw Error('当前版本无法开启镜像保护。');
-        await bridge.setClassroomShield(true);
-        if (revision !== ticket) return;
-        mode = 'fullscreen';
-      }
-      if (!bridge.presentClassroom) throw Error('当前环境无法打开课堂展示。');
-      const snapshot = sanitizeClassroomSnapshot(input);
-      if (snapshot.kind === 'classroom' || snapshot.kind === 'read-aloud') publicClassId = u.curCls()?.id;
-      selected = snapshot;
-      publishedTimer = snapshot.kind === 'timer' ? timers.current() : undefined;
-      await bridge.presentClassroom(snapshot, mode);
-      if (opening && revision === ticket) ui.toast('学生窗口已打开，请查看教室屏幕。');
-    } catch (error) {
-      if (revision === ticket) {
-        selected = previous;
-        publishedTimer = previousTimer;
-        publicClassId = previousClassId;
-      }
-      if (curtain?.isConnected) {
-        const message = '学生展示未能打开。教师工作台仍已遮住。';
-        curtain.querySelector('[role="status"]')!.textContent = message;
-        throw Error(message);
-      }
-      throw error;
-    } finally {
-      if (pendingOpen === attempt) pendingOpen = undefined;
-      status();
-    }
-  }
-  restore.push(registerSlideProjector(publish));
-  function update(snapshot: ClassroomSnapshot) {
-    if ((!open && !pendingOpen) || !bridge.updateClassroom) return;
-    // The teacher's available stage width can change while teaching. Keep the
-    // projected room's margins until its class, seating layout or viewpoint changes.
-    if (snapshot.scenery && selected?.scenery && publicClassId === u.curCls()?.id &&
-        snapshot.view === selected.view && JSON.stringify(snapshot.seating) === JSON.stringify(selected.seating)) {
-      snapshot.scenery.sideSpace = selected.scenery.sideSpace;
-    }
-    if (selected && snapshot.secondsRemaining === selected.secondsRemaining && samePresentationContent(snapshot, selected)) return;
-    const previous = selected, ticket = ++revision;
-    selected = snapshot;
-    status();
-    void bridge.updateClassroom(snapshot).then(stillOpen => {
-      if (!stillOpen && revision === ticket) { open = false; pendingOpen = undefined; selected = undefined; publishedTimer = undefined; status(); }
-    }).catch(e => {
-      if (revision === ticket) { selected = previous; status(); ui.toast(errorMessage(e)); }
-    });
-  }
-  function blank() {
-    update({ kind: 'blank', className: '', title: '', view: classroomView(u) });
-  }
-  function syncProjectedTimer() {
-    if (!(open || pendingOpen) || selected?.kind !== 'timer' || !publishedTimer) return;
-    if (!timers.has(publishedTimer)) { blank(); return; }
-    update({ ...selected, timer: { ...publishedTimer.clock } });
-  }
   const heartbeat = setInterval(() => {
     const today = new Date().toDateString();
     if (today !== date) {
@@ -265,11 +121,9 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge, saveObserva
         u.drawScene();
         refreshClassroomRail(u);
       }
-      else if (open && selected?.kind === 'classroom' && selected.duty && publicClassId === u.curCls()?.id) update(currentRoom(selected.title));
       if (document.querySelector('#dutyBody')) u.renderDutyModal(false);
     }
     timers.tick();
-    if (document.querySelector('.cm-controls')) status();
   }, 500);
 
   function controls() {
@@ -281,33 +135,15 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge, saveObserva
     const cornerTools = cls ? '<section class="cm-group"><header><h3>教室角落</h3><button type="button" class="btn btn-xs btn-ghost" data-replay-guide>重看课堂提示</button></header><div class="cm-buttons">' +
       button('book-corner', '图书角') + button('english-corner', '英语角') +
       (u.isHr(cls.id) ? button('duty-roster', '值日表') : '') + '</div><p class="cm-hint">点图钉可将常用工具固定到「上课」底栏。</p></section>' : '';
-    const dutyOption = cls && u.isHr(cls.id) ? '<label class="chk"><input type="checkbox" data-share-duty' +
-      (dutyClassId === cls.id ? ' checked' : '') + '>本次投屏公开本班今日值日名单</label>' : '';
     const pref = (key: keyof typeof prefs, label: string) => '<label class="chk"><input type="checkbox" data-pref="' + key + '"' + (prefs[key] ? ' checked' : '') + '>' + label + '</label>';
     ui.modal({ title: '课堂工具', cls: 'cm-modal cm-controls', wide: true, noFocus: true, foot: '<button type="button" class="btn btn-light" data-act="cm-dismiss-modal">完成</button>',
-      body: '<div class="cm-controls-grid"><div class="cm-controls-col"><section class="cm-group"><header><h3>学生屏</h3><span data-status></span></header><input class="inp" name="topic" aria-label="公开课题" maxlength="120" placeholder="公开课题（可选）" value="' + esc(selected?.kind === 'classroom' && selected.title !== '我们的教室' ? selected.title : '') + '">' + dutyOption + '<div class="cm-buttons">' +
-        button('fullscreen-room', '全屏展示座位表') + button('room', '窗口展示座位表') + button('blank', '清空展示') + button('close', '关闭展示') + '</div><p class="cm-hint" data-screen-route></p><details class="cm-display-guide"><summary>教室设备怎么连接？</summary>' +
-        '<p>自带电脑：接 HDMI 或无线扩展显示器后，教学内容可单独展示。使用投屏软件时只共享学生窗口。</p>' +
-        '<p>整屏镜像：先勾选下方选项，再打开学生展示。看到学生画面后，才开启系统镜像。勾选本身不会遮挡工作台。系统通知和其他软件仍可能出现在大屏上。</p>' +
-        '<label class="chk"><input type="checkbox" data-mirror-protect' + (protectMirroredDesktop ? ' checked' : '') + '>镜像授课时遮住教师工作台</label>' +
-        '<p>镜像时要连续翻页，可提前导出学生版课件，直接在浏览器或课件软件中翻页。</p>' +
-        '<p>使用教室电脑：通过学校允许的渠道传递学生版课件或离线领读文件，如获准使用的 U 盘或校内文件平台。在教室直接打开即可。</p></details></section>' +
-        boardTools + cornerTools + '</div><div class="cm-controls-col"><section class="cm-group"><h3>课堂计时</h3>' + timers.fields() + '</section>' +
+      body: '<div class="cm-controls-grid"><div class="cm-controls-col">' +
         '<section class="cm-group"><h3>互动工具</h3><div class="cm-buttons">' + button('feedback', '记录课堂表现') + button('birthday', '制作生日贺卡') + (cls ? button('class-board', '班级大屏') : '') + '</div></section>' +
-        '<section class="cm-group"><h3>课堂偏好</h3><div class="cm-prefs">' + pref('birthdays', '显示生日提醒') + pref('pointByDefault', '记录表现时默认加 1 分') + pref('motion', '展示贺卡时使用轻动效') + '</div></section></div></div>',
+        cornerTools +
+        '<section class="cm-group"><h3>课堂偏好</h3><div class="cm-prefs">' + pref('birthdays', '显示生日提醒') + pref('pointByDefault', '记录表现时默认加 1 分') + '</div></section></div>' +
+        '<div class="cm-controls-col"><section class="cm-group"><h3>课堂计时</h3>' + timers.fields() + '</section>' + boardTools + '</div></div>',
       mount(host: HTMLElement) {
         const bind = (key: string, fn: () => void | Promise<void>) => { action(host, key).onclick = async () => { try { await fn(); } catch (e) { ui.toast(errorMessage(e)); } }; };
-        const route = host.querySelector<HTMLElement>('[data-screen-route]')!;
-        void bridge.classroomDisplays?.().then(info => {
-          route.textContent = info.extended ? '检测到扩展屏，可将教学内容单独展示。' : '当前只有一个独立桌面。整个桌面镜像时，切回教师工作台也会出现在大屏上。';
-        }).catch(() => { route.textContent = '可在系统显示设置中查看是否已连接扩展屏。'; });
-        const protect = host.querySelector<HTMLInputElement>('[data-mirror-protect]')!;
-        protect.onchange = () => { protectMirroredDesktop = protect.checked; };
-        const share = host.querySelector<HTMLInputElement>('[data-share-duty]');
-        if (share) share.onchange = () => {
-          dutyClassId = share.checked && cls?.id === u.curCls()?.id ? cls.id : undefined;
-          if ((open || pendingOpen) && selected?.kind === 'classroom' && publicClassId === cls.id) update(currentRoom(selected.title));
-        };
         if (cls) {
           guide.bindControls(host);
           bind('class-board', () => openClassBoard(u, bridge, cls));
@@ -322,34 +158,23 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge, saveObserva
             action(host, 'slide-board').textContent = activeBoard().open ? '合上黑板' : '拉开黑板';
           });
         }
-        const seatPlan = () => currentRoom(host.querySelector<HTMLInputElement>('[name="topic"]')!.value.trim() || '我们的教室');
-        bind('room', () => publish(seatPlan(), 'windowed'));
-        bind('fullscreen-room', async () => { await publish(seatPlan(), 'fullscreen'); if (host.isConnected) ui.closeModal(); });
-        bind('blank', blank);
-        bind('close', async () => { await bridge.closeClassroom?.(); });
         timers.sync();
-        bind('feedback', () => feedbackDialog(u, publish));
-        bind('birthday', () => birthdayDialog(u, bridge, publish));
+        bind('feedback', () => feedbackDialog(u));
+        bind('birthday', () => birthdayDialog(u, bridge));
         for (const input of host.querySelectorAll<HTMLInputElement>('[data-pref]')) input.onchange = () => {
           u.S.settings.classroom = { ...u.S.settings.classroom, [input.dataset.pref!]: input.checked };
           u.save(); refreshPrivate(u);
         };
-        status();
       },
     });
   }
   const guarded = (fn: () => void) => { try { fn(); } catch (e) { ui.toast(errorMessage(e)); } };
-  addAction('cm-stop-display', () => { void bridge.closeClassroom?.().catch(e => ui.toast(errorMessage(e))); });
-  addAction('cm-classroom', controls); addAction('cm-live', controls);
-  addAction('cm-fullscreen-room', () => guarded(() => {
-    const title = selected?.kind === 'classroom' && publicClassId === u.curCls()?.id ? selected.title : undefined;
-    void publish(currentRoom(title), 'fullscreen').catch(e => ui.toast(errorMessage(e)));
-  }));
-  addAction('cm-praise', el => guarded(() => feedbackDialog(u, publish, el.dataset.sid)));
-  hook(ui.act, 'pt-quick', () => (el: HTMLElement) => guarded(() => feedbackDialog(u, publish, el.dataset.sid)));
-  hook(ui.act, 'pick-good', () => (el: HTMLElement) => { ui.act['pick-close'](); guarded(() => feedbackDialog(u, publish, el.dataset.sid, '回答问题')); });
+  addAction('cm-classroom', controls);
+  addAction('cm-praise', el => guarded(() => feedbackDialog(u, el.dataset.sid)));
+  hook(ui.act, 'pt-quick', () => (el: HTMLElement) => guarded(() => feedbackDialog(u, el.dataset.sid)));
+  hook(ui.act, 'pick-good', () => (el: HTMLElement) => { ui.act['pick-close'](); guarded(() => feedbackDialog(u, el.dataset.sid, '回答问题')); });
   hook(ui.act, 'ai-tpl', old => (el: HTMLElement, ...args: any[]) => {
-    if (el.dataset.tpl === 'birthday') guarded(() => birthdayDialog(u, bridge, publish, el.dataset.sid));
+    if (el.dataset.tpl === 'birthday') guarded(() => birthdayDialog(u, bridge, el.dataset.sid));
     else old(el, ...args);
   });
   if (saveObservation) addAction('cm-edit-observation', el => editObservation(u, el.dataset.id || '', el.dataset.sid || '', saveObservation));
@@ -397,8 +222,8 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge, saveObserva
   hook(ui.pages.class, 'render', old => (...args) => {
     old(...args);
     dailyRail.mount();
-    document.querySelector('.class-page .top-tools')?.insertAdjacentHTML('beforeend', '<button class="btn btn-light cm-classroom-entry" data-act="cm-classroom">' + toolsIcon + '<span>课堂工具</span></button><button class="btn btn-light cm-stop-display" data-act="cm-stop-display" hidden>' + displayIcon + '<span>结束展示</span></button>');
-    status(); timers.sync();
+    document.querySelector('.class-page .top-tools')?.insertAdjacentHTML('beforeend', '<button class="btn btn-light cm-classroom-entry" data-act="cm-classroom">' + toolsIcon + '<span>课堂工具</span></button>');
+    timers.sync();
   });
   // Resolve membership within this class, including students who also belong to another class.
   hook(u, 'dutyDay', () => (cid: string, weekday: number) => {
@@ -447,28 +272,11 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge, saveObserva
       // its own clipping box, separate from the arrow on a narrow toolbar.
       select.insertAdjacentHTML('afterbegin', '<button type="button"><selectedcontent></selectedcontent></button>');
     }
-    if (u.Cls.mode === 'seat') document.querySelector('#dock .subbar')?.insertAdjacentHTML('beforeend',
-      '<button class="btn btn-sm btn-light" data-act="cm-fullscreen-room">' + displayIcon + ' 展示座位表</button>');
     syncDutyCaption();
     guide.syncDock();
     if (u.Cls.view?.fit) u.fitView();
   });
-  function refreshDisplayedRoom() {
-    if (dutyClassId && (dutyClassId !== u.curCls()?.id || !u.isHr(dutyClassId))) dutyClassId = undefined;
-    if ((open || pendingOpen) && selected?.kind === 'read-aloud' && publicClassId !== u.curCls()?.id) { blank(); return; }
-    // Native update also replaces a pending viewer's first snapshot before it is shown.
-    if ((open || pendingOpen) && selected?.kind === 'classroom' && ui.page === 'class') {
-      try {
-        const cid = u.curCls()?.id;
-        update(currentRoom(cid === publicClassId ? selected.title : undefined)); publicClassId = cid;
-      } catch (e) {
-        blank(); ui.toast('无法展示当前班级：' + errorMessage(e), 6000);
-      }
-    }
-  }
-  hook(u, 'drawScene', old => (...args) => { guide.hide(); syncDutyCaption(); old(...args); refreshDisplayedRoom(); });
-  window.addEventListener('cm-board-change', refreshDisplayedRoom);
-  restore.push(() => window.removeEventListener('cm-board-change', refreshDisplayedRoom));
+  hook(u, 'drawScene', old => (...args) => { guide.hide(); syncDutyCaption(); old(...args); });
   hook(u, 'subjectCommentContext', old => (s, chosenClass) => {
     const cls = chosenClass ?? studentClass(u, s.id);
     return old(s, cls) + (cls ? subjectPraiseContext(u.S.records, s.id, cls.id) : '');
@@ -498,7 +306,7 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge, saveObserva
     if (!preferences(u).birthdays) { board.bdays = []; board.hideRightBoard = true; }
     return board;
   });
-  hook(ui, 'shell', old => (...args) => { old(...args); dailyRail.mount(); status(); });
+  hook(ui, 'shell', old => (...args) => { old(...args); dailyRail.mount(); });
   hook(ui, 'go', old => (...args) => {
     if (document.querySelector('#modalHost .cm-modal')) ui.closeModal();
     const result = old(...args);
@@ -507,7 +315,6 @@ export function installClassroom(u: Upstream, bridge: DesktopBridge, saveObserva
   });
   return () => {
     if (document.querySelector('#modalHost .cm-modal')) ui.closeModal();
-    clearInterval(heartbeat); unsubscribe?.(); restore.reverse().forEach(fn => fn());
-    document.querySelector('.cm-live')?.remove();
+    clearInterval(heartbeat); restore.reverse().forEach(fn => fn());
   };
 }

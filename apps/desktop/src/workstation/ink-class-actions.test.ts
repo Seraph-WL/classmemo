@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { entitiesToWorkbench, workbenchToEntities } from '@classmemo/shared';
+import { boardFrames, entitiesToWorkbench, workbenchToEntities } from '@classmemo/shared';
 import { installInkClassActions } from './ink-class-actions';
 import type { Upstream } from './runtime';
 
@@ -185,17 +185,16 @@ it('reads the currently visible side only after pressing play and stops on close
   expect(cancel).toHaveBeenCalledTimes(2);
 });
 
-it('keeps daily notes out of the public snapshot when opening the board or saving only one field', () => {
+it('saves only explicit chalkboard edits and never the private daily notes', () => {
   const u = scene();
   u.boardData = () => ({
     leftTitle: '今日课程', leftItems: [{t:'一 数学'}], rightLines: ['班主任随记'],
     screenTop: '本节数学', days: 10, countText: '距下课', unit: '分钟',
   });
-  const changed = vi.fn();
-  window.addEventListener('cm-board-change', changed, { once:true });
   keyboard(' ', '.cm-ink-board');
   expect(u.curCls().cmChalkboard).toEqual({left:'',right:'',screen:'',open:true});
-  expect(changed).toHaveBeenCalledOnce();
+  expect(u.save).toHaveBeenCalledOnce();
+  expect(u.save).toHaveBeenCalledWith(true);
   keyboard('Enter', '[data-sact="cm-board-edit"]');
   const left = document.querySelector<HTMLInputElement>('[name=left]')!;
   left.value = '解答步骤';
@@ -207,7 +206,7 @@ it('keeps daily notes out of the public snapshot when opening the board or savin
   expect(document.querySelector<HTMLInputElement>('[name=screen]')?.value).toBe('');
 });
 
-it('renders daily lesson and countdown data on the private board and keeps it outside both public viewpoints', async () => {
+it('renders the local lesson and timer in both orientations and excludes them from offline pages', async () => {
   const { inkBoard } = await import('./ink-board');
   const automatic = { leftTitle: '今日课程', leftItems: [{t:'上午数学', st:'now'}], leftAct: 'ctt-open', rightTitle: '今日事项',
     rightLines: ['班主任私记'], rightAct: 'duty-open', screenTop: '课堂计时', days:'04:59', unit:' ' };
@@ -217,7 +216,9 @@ it('renders daily lesson and countdown data on the private board and keeps it ou
     expect(document.body.textContent).toContain('上午数学');
     expect(document.querySelector('.scr-num')?.textContent).toBe('04:59');
     expect(document.querySelector('[data-sact="ctt-open"]')).toBeTruthy();
-    document.body.innerHTML = '<svg>' + inkBoard(layout, { publicRoom:true, publicTitle:'课堂合作', board: automatic }) + '</svg>';
+    const offline = {className:'课堂合作',date:'2026-12-23',theme:'chalk' as const,hideScores:true,
+      day:{periods:[],assignments:[],duty:[],deadline:0}, board:automatic, flip};
+    document.body.innerHTML = boardFrames(offline).map(frame => frame.html).join('');
     expect(document.body.textContent).toContain('课堂合作');
     expect(document.body.textContent).not.toMatch(/上午数学|班主任私记|04:59/);
     expect(document.querySelector('[data-sact],[data-act],[tabindex]')).toBeNull();

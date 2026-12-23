@@ -1,4 +1,4 @@
-type Duty = { names: string[]; day: string; set: boolean; readOnly?: boolean };
+type Duty = { names: string[]; day: string; set: boolean };
 
 const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const shorten = (value: string, chars: number) => {
@@ -14,15 +14,14 @@ export function dutyCard(x: number, y: number, width: number, duty: Duty, maxRow
   if (rest && slots > 1) labels.push('+' + rest + ' 人');
   const height = 44 + 21 * Math.max(1, Math.ceil(labels.length / columns));
   const available = (width - 12 - (columns - 1) * 4) / columns;
-  const hint = duty.readOnly ? '查看今日名单' : '打开本周值日表';
   let svg = '<g transform="translate(' + x + ' ' + y + ')">' +
-    '<title>' + escape(duty.names.length ? '今日值日 · ' + duty.names.join('、') : hint) + '</title><rect width="' + width + '" height="' + height + '" rx="3" fill="#e2c8a4" stroke="#9d8971"/>' +
+    '<title>' + escape(duty.names.length ? '今日值日 · ' + duty.names.join('、') : '打开本周值日表') + '</title><rect width="' + width + '" height="' + height + '" rx="3" fill="#e2c8a4" stroke="#9d8971"/>' +
     '<rect x="3" y="3" width="' + (width - 6) + '" height="' + (height - 6) + '" rx="2" fill="#fffaf0" stroke="#cfbda5"/>' +
     '<path d="M8 28h' + (width - 16) + '" stroke="#9bad96" stroke-width="1.2"/>' +
     '<text x="8" y="23" font-size="12" font-weight="700" fill="#263b32">今日值日</text>';
   if (width >= 100) svg += '<text x="' + (width - 7) + '" y="23" text-anchor="end" font-size="11" fill="#536358">' + escape(duty.day) + '</text>';
   if (!count) svg += '<text x="' + width / 2 + '" y="49" text-anchor="middle" font-size="11" fill="#46554d">' +
-    (duty.readOnly || duty.set ? '今日未安排' : '点此排班') + '</text>';
+    (duty.set ? '今日未安排' : '点此排班') + '</text>';
   labels.forEach((name, i) => {
     const left = 6 + (i % columns) * (available + 4), top = 33 + Math.floor(i / columns) * 21;
     const suffix = rest && slots === 1 ? ' +' + rest : '';

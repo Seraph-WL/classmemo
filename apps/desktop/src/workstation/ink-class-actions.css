@@ -155,10 +155,3 @@
 .cm-corner-reader [data-custom-reading] { flex-shrink: 0; }
 .cm-corner-reader [data-custom-reading] textarea { width: 100%; resize: vertical; }
 .cm-corner-reader [data-custom-reading] .cm-field { margin-block: 8px; }
-
-.cm-controls .cm-display-guide { margin-block-start: .7rem; }
-.cm-controls .cm-display-guide summary { cursor: pointer; }
-.cm-controls .cm-display-guide p { margin-block: .55rem; color: var(--muted); line-height: 1.5; }
-.cm-teacher-curtain::backdrop { background: Canvas; }
-.cm-teacher-curtain { max-width: min(32rem, 90vw); padding: 1.5rem; border: 0; background: Canvas; color: CanvasText; text-align: center; }
-.cm-teacher-curtain p { line-height: 1.6; margin-block: .75rem 1rem; }

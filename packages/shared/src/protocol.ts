@@ -1,7 +1,6 @@
 import type { HomeworkScope } from './homework';
 import type { AppEvent, Attachment } from './domain';
 import type { PublicBoard, GreetingPng } from './class-board';
-import type { ClassroomSnapshot } from './classroom';
 
 export const RPC_METHODS = [
   'system.info', 'workspace.summary', 'workspace.demo', 'workspace.backup',
@@ -74,18 +73,12 @@ export interface DesktopBridge {
   attachmentUrl(id: string): string;
   openExternal(url: string): Promise<void>;
   setUnsavedChanges?(dirty: boolean): void;
-  setClassroomShield?(enabled: boolean): Promise<void>;
-  classroomDisplays?(): Promise<{ shielded?: boolean; extended: boolean; viewer: 'closed' | 'local' | 'extended' }>;
   activityPreview?(source:string): Promise<string>;
   closeActivityPreview?(url:string): Promise<void>;
   exportScienceFigure?(json: string, role: 'student'|'solution'): Promise<{cancelled: boolean}>;
   exportBoard?(board: PublicBoard): Promise<{cancelled: boolean}>;
   exportGreetings?(className: string, cards: GreetingPng[], batch: boolean): Promise<{cancelled: boolean}>;
   exportReading?(title: string, sentences: string[]): Promise<{cancelled: boolean}>;
-  presentClassroom?(snapshot: ClassroomSnapshot, mode?: 'windowed' | 'fullscreen'): Promise<void>;
-  updateClassroom?(snapshot: ClassroomSnapshot): Promise<boolean>;
-  closeClassroom?(): Promise<void>;
-  subscribeClassroom?(listener: (open: boolean) => void): () => void;
   platform: string;
 }
 

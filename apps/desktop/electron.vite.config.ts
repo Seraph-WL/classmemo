@@ -10,7 +10,7 @@ export default defineConfig({
   },
   preload: {
     plugins: [externalizeDepsPlugin({ exclude: ['@classmemo/shared'] })],
-    build: { outDir: 'dist/preload', rollupOptions: { input: { index: resolve('electron/preload.ts'), classroom: resolve('electron/classroom-preload.ts'), homework: resolve('electron/homework-preload.ts'), 'quick-note': resolve('electron/quick-note-preload.ts') }, output: { format: 'cjs', entryFileNames: '[name].cjs' } } },
+    build: { outDir: 'dist/preload', rollupOptions: { input: { index: resolve('electron/preload.ts'), homework: resolve('electron/homework-preload.ts'), 'quick-note': resolve('electron/quick-note-preload.ts') }, output: { format: 'cjs', entryFileNames: '[name].cjs' } } },
   },
   renderer: {
     root: '.', base: './', plugins: [react(), {
@@ -18,6 +18,6 @@ export default defineConfig({
       config: () => ({ html: { cspNonce: developmentNonce } }),
       transformIndexHtml: { order: 'pre', handler: html => html.replace("script-src 'self';", `script-src 'self' 'nonce-${developmentNonce}';`) },
     }],
-    build: { outDir: 'dist/renderer', minify: 'esbuild', cssMinify: true, rollupOptions: { input: { index: resolve('index.html'), classroom: resolve('classroom.html'), homework: resolve('homework.html'), 'quick-note': resolve('quick-note.html') }, output: { manualChunks: { react: ['react', 'react-dom', 'react-dom/client'], math: ['katex'] } } } },
+    build: { outDir: 'dist/renderer', minify: 'esbuild', cssMinify: true, rollupOptions: { input: { index: resolve('index.html'), homework: resolve('homework.html'), 'quick-note': resolve('quick-note.html') }, output: { manualChunks: { react: ['react', 'react-dom', 'react-dom/client'], math: ['katex'] } } } },
   },
 });

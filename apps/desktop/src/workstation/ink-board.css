@@ -3,7 +3,6 @@
 }
 .cm-ink-board .cm-panel-left { transform: translateX(calc(-1 * var(--cm-board-travel) * var(--cm-board-progress))); }
 .cm-ink-board .cm-panel-right { transform: translateX(calc(var(--cm-board-travel) * var(--cm-board-progress))); }
-.cm-ink-board .cm-board-closed-topic { opacity: calc(1 - var(--cm-board-progress)); }
 .cm-board-assembly [role="button"]:focus-visible { outline: 3px solid #197e6e; outline-offset: 2px; }
 .cm-ink-board[data-dragging] :is(.cm-panel-left,.cm-panel-right) { transition: none; }
 @media (prefers-reduced-motion: reduce) {

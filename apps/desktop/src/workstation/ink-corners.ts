@@ -3,7 +3,7 @@ import type { InkLayout } from './ink-layout';
 import { dutyCard } from './room-corners';
 
 type Duty = Parameters<typeof dutyCard>[3];
-type Scene = { publicRoom?: boolean; duty?: Duty | null };
+type Scene = { duty?: Duty | null };
 type Point = [x: number, z: number, height: number];
 type FaceColors = [side: string, end: string, top: string];
 
@@ -182,23 +182,22 @@ function readingNook(L: InkLayout) {
     (L.flip ? bookcase(L)+readingChair(L) : readingChair(L)+bookcase(L));
 }
 
-function privateAction(data: Scene, action: string, label: string) {
-  return data.publicRoom ? '' : ` data-sact="${action}" tabindex="0" role="button" cursor="pointer" aria-label="${label}"`;
+function cornerAction(action: string, label: string) {
+  return ` data-sact="${action}" tabindex="0" role="button" cursor="pointer" aria-label="${label}"`;
 }
 
 export function inkCorners(L: InkLayout, data: Scene): string {
-  const duty = data.duty && (!data.publicRoom || data.duty.readOnly) ? data.duty : undefined;
+  const duty = data.duty;
   const rackX = L.W-L.WT-112, rackZ = L.depth-24;
   let roster = '';
   if (duty) {
     for (const dx of [5,98]) roster += box(L,[rackX+dx,rackZ-2,92],[rackX+dx+3,rackZ+2,222],oak);
     roster += sign(L,rackX+54,rackZ,224,112.2,'<g transform="scale(1.1)">'+dutyCard(0,0,102,duty,3)+'</g>');
   }
-  const dutyAction = !duty ? '' : ' class="duty-board" tabindex="0" role="button" cursor="pointer"' +
-    (duty.readOnly ? ' aria-label="卫生角，查看今日值日名单"' : ' data-sact="duty-open" aria-label="卫生角，打开本周值日表"');
+  const dutyAction = duty ? ' class="duty-board"' + cornerAction('duty-open', '卫生角，打开本周值日表') : '';
   const rack = hangingTools(L) + sign(L,rackX+54,rackZ,104,40,plaque('卫生角',40,'#587b73'));
   const tools = mat(L,rackX-3,rackZ-57,114,71,'#a8b8b2','#c4cfca') + (L.flip ? rack+bucket(L) : bucket(L)+rack);
-  return `<g data-room-corner="英语角"${privateAction(data, 'cm-room-english', '打开英语角，练习情景对话')}><title>英语角 · 情景对话</title>${englishStation(L)}</g>` +
-    `<g data-room-corner="图书角"${privateAction(data, 'cm-room-book', '打开图书角，选择阅读篇目')}><title>图书角 · 班级共读</title>${readingNook(L)}</g>` +
-    `<g data-room-corner="卫生角"${dutyAction}><title>卫生角${duty ? (duty.readOnly ? ' · 今日值日名单' : ' · 本周值日表') : ''}</title>${roster}${tools}</g>`;
+  return `<g data-room-corner="英语角"${cornerAction('cm-room-english', '打开英语角，练习情景对话')}><title>英语角 · 情景对话</title>${englishStation(L)}</g>` +
+    `<g data-room-corner="图书角"${cornerAction('cm-room-book', '打开图书角，选择阅读篇目')}><title>图书角 · 班级共读</title>${readingNook(L)}</g>` +
+    `<g data-room-corner="卫生角"${dutyAction}><title>卫生角${duty ? ' · 本周值日表' : ''}</title>${roster}${tools}</g>`;
 }

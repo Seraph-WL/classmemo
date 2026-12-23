@@ -42,7 +42,7 @@
   .an-card.on em.dn { color: #963d34; }
   .chart .grid { stroke: var(--line); }
   .chart .base { stroke: var(--line2); }
-  :is(.scene-svg, .deck-preview, .cm-slide-projector) { color-scheme: light; }
+  :is(.scene-svg, .deck-preview) { color-scheme: light; }
   .scene-svg { --ink: #171717; --ink2: #5c5c5a; --panel: #fff; }
 }
 #welcome { align-items: safe center; }

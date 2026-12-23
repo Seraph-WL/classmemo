@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sanitizeClassroomSnapshot as project, samePresentationContent } from './classroom';
+import { sanitizeClassroomSnapshot as project } from './classroom';
 
 const base = { kind: 'classroom', className: '三年一班', title: '一起上课', view: 'student' };
 
@@ -67,11 +67,11 @@ describe('public classroom snapshot', () => {
     for (const invalid of [{ ...input.chalkboard, open: 'true' }, { ...input.chalkboard, screen: nativeScreen }]) {
       expect(() => project({ ...base, chalkboard: invalid })).toThrow();
     }
-    expect(samePresentationContent(result, project(result))).toBe(true);
+    expect(project(result).chalkboard).not.toBe(result.chalkboard);
     for (const edit of [{ left: '' }, { right: '' }, { screen: '' }, { open: true }]) {
-      expect(samePresentationContent(result, project({ ...result, chalkboard: { ...result.chalkboard, ...edit } }))).toBe(false);
+      expect(project({ ...result, chalkboard: { ...result.chalkboard, ...edit } })).not.toEqual(result);
     }
-    expect(samePresentationContent(result, project(base))).toBe(false);
+    expect(project(base)).not.toEqual(result);
   });
   it('permits only a calendar date and unique duty IDs from the public classroom roster', () => {
     const students = [{ id: 'q', name: '乔', seat: '0-0' }];

@@ -1,5 +1,5 @@
 import { localEnglishVoice } from './read-aloud-player';
-import { englishSentences, mountReadingLaunch } from './read-aloud-material';
+import { englishSentences, mountReadingExport } from './read-aloud-material';
 import { cornerDesk, cornerTabs, mountCornerReader, readingCorner } from './reading-corner';
 import { englishReadings } from './readings/shelf';
 import { listeningControls, mountListening } from './listening-corner';
@@ -35,7 +35,7 @@ function editBoard(u: Upstream, field: 'left' | 'right' | 'screen' = 'left') {
       '<label class="cm-field">左扇板书<input class="inp" name="left" placeholder="本节课的主题"></label>' +
       '<label class="cm-field">右扇板书<input class="inp" name="right" placeholder="要点或解题步骤"></label>' +
       '<label class="cm-field">智慧屏例题<textarea class="ta" name="screen" rows="3" placeholder="写下要和全班讨论的问题"></textarea></label>' +
-      '<p class="cm-hint">保存的板书会同步到课堂展示窗口。三栏留空可恢复每日内容。</p>' +
+      '<p class="cm-hint">板书按班级保存。三栏留空可恢复每日内容。</p>' +
       '<div class="cm-buttons"><button class="btn btn-light" type="button" data-act="modal-close">取消</button>' +
       '<button class="btn btn-dark" type="submit">保存板书</button></div></form>',
     mount(host: HTMLElement) {
@@ -118,11 +118,11 @@ function englishCorner(u: Upstream) {
       dialogues.map((lesson, i) => '<option value="' + i + '">' + lesson.name + '</option>').join('') +
       '</select></label><p class="cm-english-task"></p><details class="cm-english-words"><summary>主题词卡</summary><p></p></details></div><div class="cm-conversation-card"><article class="cm-ink-card" aria-live="polite">' +
       '<small></small><p lang="en"></p><p class="cm-ink-translation"></p></article>' +
-      '<div class="cm-buttons">' + button('read-aloud', '打开领读窗口', true) + button('speak', '听发音') + button('flip', '翻到回应') + button('next', '换一组') +
+      '<div class="cm-buttons">' + button('read-aloud', '导出离线领读', true) + button('speak', '听发音') + button('flip', '翻到回应') + button('next', '换一组') +
       '</div><p class="cm-ink-audio-status" role="status"></p></div></section>' +
       '<details data-custom-reading class="cm-english-words"><summary>用自己的英文领读</summary>' +
       '<label class="cm-field">领读正文<textarea class="ta" rows="3" maxlength="12000" placeholder="粘贴英文短文或每行一句的词句"></textarea></label>' +
-      '<div class="cm-buttons">' + button('custom-reading', '打开领读窗口', true) + '</div><p role="status"></p></details>' +
+      '<div class="cm-buttons">' + button('custom-reading', '导出离线领读', true) + '</div><p role="status"></p></details>' +
       '<section class="cm-english-pane" data-listening hidden>' + listeningControls + '</section>' + cornerDesk,
     mount(host: HTMLElement) {
       const conversation = host.querySelector<HTMLElement>('[data-conversation]')!;
@@ -150,7 +150,7 @@ function englishCorner(u: Upstream) {
       const draft = custom.querySelector('textarea')!;
       draft.value = typeof cls.cmEnglishPassage === 'string' ? cls.cmEnglishPassage : '';
       let saved = draft.value;
-      const launch = action(host, 'custom-reading');
+      const exportButton = action(host, 'custom-reading');
       const remember = () => {
         if (saved === draft.value) return;
         const current = u.curCls();
@@ -160,18 +160,19 @@ function englishCorner(u: Upstream) {
         u.save();
       };
       savePassage = remember;
+      const customStatus = custom.querySelector<HTMLElement>('[role="status"]')!;
       draft.oninput = () => {
-        launch.disabled = !draft.value.trim();
-        const save = custom.querySelector<HTMLButtonElement>('[data-reading-export]');
-        if (save) save.disabled = launch.disabled;
+        exportButton.disabled = !draft.value.trim();
+        customStatus.textContent = '';
       };
       draft.onchange = remember;
-      launch.disabled = !draft.value.trim();
-      mountReadingLaunch(launch, custom.querySelector('[role="status"]')!, cls.name,
-        () => ({ title:'自选英文领读', sentences: englishSentences([draft.value]) }), () => { stop(); remember(); });
-      mountReadingLaunch(action(host, 'read-aloud'), status, cls.name, () => ({
+      exportButton.disabled = !draft.value.trim();
+      const stopPreview = () => { stop(); play.textContent = '听发音'; };
+      mountReadingExport(exportButton, customStatus,
+        () => ({ title:'自选英文领读', sentences: englishSentences([draft.value]) }), () => { stopPreview(); remember(); });
+      mountReadingExport(action(host, 'read-aloud'), status, () => ({
         title: dialogues[index].name, sentences: dialogues[index].lines.map(pair => pair[0]),
-      }), stop);
+      }), stopPreview);
       picker.onchange = () => { index = picker.selectedIndex; side = 0; render(); };
       flip.onclick = () => { side = 1 - side; render(); };
       action(host, 'next').onclick = () => { index = (index + 1) % dialogues.length; side = 0; render(); };
@@ -250,7 +251,6 @@ export function installInkClassActions(u: Upstream, timerBoard?: () => { boardOp
       const temporary = timerBoard?.();
       if (temporary) temporary.boardOpen = open;
       else { cls.cmChalkboard = { ...before, open }; u.save(true); }
-      window.dispatchEvent(new Event('cm-board-change'));
     }
     for (const el of document.querySelectorAll<SVGElement>(boardSelector)) {
       (el.closest<SVGElement>('.cm-ink-board') ?? el).style.setProperty('--cm-board-progress', open ? '1' : '0');

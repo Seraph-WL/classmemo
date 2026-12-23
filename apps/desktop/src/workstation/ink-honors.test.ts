@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { boardFrames, publicClassBoard, type BoardFacts } from '@classmemo/shared';
 import { classroomHonors } from './ink-honors';
 import { rearBulletin } from './ink-board';
 
@@ -11,13 +12,19 @@ it('counts net points from Monday and month start independently, including weeks
   });
 });
 
-it('keeps private bulletin items out of the public rear wall and accepts explicitly shared duty', () => {
+it('keeps private bulletin items off the offline board and accepts explicitly shared duty', () => {
   const data = {board:{leftItems:[{t:'数学'}],rightLines:['班主任手记']}};
   const duty = {names:['值日学生']};
-  expect(rearBulletin(800,data,duty)).toContain('数学');
-  const pub = {...data,publicRoom:true,publicTitle:'合作讨论'};
-  const hidden = rearBulletin(800,pub,duty);
-  expect(hidden).toContain('合作讨论');
-  expect(hidden).not.toMatch(/数学|值日学生|班主任手记|data-sact/);
-  expect(rearBulletin(800,pub,{...duty,readOnly:true})).toContain('值日学生');
+  expect(rearBulletin(800,data)).toContain('数学');
+  expect(rearBulletin(800,data)).toContain('班主任手记');
+  const contents = { ...data, className:'合作讨论',date:'2026-12-23',students:1,honorees:[],exam:'',assessed:0,
+    homeworkCount:0,submitted:0,checked:0,periods:[],assignments:[],duty:duty.names,observations:0,praise:0,reached:0 };
+  const facts: BoardFacts = contents;
+  const html = (showDuty:boolean) => boardFrames(publicClassBoard(facts, {
+    theme:'chalk', scenes:['day'],hideScores:true,showDuty,deadline:0,
+  }))[0].html;
+  expect(html(false)).toContain('合作讨论');
+  expect(html(false)).not.toMatch(/数学|值日学生|班主任手记|data-sact/);
+  expect(html(true)).toContain('值日学生');
+  expect(html(true)).not.toMatch(/数学|班主任手记|data-sact/);
 });

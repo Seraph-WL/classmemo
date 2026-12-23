@@ -7,20 +7,17 @@ import { launchDesktop, closeDesktop } from './fixtures/desktop-session.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const data = await mkdtemp(join(tmpdir(), 'cm-standalone-ux-'));
-const evidence = process.env.CLASSMEMO_STANDALONE_EVIDENCE || join(root, '.superpowers/evidence/standalone-ux');
+const evidence = process.env.CLASSMEMO_STANDALONE_EVIDENCE || join(root, 'apps/desktop/test-results/homework-terminal');
 await mkdir(evidence, { recursive: true });
 const grant = join(data, '科学观察.cmhomework');
 const longName = '阿依古丽·艾合买提·' + '阿卜杜拉'.repeat(12);
 const longTitle = '观察日志：' + '说明本周不同气温下种子发芽的过程，并比较各组的记录。'.repeat(4);
 const longClass = '七年级跨学科生态观察与科学写作联合实践课第二学习小组';
-const message = '记录温度和水分，比较两组种子的发芽情况。'.repeat(45);
 const students = Array.from({ length: 42 }, (_, i) => ({
   id: 'ux-' + i, no: String(i + 1).padStart(2, '0'),
   name: ['林','赵','陈','王','周','苏','许'][i % 7] + ['知意','子安','思齐','予宁','一凡','静宜'][Math.floor(i / 7)],
   seat: Math.floor(i / 6) + '-' + i % 6,
 }));
-const room = { kind: 'classroom', view: 'teacher', className: '七年级二班', title: '科学观察 · 种子的一周', students, seating: { desks: [2,2,2], rows: 7, side: { l: 0, r: 0 } } };
-const longRoom = { ...room, className: longClass, title: longTitle, message, students: [{ ...students[0], name: longName }, ...students.slice(1)] };
 const report = {}, errors = [];
 let teacher, rep, display, repDisplay;
 
@@ -86,71 +83,17 @@ try {
   await main.locator('[data-act="w-mode"][data-m="demo"]').click();
   await main.locator('[data-act="w-go"]').click();
   await main.locator('#stage .scene-svg').waitFor();
-  const scope = await main.evaluate(async ({ room, students }) => {
+  main.on('pageerror', e => errors.push(e.message));
+  const scope = await main.evaluate(async students => {
     const cls = window.curCls();
-    cls.name = room.className;
+    cls.name = '七年级二班';
     cls.students = students.map(student => ({ ...cls.students[0], ...student }));
     const assignmentId = 'hw-standalone-test';
     window.S.hw.unshift({ id: assignmentId, cid: cls.id, date: '2026-11-30', title: '科学观察日志', kind: '书面作业', st: {} });
     window.save(true);
     await window.classmemoWorkbench.flush();
     return { classId: cls.id, assignmentId };
-  }, { room, students });
-  const opened = teacher.waitForEvent('window');
-  await main.evaluate(s => window.classmemo.presentClassroom(s), room);
-  const projector = await opened;
-  projector.on('pageerror', e => errors.push(e.message));
-  await size(teacher, projector, 1120, 740);
-  await projector.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
-  await projector.locator('.occupied-seat').first().waitFor();
-  await shot(projector, 'projector-normal-light');
-  const update = s => main.evaluate(value => window.classmemo.updateClassroom(value), s);
-  await frameTimes(projector, 'projectorSameSeats', null, async () => {
-    for (let i = 0; i < 14; i++) {
-      assert(await update(room));
-      await new Promise(resolve => setTimeout(resolve, 22));
-    }
-  });
-  await size(teacher, projector, 375, 740);
-  await projector.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
-  assert(await projector.locator('.scene-header').evaluate(el => el.clientHeight <= 48),
-    'a typical class name fits on the same header line as the display mode at 375px');
-  await update(longRoom);
-  await projector.locator('summary').waitFor();
-  await tap(projector, 'summary');
-  await projector.waitForFunction(() => document.querySelector('details').open);
-  assert.match(await projector.locator('.room-names li').innerText(), /阿卜杜拉/);
-  await update(longRoom);
-  assert(await projector.locator('details').getAttribute('open') !== null);
-  await shot(projector, 'projector-long-dark-375');
-  await frameTimes(projector, 'projectorLongChalkboardScroll375', '.chalkboard');
-  await tap(projector, '.room-zoom');
-  await projector.waitForFunction(() => document.querySelector('.room-floor').scrollWidth > document.querySelector('.room-floor').clientWidth);
-  await shot(projector, 'projector-zoom-dark-375');
-  await tap(projector, '.room-zoom');
-  await projector.waitForFunction(() => document.querySelector('.room-zoom').getAttribute('aria-pressed') === 'false');
-  await update({ kind: 'birthday', view: 'student', className: longClass, title: '生日快乐', studentName: longName, celebrating: true, message: '愿你永远保持好奇。' });
-  await projector.locator('.recipient').waitFor();
-  const card = await projector.evaluate(() => {
-    const rect = selector => document.querySelector(selector).getBoundingClientRect();
-    return {
-      header: rect('.scene-header').height, available: rect('.scene-header').width,
-      nameWidth: rect('.class-label').width, nameTop: rect('.class-label').top,
-      modeBottom: rect('.mode-label').bottom, copyTop: rect('.card-copy').top,
-      messageBottom: rect('.card-message').bottom, height: innerHeight,
-      student: document.querySelector('.recipient').textContent,
-    };
-  });
-  assert(card.nameTop >= card.modeBottom && card.nameWidth >= card.available - 1 && card.header <= 100,
-    'a long class name uses the available line and the header fits in 100px');
-  assert(card.student === longName && card.copyTop < card.height / 2 && card.messageBottom < card.height,
-    'the full recipient and birthday message remain readable in a 375 × 740 window');
-  assert.equal(await projector.locator('.card-emblem').evaluate(el => getComputedStyle(el).animationName), 'none');
-  await shot(projector, 'projector-card-dark-375');
-  const closed = projector.waitForEvent('close');
-  await main.evaluate(() => window.classmemo.closeClassroom());
-  await closed;
-  assert.equal(await update(room), false);
+  }, students);
   await teacher.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ filePath, canceled: false }); }, grant);
   await main.evaluate(scope => window.classmemo.homeworkGrant('issue', scope), scope);
   const enrolled = JSON.parse(await readFile(grant)).snapshot.students;

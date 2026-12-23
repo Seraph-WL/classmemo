@@ -201,20 +201,17 @@ try {
   }
   await page.locator('#app .nav [data-page="class"]').click(); await scene.waitFor();
   result.honorsLiveReduction=await page.evaluate(() => window.REDUCED);
-  // A real fullscreen/windowed student renderer receives a teacher update while a student is reading.
-  const student = {id:'student-a',name:'用于核对长名字的学生',seat:'0-0'};
-  const snapshot={kind:'classroom',view:'student',className:'临时验收班',title:'板书一',students:[student],duty:{date:'2026-12-02',ids:[student.id]},seating:{desks:[2,2,2,2],rows:20,side:{l:0,r:0}}};
-  const [viewer]=await Promise.all([application.waitForEvent('window'), page.evaluate(s=>window.classmemo.presentClassroom(s,'windowed'),snapshot)]);
-  const zoom=viewer.getByRole('button',{name:'放大座位'}); await zoom.click();
-  const duty=viewer.locator('.room-duty > summary'); await duty.click();
-  const floor=viewer.locator('.room-floor'); const before=await floor.evaluate(el=>{el.scrollTop=62;return el.scrollTop;});
-  await page.evaluate(s=>window.classmemo.updateClassroom({...s,title:'改完的板书'}),snapshot);
-  await viewer.getByRole('heading',{name:'改完的板书'}).waitFor();
-  result.roomReadState=await viewer.evaluate(() => ({zoom:document.querySelector('.room-zoom').getAttribute('aria-pressed'), open:document.querySelector('.room-duty').open, focus:document.activeElement?.matches('.room-duty > summary'), top:document.querySelector('.room-floor').scrollTop}));
-  result.beforeScrollTop=before;
-  await page.evaluate(() => window.classmemo.updateClassroom({kind:'blank',view:'student',title:'',className:''}));
-  const blank = viewer.locator('#presentation[data-mode="blank"]');
-  await blank.waitFor(); result.visibleNodesOnBlank=await blank.locator('*').count();
+  // With reduced motion, opening and dismissing classroom tools restores the local focus.
+  const tools=page.locator('.top-tools [data-act="cm-classroom"]');
+  await tools.focus();
+  await page.keyboard.press('Enter');
+  const controls=page.getByRole('dialog',{name:'课堂工具'});
+  await controls.waitFor();
+  result.toolsFit=await controls.evaluate(el=>el.scrollWidth<=el.clientWidth+1);
+  await page.keyboard.press('Escape');
+  await controls.waitFor({state:'hidden'});
+  result.toolsFocusRestored=await tools.evaluate(el=>el===document.activeElement);
+  result.workbenchWindowCount=application.windows().length;
   result.environment.loadAtEnd=loadavg().map(n=>Number(n.toFixed(2)));
   console.log(JSON.stringify(result,null,2));
   if (!process.argv.includes('--measure-only')) {
@@ -231,8 +228,9 @@ try {
     assert.equal(result.searchMatches,1);
     assert.equal(result.honorsLiveReduction,true);
     for(const view of result.overflow) {assert.equal(view.overflow,0);assert(view.dialogVisible);}
-    assert.deepEqual(result.roomReadState,{zoom:'true',open:true,focus:true,top:before});
-    assert.equal(result.visibleNodesOnBlank,0);
+    assert(result.toolsFit);
+    assert(result.toolsFocusRestored);
+    assert.equal(result.workbenchWindowCount,1);
   }
 } finally {
   await closeDesktop(application,displayServer); await rm(data,{recursive:true,force:true,maxRetries:3});

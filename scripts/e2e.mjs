@@ -29,7 +29,7 @@ await import('./e2e-interaction.mjs');
 await import('./e2e-motion.mjs');
 await import('./e2e-workstation-layout.mjs');
 await import('./e2e-pagination.mjs');
-await import('./e2e-presentation-terminal-ux.mjs');
+await import('./e2e-homework-terminal-ux.mjs');
 
 await import('./e2e-resource-profile.mjs');
 

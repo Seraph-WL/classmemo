@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, Notification, protocol, screen, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, Notification, protocol, shell, Tray } from 'electron';
 import { existsSync, readFileSync } from 'node:fs';
 import { writeFile, mkdir, mkdtemp, rm, readFile, stat } from 'node:fs/promises';
 import { join, resolve, dirname, basename } from 'node:path';
@@ -11,7 +11,6 @@ import { DesktopTeacherCollaboration } from './teacher-collaboration';
 import { teacherFileDialogs } from './teacher-file-dialogs';
 import { enrollmentPath, openHomeworkTerminal, terminalIPC } from './homework-terminal';
 import { registerPreview, releasePreview, activityResponse } from './activity-file';
-import { ClassroomWindow } from './classroom-window';
 import { WorkerClient } from './worker-client';
 import { activeWorkspace, restoreWorkspace } from './restore-workspace';
 import { createRecordFileImporter, photoExtensions, recordingExtensions } from './recorder-import';
@@ -38,8 +37,6 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'classmemo', privileges: { stand
 app.setName('ClassMemo');
 if (process.platform === 'win32') app.setAppUserModelId('app.classmemo.desktop');
 let window: BrowserWindow | null = null;
-let classroom: ClassroomWindow | undefined;
-let teacherShielded = false;
 let tray: Tray | undefined;
 let homeworkHost: HomeworkHost | undefined;
 let teacherCollaboration: DesktopTeacherCollaboration | undefined;
@@ -152,8 +149,6 @@ function bootWindow() {
     callback(contents === window?.webContents && permission === 'media' && isTrustedSender(details.requestingUrl, appUrl) && !mediaTypes.includes('video'));
   });
   window.webContents.session.setPermissionCheckHandler((contents, permission, origin) => contents === window?.webContents && permission === 'media' && isTrustedSender(origin, appUrl));
-  window.webContents.on('did-start-navigation', event => { if (event.isMainFrame && !event.isSameDocument) classroom?.close(); });
-  window.webContents.on('render-process-gone', () => classroom?.close());
   const initialWindow = window;
   let initiallyShown = false;
   window.once('show', () => { initiallyShown = true; });
@@ -185,7 +180,7 @@ function bootWindow() {
       }
     } else if (!hideAfterFullscreen) initialWindow.hide();
   });
-  window.on('closed', () => { classroom?.close(); window = null; });
+  window.on('closed', () => { window = null; });
   void window.loadURL(appUrl);
 }
 
@@ -358,7 +353,7 @@ async function ready() {
     const [audio, tasks, sync] = await Promise.all([
       worker.request<{state:string}>('audio.status'), worker.request<Task[]>('tasks.list'), worker.request<SyncStatus>('sync.status'),
     ]);
-    return restartBlocker(hasUnsavedChanges, printing || worker.hasPendingRequests, audio.state, tasks, syncPromise ? 'syncing' : sync.status, classroom?.isPresenting);
+    return restartBlocker(hasUnsavedChanges, printing || worker.hasPendingRequests, audio.state, tasks, syncPromise ? 'syncing' : sync.status);
   };
   updates = new DesktopUpdates(app.getVersion(), engine, '-' + process.arch + suffix,
     prepareRestart, locked => {
@@ -550,26 +545,6 @@ async function ready() {
   ipcMain.on('classmemo:dirty', (event, dirty) => {
     if (window && event.sender === window.webContents && event.senderFrame === window.webContents.mainFrame && isTrustedSender(event.senderFrame.url, appUrl) && typeof dirty === 'boolean') hasUnsavedChanges = dirty;
   });
-  const classroomUrl = process.env.ELECTRON_RENDERER_URL
-    ? new URL('classroom.html', process.env.ELECTRON_RENDERER_URL).href
-    : pathToFileURL(join(__dirname, '../renderer/classroom.html')).href;
-  classroom = new ClassroomWindow(classroomUrl, open => {
-    if (window && !window.isDestroyed() && !window.webContents.isDestroyed() && !window.webContents.isCrashed()) {
-      window.webContents.send('classmemo:classroom-open', open);
-    }
-  });
-  screen.on('display-metrics-changed', () => classroom?.displayLayoutChanged(window?.getBounds()));
-  screen.on('display-removed', (_event, removed) => classroom?.displayRemoved(removed.id));
-  ipcMain.handle('classmemo:classroom-displays', event => { trusted(event); return {...classroom!.displays(window!.getBounds()), shielded:teacherShielded}; });
-  ipcMain.handle('classmemo:classroom-shield', (event, enabled) => {
-    trusted(event);
-    if (typeof enabled !== 'boolean') throw Error('遮挡选项无效。');
-    teacherShielded = enabled;
-    if (enabled) {
-      const quickUrl = new URL('quick-note.html', appUrl).href;
-      for (const win of BrowserWindow.getAllWindows()) if (win.webContents.getURL() === quickUrl) win.hide();
-    }
-  });
   ipcMain.handle('classmemo:science-figure', async (event, json, role) => {
     trusted(event);
     if (role !== 'student' && role !== 'solution') throw Error('请选择题图或解析图。');
@@ -599,23 +574,8 @@ async function ready() {
     const { exportReading } = await import('./offline-reading-file');
     return exportReading(window!, title, sentences, join(__dirname, 'offline-reading.cjs'));
   });
-  ipcMain.handle('classmemo:present-classroom', (event, snapshot, mode) => {
-    trusted(event);
-    if (quitting) throw new Error('ClassMemo 正在退出。');
-    return classroom!.present(snapshot, mode, window?.getBounds());
-  });
-  ipcMain.handle('classmemo:update-classroom', (event, snapshot) => { trusted(event); return classroom!.update(snapshot); });
-  ipcMain.handle('classmemo:close-classroom', event => { trusted(event); classroom!.close(); });
-  ipcMain.on('classmemo:activity-position', (event,bounds) => classroom!.positionActivity(event,bounds));
-  ipcMain.on('classmemo:classroom-initial', event => classroom!.requestSnapshot(event));
-  ipcMain.on('classmemo:classroom-fullscreen-request', (event, enabled) => {
-    if (typeof enabled === 'boolean') classroom!.setFullscreen(event, enabled);
-  });
   bootWindow();
-  const quickNote = createQuickNote(worker, new URL('quick-note.html', appUrl).href, () => !quitting && !updates?.installing, target => {
-    if (teacherShielded) throw Error('教师工作台正在遮挡。先停止镜像并返回工作台，再打开随手记。');
-    if (classroom?.coversDisplay(target.getBounds())) throw Error('当前屏幕正在全屏向学生展示。结束全屏后即可随手记。');
-  });
+  const quickNote = createQuickNote(worker, new URL('quick-note.html', appUrl).href, () => !quitting && !updates?.installing);
   async function openQuickNote() {
     if (quitting || worker.restoreLocked || updates?.installing || !window || window.isDestroyed()) throw Error('工作台正在关闭，暂时无法打开随手记。');
     await quickNote(window);
@@ -688,7 +648,7 @@ else {
       const choice = dialog.showMessageBoxSync(window, { type: 'question', title: '还有未保存的修改', message: '退出将放弃当前未保存的修改。', buttons: ['继续编辑', '放弃修改并退出'], defaultId: 0, cancelId: 0, noLink: true });
       if (choice !== 1) { showWindow(); return; }
     }
-    event.preventDefault(); quitting = true; reminders?.dispose(); updates?.stopAutomaticChecks(); homeworkHost?.stop(); teacherCollaboration?.close(); classroom?.close(); clearTimeout(syncTimer); clearInterval(syncInterval); globalShortcut.unregisterAll(); tray?.destroy();
+    event.preventDefault(); quitting = true; reminders?.dispose(); updates?.stopAutomaticChecks(); homeworkHost?.stop(); teacherCollaboration?.close(); clearTimeout(syncTimer); clearInterval(syncInterval); globalShortcut.unregisterAll(); tray?.destroy();
     void (async () => { if (worker) { try { await worker.request('audio.stop', {}, 5_000); } catch {} await worker.stop(); } window?.destroy(); app.quit(); })();
   });
   void app.whenReady().then(ready).catch(error => { dialog.showErrorBox('ClassMemo 无法启动', error instanceof Error ? error.message : '请检查应用安装。'); quitting = true; app.quit(); });

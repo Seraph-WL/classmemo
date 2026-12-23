@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import JSZip from 'jszip';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { launchDesktop, closeDesktop } from './fixtures/desktop-session.mjs';
+import { checkOfflineHtml } from './fixtures/offline-html.mjs';
 import { openPage } from './fixtures/workstation-navigation.mjs';
 
 const root = resolve(import.meta.dirname,'..');
@@ -51,8 +52,8 @@ try {
   await field('本页标题').fill('变量关系');
   await field('学生可见正文').fill('改变时间，观察路程。');
   await field('教师备注 · 答案与讲解').fill('PRIVATE-NOTES');
-  await page.locator('.presenter-solution summary').click();
-  await page.locator('.presenter-solution textarea').fill('PRIVATE-REVEAL');
+  await page.locator('summary').filter({hasText:'参考答案'}).click();
+  await field('本题参考答案').fill('PRIVATE-REVEAL');
   await button('添加互动页').click();
   assert.equal(await modal.locator('iframe').getAttribute('sandbox'),'allow-scripts');
   await frame.getByRole('button',{name:'放大'}).click();
@@ -120,53 +121,20 @@ try {
   await button('保存课件').click();
   await page.getByText('课件已保存到这节课程',{exact:true}).waitFor();
   console.log('worker: generated 5x → revised 8x · two calls · original and instruction included, no private fields');
-  const opened=application.waitForEvent('window');
-  await button('投放此页').click();
-  const viewer=await opened;
-  viewer.setDefaultTimeout(12000);
-  viewer.on('pageerror',e=>errors.push(e.message));
-  await viewer.locator('.projected-activity').waitFor();
-  await viewer.evaluate(()=>{window.received=[];window.classmemoPresentation.subscribe(snapshot=>window.received.push(snapshot));});
-  await viewer.waitForFunction(()=>window.received.length);
-  const snapshots=await viewer.evaluate(()=>window.received);
-  assert(snapshots.at(-1).activitySlot);
-  assert.doesNotMatch(JSON.stringify(snapshots),/PRIVATE|<main>|interactiveHtml|fixture-interactive-key/);
-  const studentLayer=async (shouldExist)=>application.evaluate(async ({BrowserWindow},shouldExist)=>{
-    const host = BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('/classroom.html'));
-    if (!host) throw Error('Missing presentation host');
-    const find=()=>host.contentView.children.find(v=>v.webContents?.getURL().startsWith('data:text/html'));
-    const until=Date.now()+9000;
-    while (Date.now()<until) {
-      const v=find();
-      if (!shouldExist && !v) return null;
-      const frame=v?.webContents.mainFrame.frames[0];
-      if (shouldExist && frame && v.getVisible() && v.getBounds().width>40 && !v.webContents.isLoading()) {
-        const result=await frame.executeJavaScript("(()=>{const b=document.querySelectorAll('button')[1]; if(!b)return null; b.click();return [self.origin,typeof window.require,typeof window.classmemo,typeof window.classmemoPresentation,document.querySelectorAll('output')[1].textContent]})()");
-        if (result) return {result,bounds:v.getBounds()};
-      }
-      await new Promise(done=>setTimeout(done,50));
-    }
-    throw Error('Activity view did not settle · '+JSON.stringify(host.contentView.children.map(v=>[v.getBounds(),v.getVisible(),v.webContents?.getURL().slice(0,22)])));
-  },shouldExist);
-  const layer=await studentLayer(true);
-  assert.deepEqual(layer.result,['null','undefined','undefined','undefined','32']);
-  const pen=viewer.getByRole('button',{name:'画笔批注'});
-  await pen.click();
-  const still=viewer.locator('.projected-activity img');
-  await still.waitFor();
-  assert(await still.evaluate(async img=>{await img.decode();return img.naturalWidth>50 && img.naturalHeight>50;}));
-  await pen.click();
-  assert.equal((await studentLayer(true)).result[4],'40');
-  await button('展示上一页').click();
-  await viewer.getByRole('heading',{name:'课堂探究'}).waitFor();
-  assert.equal((await studentLayer(true)).result[4],'8');
-  await button('展示上一页').click();
-  await viewer.getByRole('heading',{name:'变量关系'}).waitFor();
-  assert.equal(await studentLayer(false),null);
-  const closed=viewer.waitForEvent('close');
-  await button('结束展示').click();
-  await closed;
-  console.log('projection: opaque sandbox, isolated activity, 32 → annotate → 40 · page turn disposes layer');
+  const preview=page.locator('.deck-preview');
+  const local=preview.frameLocator('iframe');
+  await local.getByRole('button',{name:'加一秒'}).click();
+  assert.equal(await local.locator('output').last().innerText(),'32');
+  assert.doesNotMatch(await preview.innerText(),/PRIVATE|fixture-interactive-key/);
+  await page.locator('.deck-pages button').nth(1).click();
+  await local.getByText('匀速运动 · 每秒 2 米').waitFor();
+  await local.getByRole('button',{name:'加一秒'}).click();
+  assert.equal(await local.locator('output').last().innerText(),'8');
+  await page.locator('.deck-pages button').first().click();
+  await preview.getByText('变量关系',{exact:true}).waitFor();
+  assert.equal(await preview.locator('iframe').count(),0);
+  assert.equal(application.windows().length,1);
+  console.log('local: interactive preview 32 → 8 · page turn disposes the iframe');
   await application.evaluate(({dialog},filePath)=>{dialog.showSaveDialog=async()=>({filePath,canceled:false});},output);
   await button('导出课件').click();
   await page.getByLabel('文件格式').selectOption('html');
@@ -206,26 +174,21 @@ try {
     assert.match(text.replace(/\s/g,'').normalize('NFKC'),/x=10→80/);
     console.log(fmt.toUpperCase()+': worked values 24 and 80 · no notes, answers, key or raw HTML');
   }
-  await application.context().setOffline(true);
-  const htmlWindow=application.waitForEvent('window');
-  await application.evaluate(async ({BrowserWindow},path)=>{
-    const w=new BrowserWindow({width:900,height:720,show:false,webPreferences:{sandbox:true,nodeIntegration:false,contextIsolation:true,partition:'offline-html'}});
-    globalThis.activityFile=w;
-    w.webContents.session.enableNetworkEmulation({offline:true});
-    await w.loadFile(path);
-    w.show();
-  },output);
-  const browser=await htmlWindow;
-  browser.setDefaultTimeout(12000);
-  assert.equal(await browser.evaluate(()=>navigator.onLine),false);
-  for (const [i,value] of [[0,'8'],[1,'32']]) {
-    const iframe=browser.locator('iframe').nth(i);
-    assert.equal(await iframe.getAttribute('sandbox'),'allow-scripts');
-    const slide=iframe.contentFrame();
-    await slide.getByRole('button',{name:'加一秒'}).click();
-    assert.equal(await slide.locator('output').last().innerText(),value);
-  }
-  await application.evaluate(()=>globalThis.activityFile.destroy());
+  await checkOfflineHtml(application,output,async browser=>{
+    browser.on('pageerror',e=>errors.push(e.message));
+    for (const [i,value] of [[0,'8'],[1,'32']]) {
+      const iframe=browser.locator('iframe').nth(i);
+      assert.equal(await iframe.getAttribute('sandbox'),'allow-scripts');
+      const slide=iframe.contentFrame();
+      await slide.getByRole('button',{name:'加一秒'}).click();
+      assert.equal(await slide.locator('output').last().innerText(),value);
+      assert.deepEqual(await slide.locator('body').evaluate(()=>[self.origin,typeof window.require,typeof window.classmemo]),
+        ['null','undefined','undefined']);
+    }
+    const edited=browser.locator('iframe').nth(1).contentFrame();
+    await edited.getByRole('button',{name:'加一秒'}).click();
+    assert.equal(await edited.locator('output').last().innerText(),'40');
+  });
   assert.equal(requests.length,2);
   assert.deepEqual(errors,[]);
   console.log('PASS · single offline HTML, two working interactive pages, notes / answers / keys 0');

@@ -109,7 +109,7 @@ describe('desktop updates', () => {
     await expect(api.handle('bad' as never)).rejects.toThrow();
   });
   it('protects saved and pending work before restarting', () => {
-    expect(restartBlocker(false, false, 'idle', [], 'idle', true)).toMatch(/学生屏/);
+    expect(restartBlocker(false, false, 'idle', [{status:'running'}], 'idle')).toMatch(/任务/);
     expect(restartBlocker(true, false, 'idle', [], 'idle')).toMatch(/草稿/);
     expect(restartBlocker(false, false, 'interrupted', [], 'idle')).toMatch(/录音/);
     expect(restartBlocker(false, false, 'idle', [{status:'queued'}], 'idle')).toMatch(/任务/);

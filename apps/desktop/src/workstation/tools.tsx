@@ -255,7 +255,7 @@ function Tools({ controller, host, onClose, gradedQuestions, todayAgenda }: { to
         return;
       }
       // The expandable group changes only the sidebar. React destinations already use the draft guard.
-      if ((action.startsWith("cm-") && action !== "cm-live") || action === "nav-grp" || el.classList.contains("nav-gh")) return;
+      if (action.startsWith("cm-") || action === "nav-grp" || el.classList.contains("nav-gh")) return;
       const replayClick = () => {
         // Upstream replaces its DOM when the database projection is refreshed.
         const selector = Array.from(el.attributes).filter(attr => attr.name.startsWith("data-"))

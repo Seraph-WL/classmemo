@@ -1,3 +1,4 @@
+import { exportBoardHtml } from './fixtures/offline-board.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -99,15 +100,10 @@ try {
   const secondFace = await currentImage();
   assert.deepEqual(new Set([firstFace, secondFace]), new Set([role.frontImage, role.backImage]));
 
-  const opening = session.application.waitForEvent('window');
-  await page.locator('[data-act="cm-classroom"]').click();
-  await page.getByRole('button', { name: '全屏展示座位表', exact: true }).click();
-  const projection = await opening;
-  await projection.locator('.room-plan .seat .stu-in image').first().waitFor();
-  assert.equal(await projection.locator('.room-plan .seat .stu-in image').first().getAttribute('href'), secondFace);
-  assert.equal(await projection.evaluate(() => typeof window.classmemo), 'undefined');
-  await projection.getByRole('button', { name: '退出全屏', exact: true }).click();
-  await projection.close();
+  const html = await exportBoardHtml(session.application, page);
+  assert(!html.includes(firstFace) && !html.includes(secondFace) && !html.includes(role.id));
+  assert.equal(await currentImage(),secondFace);
+  assert.equal(session.application.windows().length,1);
   await page.bringToFront();
   await page.locator('#stage .seat[data-sid]').first().hover();
   await page.locator('#hcard.on [data-act="open-stu"]').click();
@@ -117,7 +113,7 @@ try {
   await profilePortrait.waitFor();
   assert.equal(await profilePortrait.getAttribute('href'), role.frontImage);
   assert.deepEqual(errors, []);
-  console.log('PASS: subject and duty matching, teacher override, two-sided custom role creation, student assignment, SQLite reload and both perspectives including public projection.');
+  console.log('PASS: subject and duty matching, teacher override, two-sided custom role creation, student assignment, SQLite reload and both local perspectives and offline file privacy.');
 } catch (error) {
   if (page && !page.isClosed()) console.error(await page.locator('body').ariaSnapshot(), errors);
   throw error;

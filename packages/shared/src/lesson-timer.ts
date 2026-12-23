@@ -1,4 +1,4 @@
-// Each window reads the same wall-clock anchor, including after a suspended class.
+// Use a wall-clock anchor so the local timer stays accurate after a suspended class.
 export interface LessonTimer {
   mode: 'countdown' | 'stopwatch';
   milliseconds: number;

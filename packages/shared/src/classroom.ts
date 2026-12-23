@@ -16,9 +16,7 @@ export interface ClassroomSnapshot {
   studentSeed?: string;
   studentLook?: CharacterLook;
   figures?: string[];
-  revealedAnswer?: string;
   interactiveHtml?: string;
-  activitySlot?: string;
   sentences?: string[];
   students?: Array<{ id: string; name: string; seat: string; lookIndex?: number }>;
   looks?: CharacterLook[];
@@ -30,37 +28,6 @@ export interface ClassroomSnapshot {
   secondsRemaining?: number;
   timer?: LessonTimer;
   celebrating?: boolean;
-}
-
-export interface ClassroomPresentationBridge {
-  subscribe(listener: (snapshot: ClassroomSnapshot) => void): () => void;
-}
-
-export function sameCharacterLook(a?: CharacterLook, b?: CharacterLook) {
-  return a === b || (!!a && !!b && a.baseId === b.baseId && a.accent === b.accent &&
-    a.frontImage === b.frontImage && a.backImage === b.backImage);
-}
-
-/** Ignore the timer's remaining seconds so a tick can update its text in place. */
-export function samePresentationContent(a: ClassroomSnapshot, b: ClassroomSnapshot) {
-  if (a.kind !== b.kind || a.view !== b.view || a.title !== b.title || a.className !== b.className || a.message !== b.message) return false;
-  if (a.timer?.mode !== b.timer?.mode || a.timer?.milliseconds !== b.timer?.milliseconds ||
-      a.timer?.runningSince !== b.timer?.runningSince) return false;
-  if (a.kind === 'classroom') return a.scenery?.sideSpace === b.scenery?.sideSpace &&
-    a.scenery?.teacherIcon === b.scenery?.teacherIcon && a.teacherLookIndex === b.teacherLookIndex &&
-    a.looks?.length === b.looks?.length && (a.looks ?? []).every((look, i) => sameCharacterLook(look, b.looks![i])) &&
-    a.chalkboard?.left === b.chalkboard?.left && a.chalkboard?.right === b.chalkboard?.right &&
-    a.chalkboard?.screen === b.chalkboard?.screen && a.chalkboard?.open === b.chalkboard?.open &&
-    JSON.stringify(a.duty) === JSON.stringify(b.duty) && JSON.stringify(a.seating) === JSON.stringify(b.seating) &&
-    a.students?.length === b.students?.length && (a.students ?? []).every((student, i) => {
-      const next = b.students![i];
-      return student.id === next.id && student.name === next.name && student.seat === next.seat && student.lookIndex === next.lookIndex;
-    });
-  if (a.kind === 'read-aloud') return a.sentences?.length === b.sentences?.length &&
-    (a.sentences ?? []).every((sentence, i) => sentence === b.sentences?.[i]);
-  if (a.kind === 'slide') return a.interactiveHtml === b.interactiveHtml && a.activitySlot === b.activitySlot && a.revealedAnswer === b.revealedAnswer && a.figures?.length === b.figures?.length && (a.figures ?? []).every((figure, i) => figure === b.figures![i]);
-  return a.studentName === b.studentName && a.studentSeed === b.studentSeed && a.celebrating === b.celebrating &&
-    sameCharacterLook(a.studentLook, b.studentLook);
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -102,7 +69,6 @@ export function sanitizeClassroomSnapshot(input: unknown): ClassroomSnapshot {
     compileActivity(source.interactiveHtml);
     result.interactiveHtml = source.interactiveHtml;
   }
-  if (kind === 'slide' && source.revealedAnswer !== undefined) result.revealedAnswer = text(source.revealedAnswer, 12000);
   if (kind === 'slide' && source.figures !== undefined) {
     if (!Array.isArray(source.figures) || source.figures.length > 4 || !source.figures.every(value =>
         typeof value === 'string' && value.length <= 12 * 1024 * 1024 && /^data:image\/(?:png|jpe?g|webp|gif);base64,[a-zA-Z0-9+/]+=*$/.test(value))) throw Error('课件题图无效或过大，请缩小后重试。');

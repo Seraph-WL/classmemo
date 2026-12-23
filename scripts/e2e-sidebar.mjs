@@ -1,3 +1,4 @@
+import { exportBoardHtml } from './fixtures/offline-board.mjs';
 // Exercise the actual desktop sidebar with a separate Electron profile and scratch classroom.
 import { openPage } from './fixtures/workstation-navigation.mjs';
 import assert from 'node:assert/strict';
@@ -167,26 +168,15 @@ async function verifyDailyRail() {
 
   await viewport(1360);
   await overview(false).waitFor();
-  // A private layout change must not change the live student window.
-  await page.locator('[data-act="cm-classroom"]').click();
-  const opening = application.waitForEvent('window');
-  await page.getByRole('button', {name:'窗口展示座位表'}).click();
-  const viewer = await opening;
-  const heading = viewer.getByRole('heading', {name:'我们的教室'});
-  await heading.waitFor();
-  await viewer.evaluate(() => {
-    window.railCheckSnapshots = [];
-    window.classmemoPresentation.subscribe(snapshot => window.railCheckSnapshots.push(snapshot.scenery?.sideSpace));
-  });
-  await viewer.waitForFunction(() => window.railCheckSnapshots.length);
-  const publicSpaces = await viewer.evaluate(() => window.railCheckSnapshots.slice());
-  await page.locator('#modalHost [data-act="modal-close"]').click();
+  // Classroom controls and private notes stay out of the saved file in either layout.
+  const saveBoard = () => exportBoardHtml(application, page, { scenes:['honors','month'] });
+  const original = await saveBoard();
   await overview(false).click();
+  const expanded = await saveBoard();
   await overview(true).click();
-  assert(await heading.isVisible());
-  assert.deepEqual(await viewer.evaluate(() => window.railCheckSnapshots), publicSpaces);
-  assert.equal(await viewer.locator('#rail, .rail-toggle, #todoNew').count(), 0);
-  await viewer.close();
+  assert.equal(expanded, original);
+  assert.doesNotMatch(expanded, /id="rail"|rail-toggle|todoNew/);
+  assert.equal(application.windows().length,1);
   await viewport(1200);
 }
 try {

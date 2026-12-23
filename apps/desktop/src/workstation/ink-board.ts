@@ -11,8 +11,6 @@ interface DailyBoard {
 }
 export interface InkBoardSceneData {
   board?: DailyBoard;
-  publicRoom?: boolean;
-  publicTitle?: string;
   timer?: LessonTimer;
   chalkboard?: InkBoard;
 }
@@ -77,14 +75,14 @@ function chalkText(text: string, width: number) {
     width - 20, size, 3, 'text-anchor="middle" fill="#f5f2dc" font-weight="600"');
 }
 
-function screen(width: number, daily: DailyBoard, custom: InkBoard | undefined, isPublic: boolean, topic: string, timer?: LessonTimer) {
+function screen(width: number, daily: DailyBoard, custom: InkBoard | undefined, timer?: LessonTimer) {
   const cx = width / 2;
   let content: string;
   if (timer) {
     content = write(timerCaption(timer), cx, 29, width - 14, 13, 1, 'data-timer-caption text-anchor="middle" font-weight="600"') +
       '<text data-timer-reading x="' + cx + '" y="61" text-anchor="middle" font-size="26" font-weight="670">' + formatTimer(timerSeconds(timer)) + '</text>';
-  } else if (custom || isPublic) {
-    const phrase = custom ? (isPublic && !custom.open ? '' : custom.screen) : topic;
+  } else if (custom) {
+    const phrase = custom.screen;
     const size = Math.min(17, width / 8);
     const rows = lines(phrase, (width - 18) / size, 3);
     content = '<title>' + esc(phrase) + '</title>' +
@@ -134,68 +132,58 @@ export function inkBoard(L: Layout, data: InkBoardSceneData): string {
   const wallSpan = writingWall(L.W).board;
   const scale = Math.min(1.42, 1.23 + wallSpan / 3000);
   const w = wallSpan / scale, cw = w - 12, pw = cw / 4, move = pw;
-  const isPublic = !!data.publicRoom, board = data.chalkboard, open = !!board?.open;
+  const board = data.chalkboard, open = !!board?.open;
   const custom = board && (board.left || board.right || board.screen) ? board : undefined;
-  const daily = isPublic ? {} : data.board ?? {};
-  const topic = data.publicTitle || '';
+  const daily = data.board ?? {};
   const title = open ? '合上黑板' : '拉开黑板';
-  const left = isPublic ? '' : boardColumn(0, 0, daily.leftTitle || '今日课程', daily.leftItems ?? (daily.leftLines ?? []).map(t => ({t})), pw, daily.leftAct, daily.leftProg);
-  const right = isPublic ? '' : rightColumn(cw-pw, 0, daily, (daily.rightLines ?? []).map(t => ({t})), pw);
+  const left = boardColumn(0, 0, daily.leftTitle || '今日课程', daily.leftItems ?? (daily.leftLines ?? []).map(t => ({t})), pw, daily.leftAct, daily.leftProg);
+  const right = rightColumn(cw-pw, 0, daily, (daily.rightLines ?? []).map(t => ({t})), pw);
   const fixedPanels = '<g class="cm-fixed-panels"' + (open ? ' inert' : '') + '>' + left + right + '</g>';
-  const toggle = isPublic ? '' : ` role="button" tabindex="0" aria-label="${title}" aria-pressed="${open}"`;
+  const toggle = ` role="button" tabindex="0" aria-label="${title}" aria-pressed="${open}"`;
   function panel(side: 'left' | 'right') {
     const x = side === 'left' ? move : cw / 2;
     const handle = side === 'left' ? pw - 5 : 5;
-    const action = isPublic ? '' : ` class="cm-write-surface" data-sact="cm-write-${side}" tabindex="0" role="button" aria-label="编辑${side === 'left' ? '左' : '右'}扇板书"`;
+    const action = ` class="cm-write-surface" data-sact="cm-write-${side}" tabindex="0" role="button" aria-label="编辑${side === 'left' ? '左' : '右'}扇板书"`;
     return `<g class="cm-panel-${side}"><g transform="translate(${x} 0)">
       <g${action}><rect width="${pw}" height="86" fill="url(#ink-board-slate)" stroke="#a9b2a9" stroke-width="1.8"/>
       <path d="M2 2h${pw-4}M2 84h${pw-4}" stroke="#c4cec2" opacity=".55"/>
-      ${chalkText(board?.[side] || '',pw)}${isPublic ? '' : hint('编辑板书',pw/2,20)}</g>
-      <g class="cm-board-handle"${toggle}${isPublic ? '' : ` data-sact="${side === 'left' ? 'cm-board-toggle' : 'cm-board-toggle-right'}"`}><title>${title}</title><rect x="${handle-7}" width="14" height="86" fill="transparent"/>
-      <rect x="${handle-2}" y="30" width="4" height="26" rx="2" fill="#b9c5b8" stroke="#2c4236" stroke-width="1.2"/>${isPublic ? '' : hint('拖动或轻点把手',side === 'left' ? handle-39 : handle+39,23)}</g>
+      ${chalkText(board?.[side] || '',pw)}${hint('编辑板书',pw/2,20)}</g>
+      <g class="cm-board-handle"${toggle} data-sact="${side === 'left' ? 'cm-board-toggle' : 'cm-board-toggle-right'}"><title>${title}</title><rect x="${handle-7}" width="14" height="86" fill="transparent"/>
+      <rect x="${handle-2}" y="30" width="4" height="26" rx="2" fill="#b9c5b8" stroke="#2c4236" stroke-width="1.2"/>${hint('拖动或轻点把手',side === 'left' ? handle-39 : handle+39,23)}</g>
       </g></g>`;
   }
   const chalk = '<g stroke-linecap="round"><path d="m13 95 10 .1m3.5-.3 5.9-.2" stroke="#fff9e1" stroke-width="2.8"/>' +
     '<path d="m37 95 7.7-.7" stroke="#e7c58c" stroke-width="2.8"/><rect x="' + (w - 44) + '" y="89.5" width="21" height="5.4" rx="1.6" fill="#9c8571" stroke="#6b635a"/>' +
     '<path d="M' + (w - 43) + ' 94h19" stroke="#59655d" stroke-width="2"/></g>';
-  let chalkAction = '';
-  if (!isPublic) {
-    chalkAction = `<g class="cm-wall-fixture" data-sact="cm-board-edit" tabindex="0" role="button" aria-label="编辑板书" transform="translate(7 87)">
+  const chalkAction = `<g class="cm-wall-fixture" data-sact="cm-board-edit" tabindex="0" role="button" aria-label="编辑板书" transform="translate(7 87)">
       <title>拿起粉笔，编辑板书</title><rect x="-5" y="-3" width="47" height="18" fill="transparent"/>
       <path d="m6 7 12-.1m4 .2 7-.4" stroke="#fffbe6" stroke-width="3.8" stroke-linecap="round"/>
       <path d="m31 7 10-1" stroke="#f3c88a" stroke-width="3.8" stroke-linecap="round"/>${hint('编辑板书',23,20)}</g>`;
-  }
   return finishes + '<g class="cm-board-assembly" transform="translate(' + (L.W-wallSpan)/2 + ' ' + (L.FRONT - 204) + ')">' +
     '<g transform="scale(' + scale + ')"><g class="cm-ink-board" style="--cm-board-progress:' + Number(open) + ';--cm-board-travel:' + move + 'px">' +
-    (isPublic ? '' : '<title>轻点或拖动把手，展开或合上智慧屏</title>') +
+    '<title>轻点或拖动把手，展开或合上智慧屏</title>' +
     '<rect x="1.8" y="4" width="' + w + '" height="94" rx="4" fill="#6d776a" opacity=".2"/>' +
     '<rect width="' + w + '" height="95" rx="3.3" fill="url(#ink-board-rim)" stroke="#6e7d73" stroke-width="1.6"/>' +
     '<g transform="translate(6 4.5)" font-family="Kaiti SC,STKaiti,KaiTi,serif">' +
     '<rect width="' + cw + '" height="86" fill="url(#ink-board-fixed)" stroke="#53665c"/>' +
     '<path d="M11 77q20-1.5 35-.5m-26 2.6 13 .3M' + (cw-44) + ' 73q12 1.6 29 .1" fill="none" stroke="#ced1b8" opacity=".13" stroke-linecap="round"/>' +
     fixedPanels +
-    '<g transform="translate(' + pw + ' 1.5)">' + screen(cw-2*pw, daily, custom, isPublic, topic, data.timer) + '</g>' +
+    '<g transform="translate(' + pw + ' 1.5)">' + screen(cw-2*pw, daily, custom, data.timer) + '</g>' +
     panel('left') + panel('right') +
-    (isPublic && !custom ? '<g class="cm-board-closed-topic">' + write(topic, cw/2, 47, cw*.53, 17, 2,
-      'text-anchor="middle" fill="#f4f2db" font-weight="600"') + '</g>' : '') +
     '</g><path d="M2 2h' + (w-4) + 'M1 92h' + (w-2) + '" fill="none" stroke="#edf0df" stroke-width="1.2"/>' +
     '<rect x="-2" y="95" width="' + (w+4) + '" height="4" rx="1.8" fill="#a7b2a9" stroke="#76857b" stroke-width=".9"/>' + chalk +
     '</g>' + chalkAction + '</g></g>';
 }
 
 // The rear wall stays upright as the teacher looks out from the lectern.
-export function rearBulletin(width: number, data: InkBoardSceneData, duty: {names: string[]; readOnly?: boolean} | null | undefined) {
-  const isPublic = !!data.publicRoom;
-  const board = isPublic ? {} : data.board ?? {};
-  const sharedDuty = isPublic && duty?.readOnly;
+export function rearBulletin(width: number, data: InkBoardSceneData) {
+  const board = data.board ?? {};
   const scale = 1.24;
   const w = Math.min(720,width*.62) / scale;
   const drawingWidth = Math.min(86,w*.14);
   const leftWidth = (w-drawingWidth-36)*.56, rightWidth = w-drawingWidth-36-leftWidth;
-  const left = isPublic ? [{t:data.publicTitle || '我们的教室'}] :
-    board.leftItems ?? (board.leftLines ?? []).map(t=>({t}));
-  const right = sharedDuty ? (duty.names.length ? duty.names.map(t=>({t})) : [{t:'今日未安排'}]) :
-    (board.rightLines ?? []).map(t=>({t}));
+  const left = board.leftItems ?? (board.leftLines ?? []).map(t=>({t}));
+  const right = (board.rightLines ?? []).map(t=>({t}));
   const plant = `<g transform="translate(${w-drawingWidth/2-12} 47)" fill="none" stroke="#d2d6ac" stroke-width="1.5" stroke-linecap="round">
     <path d="M-10 33Q-4 14-2 0T8-27M-6 19Q-22 17-24 6q15-1 18 13Zm4-17Q-15-3-14-13-2-8-2 2Zm3-12Q0-24 11-30q3 12-10 20Zm-4 22Q8-4 20-1 17 10-3 12Z"/>
     <path d="M-22 35q11-4 23-2m-17 5 11-1" opacity=".7"/></g>`;
@@ -203,8 +191,8 @@ export function rearBulletin(width: number, data: InkBoardSceneData, duty: {name
     <rect x="2" y="4" width="${w}" height="106" fill="#969088" opacity=".26" rx="2"/>
     <rect width="${w}" height="106" rx="2" fill="url(#room-birch)" stroke="#a08b72" stroke-width="1.6"/>
     <rect x="4" y="4" width="${w-8}" height="97" fill="#40564e" stroke="#897b68"/>
-    ${boardColumn(9, 5, isPublic ? '班级板报' : board.leftTitle || '班级板报',left,leftWidth,isPublic ? undefined : board.leftAct)}
-    ${isPublic ? (sharedDuty ? boardColumn(15+leftWidth,5,'今日值日',right,rightWidth) : '') : rightColumn(15+leftWidth,5,board,right,rightWidth)}
+    ${boardColumn(9, 5, board.leftTitle || '班级板报',left,leftWidth,board.leftAct)}
+    ${rightColumn(15+leftWidth,5,board,right,rightWidth)}
     ${plant}<path d="M2 103h${w-4}" stroke="#ecdcbb" stroke-width="2"/>
     </g>`;
 }

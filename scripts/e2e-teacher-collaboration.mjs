@@ -1,3 +1,4 @@
+import { exportBoardHtml } from './fixtures/offline-board.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -114,15 +115,6 @@ try {
 
   await sender.locator('#app .nav [data-page="class"]').click();
   await sender.locator('.top-tools [data-act="cm-classroom"]').click();
-  const opening = senderApplication.waitForEvent('window');
-  await sender.locator('#modalHost [data-cm="room"]').click();
-  const projector = await opening;
-  await projector.locator('.room-plan').waitFor();
-  assert.equal(await projector.evaluate(() => typeof window.classmemo), 'undefined');
-  await projector.evaluate(() => {
-    window.observedFrames = [];
-    window.classmemoPresentation.subscribe(frame => window.observedFrames.push(frame));
-  });
   await sender.locator('#modalHost [data-cm="feedback"]').click();
   const entry = sender.locator('#modalHost .cm-modal');
   await entry.locator('[name="reason"]').fill(text);
@@ -170,6 +162,8 @@ try {
 
   // Reopen from the saved source in the private student drawer, not the outbox.
   await entry.locator('[data-act="modal-close"]').click();
+  const whileShared = await exportBoardHtml(senderApplication,sender);
+  assert.equal(senderApplication.windows().length,1);
   await sender.locator('#stage .seat[data-sid="sender-s1"]').hover();
   await sender.locator('#hcard.on [data-act="open-stu"]').click();
   await sender.locator('#drawerHost [data-tab="records"]').click();
@@ -221,9 +215,13 @@ try {
     return rows.items.find(row => row.data.studentId === 'sender-s1');
   });
   assert(event.data.summary.includes(text) && event.data.summary.includes(privateNote));
-  await projector.locator('.room-plan').waitFor();
-  const frames = await projector.evaluate(() => JSON.stringify(window.observedFrames));
-  for (const marker of [text, privateNote, feedback, '请在下次小组活动中再观察一次。']) assert(!frames.includes(marker));
+  await closePanel(sharing);
+  await sender.locator('#drawerHost .dr-tools [data-act="drawer-close"]').click();
+  const withdrawn = await exportBoardHtml(senderApplication,sender);
+  for (const marker of [text, privateNote, feedback, '请在下次小组活动中再观察一次。']) {
+    assert(!whileShared.includes(marker) && !withdrawn.includes(marker));
+  }
+  assert.equal(senderApplication.windows().length,1);
   assert.deepEqual(errors, []);
   console.log('Two isolated teacher workspaces passed invitation, preview, send, follow-up, and source feedback.', offline ? 'Offline files' : 'LAN');
 } finally {

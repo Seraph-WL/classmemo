@@ -1,7 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
-import { characterSvg, entitiesToWorkbench, workbenchToEntities, type DesktopBridge, type Entity } from '@classmemo/shared';
+import { characterSvg, entitiesToWorkbench, workbenchToEntities, publicClassBoard, resolveCharacterLook,
+  sanitizeClassroomSnapshot, type DesktopBridge, type Entity } from '@classmemo/shared';
+import { classBoardFacts } from './class-board';
+import { readInkBoard } from './ink-class-actions';
 import { birthdayDialog } from './classroom-dialogs';
-import { savePraise, undoPraise, subjectPraiseContext, roomSnapshot, praiseSnapshot, cardSnapshot, birthdayDocument, birthdayPrompt, DraftRefinement } from './classroom-model';
+import { savePraise, undoPraise, subjectPraiseContext, studentCharacterLook, birthdayDocument, birthdayPrompt, DraftRefinement } from './classroom-model';
 
 function fixture() {
   const student = { id: 's', name: '小舟', note: 'PRIVATE', familyNote: 'FAMILY' };
@@ -11,7 +14,9 @@ function fixture() {
   return {
     S: { classes: [first, current], settings: { cur: 'b', classroom: { pointByDefault: false } }, points: [{ id: 'original', sid: 's', d: 1 }], records: [] as any[] },
     uid: () => 'entry' + ++id, todayStr: () => '2026-11-29', curCls: () => current, clsOfStu: () => first,
-    viewFlip: () => false, clsLayout: vi.fn(), seatMapOf: () => ({ of: { s: '1-3' } }), PB: { last: 'original' }, save: vi.fn(), presentClassroom: vi.fn(),
+    studentsOf: (id:string) => (id === current.id ? current : first).students,
+    latestExam: () => undefined, hwOf: () => [], lessonsOn: () => [], isHr: () => false,
+    PB: { last: 'original' }, save: vi.fn(),
   };
 }
 describe('teacher classroom actions', () => {
@@ -21,31 +26,38 @@ describe('teacher classroom actions', () => {
     expect(r).toEqual({ id: 'entry1', cid: 'b', sid: 's', type: '表扬', text: '提出问题：PRIVATE detail', reason: '提出问题', detail: 'PRIVATE detail', date: '2026-11-29', source: 'classmemo-praise' });
     expect(u.S.points).toHaveLength(1);
     expect(u.save).toHaveBeenCalledTimes(1);
-    expect(u.presentClassroom).not.toHaveBeenCalled();
-    expect(roomSnapshot(u)).toEqual({ kind:'classroom', className:'二班', view:'student', title:'我们的教室', students:[{ id:'s', name:'小舟', seat:'1-3' }] });
-    const card = praiseSnapshot(u, r);
-    expect(card.message).toBe('提出问题');
-    expect(JSON.stringify(card)).not.toMatch(/PRIVATE|FAMILY/);
+    expect(u.S.records).toEqual([r]);
+    const facts = classBoardFacts(u, u.curCls(), u.todayStr());
+    expect(facts.className).toBe('二班');
+    expect(facts.honorees).toEqual([{name:'小舟'}]);
+    expect(r.reason).toBe('提出问题');
+    const board = publicClassBoard(facts, {theme:'ink', scenes:['honors','month'], hideScores:true, showDuty:false, deadline:0});
+    expect(board.honors).toEqual([{name:'小舟'}]);
+    expect(JSON.stringify(board)).not.toMatch(/PRIVATE|FAMILY|提出问题|detail|familyNote/);
   });
   it('reads only the current class’s explicitly saved board, including intentionally empty fields', () => {
     const u = fixture(), cls = u.curCls();
     Object.assign(cls, { screen: { title: 'PRIVATE', calendar: 'PRIVATE' }, notes: 'PRIVATE' });
     Object.assign(u.S.classes[0], { cmChalkboard: { left: 'PRIVATE', right: '', screen: '', open: true } });
-    expect(roomSnapshot(u, '公开课题').chalkboard).toBeUndefined();
+    expect(readInkBoard(cls)).toEqual({left:'',right:'',screen:'',open:false});
     Object.assign(cls, { cmChalkboard: { left: '', right: '今\0天', screen: '例题', open: true, notes: 'PRIVATE' } });
-    const snapshot = roomSnapshot(u, '公开课题');
+    const snapshot = sanitizeClassroomSnapshot({kind:'classroom',view:'teacher',className:cls.name,title:'板书',chalkboard:readInkBoard(cls)});
     expect(snapshot.chalkboard).toEqual({ left: '', right: '今天', screen: '例题', open: true });
     expect(JSON.stringify(snapshot)).not.toContain('PRIVATE');
   });
   it('shares the current day only when the teacher selects their homeroom roster', () => {
     const u = { ...fixture(), isHr: (cid: string): boolean => cid === 'b',
       dutyOn: vi.fn(() => [{ id: 's', name: '小舟', note: 'PRIVATE' }]) };
-    expect(roomSnapshot(u).duty).toBeUndefined();
-    expect(u.dutyOn).not.toHaveBeenCalled();
-    expect(roomSnapshot(u, '公开课题', true).duty).toEqual({ date: '2026-11-29', ids: ['s'] });
+    const facts = () => classBoardFacts(u, u.curCls(), u.todayStr());
+    const day = (showDuty:boolean) => publicClassBoard(facts(), {theme:'chalk',scenes:['day'],hideScores:true,showDuty,deadline:0});
+    expect(day(false).day?.duty).toEqual([]);
+    expect(day(true)).toMatchObject({ date:'2026-11-29', day:{duty:['小舟']} });
+    expect(JSON.stringify(day(true))).not.toContain('PRIVATE');
     expect(u.dutyOn).toHaveBeenCalledWith('b', '2026-11-29');
+    u.dutyOn.mockClear();
     u.isHr = () => false;
-    expect(roomSnapshot(u, '公开课题', true).duty).toBeUndefined();
+    expect(day(true).day?.duty).toEqual([]);
+    expect(u.dutyOn).not.toHaveBeenCalled();
   });
   it('keeps the shared look consistent across a crowded room, praise, birthday and print', () => {
     const u = fixture();
@@ -56,8 +68,13 @@ describe('teacher classroom actions', () => {
     const student = { ...u.curCls().students[0], characterId: custom.id, role: 'PRIVATE' };
     const cls = u.curCls();
     cls.students = Array.from({ length: 200 }, (_, i) => ({ ...student, id: String(i) }));
-    Object.assign(u.S.settings, { teacher: { gender: 'M', subject: '数学', name: 'PRIVATE TEACHER' }, characterLibrary: [custom] });
-    const room = roomSnapshot(u);
+    const teacher = { gender: 'M', subject: '数学', name: 'PRIVATE TEACHER' };
+    Object.assign(u.S.settings, { teacher, characterLibrary: [custom] });
+    const look = studentCharacterLook(u, student);
+    for (const member of cls.students) expect(studentCharacterLook(u, member)).toEqual(look);
+    const room = sanitizeClassroomSnapshot({kind:'classroom', view:'teacher', title:'座位', className:cls.name,
+      looks: [resolveCharacterLook(teacher, 'teacher', []), look], teacherLookIndex:0,
+      students:cls.students.map(member => ({...member,seat:'',lookIndex:1}))});
     const lookIndex = room.students![0].lookIndex!;
     expect(room.students!.every(s => s.lookIndex === lookIndex)).toBe(true);
     expect(room.looks).toHaveLength(2);
@@ -65,11 +82,15 @@ describe('teacher classroom actions', () => {
     expect(JSON.stringify(room).split(frontImage)).toHaveLength(2);
     expect(JSON.stringify(room).split(backImage)).toHaveLength(2);
     expect(room.looks![room.teacherLookIndex!].baseId).toBe('teacher-math-M');
-    const praise = praiseSnapshot(u, savePraise(u, '0', '认真听讲', 'PRIVATE DETAIL', false));
-    const birthday = cardSnapshot(u, 'birthday', cls, '0', '生日快乐');
+    const record = savePraise(u, '0', '认真听讲', 'PRIVATE DETAIL', false);
+    const card = { view:'teacher', title:'贺卡', className:cls.name, studentLook:look };
+    const praise = sanitizeClassroomSnapshot({ ...card, kind:'praise', message:record.reason, detail:record.detail });
+    const birthday = sanitizeClassroomSnapshot({ ...card, kind:'birthday', message:'生日快乐' });
     for (const snapshot of [room, praise, birthday]) expect(JSON.stringify(snapshot)).not.toMatch(/PRIVATE|FAMILY|custom-private/);
     for (const card of [praise, birthday]) expect(card.studentLook).toEqual({ baseId: custom.baseId, accent: custom.accent, frontImage });
-    const html = birthdayDocument(student.name, '生日快乐', '0', birthday.studentLook);
+    const html = birthdayDocument(student.name, '生日快乐', '0', look);
+    expect(html).not.toContain(backImage);
+    expect(html).not.toMatch(/PRIVATE|FAMILY|custom-private/);
     expect(html).toContain(characterSvg({ seed: '0', look: room.looks![lookIndex], pose: 'wave' }, 85));
     expect(html).toContain(frontImage);
   });
@@ -112,7 +133,7 @@ describe('teacher classroom actions', () => {
     u.S.settings.ai.mask = false;
     expect(birthdayPrompt(u, '小舟，快乐！')[1].content).toBe('小舟，快乐！');
   });
-  it('replaces the birthday preview when choosing a recipient and prints and presents their current card', () => {
+  it('replaces the birthday preview when choosing a recipient and prints and exports their current card', () => {
     const u = fixture(), host = document.createElement('div');
     u.curCls().students.push({ ...u.curCls().students[0], id: 'second', name: '阿月' });
     Object.assign(u.curCls().students[1], { gender: 'F', role: '数学课代表' });
@@ -120,8 +141,8 @@ describe('teacher classroom actions', () => {
       host.innerHTML = body;
       mount(host);
     } };
-    const publish = vi.fn(async () => {}), printDocument = vi.fn(async () => ({ cancelled: false }));
-    birthdayDialog({ ...u, UI: ui, stuNm: (s: {name: string}) => s.name }, { printDocument } as unknown as DesktopBridge, publish);
+    const printDocument = vi.fn(async () => ({ cancelled: false }));
+    birthdayDialog({ ...u, UI: ui, stuNm: (s: {name: string}) => s.name }, { printDocument } as unknown as DesktopBridge);
     const recipient = host.querySelector('select')!;
     recipient.value = 'second';
     recipient.dispatchEvent(new Event('change'));
@@ -133,11 +154,12 @@ describe('teacher classroom actions', () => {
     wish.value = '愿你继续探索！';
     wish.dispatchEvent(new Event('input'));
     expect(host.querySelector('.cm-birthday-preview p')!.textContent).toBe(wish.value);
-    for (const format of ['pdf', 'print', 'display']) host.querySelector<HTMLButtonElement>(`[data-cm="${format}"]`)!.click();
+    for (const format of ['pdf', 'print']) host.querySelector<HTMLButtonElement>(`[data-cm="${format}"]`)!.click();
     for (const format of ['pdf', 'print']) expect(printDocument).toHaveBeenCalledWith({
       html: birthdayDocument('阿月', wish.value, 'second', look), title: '阿月 · 生日祝福', format,
     });
-    expect(publish).toHaveBeenCalledWith(expect.objectContaining({ studentName: '阿月', studentLook: look, message: wish.value }));
+    expect(printDocument).toHaveBeenCalledTimes(2);
+    expect(host.querySelector('.cm-birthday-preview strong')!.textContent).toBe('阿月');
   });
   it('discards late model replies after cancellation or intervening edits, and preserves a failed draft', async () => {
     const job = new DraftRefinement();

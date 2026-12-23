@@ -1,3 +1,4 @@
+import { checkOfflineHtml } from './fixtures/offline-html.mjs';
 import { openPage } from './fixtures/workstation-navigation.mjs';
 import { launchDesktop, closeDesktop } from './fixtures/desktop-session.mjs';
 import { mkdtemp, readFile, writeFile, rm, mkdir } from 'node:fs/promises';
@@ -10,7 +11,7 @@ import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const workspace = await mkdtemp(join(tmpdir(), 'classmemo-courseware-'));
-const evidence = join(root, '.superpowers/evidence');
+const evidence = join(root, 'apps/desktop/test-results/courseware');
 await mkdir(evidence, { recursive: true });
 let application, displayServer, page;
 try {
@@ -61,15 +62,11 @@ try {
   await page.getByRole('button', { name: '保存课件', exact: true }).click();
   await page.getByText('课件已保存到这节课程', { exact: true }).waitFor();
   assert.equal(await page.locator('.deck-preview .katex').count(), 1);
-  const win = application.waitForEvent('window');
-  await page.getByRole('button', { name: '投放此页' }).click();
-  const viewer = await win;
-  await viewer.locator('.lesson-slide .katex').waitFor();
-  assert(!/52 张|参考答案/.test(await viewer.locator('body').innerText()));
-  assert.equal(await viewer.evaluate(() => typeof window.classmemo), 'undefined');
-  await page.getByRole('button', { name: '展示下一页' }).click();
-  await viewer.getByRole('heading', { name: '课堂练习 2' }).waitFor();
-  await page.getByRole('button', { name: '结束展示' }).click();
+  const local = page.getByRole('region', { name:'学生画面预览' });
+  assert.doesNotMatch(await local.innerText(), /52 张|参考答案/);
+  await page.locator('.deck-pages button').nth(2).click();
+  assert.equal(await page.getByLabel('本页标题').inputValue(), '课堂练习 2');
+  assert.equal(application.windows().length, 1);
   const exportLesson = async (format, toast, withNotes = false) => {
     const path = join(workspace, (withNotes ? 'teacher' : 'student') + '.' + format);
     await application.evaluate(({dialog}, filePath) => {
@@ -111,9 +108,19 @@ try {
   assert(!/52 张|参考答案/.test(classroomXml.join('')), 'a shared classroom PC receives no teacher notes');
   assert((await classroomZip.file('ppt/slides/slide2.xml').async('string')).includes('<m:f>'));
   assert(Object.keys(classroomZip.files).some(path => path.startsWith('ppt/media/') && !classroomZip.files[path].dir));
-  const html = await readFile(await exportLesson('html', 'HTML 学生课件已导出'), 'utf8');
+  const savedHtml = await exportLesson('html', 'HTML 学生课件已导出');
+  const html = await readFile(savedHtml, 'utf8');
   assert(html.includes('data:font/woff2;base64,') && html.includes('data:image/png;base64,') && html.includes('<mfrac>'));
   assert(!/52 张|参考答案/.test(html));
+  await checkOfflineHtml(application, savedHtml, async offline => {
+    assert.equal(await offline.locator('article').count(), 5);
+    const second = offline.locator('#slide-2');
+    await second.locator('.katex').first().waitFor();
+    assert.doesNotMatch(await offline.locator('body').innerText(), /52 张|参考答案/);
+    await second.getByRole('link', {name:'下一页'}).click();
+    await offline.waitForURL(url => url.hash === '#slide-3');
+    await offline.locator('#slide-3').getByRole('heading', {name:'课堂练习 2'}).waitFor();
+  });
   const pdf = await getDocument({data:new Uint8Array(await readFile(await exportLesson('pdf', 'PDF 学生课件已导出')))}).promise;
   try {
     assert.equal(pdf.numPages, 5);
@@ -152,7 +159,7 @@ try {
   assert.match(await page.getByLabel('学生可见正文').inputValue(), /frac/);
   assert.equal(errors.length, 0, errors.join('\n'));
   console.log(
-    'E2E: subject pack → editable lesson → isolated formula projection → PPTX with teacher notes + offline student PDF/HTML with math and figures → reopened SQLite lesson',
+    'E2E: subject pack → editable lesson → local formula preview → teacher PPTX + offline student PPTX/PDF/HTML with math and figures, private fields 0 → reopened SQLite lesson',
   );
 } catch (error) {
   console.error(

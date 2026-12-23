@@ -45,8 +45,7 @@ export function classroomGuide(u: Upstream) {
     }
     const key = demo ? 'demo' : 'workspace';
     if (!replayMode && (u.Cls.mode !== 'daily' || u.S.settings.classroomGuideSeen?.[key])) return;
-    // Part of the measured dock: no backdrop, focus trap, seat obstruction or
-    // changes to the classroom SVG copied into the student window.
+    // Keep the guide in the measured dock so it never covers a seat or traps focus.
     const guide = document.createElement('aside');
     guide.className = 'cm-room-guide';
     guide.setAttribute('aria-label','课堂提示');

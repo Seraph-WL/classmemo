@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { formatTimer, sanitizeClassroomSnapshot, timerSeconds } from '@classmemo/shared';
 import { installLessonTimer } from './class-timer';
-import { renderPresentation, tickPresentationTimer } from './presentation';
+import { inkBoard, rearBulletin } from './ink-board';
 import type { Upstream } from './runtime';
 
 afterEach(() => { vi.useRealTimers(); document.body.replaceChildren(); });
@@ -11,29 +11,31 @@ function classroom() {
     cid: 'a', curCls: () => ({ id: u.cid }), drawScene: vi.fn(),
     UI: { act: {}, page: 'class', closePop: vi.fn(), toast: vi.fn() },
   };
-  const present = vi.fn();
-  const tools = installLessonTimer(u, vi.fn(), present);
+  const tools = installLessonTimer(u);
   document.body.innerHTML = '<button id="timerBtn"><svg></svg>计时</button>' + tools.fields();
   function click(selector: string) {
     const el = document.querySelector<HTMLElement>(selector)!;
     u.UI.act[el.dataset.act!](el);
   }
-  return { u, tools, click, present };
+  return { u, tools, click };
 }
 
-it('starts a public timer only on an explicit request with a valid duration', () => {
-  const { tools, click, present } = classroom();
-  document.querySelector<HTMLInputElement>('[type="number"]')!.value = '';
-  click('[data-project]');
+it('rejects invalid durations and starts the selected local mode only on request', () => {
+  const { u, tools, click } = classroom();
+  const minutes = document.querySelector<HTMLInputElement>('[type="number"]')!;
+  minutes.value = '';
+  click('[data-timer-start]');
   expect(tools.current()).toBeUndefined();
-  expect(present).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(minutes);
+  expect(u.drawScene).not.toHaveBeenCalled();
   click('[data-m="1"]');
-  expect(present).not.toHaveBeenCalled();
+  expect(tools.timer()).toMatchObject({ mode: 'countdown', milliseconds: 60000 });
   click('[data-act="timer-stop"]');
   click('[data-mode="stopwatch"]');
-  click('[data-project]');
+  expect(tools.current()).toBeUndefined();
+  click('[data-timer-start]');
   expect(tools.timer()?.mode).toBe('stopwatch');
-  expect(present).toHaveBeenCalledOnce();
+  expect(document.querySelector('#timerBtn')?.textContent).toBe('正计时 00:00');
 });
 
 it('keeps stopwatch fractions across pause, resume, view redraw and class switches', () => {
@@ -68,24 +70,33 @@ it('finishes once while away from class, allows an extra minute and keeps the sa
   expect(timerSeconds(tools.timer()!)).toBe(60);
 });
 
-it('shares the timer anchor alone and updates screen text without rebuilding seats or putting a display on the rear wall', () => {
+it('ticks on the local chalkboard without rebuilding seats or exposing the private label', () => {
   vi.useFakeTimers(); vi.setSystemTime(100000);
-  const timer = { mode:'stopwatch', milliseconds:0, runningSince:100000, label:'老师私记' };
-  const base = { kind:'classroom', view:'student', title:'第一课', className:'二班',
-    chalkboard:{open:true, left:'',right:'',screen:''}, students:[{id:'a',name:'小明',seat:'0-0'}], timer };
-  const root = document.createElement('main'), safe = sanitizeClassroomSnapshot(base);
+  const { u, tools, click } = classroom();
+  const stage = document.createElement('div');
+  stage.id = 'stage';
+  document.body.append(stage);
+  u.drawScene = vi.fn(() => {
+    const data = { timer: tools.timer() };
+    stage.innerHTML = '<svg>' + inkBoard({ W:800, FRONT:225, flip:true }, data) + rearBulletin(800, data) + '</svg>';
+  });
+  document.querySelector<HTMLInputElement>('[data-timer-label]')!.value = '老师私记';
+  click('[data-mode="stopwatch"]');
+  click('[data-timer-start]');
+  const safe = sanitizeClassroomSnapshot({ kind:'classroom', view:'student', title:'第一课', className:'二班',
+    timer:{ ...tools.timer(), label:tools.current()!.label } });
   expect(JSON.stringify(safe)).not.toContain('老师私记');
-  renderPresentation(root, safe);
-  const board = root.querySelector('.cm-ink-board');
-  expect(board?.querySelector('[data-timer-reading]')?.textContent).toBe('00:00');
-  vi.setSystemTime(102500); tickPresentationTimer(root);
-  expect(board?.querySelector('[data-timer-reading]')?.textContent).toBe('00:02');
-  renderPresentation(root, { ...safe, timer:{ mode:'stopwatch', milliseconds:2500, runningSince:null } });
-  expect(root.querySelector('.cm-ink-board')).toBe(board);
-  expect(board?.querySelector('[data-timer-caption]')?.textContent).toContain('暂停');
-  renderPresentation(root, { ...safe, view:'teacher' });
-  expect(root.querySelector('.cm-rear-bulletin [data-timer-reading]')).toBeNull();
-  expect(root.querySelector('.projected-timer-line output')?.textContent).toBe(formatTimer(2));
-  renderPresentation(root, { ...safe, kind:'blank', timer:undefined }); tickPresentationTimer(root);
-  expect(root.textContent).toBe('');
+  expect(stage.textContent).not.toContain('老师私记');
+  const board = stage.querySelector('.cm-ink-board')!;
+  expect(board.querySelector('[data-timer-reading]')?.textContent).toBe('00:00');
+  vi.setSystemTime(102500); tools.tick();
+  expect(board.querySelector('[data-timer-reading]')?.textContent).toBe(formatTimer(2));
+  expect(stage.querySelector('.cm-ink-board')).toBe(board);
+  expect(u.drawScene).toHaveBeenCalledTimes(1);
+  click('[data-act="cm-timer-pause"]');
+  expect(stage.querySelector('[data-timer-caption]')?.textContent).toContain('暂停');
+  expect(stage.querySelector('.cm-rear-bulletin [data-timer-reading]')).toBeNull();
+  expect(document.querySelector('.cm-timer-panel output')?.textContent).toBe(formatTimer(2));
+  click('[data-act="timer-stop"]'); tools.tick();
+  expect(stage.querySelector('[data-timer-reading]')).toBeNull();
 });

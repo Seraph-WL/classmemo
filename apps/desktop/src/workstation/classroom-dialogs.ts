@@ -1,10 +1,9 @@
-import { assistantSvg, characterSvg, type ClassroomSnapshot, type DesktopBridge, type WorkbenchState } from '@classmemo/shared';
+import { assistantSvg, characterSvg, type DesktopBridge, type WorkbenchState } from '@classmemo/shared';
 import { errorMessage } from '../api';
 import { copyPrompt, protectedPrompt } from '../model-prompts';
 import type { Upstream } from './runtime';
-import { birthdayDocument, birthdayPrompt, cardSnapshot, DraftRefinement, escapeMarkup as esc, praiseSnapshot, preferences, savePraise, studentCharacterLook, studentClass, undoPraise, type Praise } from './classroom-model';
+import { birthdayDocument, birthdayPrompt, DraftRefinement, escapeMarkup as esc, preferences, savePraise, studentCharacterLook, studentClass, undoPraise, type Praise } from './classroom-model';
 
-type Publish = (snapshot: ClassroomSnapshot) => Promise<void>;
 export function button(action: string, label: string, primary = false) {
   return '<button type="button" class="btn btn-sm ' + (primary ? 'btn-dark' : 'btn-light') + '" data-cm="' + action + '">' + label + '</button>';
 }
@@ -83,7 +82,7 @@ export function refreshPrivate(u: Upstream) {
   if (u.UI.page === 'class') { u.drawScene(); u.renderDock(); u.Cls.renderRail(); }
   if (u.UI.drawerSid) u.openStudent(u.UI.drawerSid, u.Stu.tab);
 }
-export function feedbackDialog(u: Upstream, publish: Publish, sid?: string, initialReason = '') {
+export function feedbackDialog(u: Upstream, sid?: string, initialReason = '') {
   const reasons = ['认真倾听', '表达清楚', '提出问题', '协助同伴', '坚持尝试'];
   u.UI.hideCard();
   let hasDraft = () => false;
@@ -94,7 +93,7 @@ export function feedbackDialog(u: Upstream, publish: Publish, sid?: string, init
       reasons.map(r => button('reason', r)).join('') + '</div><input class="inp" id="cm-reason" name="reason" maxlength="240" placeholder="选择一项，或写下观察到的行为" value="' + esc(initialReason) + '"></div>' +
       '<label class="cm-field">补充观察 <small>仅老师可见</small><textarea class="ta" name="detail" rows="2" maxlength="2400" placeholder="可填写当时的情境或学生的做法"></textarea></label>' +
       '<div class="cm-actions"><label class="chk"><input type="checkbox" name="point"' + (preferences(u).pointByDefault ? ' checked' : '') + '>同时加 1 分</label>' + button('save', '保存记录', true) + '</div>' +
-      '<section class="cm-history"><h3>最近的表现记录</h3><p class="cm-hint">选择「展示」时，学生屏只显示姓名和具体表现。</p><div data-history></div></section>',
+      '<section class="cm-history"><h3>最近的表现记录</h3><div data-history></div></section>',
     mount(host: HTMLElement) {
       const reason = field(host, 'reason'), detail = field(host, 'detail'), student = field(host, 'student'), point = field(host, 'point');
       const refreshHistory = () => {
@@ -103,11 +102,7 @@ export function feedbackDialog(u: Upstream, publish: Publish, sid?: string, init
         target.innerHTML = records.length ? '' : '<p class="cm-empty">这位学生还没有表现记录。</p>';
         for (const r of records) {
           const row = document.createElement('div'); row.className = 'cm-history-row';
-          row.innerHTML = historyRow(r) + shareObservationButton(r) + button('display', '展示') + button('undo', '撤销');
-          action(row, 'display').onclick = () => {
-            const live = u.S.records.find((x: Praise) => x.id === r.id && x.source === 'classmemo-praise');
-            if (live) void publish(praiseSnapshot(u, live)).catch(e => u.UI.toast(errorMessage(e)));
-          };
+          row.innerHTML = historyRow(r) + shareObservationButton(r) + button('undo', '撤销');
           action(row, 'undo').onclick = () => { if (undoPraise(u, r.id)) { refreshPrivate(u); u.UI.toast('已撤销这条表现记录'); } refreshHistory(); };
           target.append(row);
         }
@@ -157,7 +152,7 @@ export function feedbackDialog(u: Upstream, publish: Publish, sid?: string, init
 }
 
 const defaultWish = '生日快乐！愿你在新的一岁里，继续做喜欢的事，也发现更多让自己开心的小事。';
-export function birthdayDialog(u: Upstream, bridge: DesktopBridge, publish: Publish, sid?: string) {
+export function birthdayDialog(u: Upstream, bridge: DesktopBridge, sid?: string) {
   const job = new DraftRefinement();
   const drafts = new Map<string, string>();
   let version = 0;
@@ -169,7 +164,7 @@ export function birthdayDialog(u: Upstream, bridge: DesktopBridge, publish: Publ
       '<span class="cm-ai-icon" aria-hidden="true"></span><span role="status" class="cm-hint"></span></div>' +
       '<textarea hidden readonly class="ta" rows="4" name="prompt" aria-label="手动复制脱敏提示词"></textarea>' +
       '<button class="cm-preview-toggle" type="button" data-cm="preview" aria-expanded="true">贺卡预览</button><div class="cm-birthday-preview"></div>' +
-      '<div class="cm-actions cm-export">' + button('copy', '复制正文') + button('pdf', '导出 PDF') + button('print', '打印') + button('display', '课堂展示', true) + '</div>',
+      '<div class="cm-actions cm-export">' + button('copy', '复制正文') + button('print', '打印') + button('pdf', '导出 PDF', true) + '</div>',
     onClose: () => { version++; job.cancel(); },
     mount(host: HTMLElement) {
       const student = field(host, 'student'), wish = field(host, 'wish'), preview = host.querySelector<HTMLElement>('.cm-birthday-preview')!;
@@ -188,7 +183,7 @@ export function birthdayDialog(u: Upstream, bridge: DesktopBridge, publish: Publ
       const renderMessage = () => { preview.querySelector('p')!.textContent = wish.value; };
       const busy = (on: boolean) => {
         action(host, 'cancel').hidden = !on;
-        for (const key of ['ai', 'prompt', 'copy', 'display', 'print', 'pdf']) action(host, key).disabled = on;
+        for (const key of ['ai', 'prompt', 'copy', 'print', 'pdf']) action(host, key).disabled = on;
       };
       const icon = host.querySelector<HTMLElement>('.cm-ai-icon')!;
       const stop = () => { version++; job.cancel(); busy(false); icon.replaceChildren(); };
@@ -244,13 +239,6 @@ export function birthdayDialog(u: Upstream, bridge: DesktopBridge, publish: Publ
         try {
           const result = await bridge.printDocument({ html: birthdayDocument(s.name, wish.value, s.id, studentCharacterLook(u, s)), title: s.name + ' · 生日祝福', format });
           status.textContent = result.cancelled ? '已取消。' : format === 'pdf' ? '已导出 PDF。' : '已发送至打印机。';
-        } catch (e) { status.textContent = errorMessage(e); }
-      };
-      action(host, 'display').onclick = async () => {
-        try {
-          const { s, cls } = selected();
-          await publish(cardSnapshot(u, 'birthday', cls, s.id, wish.value));
-          status.textContent = '祝福已展示。';
         } catch (e) { status.textContent = errorMessage(e); }
       };
       wish.value = defaultWish; busy(false); renderRecipient();

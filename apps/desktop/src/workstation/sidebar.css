@@ -38,11 +38,6 @@ html[data-cm-resizing-sidebar] * { cursor:col-resize!important; user-select:none
 #cm-workstation-sidebar[data-compact="true"] .nav-sub { margin-inline-start:0; padding-inline-start:0; border:0; }
 #app #cm-workstation-sidebar[data-compact="true"] .side-foot .nav { flex-direction:column; }
 #app #cm-workstation-sidebar[data-compact="true"] .side-foot .nav > a { flex:none; }
-#cm-workstation-sidebar .cm-live { display:flex; align-items:center; justify-content:center; gap:6px; }
-#cm-workstation-sidebar .cm-live svg { flex:none; }
-#cm-workstation-sidebar .cm-live span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-#cm-workstation-sidebar[data-compact="true"] .cm-live { width:32px; height:32px; margin-inline:auto; }
-#cm-workstation-sidebar[data-compact="true"] .cm-live span { display:none; }
 #app #cm-workstation-sidebar[data-compact="true"] .search { display:block; height:28px; margin:0 0 8px; }
 #cm-workstation-sidebar[data-compact="true"] .cm-search-key { justify-content:center; height:28px; padding:0; background:transparent; }
 #cm-workstation-sidebar[data-compact="true"] .cm-search-key :is(kbd,span) { display:none; }

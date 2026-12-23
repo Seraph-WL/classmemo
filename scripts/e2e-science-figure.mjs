@@ -131,31 +131,31 @@ try {
   const both = await page.evaluate(async ids=>Promise.all(ids.map(id=>window.classmemo.readAttachmentDataUrl(id))),
     [saved.figureIds[0],saved.teacherFigureIds[0]]);
   assert.notEqual(both[0],both[1]);
-  const opened=application.waitForEvent('window');
-  await button('投放此页').click();
-  const viewer=await opened;
-  viewer.setDefaultTimeout(10000);
-  await viewer.locator('.lesson-slide img').waitFor();
-  const payload = await viewer.evaluate(()=>new Promise(resolve=>window.classmemoPresentation.subscribe(resolve)));
-  assert.deepEqual(payload.figures,[both[0]]);
-  assert(!JSON.stringify(payload).includes(both[1]));
-  assert(!JSON.stringify(payload).includes(saved.teacherFigureIds[0]));
-  const controls=page.locator('.cm-slide-projector');
+  const controls=page.locator('.deck-fields');
+  const preview=controls.locator('.deck-preview');
+  const figure=preview.getByRole('img',{name:'课堂题图'});
+  assert.equal(await figure.getAttribute('src'),await page.evaluate(id=>window.classmemo.attachmentUrl(id),saved.figureIds[0]));
+  assert(!((await preview.innerHTML()).includes(saved.teacherFigureIds[0])));
+  assert.equal(application.windows().length,1);
   await controls.locator('.teacher-figures summary').click();
   const teacherImage=controls.getByRole('img',{name:'解析图 1'});
   await teacherImage.waitFor();
   assert.equal(await teacherImage.evaluate(async img=>{await img.decode();return img.naturalWidth;}),2160);
   assert.equal(await page.locator('.deck-preview img').count(),1);
   assert(await controls.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-  const closed=viewer.waitForEvent('close');
-  await button('结束展示').click();
-  await closed;
   const exported=join(data,'student.html');
   await application.evaluate(({dialog},filePath)=>{
     dialog.showSaveDialog=async()=>({canceled:false,filePath});
   },exported);
   await button('导出课件').click();
   await page.getByLabel('文件格式').selectOption('html');
+  const exportPreview=page.getByRole('dialog',{name:'导出课件'});
+  await exportPreview.locator('summary').click();
+  const included=exportPreview.locator('.deck-preview img');
+  await included.waitFor();
+  assert.equal(await included.count(),1);
+  assert.equal(await included.getAttribute('src'),await figure.getAttribute('src'));
+  assert(!(await exportPreview.innerHTML()).includes(saved.teacherFigureIds[0]));
   await button('导出 HTML').click();
   await page.getByText('HTML 学生课件已导出',{exact:true}).waitFor();
   const html=await readFile(exported,'utf8');
@@ -167,7 +167,7 @@ try {
     return out.length>0 && out.equals(base) && !out.equals(privateImage);
   },[images[0][1],...both]);
   assert(samePixels);
-  console.log('slide: teacher solution 2160px · student IPC and offline HTML only contain the public pixels');
+  console.log('slide: teacher solution 2160px · student preview and offline HTML only contain the public pixels');
   assert.deepEqual(errors,[]);
   console.log('PASS · saved/reopened public & teacher figures, both native SVG exports byte-exact');
 } finally {

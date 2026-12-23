@@ -1,6 +1,6 @@
 import { bridge, errorMessage } from '../api';
 import type { Upstream } from './runtime';
-import { englishSentences, mountReadingLaunch } from './read-aloud-material';
+import { englishSentences, mountReadingExport } from './read-aloud-material';
 import { shelves, type Reading } from './readings/shelf';
 import { cornerFiles, importCornerFiles, removeCornerFile, restoreCornerFile, type CornerFile, type CornerKind } from './corner-files';
 import { mountCornerFile } from './corner-file-pane';
@@ -29,7 +29,7 @@ function text(parent: HTMLElement, tag: string, value: string, style?: string) {
   return el;
 }
 
-function showReading(page: HTMLElement, entry: Reading, shelf: string, className: string) {
+function showReading(page: HTMLElement, entry: Reading, shelf: string) {
   text(page, 'h3', entry.title);
   text(page, 'small', [entry.author, entry.stage, entry.curriculum].filter(Boolean).join(' · '));
   if (shelf === '名著导读') text(page, 'h4', '从这里读起');
@@ -39,11 +39,11 @@ function showReading(page: HTMLElement, entry: Reading, shelf: string, className
   }
   if (entry.lang === 'en') {
     const button = document.createElement('button');
-    button.type = 'button'; button.className = 'btn btn-dark btn-sm'; button.textContent = '打开领读窗口';
+    button.type = 'button'; button.className = 'btn btn-dark btn-sm'; button.textContent = '导出离线领读';
     page.append(button);
     const status = text(page, 'p', '', 'cm-hint');
     status.setAttribute('role', 'status');
-    mountReadingLaunch(button, status, className, () => ({ title: entry.title, sentences: englishSentences(entry.paragraphs) }));
+    mountReadingExport(button, status, () => ({ title: entry.title, sentences: englishSentences(entry.paragraphs) }));
   }
   if (entry.question) {
     text(page, 'h4', '读后聊一聊');
@@ -165,7 +165,7 @@ export function mountCornerReader(host: HTMLElement, u: Upstream, cls: {id: stri
       if (selected) selected.tabIndex = -1;
       selected = row; row.tabIndex = 0; row.setAttribute('aria-pressed', 'true');
       page.replaceChildren();
-      if (item.entry) showReading(page, item.entry, item.shelf || shelf, cls.name);
+      if (item.entry) showReading(page, item.entry, item.shelf || shelf);
       if (item.file) {
         const file = item.file;
         disposeFile = mountCornerFile(page, file, async () => {

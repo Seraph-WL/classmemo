@@ -10,7 +10,6 @@ import {
   ChevronLeft,
   ChevronRight,
   FileDown,
-  Monitor,
   Plus,
   Save,
   Trash2,
@@ -22,16 +21,15 @@ import { ClassSelect, MathText } from '../components/controls';
 import { Button, Dialog, Field, IconButton, InlineError, Loading, PageHeader, Panel } from '../components/ui';
 import { useDirty, useOperation } from '../hooks';
 import { openDeck, emptyPage } from '../resources/courseware';
-import { projectSlide, studentSlide } from '../workstation/slide-projector';
 
 type Initial = Awaited<ReturnType<typeof openDeck>>;
-function TeacherFigures({slide, remove}: { slide: CoursewareSlide; remove?: (id:string)=>void }) {
+function TeacherFigures({slide, remove}: { slide: CoursewareSlide; remove: (id:string)=>void }) {
   if (!slide.teacherFigureIds?.length) return null;
-  return <details className="presenter-solution teacher-figures">
+  return <details className="deck-solution teacher-figures">
     <summary>解析图 · 仅教师可见（{slide.teacherFigureIds.length}）</summary>
     {slide.teacherFigureIds.map((id,i)=><div className="deck-figure" key={id}>
       <img alt={'解析图 '+(i+1)} loading="lazy" src={bridge().attachmentUrl(id)} />
-      {remove && <IconButton label={'移除解析图 '+(i+1)} icon={Trash2} onClick={()=>remove(id)} />}
+      <IconButton label={'移除解析图 '+(i+1)} icon={Trash2} onClick={()=>remove(id)} />
     </div>)}
   </details>;
 }
@@ -105,9 +103,6 @@ function Editor({ initial }: { initial: Initial }) {
     const id = timed && initial.lesson.segments?.[0]?.slideId;
     return id ? Math.max(0, initial.lesson.slides.findIndex(p => p.id===id)) : 0;
   });
-  const [showing, setShowing] = useState<{ page: CoursewareSlide; number: number; label: string; figures: string[]; revealed: boolean; extended: boolean }>();
-  const live = !!showing;
-  const consoleRef = useRef<HTMLElement>(null);
   const [activity,setActivity] = useState<'add'|'edit'>();
   const [suggestion, setSuggestion] = useState('');
   const [exportOpen, setExportOpen] = useState(false);
@@ -115,25 +110,13 @@ function Editor({ initial }: { initial: Initial }) {
   const [includeNotes, setIncludeNotes] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const mounted = useRef(true);
-  const ownsScreen = useRef(false);
   const selected = lesson.slides[index];
   useDirty(JSON.stringify(lesson) !== baseline || !!suggestion);
   useEffect(() => {
     mounted.current = true;
-    const off = bridge().subscribeClassroom?.((open) => {
-      if (!open) {
-        ownsScreen.current = false;
-        setShowing(undefined);
-      }
-    });
     return () => {
       mounted.current = false;
       abort.current?.abort();
-      off?.();
-      if (ownsScreen.current)
-        void bridge()
-          .closeClassroom?.()
-          .catch(() => {});
     };
   }, []);
   const changePage = (part: Partial<CoursewareSlide>) =>
@@ -167,29 +150,6 @@ function Editor({ initial }: { initial: Initial }) {
       setBaseline(JSON.stringify(lesson));
       app.refresh();
     }, '课件已保存到这节课程');
-  const toggleAnswer = async () => {
-    if (!showing) return;
-    // Use the exact question on the display, even if the teacher edits a different
-    // draft while presenting. Hiding never needs to re-read any attachment.
-    await projectSlide(studentSlide(showing.page, showing.label, showing.figures, !showing.revealed));
-    if (mounted.current && ownsScreen.current) setShowing({ ...showing, revealed:!showing.revealed });
-  };
-  const cast = async (i: number) => {
-    const page = lesson.slides[i];
-    if (!page) throw Error('本页已移除，请先更新展示页。');
-    const figures = await Promise.all(studentFigureIds(page).map((id) => bridge().readAttachmentDataUrl(id)));
-    if (!mounted.current) return;
-    const label = [lesson.subject, lesson.title, (i + 1) + ' / ' + lesson.slides.length].filter(Boolean).join(' · ');
-    await projectSlide(studentSlide(page, label, figures));
-    if (mounted.current) {
-      ownsScreen.current = true;
-      const screens = await bridge().classroomDisplays?.().catch(() => undefined);
-      if (!mounted.current || !ownsScreen.current) return;
-      setShowing({ page, number:i, label, figures, revealed:false, extended:screens?.viewer === 'extended' });
-      selectPage(i);
-      if (!live) requestAnimationFrame(() => consoleRef.current?.scrollIntoView({block:'nearest'}));
-    } else await bridge().closeClassroom?.();
-  };
   const pagePrompt = () => [
     {
       role: 'system',
@@ -246,7 +206,7 @@ function Editor({ initial }: { initial: Initial }) {
             {!timed && hasTiming && <Button disabled={op.busy} onClick={()=>{
               const id=lesson.segments?.[0]?.slideId;
               const dest=id ? lesson.slides.findIndex(p=>p.id===id) : -1;
-              if (dest>=0) live ? void op.run(()=>cast(dest)) : selectPage(dest);
+              if (dest>=0) selectPage(dest);
               setTimed(true);
             }}>分环节倒计时</Button>}
             <Button icon={FileDown} disabled={op.busy} onClick={() => { op.clearError(); setIncludeNotes(false); setExportOpen(true); }}>导出课件</Button>
@@ -281,7 +241,7 @@ function Editor({ initial }: { initial: Initial }) {
           })}>导出 {format.toUpperCase()}</Button>
         </>}>
         <Field label="文件格式" hint={format === 'pptx' ? '带到教室后，用 WPS 或 PowerPoint 打开。'
-          : format === 'html' ? '供学生离线浏览，公式和题图保存在同一个网页文件中。' : '供学生阅读或打印，仅含课堂展示内容。'}>
+          : format === 'html' ? '供学生离线浏览，公式和题图保存在同一个网页文件中。' : '只含学生可见的内容，可离线阅读或打印。'}>
           <select value={format} disabled={op.busy} onChange={e => setFormat(e.target.value as typeof format)}>
             <option value="pptx">PowerPoint · 可编辑</option>
             <option value="pdf">PDF · 学生版</option>
@@ -299,33 +259,7 @@ function Editor({ initial }: { initial: Initial }) {
       </Dialog>}
       {!exportOpen && <InlineError error={op.error} />}
       {timed && hasTiming && <SegmentTimer rows={lessonPlan(lesson)} slides={lesson.slides} busy={op.busy}
-        jump={i=>live ? void op.run(()=>cast(i)) : selectPage(i)} end={()=>setTimed(false)} />}
-      {showing && <section className="cm-slide-projector" aria-label="教师控台" ref={consoleRef}>
-        <div className="presenter-info"><strong>教师控台</strong>
-          <span role="status">{showing.extended ? '扩展屏' : '独立窗口'} · 第 {showing.number+1} 页{showing.revealed ? ' · 已揭示答案' : ''}</span>
-          <Button small disabled={op.busy} onClick={() => void op.run(async () => {
-            await bridge().closeClassroom?.();
-            ownsScreen.current = false;
-            setShowing(undefined);
-          })}>结束展示</Button>
-        </div>
-        <div className="presenter-notes">
-          <strong>{showing.page.title || '无标题'}</strong>
-          <span>{showing.page.notes || '本页没有教师备注'}</span>
-        </div>
-        <TeacherFigures slide={showing.page} />
-        <div className="button-group">
-          <IconButton label="展示上一页" icon={ChevronLeft} disabled={op.busy || !showing.number}
-            onClick={() => void op.run(() => cast(showing.number - 1))} />
-          <IconButton label="展示下一页" icon={ChevronRight} disabled={op.busy || showing.number >= lesson.slides.length - 1}
-            onClick={() => void op.run(() => cast(showing.number + 1))} />
-          {showing.page.revealText?.trim() && <Button small tone={showing.revealed ? undefined : 'primary'}
-            disabled={op.busy} onClick={() => void op.run(toggleAnswer)}>
-            {showing.revealed ? '收起答案' : '揭示本题答案'}
-          </Button>}
-          {showing.page !== selected && <Button small disabled={op.busy} onClick={() => void op.run(() => cast(index))}>改为展示第 {index + 1} 页</Button>}
-        </div>
-      </section>}
+        jump={selectPage} end={()=>setTimed(false)} />}
       <fieldset disabled={op.busy} className="deck-fields">
         <div className="form-grid mb">
           <Field label="课件名称">
@@ -459,9 +393,9 @@ function Editor({ initial }: { initial: Initial }) {
                 onChange={(e) => changePage({ notes: e.target.value })}
               />
             </Field>
-            <details className="presenter-solution" key={index}>
-              <summary>可揭示的答案{selected.revealText?.trim() ? ' · 已填写' : ' · 选填'}</summary>
-              <Field label="本题公开答案" hint="投放时默认隐藏。只有点击揭示后，学生才能看到这段文字。">
+            <details className="deck-solution" key={index}>
+              <summary>参考答案{selected.revealText?.trim() ? ' · 已填写' : ' · 选填'}</summary>
+              <Field label="本题参考答案" hint="仅在导出 PPTX 并勾选「附上教师备注和参考答案」时写入备注。">
                 <textarea rows={2} maxLength={12000} value={selected.revealText ?? ''}
                   onChange={e => changePage({revealText:e.target.value})} />
               </Field>
@@ -481,11 +415,6 @@ function Editor({ initial }: { initial: Initial }) {
             </div>
             <StudentSlidePreview slide={selected} remove={id=>
               changePage({figureIds:selected.figureIds?.filter(value=>value!==id)})} />
-            <div className="button-group mt">
-              <Button icon={Monitor} onClick={() => void op.run(() => cast(index))}>
-                {live ? '更新展示页' : '投放此页'}
-              </Button>
-            </div>
           </Panel>
         </div>
         {!!initial.sources.length && (

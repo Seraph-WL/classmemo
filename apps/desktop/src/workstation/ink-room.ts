@@ -49,7 +49,7 @@ function pennant(L: InkLayout) {
 }
 
 function notices(L: InkLayout, data: Scene) {
-  if (data.publicRoom || !data.honors) return '';
+  if (!data.honors) return '';
   const width = Math.min(200, L.W * .27);
   return (['week','month'] as const).map((period, index) => {
     const title = period === 'week' ? '本周之星' : '本月之星';
@@ -73,7 +73,7 @@ function notices(L: InkLayout, data: Scene) {
 
 function birthdaySlip(L: InkLayout, data: Scene) {
   const board = data.board;
-  if (data.publicRoom || board?.hideRightBoard || !board?.bdays?.length) return '';
+  if (board?.hideRightBoard || !board?.bdays?.length) return '';
   const names = board.bdays.map(s => s.name).join('、');
   const title = board.rTitle || '本月寿星';
   const width = Math.min(204,(L.W-writingWall(L.W).board)/2 - 48);
@@ -98,7 +98,7 @@ function teachingWall(L: InkLayout, data: Scene) {
   // The teaching wall is behind the camera when looking out from the lectern.
   if (L.flip) {
     const p = L.project(L.W/2,L.depth,0);
-    return `<g data-room-wall="rear-fixtures" transform="translate(${p.x} ${p.y}) scale(${p.scale})">${rearBulletin(L.W,data,data.duty)}</g>`;
+    return `<g data-room-wall="rear-fixtures" transform="translate(${p.x} ${p.y}) scale(${p.scale})">${rearBulletin(L.W,data)}</g>`;
   }
   const origin = L.project(0, 0, L.FRONT);
   return `<g data-room-wall="teaching-fixtures" transform="translate(${origin.x} ${origin.y}) scale(${origin.scale})">` +

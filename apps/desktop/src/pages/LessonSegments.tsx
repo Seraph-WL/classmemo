@@ -35,7 +35,7 @@ export function LessonSegments({ data, defaultSubject, change, start, busy }: {
       }}>按比例调到正好</Button>}
       {before && <Button small tone="ghost" onClick={()=>{change({...data,...before});setBefore(undefined);}}>撤销调整</Button>}
       <Button small icon={Timer} disabled={busy || invalid || rows.some(r => !r.name.trim())} onClick={start}
-        title="保存教案，在课件控台开始第一个环节">分环节倒计时</Button>
+        title="保存教案，在本机打开课件并开始计时">分环节倒计时</Button>
     </div>
     <div className={'lesson-timebar'+(overflow?' over':'')} aria-hidden>
       {rows.map((row,i)=><span key={i} style={{flexGrow:row.minutes}} title={row.name+' · '+row.minutes+' 分钟'} />)}

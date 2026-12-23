@@ -1,14 +1,13 @@
-import { characterSvg, readCustomCharacters, resolveCharacterLook, sameCharacterLook, sanitizeClassroomSnapshot, type CharacterLook, type ClassroomSnapshot } from '@classmemo/shared';
+import { characterSvg, readCustomCharacters, resolveCharacterLook, type CharacterLook } from '@classmemo/shared';
 import type { Upstream } from './runtime';
-import { roomSeating } from './seating';
 
 type Student = { id: string; name: string; gender?: string; role?: string; characterId?: string };
-type Class = { id: string; name: string; students: Student[]; cmChalkboard?: ClassroomSnapshot['chalkboard'] };
+type Class = { id: string; name: string; students: Student[] };
 export type Praise = { id: string; cid: string; sid: string; type: '表扬'; text: string; date: string; source: 'classmemo-praise'; reason: string; detail?: string; pointId?: string };
 
 export function preferences(u: Upstream) {
   const value = u.S.settings.classroom ?? {};
-  return { birthdays: value.birthdays !== false, pointByDefault: value.pointByDefault === true, motion: value.motion !== false };
+  return { birthdays: value.birthdays !== false, pointByDefault: value.pointByDefault === true };
 }
 
 export function studentClass(u: Upstream, sid?: string): Class | undefined {
@@ -43,49 +42,8 @@ export function undoPraise(u: Upstream, id: string) {
   return true;
 }
 
-export const classroomView = (u: Upstream) => u.viewFlip() ? 'teacher' as const : 'student' as const;
-export function roomSnapshot(u: Upstream, title = '我们的教室', shareDuty = false): ClassroomSnapshot {
-  const cls: Class | undefined = u.curCls();
-  const layout = u.clsLayout(cls);
-  const date = shareDuty && cls && u.isHr(cls.id) ? u.todayStr() : undefined;
-  const seats = u.seatMapOf(cls, layout).of;
-  const library = readCustomCharacters(u.S.settings?.characterLibrary);
-  const looks: CharacterLook[] = [];
-  const indexOfLook = (look: CharacterLook | undefined) => {
-    if (!look) return;
-    const index = looks.findIndex(item => sameCharacterLook(item, look));
-    return index < 0 ? looks.push(look) - 1 : index;
-  };
-  const teacher = u.S.settings?.teacher;
-  const teacherLookIndex = teacher ? indexOfLook(resolveCharacterLook(teacher, 'teacher', library)) : undefined;
-  const students = (cls?.students ?? []).map(s => ({ id: s.id, name: s.name, seat: seats[s.id] ?? '',
-    lookIndex: indexOfLook(resolveCharacterLook(s, 'student', library)) }));
-  return sanitizeClassroomSnapshot({ kind: 'classroom', className: cls?.name ?? '', view: classroomView(u), title,
-    chalkboard: cls?.cmChalkboard,
-    seating: cls ? roomSeating(layout) : undefined,
-    duty: date && cls ? {
-      date, ids: u.dutyOn(cls.id, date).map((student: Student) => student.id),
-    } : undefined,
-    scenery: Number.isInteger(u.Cls?.extra) ? { sideSpace: u.Cls.extra,
-      teacherIcon: u.S.settings?.teacher?.gender === 'M' ? 'swoop' : 'bun' } : undefined,
-    students, looks, teacherLookIndex });
-}
-
 export function studentCharacterLook(u: Upstream, student: Student) {
   return resolveCharacterLook(student, 'student', readCustomCharacters(u.S.settings?.characterLibrary));
-}
-
-export function cardSnapshot(u: Upstream, kind: 'birthday' | 'praise', cls: Class, sid: string, message: string) {
-  const s = cls.students.find(s => s.id === sid);
-  if (!s || !message.trim()) throw Error('请选择学生并填写展示内容。');
-  return sanitizeClassroomSnapshot({ kind, view: classroomView(u), className: cls.name, title: kind === 'praise' ? '课堂表扬' : '生日快乐',
-    studentName: s.name, studentSeed: s.id, studentLook: studentCharacterLook(u, s), message: message.trim(), celebrating: preferences(u).motion });
-}
-
-export function praiseSnapshot(u: Upstream, record: Praise) {
-  const cls = u.S.classes.find((c: Class) => c.id === record.cid);
-  if (!cls) throw Error('未找到记录所属班级。');
-  return cardSnapshot(u, 'praise', cls, record.sid, record.reason);
 }
 
 export function subjectPraiseContext(records: readonly Upstream[], sid: string, cid: string) {

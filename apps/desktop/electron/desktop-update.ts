@@ -6,8 +6,7 @@ type UpdateEngine = Pick<AppUpdater, 'autoDownload' | 'autoInstallOnAppQuit' | '
 
 const checkInterval = 6 * 60 * 60_000;
 
-export function restartBlocker(dirty: boolean, busy: boolean, audio: string, tasks: Pick<Task, 'status'>[], sync: SyncStatus['status'], presenting = false) {
-  if (presenting) return '学生屏正在展示。请在课堂结束展示后再重启。';
+export function restartBlocker(dirty: boolean, busy: boolean, audio: string, tasks: Pick<Task, 'status'>[], sync: SyncStatus['status']) {
   if (dirty) return '请先保存或放弃当前草稿。';
   if (audio !== 'idle') return '请先结束录音并保存录音内容。';
   if (tasks.some(task => task.status === 'running' || task.status === 'queued')) return '请等待后台任务完成，或先取消任务。';

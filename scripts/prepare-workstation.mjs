@@ -56,6 +56,13 @@ script = replaceSection(script, "UI.act['backup'] = function () {", "UI.act['loa
 script = replaceSection(script, '    \'<div class="w-restore">', '\n');
 script = replaceSection(script, '  if (S.from) {', "}\nwindow.addEventListener('hashchange'");
 script = replaceUnique(script, '  // 题目图片在 IndexedDB 里，异步读出来；读完如果正停在题目相关的页面，刷新一下\n', '');
+// Omit the browser workbench's whole-desktop sharing shortcut before boot.
+// Native fullscreen changes still need the existing resize and hover-card cleanup.
+script = replaceUnique(script, ` +
+      '<button class="btn btn-light btn-sm fs-global" data-act="fullscreen" id="fsBtn"></button>'`, '');
+script = replaceUnique(script, '    updateFsBtn();\n', '');
+script = replaceSection(script, '/* 全屏：整个工作台', "['fullscreenchange', 'webkitfullscreenchange']");
+script = replaceUnique(script, 'updateFsBtn(); UI.hideCard();', 'UI.hideCard();');
 // Changing the system preference takes effect in a live classroom, including a roll call in flight.
 script = replaceUnique(script, "var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;",
   "var motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');\nvar REDUCED = motionPreference.matches;\nmotionPreference.addEventListener('change', function(e) { REDUCED = e.matches; });");
@@ -268,7 +275,7 @@ script = replaceUnique(script,
 script = replaceUnique(script, "全选这 ' + Math.min(list.length, QB.n)", "全选本页 ' + cmPage.rows.length");
 script = replaceUnique(script, `class="qw-rk num">' + (k + 1)`, `class="qw-rk num">' + (cmPage.offset + k + 1)`);
 // Only the seeded utilities are still needed by the old teaching pages. The
-// desktop and its public viewer now draw their classrooms in the native TS modules.
+// desktop classroom is drawn in the native TS modules.
 const artwork = script.match(/var ART = \(function \(\) \{[\s\S]*?\n\}\)\(\);/)?.[0];
 const palette = artwork?.match(/  var GROUPS = \[[\s\S]*?\n  \];/)?.[0];
 const utilities = artwork?.match(/  function hash\(str\)[\s\S]*?  function groupColor\(i\)[^\n]+/)?.[0];
@@ -359,10 +366,8 @@ const notice = `/* Derived from cyberdaddyleo/workstation-teacher @ ${metadata.c
 // Use the workbench paper color for UI surfaces. Drawings and printed documents keep their own colors.
 // The vendor also uses .sel as a question-card state. Restrict its standalone
 // field selectors to actual selects while preserving their original specificity.
-const themedCss = replaceSection(css, '/* 升级提示 */', '/* 「教师班主任工作台」8 个字')
-  // The desktop shell removes the floating fullscreen button.
-  .replace('.page-head { padding-right: 96px; }', '')
-  .replace('.thread-head { padding-right: 128px !important; }', '')
+const desktopCss = replaceSection(css, '/* 全屏按钮：固定在窗口最右上角 */', '.app.with-rail .rail { padding-top: 56px; }');
+const themedCss = replaceSection(desktopCss, '/* 升级提示 */', '/* 「教师班主任工作台」8 个字')
   .replace(/(background(?:-color)?:\s*)#fff(?:fff)?(?=\s*[;}])/gi, '$1var(--panel)')
   .replace(/(^|[\s,])\.sel\b/g, '$1:where(select).sel');
 for (const [color, token] of [['#dcebfd', 'high'], ['#eef5fe', 'above'], ['#fdf3df', 'below'], ['#fdecea', 'low']]) {
