@@ -35,6 +35,10 @@ apps/desktop/resources/licenses/
 apps/desktop/public/workstation/
 apps/mobile/.expo/
 apps/mobile/android/
+apps/mobile/modules/*/android/build/
 apps/mobile/ios/
 test-results/
 playwright-report/
+
+# Local Android production signing material
+/.signing/
