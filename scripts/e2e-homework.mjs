@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { launchDesktop, closeDesktop } from './fixtures/desktop-session.mjs';
 import { verifyClassroomHomework } from './fixtures/classroom-homework-checks.mjs';
+import { normalizePdfText } from './fixtures/pdf-text.mjs';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 const root = resolve(import.meta.dirname, '..'),
   data = await mkdtemp(join(tmpdir(), 'cm-homework-'));
@@ -81,8 +82,7 @@ try {
     const lines = [];
     for (let n = 1; n <= pdf.numPages; n++) {
       const pg = await pdf.getPage(n);
-      // macOS subset fonts can map the same visible Han glyph to its compatibility radical (文/⽂).
-      const text = (await pg.getTextContent()).items.map(i => i.str).join('').normalize('NFKC').replaceAll(/\s/g, '');
+      const text = normalizePdfText((await pg.getTextContent()).items.map(i => i.str).join(''));
       assert(text.includes(n + '/' + pdf.numPages));
       assert(text.includes('只勾未交') && text.includes('只勾已交') && text.includes('未核实'));
       lines.push(text);

@@ -6,12 +6,13 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { launchDesktop, closeDesktop } from './fixtures/desktop-session.mjs';
 import { openPage } from './fixtures/workstation-navigation.mjs';
+import { normalizePdfText } from './fixtures/pdf-text.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const data = await mkdtemp(join(tmpdir(), 'classmemo-assessment-export-'));
 const evidence = process.env.CLASSMEMO_ASSESSMENT_EVIDENCE;
 if (evidence) await mkdir(evidence, { recursive: true });
-const compact = value => value.normalize('NFKC').replace(/\s/g, '');
+const compact = value => normalizePdfText(value);
 let application, displayServer;
 
 async function exportPdf(button, name, roster) {
